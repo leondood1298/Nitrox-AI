@@ -20,6 +20,7 @@ internal sealed class PromoteCommand : ICommandHandler<Player, Perms>
             return;
         }
         if (context.Permissions < targetPlayer.Permissions)
+        if (context.Permissions <= targetPlayer.Permissions)
         {
             await context.ReplyAsync($"You're not allowed to update {targetPlayer.Name}\'s permissions");
             return;
