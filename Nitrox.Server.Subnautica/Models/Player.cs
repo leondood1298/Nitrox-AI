@@ -61,6 +61,7 @@ namespace Nitrox.Server.Subnautica.Models
         public ThreadSafeList<int> PinnedRecipePreferences { get; set; }
         public ThreadSafeDictionary<string, NitroxId> EquippedItems { get; set; }
         public ThreadSafeSet<NitroxId> OutOfCellVisibleEntities { get; set; } = [];
+        public bool HasFinishedInitialSync { get; set; }
         public bool InPrecursor { get; set; }
         public bool DisplaySurfaceWater { get; set; }
 

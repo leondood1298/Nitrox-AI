@@ -23,6 +23,12 @@ public class PlayerStatsBroadcaster : MonoBehaviour
 
     public void Update()
     {
+        // Until the snapshot is applied these are a fresh game's stats
+        if (!Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted)
+        {
+            return;
+        }
+
         time += Time.deltaTime;
 
         // Only do on a specific cadence to avoid hammering server
