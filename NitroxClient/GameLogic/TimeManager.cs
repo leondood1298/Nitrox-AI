@@ -135,6 +135,11 @@ public partial class TimeManager
             AttemptNtpSync();
         }
 
+        if (!DayNightCycle.main)
+        {
+            return;
+        }
+
         // We don't want to have a big DeltaTime when processing a time skip so we calculate it beforehands
         float deltaTimeBefore = DeltaTime;
         DayNightCycle.main.timePassedAsDouble = CalculateCurrentTime();
@@ -150,6 +155,11 @@ public partial class TimeManager
     public double CalculateCurrentTime()
     {
         double currentTime = CurrentTime;
+        if (!DayNightCycle.main)
+        {
+            DeltaTime = 0.0001f;
+            return currentTime;
+        }
         DeltaTime = (float)(currentTime - DayNightCycle.main.timePassedAsDouble);
         // DeltaTime = 0 might end up causing a divide by 0 => NaN in some scripts
         if (Mathf.Approximately(DeltaTime, 0f))
