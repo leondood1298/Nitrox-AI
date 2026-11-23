@@ -34,8 +34,8 @@ public class RocketMetadataProcessor : EntityMetadataProcessor<RocketMetadata>
 
         using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
         {
-            UpdateElevator(rocket, metadata);
             UpdateStage(rocket, metadata);
+            UpdateElevator(rocket, metadata);
             UpdatePreflightChecks(rocket, metadata);
         }
     }
@@ -66,20 +66,40 @@ public class RocketMetadataProcessor : EntityMetadataProcessor<RocketMetadata>
         {
             bool lastStageToBuild = stage == metadata.CurrentStage - 1;
 
-            GameObject build = rocket.StartRocketConstruction();
-
             // We only want to use construction bots for the last constructed stage (just in case the client is out dated by multiple stages).
             // For all others, just force the completion of that stage.
             if (lastStageToBuild && allowConstructorBots)
             {
+                GameObject build = rocket.StartRocketConstruction();
                 rocketConstructor.SendBuildBots(build);
             }
             else
             {
+                GameObject build = StartRocketConstructionSilently(rocket);
                 VFXConstructing vfxConstructing = build.GetComponent<VFXConstructing>();
                 vfxConstructing.EndGracefully();
             }
         }
+    }
+
+    /// <summary>
+    ///     <see cref="Rocket.StartRocketConstruction" /> without its stage sounds, which a restored rocket would play for every stage.
+    /// </summary>
+    private static GameObject StartRocketConstructionSilently(Rocket rocket)
+    {
+        rocket.isBuilding = true;
+        GameObject stageObject = rocket.stageObjects[rocket.currentRocketStage];
+        stageObject.SetActive(true);
+        VFXConstructing vfxConstructing = stageObject.GetComponent<VFXConstructing>();
+        if (vfxConstructing)
+        {
+            vfxConstructing.timeToConstruct = rocket.timeToConstruct;
+            vfxConstructing.StartConstruction();
+        }
+        rocket.isReady = false;
+        rocket.BroadcastMessage("SetBuildingAnimationScreen");
+        rocket.AdvanceRocketStage();
+        return rocket.stageObjects[rocket.currentRocketStage - 1];
     }
 
     private void UpdatePreflightChecks(Rocket rocket, RocketMetadata metadata)
@@ -98,9 +118,25 @@ public class RocketMetadataProcessor : EntityMetadataProcessor<RocketMetadata>
             if (!rocketPreflightCheckManager.preflightChecks.Contains(completedCheck))
             {
                 CompletePreflightCheck(rocket, completedCheck);
-                rocketPreflightCheckManager.CompletePreflightCheck(completedCheck);
+                MarkPreflightCheckComplete(rocketPreflightCheckManager, completedCheck);
             }
         }
+
+        // The game makes the rocket launchable through a delayed RocketReady, which also plays the "ready" voice line
+        if (rocketPreflightCheckManager.ReturnRocketReadyForLaunch(false) && !rocketPreflightCheckManager.rocketReadyDelay)
+        {
+            rocketPreflightCheckManager.stageThreeAnimator.SetBool("ready", true);
+            rocketPreflightCheckManager.rocketReadyDelay = true;
+        }
+    }
+
+    /// <summary>
+    ///     <see cref="RocketPreflightCheckManager.CompletePreflightCheck" /> without its voice lines, which belong to the player who completed the check.
+    /// </summary>
+    private static void MarkPreflightCheckComplete(RocketPreflightCheckManager rocketPreflightCheckManager, PreflightCheck preflightCheck)
+    {
+        rocketPreflightCheckManager.preflightChecks.Add(preflightCheck);
+        rocketPreflightCheckManager.preflightCheckScreenHolder.BroadcastMessage("SetPreflightCheckComplete", preflightCheck, SendMessageOptions.DontRequireReceiver);
     }
 
     private void CompletePreflightCheck(Rocket rocket, PreflightCheck preflightCheck)
