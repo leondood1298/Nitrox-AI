@@ -100,8 +100,21 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
     {
         LiveMixin radioLiveMixin = EscapePod.main.radioSpawner.spawnedObj.GetComponent<Radio>().liveMixin;
         float radioHealthBefore = radioLiveMixin.health;
+        // EscapePod.StopIntroCinematic also spawns the birds that greet a new arrival. PrefabSpawnBase.SpawnManual
+        // spawns only while the spawner has no object, so it is given one for the call.
+        PrefabSpawnBase birdsSpawner = EscapePod.main.birdsSpawner;
+        bool keepBirdsAway = !wasNewPlayer && birdsSpawner && !birdsSpawner.spawnedObj;
+        if (keepBirdsAway)
+        {
+            birdsSpawner.spawnedObj = birdsSpawner.gameObject;
+        }
 
         uGuiSceneIntro.Stop(true);
+
+        if (keepBirdsAway)
+        {
+            birdsSpawner.spawnedObj = null;
+        }
 
         if (!wasNewPlayer)
         {
