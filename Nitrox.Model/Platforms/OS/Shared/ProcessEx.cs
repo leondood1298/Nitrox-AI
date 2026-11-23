@@ -399,16 +399,8 @@ public sealed class WindowsProcessEx : ProcessExBase
         {
             using WindowsIdentity identity = WindowsIdentity.GetCurrent();
 
-            WindowsPrincipal principal = new(identity);
-            // If process has explicit admin privileges
-            if (principal.IsInRole(WindowsBuiltInRole.Administrator))
-            {
-                return true;
-            }
-
-            // Otherwise check if user is in admin group (https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/understand-security-identifiers)
-            string admininistratorSid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null).Value;
-            return principal.Claims.Any(claim => claim.Value == admininistratorSid);
+            // Under UAC a non-elevated administrator token has the Administrators group as deny-only, which IsInRole does not count.
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
         catch (Exception)
         {
