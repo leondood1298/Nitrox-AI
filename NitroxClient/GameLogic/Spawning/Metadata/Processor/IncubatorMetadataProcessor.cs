@@ -4,23 +4,74 @@ using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
+/// <summary>
+///     The game's powering and hatching methods play sounds and trigger story goals, so a state only being restored is set directly.
+/// </summary>
 public class IncubatorMetadataProcessor : EntityMetadataProcessor<IncubatorMetadata>
 {
+    // From Incubator.SetPowered and Incubator.Start
+    private const float LIGHT_INTENSITY_PER_EMISSIVE = 1.85f;
+
     public override void ProcessMetadata(GameObject gameObject, IncubatorMetadata metadata)
     {
-        if (metadata.Powered)
+        Incubator incubator = gameObject.GetComponentInChildren<Incubator>();
+        bool hatchingNow = IsHatchingSeenHere(incubator.powered, incubator.hatched, metadata.Hatched);
+
+        if (metadata.Powered && !incubator.powered)
         {
-            IncubatorActivationTerminal terminal = gameObject.GetComponentInChildren<IncubatorActivationTerminal>();
-            terminal.incubator.SetPowered(true);
-            terminal.onUseGoal?.Trigger();
-            terminal.CloseDeck();
+            RestorePowered(gameObject, incubator);
         }
 
-        if (metadata.Hatched)
+        if (metadata.Hatched && !incubator.hatched)
         {
-            Incubator incubator = gameObject.GetComponentInChildren<Incubator>();
             incubator.hatched = true;
-            incubator.OnHatched();
+            if (hatchingNow)
+            {
+                incubator.OnHatched();
+            }
+            else
+            {
+                RestoreHatched(incubator);
+            }
         }
+    }
+
+    // Only played for a player who already sees the incubator powered and waiting
+    internal static bool IsHatchingSeenHere(bool shownPowered, bool shownHatched, bool hatched)
+    {
+        return hatched && shownPowered && !shownHatched;
+    }
+
+    private static void RestorePowered(GameObject gameObject, Incubator incubator)
+    {
+        // Incubator.SetPowered without its power-up sound
+        incubator.powered = true;
+        incubator.computerTerminal.SetActive(incubator.terminalActive);
+        SetEmissive(incubator, 1f);
+
+        // IncubatorActivationTerminal.CloseDeck without its sound
+        IncubatorActivationTerminal terminal = gameObject.GetComponentInChildren<IncubatorActivationTerminal>();
+        if (terminal)
+        {
+            terminal.animator.SetBool("Open", false);
+        }
+    }
+
+    private static void RestoreHatched(Incubator incubator)
+    {
+        // What Incubator.Start does for a hatched incubator
+        for (int i = 0; i < incubator.eggs.Count; i++)
+        {
+            incubator.eggs[i].animationController.SetHatched(incubator.hatchAnimations[i]);
+        }
+        incubator.computerTerminal.SetActive(incubator.terminalActive);
+        SetEmissive(incubator, 0f);
+    }
+
+    private static void SetEmissive(Incubator incubator, float intensity)
+    {
+        incubator.emissiveIntensity = intensity;
+        incubator.UpdateMaterialsEmissive();
+        incubator.terminalLight.intensity = intensity * LIGHT_INTENSITY_PER_EMISSIVE;
     }
 }
