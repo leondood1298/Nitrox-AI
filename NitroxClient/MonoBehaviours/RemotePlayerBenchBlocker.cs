@@ -6,9 +6,20 @@ namespace NitroxClient.MonoBehaviours;
 
 public class RemotePlayerBenchBlocker : MonoBehaviour, IConstructable
 {
-    private readonly List<RemotePlayer> remoteSittingPlayer = [];
+    private readonly HashSet<RemotePlayer> remoteSittingPlayer = [];
 
-    public void AddPlayerToBench(RemotePlayer remotePlayer) => remoteSittingPlayer.Add(remotePlayer);
+    // Handlers are never removed, as that could happen while the event runs them
+    private readonly HashSet<RemotePlayer> watchedPlayers = [];
+
+    public void AddPlayerToBench(RemotePlayer remotePlayer)
+    {
+        remoteSittingPlayer.Add(remotePlayer);
+        if (watchedPlayers.Add(remotePlayer))
+        {
+            remotePlayer.PlayerDisconnectEvent.AddHandler(gameObject, RemovePlayerFromBench);
+            remotePlayer.PlayerDeathEvent.AddHandler(gameObject, RemovePlayerFromBench);
+        }
+    }
 
     public void RemovePlayerFromBench(RemotePlayer remotePlayer) => remoteSittingPlayer.Remove(remotePlayer);
 
@@ -18,7 +29,7 @@ public class RemotePlayerBenchBlocker : MonoBehaviour, IConstructable
 
     public bool CanDeconstruct(out string reason)
     {
-        if(remoteSittingPlayer.Count != 0)
+        if (remoteSittingPlayer.Count != 0)
         {
             reason = Language.main.Get("Nitrox_RemotePlayerObstacle");
             return false;
