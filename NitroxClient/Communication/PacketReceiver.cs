@@ -28,13 +28,31 @@ public class PacketReceiver
     /// <summary>
     ///     Applies an operation on each packet waiting to be processed and removes it from the queue.
     /// </summary>
-    public void ConsumePackets<TExtra>(Action<Packet, TExtra> consumer, TExtra extraParameter)
+    public void ConsumePackets<TExtra>(Action<Packet, TExtra> consumer, TExtra extraParameter) => ConsumePackets(consumer, extraParameter, static _ => false);
+
+    // Leaves the rest queued once out of time; at least one packet is handled per call so the queue always moves
+    public void ConsumePackets<TExtra>(Action<Packet, TExtra> consumer, TExtra extraParameter, Func<TExtra, bool> outOfTime)
     {
         Packet? packet = GetNextPacket();
         while (packet != null)
         {
             consumer(packet, extraParameter);
+            if (outOfTime(extraParameter))
+            {
+                return;
+            }
             packet = GetNextPacket();
+        }
+    }
+
+    public int Count
+    {
+        get
+        {
+            lock (receivedPacketsLock)
+            {
+                return receivedPackets.Count;
+            }
         }
     }
 }

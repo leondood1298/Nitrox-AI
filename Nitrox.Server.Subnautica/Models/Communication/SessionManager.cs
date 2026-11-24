@@ -28,22 +28,33 @@ internal sealed class SessionManager(ISessionCleaner.Trigger sessionCleanTrigger
     {
         get
         {
-            SessionId id = 0;
             lock (sessionLock)
             {
                 if (returnedSessionIds.Count > 0 && returnedSessionIds.TryPeek(out (TimeSpan ReturnedTimeStamp, SessionId Id) entry) && (time.Elapsed - entry.ReturnedTimeStamp).TotalMinutes >= SessionId.DELAY_REUSE_MINUTES)
                 {
-                    id = returnedSessionIds.Dequeue().Id;
+                    SessionId reused = returnedSessionIds.Dequeue().Id;
+                    waitingSessionIds.Remove(reused);
+                    return reused;
                 }
-                if (id == 0)
+                // On wrapping, never hand out 0 (the server's own id) nor an id in use or waiting out its delay
+                for (int tries = 0; tries < ushort.MaxValue; tries++)
                 {
-                    id = ++field;
+                    ushort next = (ushort)(nextFreshId % ushort.MaxValue + 1);
+                    nextFreshId = next;
+                    SessionId candidate = next;
+                    if (!sessions.ContainsKey(candidate) && !waitingSessionIds.Contains(candidate))
+                    {
+                        return candidate;
+                    }
                 }
             }
-            Debug.Assert(id > 0);
-            return id;
+            throw new InvalidOperationException("No session id is free");
         }
     }
+
+    private ushort nextFreshId;
+
+    private readonly HashSet<SessionId> waitingSessionIds = [];
 
     public Session GetOrCreateSession(IPEndPoint endPoint)
     {
@@ -102,6 +113,7 @@ internal sealed class SessionManager(ISessionCleaner.Trigger sessionCleanTrigger
             sessionCountAfter = sessions.Count;
             sessionIdByEndpoint.Remove(ToKey(session.EndPoint));
             returnedSessionIds.Enqueue((time.Elapsed, session.Id));
+            waitingSessionIds.Add(session.Id);
         }
         logger.ZLogTrace($"Removing session #{sessionId}");
         await sessionCleanTrigger.InvokeAsync(new ISessionCleaner.Args(session, sessionCountAfter));
