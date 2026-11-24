@@ -165,6 +165,21 @@ public class LocalPlayer : ILocalNitroxPlayer
             }
         }
 
+        // BreathingSound and PlayerBreathBubbles follow the local player whichever body they are on;
+        // a remote body gets its own (RemotePlayer.SetupPlayerSounds)
+        int removed = 0;
+        foreach (BreathingSound breathing in clone.GetComponentsInChildren<BreathingSound>(true))
+        {
+            Object.DestroyImmediate(breathing);
+            removed++;
+        }
+        foreach (PlayerBreathBubbles bubbles in clone.GetComponentsInChildren<PlayerBreathBubbles>(true))
+        {
+            Object.DestroyImmediate(bubbles);
+            removed++;
+        }
+        Log.Info($"[{nameof(LocalPlayer)}] Removed {removed} breathing component(s) bound to the local player from the body prototype");
+
         return clone;
     }
 }
