@@ -54,6 +54,14 @@ namespace Nitrox.Server.Subnautica.Models
         public Perms Permissions { get; set; }
         public PlayerStatsData Stats { get; set; }
         public SubnauticaGameMode GameMode { get; set; }
+        public void SetGameMode(SubnauticaGameMode gameMode)
+        {
+            GameMode = gameMode;
+            if (PlayerContext != null)
+            {
+                PlayerContext.GameMode = gameMode;
+            }
+        }
         public NitroxVector3? LastStoredPosition { get; set; }
         public Optional<NitroxId> LastStoredSubRootID { get; set; }
         public ThreadSafeDictionary<string, float> PersonalCompletedGoalsWithTimestamp { get; }
