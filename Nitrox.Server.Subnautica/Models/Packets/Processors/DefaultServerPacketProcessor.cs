@@ -3,6 +3,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
+// Relays only packets in PacketRelayPolicy.RELAYED and drops the others
 internal sealed class DefaultServerPacketProcessor(ILogger<DefaultServerPacketProcessor> logger) : IAuthPacketProcessor<Packet>
 {
     /// <summary>
@@ -34,7 +35,7 @@ internal sealed class DefaultServerPacketProcessor(ILogger<DefaultServerPacketPr
         typeof(StasisSphereShot),
         typeof(StasisSphereHit),
         typeof(SeaTreaderChunkPickedUp),
-        typeof(ToggleLights)
+        typeof(Nitrox.Model.Subnautica.Packets.ToggleLights)
     ];
 
     public async Task Process(AuthProcessorContext context, Packet packet)
@@ -44,9 +45,9 @@ internal sealed class DefaultServerPacketProcessor(ILogger<DefaultServerPacketPr
         {
             logger.ZLogDebug($"Using default packet processor for: {packet} and player #{context.Sender.SessionId}");
         }
-        if (defaultPacketProcessorBlacklist.Contains(packetType))
+        if (!PacketRelayPolicy.IsRelayed(packetType))
         {
-            logger.ZLogErrorOnce($"Player {context.Sender.Name} #{context.Sender.SessionId} sent a packet which is blacklisted by the server. It's likely that the said player is using a modified version of Nitrox and action could be taken accordingly.");
+            logger.ZLogErrorOnce($"Player {context.Sender.Name} #{context.Sender.SessionId} sent a {packetType.Name}, which only the server sends. It's likely that the said player is using a modified version of Nitrox and action could be taken accordingly.");
             return;
         }
 

@@ -1,0 +1,93 @@
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Nitrox.Server.Subnautica.Models.Packets.Core;
+
+/// <summary>
+///     Of the packets without a server processor, only those in <see cref="RELAYED" /> are passed on, so that a modified
+///     client cannot send everyone a packet only the server should send (a rank, a setting, a story event).
+///     A test checks every packet type is in exactly one place: a processor, <see cref="RELAYED" /> or <see cref="SENT_ONLY_BY_SERVER" />.
+/// </summary>
+internal static class PacketRelayPolicy
+{
+    public static readonly FrozenSet<Type> RELAYED = new HashSet<Type>
+    {
+        typeof(CoffeeMachineUse),
+        typeof(CyclopsDecoyLaunch),
+        typeof(CyclopsFireSuppression),
+        typeof(ExosuitArmActionPacket),
+        typeof(FireExtinguisherUsed),
+        typeof(GrapplingHookMovement),
+        typeof(SeamothModulesAction),
+        typeof(SeaTreaderChunkPickedUp),
+        typeof(StasisSphereHit),
+        typeof(StasisSphereShot),
+        typeof(Nitrox.Model.Subnautica.Packets.ToggleLights),
+        typeof(TorpedoHit),
+        typeof(TorpedoShot),
+        typeof(TorpedoTargetAcquired),
+    }.ToFrozenSet();
+
+    /// <summary>
+    ///     Packets only the server sends (or that no client sends any more). One received from a client is dropped.
+    /// </summary>
+    public static readonly FrozenSet<Type> SENT_ONLY_BY_SERVER = new HashSet<Type>
+    {
+        typeof(AuroraAndTimeUpdate),
+        typeof(BuildingDesyncWarning),
+        typeof(BuildingResync),
+        typeof(DeathMarkersChanged),
+        typeof(DebugStartMapPacket),
+        typeof(DeconstructionBegin),
+        typeof(Disconnect),
+        typeof(DropSimulationOwnership),
+        typeof(FastCheatChanged),
+        typeof(GameModeChanged),
+        typeof(InitialPlayerSync),
+        typeof(ItemPosition),
+        typeof(JoinQueueInfo),
+        typeof(KeepInventoryChanged),
+        typeof(MultiplayerSessionPolicy),
+        typeof(MultiplayerSessionReservation),
+        typeof(MutePlayer),
+        typeof(PermsChanged),
+        typeof(PlayerJoinedMultiplayerSession),
+        typeof(PlayerKicked),
+        typeof(PlayerTeleported),
+        typeof(PlaySunbeamEvent),
+        typeof(RocketLaunch),
+        typeof(RocketResync),
+        typeof(ServerStopped),
+        typeof(SimulationOwnershipChange),
+        typeof(SimulationOwnershipResponse),
+        typeof(SleepComplete),
+        typeof(SleepStatusUpdate),
+        typeof(SpawnEntities),
+        typeof(TimeChange)
+    }.ToFrozenSet();
+
+    public static bool IsRelayed(Type packetType) => RELAYED.Contains(packetType);
+
+    internal static HashSet<Type> GetTypesWithServerProcessor()
+    {
+        HashSet<Type> types = [];
+        foreach (Type type in typeof(PacketRelayPolicy).Assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false }))
+        {
+            foreach (Type implemented in type.GetInterfaces().Where(i => i.IsGenericType))
+            {
+                Type definition = implemented.GetGenericTypeDefinition();
+                if (definition != typeof(IAuthPacketProcessor<>) && definition != typeof(IAnonPacketProcessor<>))
+                {
+                    continue;
+                }
+                Type packetType = implemented.GetGenericArguments()[0];
+                if (packetType != typeof(Packet))
+                {
+                    types.Add(packetType);
+                }
+            }
+        }
+        return types;
+    }
+}
