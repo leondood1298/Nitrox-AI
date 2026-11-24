@@ -145,7 +145,16 @@ public class LiveMixinManager
         {
             if (difference < 0)
             {
-                liveMixin.TakeDamage(difference, position, damageType);
+                // LiveMixin.TakeDamage plays its effects only for a positive damage: a vehicle's loss is passed as such, but never
+                // down to zero, as the death comes from the simulating client. Other objects (base cells) only move the health.
+                if (IsWhitelistedUpdateType(liveMixin) && remoteHealth > 0f)
+                {
+                    liveMixin.TakeDamage(-difference, position, damageType);
+                }
+                else
+                {
+                    liveMixin.TakeDamage(difference, position, damageType);
+                }
             }
             else
             {
