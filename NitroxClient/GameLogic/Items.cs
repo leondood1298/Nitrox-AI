@@ -63,7 +63,7 @@ public class Items
         {
             InventoryItemEntity inventoryItemEntity = ConvertToInventoryEntityUntracked(gameObject, containerId);
 
-            if (inventoryItemEntity.TechType.ToUnity() != techType)
+            if (inventoryItemEntity.TechType.ToUnity() != SyncedTechType(gameObject, techType))
             {
                 Log.Warn($"Provided TechType: {techType} is different than the one automatically attributed to the item {inventoryItemEntity.TechType}");
             }
@@ -97,7 +97,7 @@ public class Items
     /// </summary>
     public void Dropped(GameObject gameObject, TechType? techType = null)
     {
-        techType ??= CraftData.GetTechType(gameObject);
+        techType = SyncedTechType(gameObject, techType ?? CraftData.GetTechType(gameObject));
         // there is a theoretical possibility of a stray remote tracking packet that re-adds the monobehavior, this is purely a safety call.
         RemoveAnyRemoteControl(gameObject);
 
@@ -265,7 +265,7 @@ public class Items
     {
         NitroxId itemId = NitroxEntity.GetIdOrGenerateNew(gameObject); // id may not exist, create if missing
         string classId = gameObject.RequireComponent<PrefabIdentifier>().ClassId;
-        TechType techType = gameObject.RequireComponent<Pickupable>().GetTechType();
+        TechType techType = SyncedTechType(gameObject, gameObject.RequireComponent<Pickupable>().GetTechType());
         Optional<EntityMetadata> metadata = entityMetadataManager.Extract(gameObject);
         List<Entity> children = GetPrefabChildren(gameObject, itemId, entityMetadataManager).ToList();
 
@@ -282,6 +282,12 @@ public class Items
     private void RemoveAnyRemoteControl(GameObject gameObject)
     {
         UnityEngine.Object.Destroy(gameObject.GetComponent<RemotelyControlled>());
+    }
+
+    // CreatureEgg.Awake shows an egg of an unknown creature as an unknown egg locally; the entity keeps the real kind
+    public static TechType SyncedTechType(GameObject gameObject, TechType shownTechType)
+    {
+        return gameObject.TryGetComponent(out CreatureEgg creatureEgg) && creatureEgg.eggType != TechType.None ? creatureEgg.eggType : shownTechType;
     }
 
     /// <param name="parent">Parent of the GameObject to check</param>
