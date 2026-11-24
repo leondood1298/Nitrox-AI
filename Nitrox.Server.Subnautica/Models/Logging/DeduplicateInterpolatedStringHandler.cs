@@ -13,6 +13,10 @@ internal ref struct DeduplicateInterpolatedStringHandler
     private static readonly HashTree dedupRoot = new();
     private static readonly Lock dedupRootLocker = new();
 
+    internal const int MAX_REMEMBERED = 10_000;
+
+    private static int rememberedCount;
+
     public ZLoggerInterpolatedStringHandler InnerHandler;
     private readonly HashTree dedupBranch;
     private HashTree dedupCursor;
@@ -29,13 +33,19 @@ internal ref struct DeduplicateInterpolatedStringHandler
     {
         if (!InnerHandler.IsLoggerEnabled)
         {
-            DisposeLogState(ref InnerHandler);
             return false;
         }
         bool isUnique;
         lock (dedupRootLocker)
         {
             isUnique = dedupRoot.TryAdd(dedupBranch);
+            if (isUnique && ++rememberedCount > MAX_REMEMBERED)
+            {
+                // A message naming an entity is new for every entity; forgetting them all bounds the memory
+                dedupRoot.Clear();
+                dedupRoot.TryAdd(dedupBranch);
+                rememberedCount = 1;
+            }
         }
         if (!isUnique)
         {

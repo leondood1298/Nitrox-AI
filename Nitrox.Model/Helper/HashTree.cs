@@ -16,6 +16,8 @@ public sealed class HashTree
         return next;
     }
 
+    public void Clear() => data.Clear();
+
     /// <summary>
     ///     Returns true if the given tree is entirely within the current tree.
     /// </summary>
