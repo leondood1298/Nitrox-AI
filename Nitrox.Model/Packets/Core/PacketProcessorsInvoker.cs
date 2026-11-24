@@ -60,18 +60,15 @@ public sealed class PacketProcessorsInvoker
 #endif
     }
 
+    // Falls back to the nearest base type that has a processor.
     public Entry? GetProcessor(Type packetType)
     {
-        Type current = packetType;
-        Type? prior = null;
-        while (current != prior)
+        for (Type? current = packetType; current != null; current = current.BaseType)
         {
-            if (packetTypeToProcessorEntry.TryGetValue(packetType, out Entry processor))
+            if (packetTypeToProcessorEntry.TryGetValue(current, out Entry processor))
             {
                 return processor;
             }
-            prior = current;
-            current = packetType.BaseType;
         }
 
         return null;
