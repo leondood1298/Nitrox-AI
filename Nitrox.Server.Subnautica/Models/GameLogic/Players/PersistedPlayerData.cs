@@ -12,6 +12,13 @@ internal sealed class PersistedPlayerData
 {
     public string Name { get; set; }
 
+    // Null for a player saved before such keys existed, who keeps the first key they join with
+    public string? IdentityPublicKey { get; set; }
+
+    public Perms? GrantedPermissions { get; set; }
+
+    public bool IsMuted { get; set; }
+
     public List<NitroxTechType> UsedItems { get; set; } = [];
 
     public Optional<NitroxId>[] QuickSlotsBindingIds { get; set; } = [];
@@ -30,8 +37,6 @@ internal sealed class PersistedPlayerData
 
     public NitroxId SubRootId { get; set; }
 
-    public Perms Permissions { get; set; }
-
     public NitroxId NitroxId { get; set; }
 
     public bool IsPermaDeath { get; set; }
@@ -49,7 +54,7 @@ internal sealed class PersistedPlayerData
 
     public Player ToPlayer()
     {
-        return new Player(Id,
+        Player player = new(Id,
                           0,
                           Name,
                           IsPermaDeath,
@@ -58,7 +63,7 @@ internal sealed class PersistedPlayerData
                           SpawnRotation,
                           NitroxId,
                           Optional.OfNullable(SubRootId),
-                          Permissions,
+                          GrantedPermissions ?? Perms.DEFAULT,
                           CurrentStats,
                           GameMode,
                           UsedItems,
@@ -69,6 +74,10 @@ internal sealed class PersistedPlayerData
                           PlayerPreferences.PinnedTechTypes,
                           InPrecursor,
                           DisplaySurfaceWater);
+        player.IdentityPublicKey = IdentityPublicKey;
+        player.GrantedPermissions = GrantedPermissions;
+        player.IsMuted = IsMuted;
+        return player;
     }
 
     public static PersistedPlayerData FromPlayer(Player player)
@@ -76,6 +85,9 @@ internal sealed class PersistedPlayerData
         return new PersistedPlayerData
         {
             Name = player.Name,
+            IdentityPublicKey = player.IdentityPublicKey,
+            GrantedPermissions = player.GrantedPermissions,
+            IsMuted = player.IsMuted,
             UsedItems = player.UsedItems?.ToList(),
             QuickSlotsBindingIds = player.QuickSlotsBindingIds,
             EquippedItems = new(player.EquippedItems),
@@ -85,13 +97,12 @@ internal sealed class PersistedPlayerData
             CurrentStats = player.Stats,
             GameMode = player.GameMode,
             SubRootId = player.SubRootId.OrNull(),
-            Permissions = player.Permissions,
             NitroxId = player.GameObjectId,
             IsPermaDeath = player.IsPermaDeath,
             PersonalCompletedGoalsWithTimestamp = new(player.PersonalCompletedGoalsWithTimestamp),
             PlayerPreferences = new(player.PingInstancePreferences.ToDictionary(m => m.Key, m => m.Value), player.PinnedRecipePreferences.ToList()),
             InPrecursor = player.InPrecursor,
-            DisplaySurfaceWater = player.DisplaySurfaceWater
+            DisplaySurfaceWater = player.DisplaySurfaceWater,
         };
     }
 }

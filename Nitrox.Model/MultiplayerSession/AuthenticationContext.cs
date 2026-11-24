@@ -9,10 +9,17 @@ namespace Nitrox.Model.MultiplayerSession
         public string Username { get; }
         public Optional<string> ServerPassword { get; }
 
-        public AuthenticationContext(string username, Optional<string> serverPassword)
+        // See PlayerIdentityProof. The server ties the name to this key on the first join.
+        public string PlayerPublicKey { get; }
+
+        public string PlayerSignature { get; }
+
+        public AuthenticationContext(string username, Optional<string> serverPassword, string playerPublicKey, string playerSignature)
         {
             Username = username;
             ServerPassword = serverPassword;
+            PlayerPublicKey = playerPublicKey;
+            PlayerSignature = playerSignature;
         }
     }
 }

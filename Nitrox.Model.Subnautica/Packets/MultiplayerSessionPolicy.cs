@@ -16,13 +16,21 @@ public sealed class MultiplayerSessionPolicy : Packet
     public int MaxConnections { get; }
     public NitroxVersion NitroxVersionAllowed { get; }
 
-    public MultiplayerSessionPolicy(SessionId sessionId, bool disableConsole, int maxConnections, bool requiresServerPassword)
+    // Saved with the world, not a secret: the joining client derives its name key from it, so no server learns another world's key
+    public string WorldIdentity { get; }
+
+    // Signed by the joining client to prove it holds its name's key (PlayerIdentityProof)
+    public string JoinChallenge { get; }
+
+    public MultiplayerSessionPolicy(SessionId sessionId, bool disableConsole, int maxConnections, bool requiresServerPassword, string worldIdentity, string joinChallenge)
     {
         SessionId = sessionId;
         RequiresServerPassword = requiresServerPassword;
         AuthenticationAuthority = MultiplayerSessionAuthenticationAuthority.SERVER;
         DisableConsole = disableConsole;
         MaxConnections = maxConnections;
+        WorldIdentity = worldIdentity;
+        JoinChallenge = joinChallenge;
 
         Version ver = NitroxEnvironment.Version;
         // only the major and minor version number is required
@@ -31,7 +39,7 @@ public sealed class MultiplayerSessionPolicy : Packet
 
     /// <remarks>Used for deserialization</remarks>
     public MultiplayerSessionPolicy(SessionId sessionId, bool requiresServerPassword, MultiplayerSessionAuthenticationAuthority authenticationAuthority,
-                                    bool disableConsole, int maxConnections, NitroxVersion nitroxVersionAllowed)
+                                    bool disableConsole, int maxConnections, NitroxVersion nitroxVersionAllowed, string worldIdentity, string joinChallenge)
     {
         SessionId = sessionId;
         RequiresServerPassword = requiresServerPassword;
@@ -39,5 +47,7 @@ public sealed class MultiplayerSessionPolicy : Packet
         DisableConsole = disableConsole;
         MaxConnections = maxConnections;
         NitroxVersionAllowed = nitroxVersionAllowed;
+        WorldIdentity = worldIdentity;
+        JoinChallenge = joinChallenge;
     }
 }

@@ -14,7 +14,9 @@ using Nitrox.Model.Helper;
 using Nitrox.Model.MultiplayerSession;
 using Nitrox.Model.Subnautica.DataStructures;
 using Nitrox.Model.Subnautica.MultiplayerSession;
+using Nitrox.Model.Subnautica.Packets;
 using UnityEngine;
+using UWE;
 
 namespace NitroxClient.MonoBehaviours.Gui.MainMenu.ServerJoin;
 
@@ -34,9 +36,33 @@ public static class JoinServerBackend
         preferencesManager.SetPreference(serverIp, new PlayerPreference(playerName, playerColor));
 
         Optional<string> opPassword = MainMenuEnterPasswordPanel.LastEnteredPassword;
-        AuthenticationContext authenticationContext = new(playerName, opPassword);
+        IMultiplayerSession session = multiplayerSession;
+        MultiplayerSessionPolicy policy = session.SessionPolicy;
 
-        multiplayerSession.RequestSessionReservation(new PlayerSettings(playerColor.ToDto()), authenticationContext);
+        // Keyed by the world, whatever address it is reached through
+        CoroutineHost.StartCoroutine(PlayerKeys.ProveAsync(policy.WorldIdentity, policy.JoinChallenge, proof =>
+        {
+            // The player may have left this attempt while the key was being made
+            if (session != multiplayerSession || session.CurrentState.CurrentStage != MultiplayerSessionConnectionStage.AWAITING_RESERVATION_CREDENTIALS)
+            {
+                return;
+            }
+            if (proof == null)
+            {
+                Log.InGame(Language.main.Get("Nitrox_PlayerKeyFailed"));
+                return;
+            }
+            try
+            {
+                AuthenticationContext authenticationContext = new(playerName, opPassword, proof.PublicKey, proof.Signature);
+                session.RequestSessionReservation(new PlayerSettings(playerColor.ToDto()), authenticationContext);
+            }
+            catch (System.Exception ex)
+            {
+                Log.Error(ex, "Asking the server for a reservation failed");
+                Log.InGame(Language.main.Get("Nitrox_DisconnectedSession"));
+            }
+        }));
     }
 
     private static void SessionConnectionStateChangedHandler(IMultiplayerSessionConnectionState state)

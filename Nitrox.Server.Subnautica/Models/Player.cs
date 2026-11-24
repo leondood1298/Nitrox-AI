@@ -46,6 +46,13 @@ namespace Nitrox.Server.Subnautica.Models
         }
 
         public string Name { get; }
+        public string? IdentityPublicKey { get; set; }
+        /// <summary>
+        ///     Only then is <see cref="GrantedPermissions" /> trusted (see <see cref="GameLogic.PlayerRanks" />).
+        /// </summary>
+        public bool IdentityVerifiedThisSession { get; set; }
+        public Perms? GrantedPermissions { get; set; }
+        public bool IsMuted { get; set; }
         public bool IsPermaDeath { get; set; }
         public NitroxVector3 Position { get; set; }
         public NitroxQuaternion Rotation { get; set; }
