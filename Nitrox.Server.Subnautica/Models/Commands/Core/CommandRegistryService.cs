@@ -57,6 +57,30 @@ internal sealed class CommandRegistryService(IEnumerable<CommandHandlerEntry> di
         return validHandlers.Count > 0;
     }
 
+    // Lets the reply to someone of too low a rank say so instead of "unknown command"
+    public bool TryGetRequiredPermission(ICommandContext context, ReadOnlySpan<char> commandNameOrAlias, out Perms required)
+    {
+        required = Perms.HOST;
+        if (!SpanHandlerLookup.TryGetValue(commandNameOrAlias, out List<CommandHandlerEntry> knownHandlers))
+        {
+            return false;
+        }
+        bool found = false;
+        foreach (CommandHandlerEntry handler in knownHandlers)
+        {
+            if (!handler.AcceptedOrigin.HasFlag(context.Origin))
+            {
+                continue;
+            }
+            found = true;
+            if (handler.MinimumPermissions < required)
+            {
+                required = handler.MinimumPermissions;
+            }
+        }
+        return found;
+    }
+
     public bool IsValidHandlerForContext(CommandHandlerEntry handler, ICommandContext context) => handler.AcceptedOrigin.HasFlag(context.Origin) && handler.MinimumPermissions <= context.Permissions;
 
     public async ValueTask<List<ConvertResult>> TryConvertToType(string value, Type targetType)

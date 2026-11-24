@@ -11,11 +11,17 @@ namespace NitroxClient.GameLogic.ChatUI
         public string Time { get; set; }
         public GameObject EntryObject { get; set; }
 
-        public ChatLogEntry(string playerName, string messageText, Color32 playerColor)
+        // Server lines may carry formatting; a player's lines are always plain text
+        public bool IsServer { get; }
+
+        public int LineCount { get; set; } = 1;
+
+        public ChatLogEntry(string playerName, string messageText, Color32 playerColor, bool isServer = false)
         {
             PlayerName = playerName;
             MessageText = messageText;
             PlayerColor = playerColor;
+            IsServer = isServer;
             UpdateTime();
         }
 
