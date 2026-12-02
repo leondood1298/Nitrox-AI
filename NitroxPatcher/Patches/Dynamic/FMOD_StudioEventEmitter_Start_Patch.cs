@@ -1,6 +1,5 @@
 using System.Reflection;
 using NitroxClient.MonoBehaviours;
-using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Model.GameLogic.FMOD;
 
 namespace NitroxPatcher.Patches.Dynamic;
@@ -17,13 +16,9 @@ public sealed partial class FMOD_StudioEventEmitter_Start_Patch : NitroxPatch, I
             return;
         }
 
+        // Registered later if it has an entity at all (see FMOD_CustomEmitter_Start_Patch)
         if (!__instance.TryGetComponentInParent(out NitroxEntity entity, true))
         {
-            if (__instance.GetRootParent().gameObject.name != SubnauticaConstants.LIGHTMAPPED_PREFAB_NAME) // ignore calls from "blueprint prefabs"
-            {
-                Log.Warn($"[{nameof(FMOD_StudioEventEmitter_Start_Patch)}] - No NitroxEntity found for {__instance.asset.path} at {__instance.gameObject.GetFullHierarchyPath()}");
-            }
-
             return;
         }
 

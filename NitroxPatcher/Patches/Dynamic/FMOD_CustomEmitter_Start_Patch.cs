@@ -1,6 +1,5 @@
 using System.Reflection;
 using NitroxClient.MonoBehaviours;
-using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Model.GameLogic.FMOD;
 
 namespace NitroxPatcher.Patches.Dynamic;
@@ -18,13 +17,11 @@ public sealed partial class FMOD_CustomEmitter_Start_Patch : NitroxPatch, IDynam
             return;
         }
 
+        // Nothing is lost without an id here: a vehicle or the Lifepod is given its id after its sounds start, and is
+        // registered when it gets it or when a sound for it arrives (RemoteEntitySounds); the local player's own sounds
+        // are played for others by the emitters of their copy of this body (RemotePlayer.SetupPlayerSounds)
         if (!__instance.TryGetComponentInParent(out NitroxEntity entity, true))
         {
-            if (__instance.GetRootParent().gameObject.name != SubnauticaConstants.LIGHTMAPPED_PREFAB_NAME) // ignore calls from "blueprint prefabs"
-            {
-                Log.Warn($"[{nameof(FMOD_CustomEmitter_Start_Patch)}] - No NitroxEntity found for {__instance.asset.path} at {__instance.gameObject.GetFullHierarchyPath()}");
-            }
-
             return;
         }
 

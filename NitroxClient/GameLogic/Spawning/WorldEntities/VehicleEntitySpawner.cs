@@ -100,6 +100,10 @@ public class VehicleEntitySpawner(MobileVehicleBay mobileVehicleBay, LavaLarvae 
 
         NitroxEntity.SetNewId(gameObject, vehicleEntity.Id);
 
+        // The vehicle's sounds started (FMOD_CustomEmitter_Start_Patch) while it had no id yet: registered now, the
+        // loops another player has running on it (its engine, the Seamoth's sonar) are heard from here on
+        gameObject.EnsureComponent<FMODEmitterController>().LateRegisterEmitter();
+
         if (vehicleEntity.Metadata is CyclopsMetadata cyclopsMetadata && cyclopsMetadata.IsDestroyed)
         {
             // Swap to destroyed look without triggering animations / effects
