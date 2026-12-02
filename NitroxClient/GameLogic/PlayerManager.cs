@@ -83,6 +83,15 @@ public class PlayerManager
         return remotePlayer;
     }
 
+    private readonly HashSet<SessionId> departedSessions = [];
+
+    public void Announced(SessionId sessionId) => departedSessions.Remove(sessionId);
+
+    public void Departed(SessionId sessionId) => departedSessions.Add(sessionId);
+
+    // A join still being acted on must not create a player who left since: they would stay as a frozen body.
+    public bool HasDeparted(SessionId sessionId) => departedSessions.Contains(sessionId);
+
     public void RemovePlayer(SessionId sessionId)
     {
         if (sessionsById.TryGetValue(sessionId, out RemotePlayer player))

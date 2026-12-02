@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Extensions;
 
 namespace NitroxClient.GameLogic.InitialSync.Abstract;
 
@@ -10,11 +11,27 @@ public abstract class InitialSyncProcessor : IInitialSyncProcessor
     public virtual List<Func<InitialPlayerSync, IEnumerator>> Steps { get; } = new();
     public virtual HashSet<Type> DependentProcessors { get; } = new();
 
+    // A failing step throws so the join fails, rather than the loading screen waiting forever
     public virtual IEnumerator Process(InitialPlayerSync packet, WaitScreen.ManualWaitItem waitScreenItem)
     {
         for (int i = 0; i < Steps.Count; i++)
         {
-            yield return Steps[i](packet);
+            IEnumerator step;
+            try
+            {
+                step = Steps[i](packet);
+            }
+            catch (Exception exception)
+            {
+                throw new InitialSyncStepException(GetType().Name, i, exception);
+            }
+
+            Exception? failure = null;
+            yield return step.OnYieldError(exception => failure = exception);
+            if (failure != null)
+            {
+                throw new InitialSyncStepException(GetType().Name, i, failure);
+            }
             waitScreenItem.SetProgress(i + 1, Steps.Count);
             yield return null;
         }
