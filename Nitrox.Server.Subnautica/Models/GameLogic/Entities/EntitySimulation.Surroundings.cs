@@ -58,13 +58,15 @@ internal sealed partial class EntitySimulation
             {
                 return false;
             }
+            // A game repeats its refusal every few seconds for as long as it lasts: only the first one is logged
+            bool isRepeat = player.SimulationRefusals.Contains(vehicle.Id);
             player.SimulationRefusals.Refuse(vehicle.Id, player.Position, position);
             Player? candidate = SimulationSurroundings.ChooseCandidate(vehicle.Id, position, otherPlayers);
             if (candidate != null && candidate != player)
             {
                 MoveGlobalEntity(vehicle, position, player, candidate, HandOverTrigger.REFUSED, ownershipChanges);
             }
-            else
+            else if (!isRepeat)
             {
                 logger.ZLogInformation($"[OWN1] {vehicle.Id} {vehicle.GetType().Name} {vehicle.TechType?.Name} refused by {player.Name}, nobody else has it loaded: kept");
             }

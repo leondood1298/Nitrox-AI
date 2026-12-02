@@ -93,10 +93,16 @@ public sealed class BackgroundVehicleRefusals(IPacketSender packetSender, Simula
         bool heldInBackground = simulationOwnership.TryGetLockType(vehicleId, out SimulationLockType lockType) && lockType == SimulationLockType.TRANSIENT &&
                                 !vehicle.GetPilotingMode() && !vehicle.docked && (!vehicle.vfxConstructing || vehicle.vfxConstructing.IsConstructed());
         bool worldSettled = !vehicle.worldSettledTracker || vehicle.worldSettledTracker.worldSettled;
+        bool isRepeat = state.LastSent != null;
         if (ShouldTell(state, heldInBackground, worldSettled, now))
         {
-            Log.Info($"[OWN1] Vehicle {vehicleId} is held still here: the world around it has not been built for {now - state.UnsettledSince:0.0} s");
             packetSender.Send(new SimulationOwnershipRelease(vehicleId));
+            if (isRepeat)
+            {
+                // Told again every few seconds for as long as it lasts: only the first time is logged
+                return;
+            }
+            Log.Info($"[OWN1] Vehicle {vehicleId} is held still here: the world around it has not been built for {now - state.UnsettledSince:0.0} s");
         }
     }
 }
