@@ -153,6 +153,50 @@ public sealed class SharedCreatureSpawns(SimulationOwnership simulationOwnership
     }
 
     /// <summary>
+    ///     Whether the void may bring in one more Ghost for the local player. The game's spawner counts only its own
+    ///     Ghosts against its cap (maxSpawns); every game now meets the Ghosts of all, so it counts every living one in
+    ///     play around its player, made by whichever game. In play is the range within which the game keeps a Ghost
+    ///     around the player it hunts (GhostLeviatanVoid.maxDistanceToPlayer): players together in the void share one
+    ///     cap, players farther apart each have their own.
+    /// </summary>
+    public static bool MaySpawnVoidGhost(IEnumerable<float> livingGhostDistances, float inPlayDistance, int maxSpawns)
+    {
+        int inPlay = 0;
+        foreach (float distance in livingGhostDistances)
+        {
+            if (distance <= inPlayDistance)
+            {
+                inPlay++;
+            }
+        }
+        return inPlay < maxSpawns;
+    }
+
+    /// <summary>
+    ///     Called when VoidGhostLeviathansSpawner is about to make a Ghost (<see cref="MaySpawnVoidGhost" />). When there are
+    ///     enough, it tries again a spawn interval later, as the game does after one of its Ghosts is gone.
+    /// </summary>
+    public static bool MaySpawnVoidGhostNow(VoidGhostLeviathansSpawner spawner, Vector3 playerPosition)
+    {
+        List<float> distances = [];
+        float inPlayDistance = 0f;
+        foreach (GhostLeviatanVoid ghost in Object.FindObjectsOfType<GhostLeviatanVoid>())
+        {
+            inPlayDistance = Mathf.Max(inPlayDistance, ghost.maxDistanceToPlayer);
+            if (!ghost.liveMixin || ghost.liveMixin.IsAlive())
+            {
+                distances.Add(Vector3.Distance(ghost.transform.position, playerPosition));
+            }
+        }
+        if (MaySpawnVoidGhost(distances, inPlayDistance, spawner.maxSpawns))
+        {
+            return true;
+        }
+        spawner.timeNextSpawn = Time.time + spawner.spawnInterval;
+        return false;
+    }
+
+    /// <summary>
     ///     Makes another game's void Ghost Leviathan, as VoidGhostLeviathansSpawner makes its own.
     /// </summary>
     /// <returns>Null if this game has no void spawner yet.</returns>

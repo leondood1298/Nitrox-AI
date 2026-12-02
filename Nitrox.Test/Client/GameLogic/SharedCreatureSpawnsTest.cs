@@ -64,6 +64,28 @@ public sealed class SharedCreatureSpawnsTest
     }
 
     [TestMethod]
+    public void PlayersTogetherInTheVoidShareTheCapOfThreeGhosts()
+    {
+        // Two of the other player's Ghosts and one of this game's around this player
+        Assert.IsFalse(SharedCreatureSpawns.MaySpawnVoidGhost([120f, 260f, 80f], 300f, 3));
+    }
+
+    [TestMethod]
+    public void APlayerFarFromTheOthersGhostsGetsOwnGhosts()
+    {
+        // The other player's three are beyond the range in which a Ghost stays with its player
+        Assert.IsTrue(SharedCreatureSpawns.MaySpawnVoidGhost([650f, 700f, 900f], 300f, 3));
+    }
+
+    [TestMethod]
+    public void ThePlayerWhoStaysTopsUpWhenTheOtherLeavesWithTheirGhosts()
+    {
+        // The leaver's ghosts are gone; one left behind with this player is now simulated here
+        Assert.IsTrue(SharedCreatureSpawns.MaySpawnVoidGhost([140f, 220f], 300f, 3));
+        Assert.IsTrue(SharedCreatureSpawns.MaySpawnVoidGhost([], 0f, 3));
+    }
+
+    [TestMethod]
     public void TheJuvenileHasTheSameIdInEveryGame()
     {
         // Tiny differences in where a game has the spawner must not give another id
