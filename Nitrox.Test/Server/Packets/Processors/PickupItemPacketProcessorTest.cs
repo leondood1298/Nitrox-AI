@@ -97,6 +97,24 @@ public sealed class PickupItemPacketProcessorTest
     }
 
     [TestMethod]
+    public async Task TwoPlayersPickingOneMelonPlantAtTheSameMomentGetOneMelon()
+    {
+        // Campaign ffarm1: each game made its own Melon from one plant; the games name the planted seed as the source
+        ItemClaimScenario scenario = new();
+        PickupItemPacketProcessor processor = CreateProcessor(scenario);
+        ItemSource melonPlant = new(new NitroxId(), "pick");
+        InventoryItemEntity alicesMelon = new(new NitroxId(), "melon", new NitroxTechType("Melon"), null, scenario.PlayerA.GameObjectId, []);
+        InventoryItemEntity bobsMelon = new(new NitroxId(), "melon", new NitroxTechType("Melon"), null, scenario.PlayerB.GameObjectId, []);
+
+        await processor.Process(scenario.Context(scenario.PlayerA), new PickupItem(alicesMelon, melonPlant));
+        await processor.Process(scenario.Context(scenario.PlayerB), new PickupItem(bobsMelon, melonPlant));
+
+        scenario.EntityRegistry.GetEntityById(alicesMelon.Id).HasValue.Should().BeTrue();
+        scenario.EntityRegistry.GetEntityById(bobsMelon.Id).HasValue.Should().BeFalse();
+        scenario.SentTo<ItemClaimLost>(scenario.PlayerB).Single().RemoveLocalCopy.Should().BeTrue();
+    }
+
+    [TestMethod]
     public async Task ANewPlayersStartingItemsReachTheOthersWithThePlayerNotBefore()
     {
         ItemClaimScenario scenario = new();

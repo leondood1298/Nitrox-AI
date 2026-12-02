@@ -2,6 +2,7 @@ using System.Reflection;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -23,8 +24,7 @@ public sealed partial class PickPrefab_SetPickedState_Patch : NitroxPatch, IDyna
 
     private static void BroadcastDeletion(PickPrefab pickPrefab)
     {
-        if (pickPrefab.TryGetNitroxId(out NitroxId objectId) ||
-            (pickPrefab.TryGetComponent(out GrownPlant grownPlant) && grownPlant.seed && grownPlant.seed.TryGetNitroxId(out objectId)))
+        if (pickPrefab.TryGetNitroxId(out NitroxId objectId) || ItemSources.TryGetPlantedSeedId(pickPrefab, out objectId))
         {
             Resolve<IPacketSender>().Send(new EntityDestroyed(objectId));
         }
