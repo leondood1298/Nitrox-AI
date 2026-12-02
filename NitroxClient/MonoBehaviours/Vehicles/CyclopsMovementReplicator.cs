@@ -20,6 +20,11 @@ public class CyclopsMovementReplicator : VehicleMovementReplicator
     private bool throttleApplied;
     private float steeringWheelYaw;
 
+    // The game reads SubControl.appliedThrottle for the noise and engine overheating (see SubControl_Update_Patch)
+    public bool ThrottleApplied => throttleApplied;
+
+    public static bool IsThrottledByPilot(bool snapshotThrottleApplied, bool hasPilot) => snapshotThrottleApplied && hasPilot;
+
     public new void Awake()
     {
         base.Awake();
@@ -87,7 +92,7 @@ public class CyclopsMovementReplicator : VehicleMovementReplicator
         float volumeRpmSound = SoundHelper.CalculateVolume(distanceToPlayer, radiusRpmSound, 1f);
         rpmSound.GetEventInstance().setVolume(volumeRpmSound);
 
-        throttleApplied = vehicleMovementData.ThrottleApplied && drivingPlayer != null;
+        throttleApplied = IsThrottledByPilot(vehicleMovementData.ThrottleApplied, drivingPlayer != null);
     }
     
     private void SetupSound()
