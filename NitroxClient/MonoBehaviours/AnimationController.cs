@@ -35,6 +35,8 @@ public class AnimationController : MonoBehaviour
 
     private Vector3 smoothedVelocity = Vector3.zero;
     private float smoothViewPitch;
+    private Transform? lookTarget;
+    private Vector3 lookTargetOffset;
 
     public void Awake()
     {
@@ -116,6 +118,31 @@ public class AnimationController : MonoBehaviour
             animator.SetBool(parameter, false);
         }
         UpdateViewTurn();
+        UpdateLookTarget();
+    }
+
+    /// <summary>
+    ///     What the arms aim a held tool at (the AimIK of each arm). The body is a copy of the local player's, whose aim
+    ///     follows the local camera's look target: this one is placed the same way in front of this player's eyes.
+    /// </summary>
+    /// <param name="offsetFromEyes">Where the target rests in front of the camera, in the camera's frame.</param>
+    public void SetLookTarget(Transform lookTarget, Vector3 offsetFromEyes)
+    {
+        this.lookTarget = lookTarget;
+        lookTargetOffset = offsetFromEyes;
+        UpdateLookTarget();
+    }
+
+    private void UpdateLookTarget()
+    {
+        if (!lookTarget)
+        {
+            return;
+        }
+        // The camera pivots on the player's origin, which is also this model's (the body is a copy of Player/body).
+        // Its pitch is the one the animation is given (view_pitch), turned with the body.
+        Quaternion view = transform.rotation * Quaternion.Euler(-smoothViewPitch, 0f, 0f);
+        lookTarget.position = transform.position + view * lookTargetOffset;
     }
 
     /// <summary>

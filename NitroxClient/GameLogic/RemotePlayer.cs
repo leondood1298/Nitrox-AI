@@ -12,6 +12,7 @@ using NitroxClient.MonoBehaviours.Cyclops;
 using NitroxClient.MonoBehaviours.Gui.HUD;
 using NitroxClient.MonoBehaviours.Vehicles;
 using Nitrox.Model.GameLogic.FMOD;
+using RootMotion.FinalIK;
 using Nitrox.Model.GameLogic.PlayerAnimation;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.MultiplayerSession;
@@ -34,6 +35,16 @@ public class RemotePlayer : INitroxPlayer
     ///     How long the game waits after closing the PDA before it removes it from the player's hand (see <c>PDA.Close</c>).
     /// </summary>
     private const float PDA_LOWERING_SECONDS = 0.3f;
+
+    /// <summary>
+    ///     Where the game's look target rests in front of the camera (<c>Player/camPivot/camRoot/camOffset/LookTarget</c>).
+    /// </summary>
+    private static readonly Vector3 DEFAULT_LOOK_TARGET_OFFSET = new(0f, 0f, 4f);
+
+    /// <summary>
+    ///     Longer than a draw or put-away animation.
+    /// </summary>
+    private const float ARMS_LOG_DELAY_SECONDS = 1f;
 
     /// <summary>
     ///     The slot and time of <c>Player.StartHideGlovesFor(12)</c> in <c>Player.TriggerInfectionRevealAsync</c>.
@@ -145,6 +156,7 @@ public class RemotePlayer : INitroxPlayer
         SetupPlayerSounds();
         SetupMixins();
         SetupPda();
+        SetupArmAim();
         toolLook = Body.AddComponent<RemotePlayerToolLook>();
         toolLook.Initialize(this);
 
@@ -684,6 +696,22 @@ public class RemotePlayer : INitroxPlayer
         // ArmsController.Update sets this for the local player every frame; it does not run for this body
         AnimationController.SetBoolIfPresent("holding_tool", tool);
         RequestArmsReconfigure();
+        CoroutineHost.StartCoroutine(LogArmsOnceSettled(tool ? tool.name : null));
+    }
+
+    /// <summary>
+    ///     Diagnostic [RPA1] (<see cref="RemoteArmsDiagnostic" />), once the draw or put-away animation has had time to set
+    ///     the pose.
+    /// </summary>
+    private IEnumerator LogArmsOnceSettled(string? toolName)
+    {
+        yield return new WaitForSeconds(ARMS_LOG_DELAY_SECONDS);
+        if (!Body || !ArmsController)
+        {
+            yield break;
+        }
+        string change = toolName != null ? $"drew {toolName}" : "put away their tool";
+        Log.Info($"[RPA1] {PlayerName} {change}, body at {Body.transform.position}: {RemoteArmsDiagnostic.Describe(ArmsController)}");
     }
 
     /// <summary>
@@ -752,6 +780,32 @@ public class RemotePlayer : INitroxPlayer
         {
             Log.Warn("The main collider of the main Player couldn't be found or is not a CapsuleCollider. Collisions for the RemotePlayer won't be created");
         }
+    }
+
+    /// <summary>
+    ///     The arms aim a held tool (the knife, the scanner, ...) with an AimIK each, at the look target in front of the
+    ///     camera: <c>Player/camPivot/camRoot/camOffset/LookTarget</c>. That is outside the body this one was copied from,
+    ///     so the copy kept aiming at the local player's look target: a knife in another player's hand was raised above
+    ///     their head, towards wherever the local player looked. This body gets a look target of its own, which follows
+    ///     this player's view (<see cref="AnimationController.SetLookTarget" />).
+    /// </summary>
+    private void SetupArmAim()
+    {
+        Transform lookTarget = new GameObject("RemoteLookTarget").transform;
+        lookTarget.SetParent(Body.transform, false);
+        foreach (AimIK aim in PlayerModel.GetComponentsInChildren<AimIK>(true))
+        {
+            aim.solver.target = lookTarget;
+        }
+        ArmsController.lookTargetTransform = lookTarget;
+
+        // Where the local player's look target rests in front of their camera (ArmsController.Start)
+        Vector3 offset = Player.main && Player.main.armsController ? Player.main.armsController.lookTargetResetPos : Vector3.zero;
+        if (offset == Vector3.zero)
+        {
+            offset = DEFAULT_LOOK_TARGET_OFFSET;
+        }
+        AnimationController.SetLookTarget(lookTarget, offset);
     }
 
     /// <summary>
