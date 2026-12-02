@@ -19,6 +19,11 @@ public class LiveMixinManager
     public bool IsRemoteHealthChanging { get; private set; }
 
     /// <summary>
+    ///     The last hit this game applied to a vehicle or Cyclops it simulates, for the log line of a destruction ([VDK1]).
+    /// </summary>
+    public string LastAppliedVehicleHit { get; set; } = "none";
+
+    /// <summary>
     ///     True while <see cref="ReplayRemoteKill"/> notifies an object's components of a death which happened for another player.
     /// </summary>
     public bool IsReplayingRemoteKill { get; private set; }
