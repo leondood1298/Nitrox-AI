@@ -201,9 +201,15 @@ internal sealed partial class ScannerRoomManager
             return;
         }
         RoomScan scan = GetScan(room);
-        if (!TryApplyScanTypesReport(room, scan, packet, worldEntities, scanAnchor, out bool changed))
+        bool reporterHasSurroundings = HasRoomSurroundingsLoaded(entityRegistry, sender, room);
+        if (!TryApplyScanTypesReport(room, scan, packet, worldEntities, scanAnchor, reporterHasSurroundings, out bool changed, out bool keptStored))
         {
             diagnostics.RecordRejected("scan_types", room, sessionId: sender.SessionId, reason: "stale_or_invalid");
+            return;
+        }
+        if (keptStored)
+        {
+            diagnostics.RecordRejected("scan_types", room, sessionId: sender.SessionId, reason: $"far_holder_kept_types_{scan.AvailableTypes.Count}");
             return;
         }
         diagnostics.RecordAccepted("scan_types", room, sessionId: sender.SessionId, reason: $"types_{scan.AvailableTypes.Count}", stateRevision: scan.AvailableTypesVersion);
@@ -407,9 +413,28 @@ internal sealed partial class ScannerRoomManager
     /// </summary>
     /// <param name="changed">Whether the stored list differs from the one before, or is the first one.</param>
     internal static bool TryApplyScanTypesReport(MapRoomEntity room, RoomScan scan, MapRoomScanTypesReport requested, IEnumerable<WorldEntity> worldEntities,
-        NitroxVector3 scanAnchor, out bool changed)
+        NitroxVector3 scanAnchor, out bool changed) =>
+        TryApplyScanTypesReport(room, scan, requested, worldEntities, scanAnchor, true, out changed, out _);
+
+    /// <summary>
+    ///     Whether the player has the world around the room loaded (see <see cref="SimulationSurroundings" />). True
+    ///     when the room's base cannot be found, so that such a room is handled as before.
+    /// </summary>
+    internal static bool HasRoomSurroundingsLoaded(EntityRegistry entityRegistry, Player player, MapRoomEntity room) =>
+        !SimulationSurroundings.TryGetRoot(entityRegistry, room, out GlobalRootEntity? root, out NitroxVector3 rootPosition) ||
+        SimulationSurroundings.HasLoaded(player, root.Id, rootPosition);
+
+    /// <param name="reporterHasSurroundings">
+    ///     False when the reporting player does not have the world around the room loaded. Such a game finds nothing
+    ///     in range, and its list would blank the room's screen for everybody: then a list that drops a stored type
+    ///     is not stored.
+    /// </param>
+    /// <param name="keptStored">True when the report was valid but the stored list was kept for that reason.</param>
+    internal static bool TryApplyScanTypesReport(MapRoomEntity room, RoomScan scan, MapRoomScanTypesReport requested, IEnumerable<WorldEntity> worldEntities,
+        NitroxVector3 scanAnchor, bool reporterHasSurroundings, out bool changed, out bool keptStored)
     {
         changed = false;
+        keptStored = false;
         if (requested.MapRoomId != room.Id || requested.TechTypes == null || requested.TechTypes.Count > MAX_SCAN_TYPES ||
             requested.DetectableTechTypes == null || requested.DetectableTechTypes.Count > MAX_SCAN_TYPES || worldEntities == null ||
             !TryNormalizeScanQuery(requested.ScanOrigin, requested.ScanRange, scanAnchor, out NitroxVector3 scanOrigin, out float scanRange))
@@ -436,7 +461,13 @@ internal sealed partial class ScannerRoomManager
                 return false;
             }
         }
-        changed = scan.TrySetAvailableTypes(MergeScanTypes(unique, detectable, worldEntities, scanOrigin, scanRange));
+        List<NitroxTechType> merged = MergeScanTypes(unique, detectable, worldEntities, scanOrigin, scanRange);
+        if (!reporterHasSurroundings && scan.AvailableTypesVersion > 0 && !scan.AvailableTypes.TrueForAll(merged.Contains))
+        {
+            keptStored = true;
+            return true;
+        }
+        changed = scan.TrySetAvailableTypes(merged);
         return true;
     }
 

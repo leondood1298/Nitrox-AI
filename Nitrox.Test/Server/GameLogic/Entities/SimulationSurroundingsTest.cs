@@ -1,0 +1,148 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Nitrox.Model.Core;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.DataStructures.GameLogic;
+using Nitrox.Model.DataStructures.Unity;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+
+namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+
+/// <summary>
+///     Who has the world around a vehicle, a Cyclops or a base loaded, and so can simulate it in the background.
+/// </summary>
+[TestClass]
+public sealed class SimulationSurroundingsTest
+{
+    private static readonly NitroxId rootId = new("00000000-0000-0000-0000-000000000700");
+    private static readonly NitroxVector3 rootPosition = new(100f, -20f, 100f);
+
+    [TestMethod]
+    public void PlayerWithinTheRangeInEveryAxisHasTheSurroundingsLoaded()
+    {
+        Assert.IsTrue(SimulationSurroundings.HasLoaded(CreatePlayer(1, "Near", rootPosition + new NitroxVector3(40f, 40f, -40f)), rootId, rootPosition));
+        Assert.IsFalse(SimulationSurroundings.HasLoaded(CreatePlayer(2, "Far", rootPosition + new NitroxVector3(0f, 0f, 50f)), rootId, rootPosition),
+            "Measured: a vehicle 57 m from its simulating player hung.");
+    }
+
+    [TestMethod]
+    public void PlayerStillLoadingHasNothingLoaded()
+    {
+        Player loading = CreatePlayer(1, "Loading", rootPosition, inTheWorld: false);
+        loading.SubRootId = Optional.Of(rootId);
+
+        Assert.IsFalse(SimulationSurroundings.HasLoaded(loading, rootId, rootPosition));
+    }
+
+    [TestMethod]
+    public void PlayerInsideTheEntityHasItLoadedWhereverItsOriginIs()
+    {
+        Player inside = CreatePlayer(1, "Inside", rootPosition + new NitroxVector3(200f, 0f, 0f));
+        inside.SubRootId = Optional.Of(rootId);
+
+        Assert.IsTrue(SimulationSurroundings.HasLoaded(inside, rootId, rootPosition));
+    }
+
+    [TestMethod]
+    public void ReportedNearCellCountsBeyondTheRange()
+    {
+        Player player = CreatePlayer(1, "Player", rootPosition + new NitroxVector3(60f, 0f, 0f));
+        Assert.IsFalse(SimulationSurroundings.HasLoaded(player, rootId, rootPosition));
+
+        player.AddCells([new AbsoluteEntityCell(rootPosition, SimulationSurroundings.CELL_LEVEL)]);
+        Assert.IsTrue(SimulationSurroundings.HasLoaded(player, rootId, rootPosition));
+
+        player.ClearVisibleCells();
+        player.AddCells([new AbsoluteEntityCell(rootPosition, 1)]);
+        Assert.IsFalse(SimulationSurroundings.HasLoaded(player, rootId, rootPosition), "Cells of the larger levels are awake much farther than the game simulates.");
+    }
+
+    [TestMethod]
+    public void CandidateInsideComesFirstThenTheNearestWhoHasItLoaded()
+    {
+        Player nearer = CreatePlayer(1, "Nearer", rootPosition + new NitroxVector3(5f, 0f, 0f));
+        Player near = CreatePlayer(2, "Near", rootPosition + new NitroxVector3(30f, 0f, 0f));
+        Player inside = CreatePlayer(3, "Inside", rootPosition + new NitroxVector3(40f, 0f, 0f));
+        inside.SubRootId = Optional.Of(rootId);
+
+        Assert.AreEqual(inside, SimulationSurroundings.ChooseCandidate(rootId, rootPosition, [near, nearer, inside]));
+        Assert.AreEqual(nearer, SimulationSurroundings.ChooseCandidate(rootId, rootPosition, [near, nearer]));
+    }
+
+    [TestMethod]
+    public void NoCandidateWhenNobodyHasItLoaded()
+    {
+        Player far = CreatePlayer(1, "Far", rootPosition + new NitroxVector3(500f, 0f, 0f));
+        Player loadingNextToIt = CreatePlayer(2, "Loading", rootPosition, inTheWorld: false);
+
+        Assert.IsNull(SimulationSurroundings.ChooseCandidate(rootId, rootPosition, [far, loadingNextToIt]));
+    }
+
+    [TestMethod]
+    public void AfterADisconnectFarPlayersInTheWorldComeBeforeLoadingOnesEachNearestFirst()
+    {
+        Player farthest = CreatePlayer(1, "Farthest", rootPosition + new NitroxVector3(1000f, 0f, 0f));
+        Player loading = CreatePlayer(2, "Loading", rootPosition + new NitroxVector3(10f, 0f, 0f), inTheWorld: false);
+        Player far = CreatePlayer(3, "Far", rootPosition + new NitroxVector3(300f, 0f, 0f));
+        Player near = CreatePlayer(4, "Near", rootPosition + new NitroxVector3(20f, 0f, 0f));
+        Player inside = CreatePlayer(5, "Inside", rootPosition + new NitroxVector3(40f, 0f, 0f));
+        inside.SubRootId = Optional.Of(rootId);
+
+        CollectionAssert.AreEqual(new[] { inside, near, far, farthest, loading },
+            SimulationSurroundings.OrderForDisconnect(rootId, rootPosition, [farthest, loading, far, near, inside]));
+    }
+
+    [TestMethod]
+    public void RootOfAPowerSourceIsItsBaseAndPlayersAreNoRoot()
+    {
+        EntityRegistry registry = new(NullLogger<EntityRegistry>.Instance);
+        BuildEntity builtBase = CreateBase(rootId, rootPosition);
+        ModuleEntity solarPanel = ModuleEntity.MakeEmpty();
+        solarPanel.Id = new NitroxId();
+        solarPanel.ParentId = rootId;
+        registry.AddEntity(builtBase);
+        registry.AddEntity(solarPanel);
+
+        Assert.IsTrue(SimulationSurroundings.TryGetRoot(registry, solarPanel, out GlobalRootEntity? root, out NitroxVector3 position));
+        Assert.AreSame(builtBase, root);
+        Assert.AreEqual(rootPosition, position);
+
+        PlayerEntity playerEntity = new(new NitroxTransform(rootPosition, NitroxQuaternion.Identity, NitroxVector3.One), 0, "player", false, new NitroxId(), new NitroxTechType("Player"), null, null, []);
+        Assert.IsFalse(SimulationSurroundings.TryGetRoot(registry, playerEntity, out _, out _));
+    }
+
+    internal static BuildEntity CreateBase(NitroxId id, NitroxVector3 position)
+    {
+        BuildEntity builtBase = BuildEntity.MakeEmpty();
+        builtBase.Id = id;
+        builtBase.Transform = new NitroxTransform(position, NitroxQuaternion.Identity, NitroxVector3.One);
+        return builtBase;
+    }
+
+    internal static Player CreatePlayer(ushort sessionId, string name, NitroxVector3 position, bool inTheWorld = true) => new(
+        (PeerId)(uint)sessionId,
+        (SessionId)sessionId,
+        name,
+        false,
+        null,
+        position,
+        NitroxQuaternion.Identity,
+        new NitroxId($"00000000-0000-0000-0001-{sessionId:D12}"),
+        Optional.Empty,
+        Perms.PLAYER,
+        new PlayerStatsData(45f, 45f, 100f, 100f, 100f, 0f),
+        SubnauticaGameMode.SURVIVAL,
+        Array.Empty<NitroxTechType>(),
+        Array.Empty<Optional<NitroxId>>(),
+        new Dictionary<string, NitroxId>(),
+        new Dictionary<string, float>(),
+        new Dictionary<string, PingInstancePreference>(),
+        new List<int>(),
+        false,
+        false)
+    {
+        HasFinishedInitialSync = inTheWorld
+    };
+}

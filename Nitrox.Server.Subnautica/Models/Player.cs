@@ -108,6 +108,12 @@ namespace Nitrox.Server.Subnautica.Models
         public bool HasFinishedInitialSync { get; set; }
 
         /// <summary>
+        ///     Where the player was when the server last looked at who should simulate the vehicles and bases around
+        ///     them (see <c>EntitySimulation.HandOverBySurroundings</c>); null in a new session.
+        /// </summary>
+        public NitroxVector3? LastSurroundingsCheckPosition { get; set; }
+
+        /// <summary>
         ///     Where this player died and has not been back since, each shown to them alone as a beacon. Kept so that the
         ///     beacons are still there after the player rejoins.
         /// </summary>

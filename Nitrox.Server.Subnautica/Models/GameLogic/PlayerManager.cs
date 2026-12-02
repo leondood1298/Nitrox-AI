@@ -251,6 +251,7 @@ internal sealed partial class PlayerManager(SessionManager sessionManager, BanSe
         }
 
         player.HasFinishedInitialSync = false;
+        player.LastSurroundingsCheckPosition = null;
         connectedPlayersBySessionId.Add(playerContext.SessionId, player);
 
         // TODO: make a ConnectedPlayer wrapper so this is not stateful

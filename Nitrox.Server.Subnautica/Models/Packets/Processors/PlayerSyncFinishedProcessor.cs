@@ -1,4 +1,7 @@
+using System.Collections.Generic;
+using Nitrox.Model.DataStructures;
 using Nitrox.Server.Subnautica.Models.Communication;
+using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Services;
@@ -6,7 +9,7 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, JoiningManager joiningManager, HibernateService hibernateService, BedOccupancy bedOccupancy, PlayerAnimationStates animationStates,
-    ScannerRoomManager scannerRoomManager, PlayerHandAndSeatStates handAndSeatStates, SoundLoops soundLoops)
+    ScannerRoomManager scannerRoomManager, PlayerHandAndSeatStates handAndSeatStates, SoundLoops soundLoops, EntitySimulation entitySimulation)
     : IAuthPacketProcessor<PlayerSyncFinished>
 {
     private readonly SessionManager sessionManager = sessionManager;
@@ -27,6 +30,12 @@ internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, Joinin
         }
         context.Sender.HasFinishedInitialSync = true;
         await joiningManager.SyncFinishedAsync(context.Sender);
+
+        // A vehicle hanging next to a player who joins is held by a far player; the cells this player reported while
+        // loading did not count yet.
+        List<SimulatedEntity> handOvers = [];
+        entitySimulation.HandOverBySurroundings(context.Sender, EntitySimulation.HandOverTrigger.SYNC_FINISHED, handOvers);
+        await entitySimulation.BroadcastSimulationChanges(handOvers);
 
         // The world and the other players exist on the joining client now, so it can show who is lying in bed.
         foreach (BedEnterAnimation lyingDown in bedOccupancy.GetAnnouncementsFor(context.Sender.SessionId))

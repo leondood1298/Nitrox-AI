@@ -1,9 +1,14 @@
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
+using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Test.Server.GameLogic;
+using Nitrox.Test.Server.Helper;
+using NSubstitute;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
@@ -195,6 +200,344 @@ public sealed class EntitySimulationTest
 
         Assert.AreEqual(SimulationLockType.EXCLUSIVE, assigned.LockType);
         AssertLock(scenario, scenario.PlayerA, SimulationLockType.EXCLUSIVE);
+    }
+
+    [TestMethod]
+    public void VehicleHeldByAFarPlayerGoesToThePlayerWhoLoadedItsSurroundings()
+    {
+        HandOverScenario scenario = new();
+        Player far = scenario.Player(1, "Far", 1000f);
+        Player near = scenario.Player(2, "Near", 10f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, far);
+
+        List<SimulatedEntity> changes = scenario.HandOver(near, [far]);
+
+        Assert.AreEqual(near, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        Assert.AreEqual(near.SessionId, changes.Single().SessionId);
+        Assert.AreEqual(SimulationLockType.TRANSIENT, changes.Single().LockType);
+    }
+
+    [TestMethod]
+    public void HolderWhoLeftTheSurroundingsHandsTheVehicleToThePlayerWhoHasThem()
+    {
+        HandOverScenario scenario = new();
+        Player leaving = scenario.Player(1, "Leaving", 1000f);
+        Player near = scenario.Player(2, "Near", 10f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, leaving);
+
+        scenario.HandOver(leaving, [near]);
+
+        Assert.AreEqual(near, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+    }
+
+    [TestMethod]
+    public void NothingMovesWhenNobodyHasTheSurroundingsLoaded()
+    {
+        // The far holder's game holds the vehicle still, but nobody would do better: a base keeps running as before.
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 1000f);
+        Player other = scenario.Player(2, "Other", -1000f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, holder);
+
+        Assert.AreEqual(0, scenario.HandOver(holder, [other]).Count);
+        Assert.AreEqual(0, scenario.HandOver(other, [holder]).Count);
+        Assert.AreEqual(holder, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+    }
+
+    [TestMethod]
+    public void HolderWhoStillHasTheSurroundingsKeepsTheVehicleAndAReturningPlayerDoesNotTakeItBack()
+    {
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 30f);
+        Player nearer = scenario.Player(2, "Nearer", 1f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, holder);
+
+        Assert.AreEqual(0, scenario.HandOver(nearer, [holder]).Count);
+        Assert.AreEqual(holder, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+    }
+
+    [TestMethod]
+    public void ExclusiveLockIsNeverTakenByTheSurroundingsRule()
+    {
+        HandOverScenario scenario = new();
+        Player pilot = scenario.Player(1, "Pilot", 1000f);
+        Player near = scenario.Player(2, "Near", 10f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        Assert.IsTrue(scenario.Ownership.TryAcquire(vehicle.Id, pilot, SimulationLockType.EXCLUSIVE));
+
+        Assert.AreEqual(0, scenario.HandOver(near, [pilot]).Count);
+        Assert.IsTrue(scenario.Ownership.TryGetLock(vehicle.Id, out SimulationOwnershipData.PlayerLock heldLock));
+        Assert.AreEqual(pilot, heldLock.Player);
+        Assert.AreEqual(SimulationLockType.EXCLUSIVE, heldLock.LockType);
+    }
+
+    [TestMethod]
+    public void PlayerStillLoadingIsNotGivenTheVehicle()
+    {
+        HandOverScenario scenario = new();
+        Player far = scenario.Player(1, "Far", 1000f);
+        Player loading = scenario.Player(2, "Loading", 10f, inTheWorld: false);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, far);
+
+        Assert.AreEqual(0, scenario.HandOver(loading, [far]).Count);
+        Assert.AreEqual(0, scenario.HandOver(far, [loading]).Count);
+
+        loading.HasFinishedInitialSync = true;
+        Assert.AreEqual(1, scenario.HandOver(loading, [far], EntitySimulation.HandOverTrigger.SYNC_FINISHED).Count);
+        Assert.AreEqual(loading, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+    }
+
+    [TestMethod]
+    public void BaseMovesWithItsPowerSourcesScannerRoomAndDockedCamerasButNotWhatIsControlled()
+    {
+        HandOverScenario scenario = new();
+        Player far = scenario.Player(1, "Far", 1000f);
+        Player inside = scenario.Player(2, "Inside", 300f);
+        Player controller = scenario.Player(3, "Controller", 2000f);
+        BuildEntity builtBase = SimulationSurroundingsTest.CreateBase(new NitroxId(), HandOverScenario.Place);
+        scenario.AddGlobal(builtBase);
+        inside.SubRootId = Optional.Of(builtBase.Id);
+        ModuleEntity solarPanel = ModuleEntity.MakeEmpty();
+        solarPanel.Id = new NitroxId();
+        scenario.AddGlobal(solarPanel, builtBase);
+        MapRoomEntity room = new(new NitroxId(), builtBase.Id, new NitroxInt3());
+        scenario.AddGlobal(room, builtBase);
+        WorldEntity dockedCamera = scenario.AddChild(Camera(), room);
+        WorldEntity controlledCamera = scenario.AddChild(Camera(), room);
+        scenario.Hold(builtBase, far);
+        scenario.Hold(solarPanel, far);
+        scenario.Hold(room, far);
+        Assert.IsTrue(scenario.Ownership.TryAcquire(controlledCamera.Id, controller, SimulationLockType.EXCLUSIVE));
+
+        List<SimulatedEntity> changes = scenario.HandOver(inside, [far, controller], EntitySimulation.HandOverTrigger.ENTERED);
+
+        CollectionAssert.AreEquivalent(new[] { builtBase.Id, solarPanel.Id, room.Id, dockedCamera.Id }, changes.Select(change => change.Id).ToArray(),
+            "The camera nobody simulated is given with its room, as when a room is built.");
+        Assert.IsTrue(changes.All(change => change.SessionId == inside.SessionId));
+        Assert.AreEqual(controller, scenario.Ownership.GetPlayerForLock(controlledCamera.Id));
+    }
+
+    [TestMethod]
+    public void DescendantHeldByAPlayerAtTheBaseStaysWithThem()
+    {
+        HandOverScenario scenario = new();
+        Player far = scenario.Player(1, "Far", 1000f);
+        Player near = scenario.Player(2, "Near", 10f);
+        Player alsoNear = scenario.Player(3, "AlsoNear", 20f);
+        BuildEntity builtBase = SimulationSurroundingsTest.CreateBase(new NitroxId(), HandOverScenario.Place);
+        scenario.AddGlobal(builtBase);
+        ModuleEntity solarPanel = ModuleEntity.MakeEmpty();
+        solarPanel.Id = new NitroxId();
+        scenario.AddGlobal(solarPanel, builtBase);
+        scenario.Hold(builtBase, far);
+        scenario.Hold(solarPanel, alsoNear);
+
+        scenario.HandOver(near, [far, alsoNear]);
+
+        Assert.AreEqual(near, scenario.Ownership.GetPlayerForLock(builtBase.Id));
+        Assert.AreEqual(alsoNear, scenario.Ownership.GetPlayerForLock(solarPanel.Id));
+    }
+
+    [TestMethod]
+    public async Task DisconnectGivesTheBaseToThePlayerThereNotToTheFirstConnected()
+    {
+        ConnectedPlayers players = new();
+        ScannerRoomScenarioFixture scenario = new(connectedPlayers: players);
+        Player leaving = scenario.PlayerA;
+        Player farFirst = scenario.PlayerB;
+        Player atTheBase = players.Connect("AtTheBase");
+        foreach (Player player in new[] { leaving, farFirst, atTheBase })
+        {
+            player.HasFinishedInitialSync = true;
+        }
+        NitroxVector3 basePosition = new(5000f, -10f, 5000f);
+        farFirst.Position = basePosition + new NitroxVector3(1000f, 0f, 0f);
+        atTheBase.Position = basePosition + new NitroxVector3(10f, 0f, 0f);
+        BuildEntity builtBase = SimulationSurroundingsTest.CreateBase(new NitroxId(), basePosition);
+        scenario.WorldEntityManager.AddOrUpdateGlobalRootEntity(builtBase);
+        ModuleEntity solarPanel = ModuleEntity.MakeEmpty();
+        solarPanel.Id = new NitroxId();
+        solarPanel.ParentId = builtBase.Id;
+        builtBase.ChildEntities.Add(solarPanel);
+        scenario.WorldEntityManager.AddOrUpdateGlobalRootEntity(solarPanel);
+        Assert.IsTrue(scenario.Ownership.TryAcquire(builtBase.Id, leaving, SimulationLockType.TRANSIENT));
+        Assert.IsTrue(scenario.Ownership.TryAcquire(solarPanel.Id, leaving, SimulationLockType.TRANSIENT));
+
+        await scenario.DisconnectAsync(leaving);
+
+        Assert.AreEqual(atTheBase, scenario.Ownership.GetPlayerForLock(builtBase.Id));
+        Assert.AreEqual(atTheBase, scenario.Ownership.GetPlayerForLock(solarPanel.Id));
+    }
+
+    [TestMethod]
+    public async Task DisconnectStillGivesTheBaseToAFarPlayerWhenNobodyIsThere()
+    {
+        ConnectedPlayers players = new();
+        ScannerRoomScenarioFixture scenario = new(connectedPlayers: players);
+        Player leaving = scenario.PlayerA;
+        Player farLoading = scenario.PlayerB;
+        Player far = players.Connect("Far");
+        far.HasFinishedInitialSync = true;
+        NitroxVector3 basePosition = new(5000f, -10f, 5000f);
+        farLoading.Position = basePosition + new NitroxVector3(100f, 0f, 0f);
+        far.Position = basePosition + new NitroxVector3(1000f, 0f, 0f);
+        BuildEntity builtBase = SimulationSurroundingsTest.CreateBase(new NitroxId(), basePosition);
+        scenario.WorldEntityManager.AddOrUpdateGlobalRootEntity(builtBase);
+        Assert.IsTrue(scenario.Ownership.TryAcquire(builtBase.Id, leaving, SimulationLockType.TRANSIENT));
+
+        await scenario.DisconnectAsync(leaving);
+
+        Assert.AreEqual(far, scenario.Ownership.GetPlayerForLock(builtBase.Id), "Somebody has to hold it; a player in the world before one still loading.");
+    }
+
+    [TestMethod]
+    public void MovementUnderTheThresholdOnEveryAxisIsNotAMove()
+    {
+        NitroxVector3 last = new(10f, 10f, 10f);
+        float under = EntitySimulation.MOVED_THRESHOLD - 0.1f;
+
+        Assert.IsFalse(EntitySimulation.HasMovedSinceCheck(last, last + new NitroxVector3(under, -under, under)));
+        Assert.IsTrue(EntitySimulation.HasMovedSinceCheck(last, last + new NitroxVector3(0f, EntitySimulation.MOVED_THRESHOLD, 0f)));
+        Assert.IsTrue(EntitySimulation.HasMovedSinceCheck(null, last), "A player never looked at is looked at.");
+    }
+
+    [TestMethod]
+    public async Task PlayerWhoMovesUnderTheThresholdIsNotLookedAtAgain()
+    {
+        HandOverScenario scenario = new();
+        Player far = scenario.Player(1, "Far", 1000f);
+        Player near = scenario.Player(2, "Near", 10f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, far);
+        NitroxVector3 lastCheck = near.Position + new NitroxVector3(EntitySimulation.MOVED_THRESHOLD - 1f, 0f, 0f);
+        near.LastSurroundingsCheckPosition = lastCheck;
+
+        await scenario.Simulation.HandOverIfPlayerMovedAsync(near);
+
+        Assert.AreEqual(far, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        Assert.AreEqual(lastCheck, near.LastSurroundingsCheckPosition);
+    }
+
+    [TestMethod]
+    public async Task PlayerWhoSwimsUpToAHangingVehicleTakesItWithoutACellChange()
+    {
+        HandOverScenario scenario = new();
+        Player far = scenario.Player(1, "Far", 1000f);
+        Player swimmer = scenario.Player(2, "Swimmer", 100f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, far);
+        await scenario.Simulation.HandOverIfPlayerMovedAsync(swimmer);
+        Assert.AreEqual(far, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+
+        swimmer.Position = HandOverScenario.Place + new NitroxVector3(20f, 0f, 0f);
+        await scenario.Simulation.HandOverIfPlayerMovedAsync(swimmer);
+
+        Assert.AreEqual(swimmer, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        Assert.AreEqual(swimmer.Position, swimmer.LastSurroundingsCheckPosition);
+    }
+
+    [TestMethod]
+    public void EveryTriggerRemembersWhereThePlayerWasLookedAt()
+    {
+        HandOverScenario scenario = new();
+        Player player = scenario.Player(1, "Player", 10f);
+
+        foreach (EntitySimulation.HandOverTrigger trigger in new[] { EntitySimulation.HandOverTrigger.CELLS, EntitySimulation.HandOverTrigger.SYNC_FINISHED, EntitySimulation.HandOverTrigger.ENTERED })
+        {
+            player.Position += new NitroxVector3(1f, 0f, 0f);
+            scenario.HandOver(player, [], trigger);
+            Assert.AreEqual(player.Position, player.LastSurroundingsCheckPosition, trigger.ToString());
+        }
+    }
+
+    [TestMethod]
+    public void VehicleThatLeftItsHolderGoesToThePlayerItCameTo()
+    {
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 10f);
+        Player downstream = scenario.Player(2, "Downstream", 200f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, holder);
+        NitroxVector3 drifted = HandOverScenario.Place + new NitroxVector3(190f, 0f, 0f);
+        vehicle.Transform.Position = drifted;
+
+        List<SimulatedEntity> changes = [];
+        scenario.Simulation.HandOverRootIfHolderLeft(vehicle, drifted, [holder, downstream], changes);
+
+        Assert.AreEqual(downstream, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        Assert.AreEqual(downstream.SessionId, changes.Single().SessionId);
+    }
+
+    private static WorldEntity Camera() =>
+        new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("MapRoomCamera"), 0, "camera-class-id", false, new NitroxId(), null);
+
+    /// <summary>
+    ///     A world of global entities and players at known places, without a network.
+    /// </summary>
+    private sealed class HandOverScenario
+    {
+        internal static readonly NitroxVector3 Place = new(-200f, -3f, 150f);
+
+        private readonly EntityRegistry registry = new(NullLogger<EntityRegistry>.Instance);
+        private readonly WorldEntityManager world;
+        internal EntitySimulation Simulation { get; }
+
+        internal SimulationOwnershipData Ownership { get; } = new();
+
+        internal HandOverScenario()
+        {
+            IPacketSender packetSender = Substitute.For<IPacketSender>();
+            PlayerManager playerManager = new(null!, null!, null!, NullLogger<PlayerManager>.Instance);
+            world = new WorldEntityManager(packetSender, registry, null!, playerManager, null!, NullLogger<WorldEntityManager>.Instance);
+            ScannerRoomManager manager = ScannerRoomScenarioFixture.CreateManager(registry, Ownership, new ScannerRoomDiagnostics(NullLogger<ScannerRoomDiagnostics>.Instance),
+                packetSender, playerManager, world);
+            Simulation = new EntitySimulation(packetSender, registry, world, Ownership, playerManager, manager, NullLogger<EntitySimulation>.Instance);
+        }
+
+        /// <param name="distance">How far from <see cref="Place" />, along x.</param>
+        internal Player Player(ushort sessionId, string name, float distance, bool inTheWorld = true) =>
+            SimulationSurroundingsTest.CreatePlayer(sessionId, name, Place + new NitroxVector3(distance, 0f, 0f), inTheWorld);
+
+        internal GlobalRootEntity AddVehicle()
+        {
+            VehicleEntity vehicle = new(new NitroxId(), 0f, new NitroxTransform(Place, NitroxQuaternion.Identity, NitroxVector3.One), "exosuit-class-id", false, new NitroxId(),
+                new NitroxTechType("Exosuit"), null);
+            AddGlobal(vehicle);
+            return vehicle;
+        }
+
+        internal void AddGlobal(GlobalRootEntity entity, Entity? parent = null)
+        {
+            if (parent != null)
+            {
+                entity.ParentId = parent.Id;
+                parent.ChildEntities.Add(entity);
+            }
+            registry.AddEntity(entity);
+            world.AddOrUpdateGlobalRootEntity(entity, false);
+        }
+
+        internal WorldEntity AddChild(WorldEntity entity, Entity parent)
+        {
+            entity.ParentId = parent.Id;
+            parent.ChildEntities.Add(entity);
+            registry.AddEntity(entity);
+            return entity;
+        }
+
+        internal void Hold(Entity entity, Player player) => Assert.IsTrue(Ownership.TryAcquire(entity.Id, player, SimulationLockType.TRANSIENT));
+
+        internal List<SimulatedEntity> HandOver(Player changedPlayer, List<Player> otherPlayers, EntitySimulation.HandOverTrigger trigger = EntitySimulation.HandOverTrigger.CELLS)
+        {
+            List<SimulatedEntity> changes = [];
+            Simulation.HandOverBySurroundings(changedPlayer, trigger, changes, otherPlayers);
+            return changes;
+        }
     }
 
     private static ModuleEntity AddSolarPanel(ScannerRoomScenarioFixture scenario)

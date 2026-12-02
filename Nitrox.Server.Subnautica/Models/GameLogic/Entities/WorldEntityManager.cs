@@ -89,6 +89,25 @@ internal sealed class WorldEntityManager
         }
     }
 
+    /// <summary>
+    ///     Fills <paramref name="result" /> with the global root entities that have no parent, for callers that do this
+    ///     often and keep their own list.
+    /// </summary>
+    public void FillTopLevelGlobalRootEntities(List<GlobalRootEntity> result)
+    {
+        result.Clear();
+        lock (globalRootEntitiesLock)
+        {
+            foreach (GlobalRootEntity entity in globalRootEntitiesById.Values)
+            {
+                if (entity.ParentId == null)
+                {
+                    result.Add(entity);
+                }
+            }
+        }
+    }
+
     public List<GlobalRootEntity> GetPersistentGlobalRootEntities()
     {
         // TODO: refactor if there are more entities that should not be persisted
