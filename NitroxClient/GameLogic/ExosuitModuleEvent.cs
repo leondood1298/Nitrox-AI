@@ -1,6 +1,7 @@
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
+using NitroxClient.MonoBehaviours.Vehicles;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
@@ -81,13 +82,14 @@ public class ExosuitModuleEvent
                 }
 
                 GrapplingHook hook = grapplingArm.hook;
+                GrapplingHookOwner.Mark(grapplingArm);
 
                 hook.transform.parent = null;
                 hook.transform.position = grapplingArm.front.transform.position;
                 hook.SetFlying(true);
                 Exosuit componentInParent = grapplingArm.GetComponentInParent<Exosuit>();
 
-                Utils.PlayFMODAsset(grapplingArm.shootSound, grapplingArm.front, 15f);
+                // No shot sound here: the pilot's game sends its own (hook_shoot is in the sound whitelist)
                 grapplingArm.grapplingStartPos = componentInParent.transform.position;
                 break;
             default:

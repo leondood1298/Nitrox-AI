@@ -1,6 +1,7 @@
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.MonoBehaviours;
+using NitroxClient.MonoBehaviours.Vehicles;
 using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
@@ -18,6 +19,7 @@ internal sealed class GrapplingHookMovementProcessor : IClientPacketProcessor<Gr
             return Task.CompletedTask;
         }
 
+        GrapplingHookOwner.Mark(grapplingArm);
         if (grapplingArm.hook.resting)
         {
             grapplingArm.rope.LaunchHook(35);
