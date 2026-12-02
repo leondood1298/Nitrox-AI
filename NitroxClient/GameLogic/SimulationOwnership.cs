@@ -33,6 +33,11 @@ public class SimulationOwnership
     private bool initialListApplied;
 
     /// <summary>
+    ///     The server told who simulates an entity now: its id, and whether it is this game.
+    /// </summary>
+    public event System.Action<NitroxId, bool>? SimulationChanged;
+
+    /// <summary>
     ///     Entities this client holds an exclusive lock on for a creature of its game that carries them (a Stalker with
     ///     an item or a Scanner Room camera in its mouth).
     /// </summary>
@@ -182,6 +187,7 @@ public class SimulationOwnership
     {
         RememberChangeBeforeInitialList(simulatedEntity.Id);
         Apply(simulatedEntity);
+        SimulationChanged?.Invoke(simulatedEntity.Id, multiplayerSession.Reservation.SessionId == simulatedEntity.SessionId);
     }
 
     private void RememberChangeBeforeInitialList(NitroxId entityId)
