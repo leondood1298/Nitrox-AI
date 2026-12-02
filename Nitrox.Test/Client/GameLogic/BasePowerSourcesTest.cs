@@ -150,6 +150,20 @@ public sealed class BasePowerSourcesTest
     }
 
     [TestMethod]
+    public void FullSolarPanelALampDrawsFromIsNotSentAtEveryRefill()
+    {
+        // Measured with two bots: 75.00 and 74.74 in turn every second and a half, each sent because "full" changed
+        const float SOLAR_CAPACITY = 75f;
+        BasePowerSources.Broadcast sentFull = new(Time: 100f, Power: 75f, FuelConsumed: 0f);
+        BasePowerSources.Broadcast sentJustUnder = new(Time: 100f, Power: 74.74f, FuelConsumed: 0f);
+
+        Assert.IsFalse(BasePowerSources.ShouldBroadcast(sentFull, now: 101.5f, power: 74.74f, SOLAR_CAPACITY, fuelConsumed: 0f));
+        Assert.IsFalse(BasePowerSources.ShouldBroadcast(sentJustUnder, now: 101.5f, power: 75f, SOLAR_CAPACITY, fuelConsumed: 0f));
+        Assert.IsTrue(BasePowerSources.ShouldBroadcast(sentFull, now: 101.5f, power: 74f, SOLAR_CAPACITY, fuelConsumed: 0f), "A real drain is still sent.");
+        Assert.IsTrue(BasePowerSources.ShouldBroadcast(sentFull, now: 131f, power: 74.74f, SOLAR_CAPACITY, fuelConsumed: 0f), "And the heartbeat still carries the small difference.");
+    }
+
+    [TestMethod]
     public void SmallSourceIsStillSentAtOnePercent()
     {
         BasePowerSources.Broadcast last = new(Time: 100f, Power: 10f, FuelConsumed: 0f);
