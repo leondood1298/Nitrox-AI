@@ -38,6 +38,12 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return Resolve<MapRoomCameraStates>().ChangesHealthHere(camera);
         }
 
+        // A hit on a base cell counts in one game, which tells everyone (see BaseHullDamages)
+        if (__instance.GetComponent<BaseCell>())
+        {
+            return Resolve<BaseHullDamages>().TakesDamageHere(__instance, dealer);
+        }
+
         if (!Resolve<LiveMixinManager>().IsWhitelistedUpdateType(__instance))
         {
             return true; // everyone should process this locally
@@ -59,9 +65,19 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return;
         }
 
-        // IsRemoteHealthChanging means we're replicating an action from the server and BaseCell is managed by BaseLeakManager
-        if (Resolve<LiveMixinManager>().IsRemoteHealthChanging || __instance.GetComponent<BaseCell>())
+        // IsRemoteHealthChanging means we're replicating an action from the server
+        if (Resolve<LiveMixinManager>().IsRemoteHealthChanging)
         {
+            return;
+        }
+
+        // A base cell's health is shared as a BaseLeakEntity (see BaseHullDamages)
+        if (__instance.GetComponent<BaseCell>())
+        {
+            if (__state != __instance.health)
+            {
+                Resolve<BaseHullDamages>().Report(__instance);
+            }
             return;
         }
 
