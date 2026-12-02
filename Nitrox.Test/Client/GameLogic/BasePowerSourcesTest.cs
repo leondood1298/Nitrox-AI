@@ -105,6 +105,16 @@ public sealed class BasePowerSourcesTest
     }
 
     [TestMethod]
+    public void UsedUpFuelIsSentAtOnce()
+    {
+        // The reactor just used up a rod: the rod's removal is sent in the same frame, and a new simulating player who
+        // got that without the progress starting over would use up the next rod within seconds
+        BasePowerSources.Broadcast last = new(Time: 100f, Power: 1000f, FuelConsumed: 19990f);
+
+        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 100.2f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 5f));
+    }
+
+    [TestMethod]
     public void ChargingReactorIsNotSentEverySecond()
     {
         // A nuclear reactor makes about 4 power a second. One percent of its capacity is 25.

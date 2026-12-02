@@ -117,6 +117,13 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
         {
             return true;
         }
+        if (fuelConsumed < previous.FuelConsumed)
+        {
+            // A reactor used up a rod or a bioreactor an item, and its progress started over. The rod or item is gone
+            // for everyone at once (its removal is sent in the same frame); a base handed to another player before the
+            // progress followed would make that player use up the next one early.
+            return true;
+        }
         float elapsed = now - previous.Time;
         if (elapsed < BROADCAST_THROTTLE_SECONDS)
         {
