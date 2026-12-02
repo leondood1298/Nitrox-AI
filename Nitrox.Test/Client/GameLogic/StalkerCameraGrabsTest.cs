@@ -111,6 +111,19 @@ public sealed class StalkerCameraGrabsTest
     }
 
     [TestMethod]
+    public void LockIsGivenBackWhenTheGameRefusesTheGrantedPickup()
+    {
+        stalker.RefusesPickUp = true;
+        grabs.MayPickUp(stalker, cameraId);
+
+        simulationOwnership.ReceivedSimulationLockResponse(cameraId, true, SimulationLockType.EXCLUSIVE);
+
+        Assert.IsFalse(simulationOwnership.HasExclusiveLock(cameraId));
+        Assert.IsFalse(simulationOwnership.IsCarriedByCreature(cameraId));
+        CollectionAssert.AreEqual(new[] { SimulationLockType.EXCLUSIVE, SimulationLockType.TRANSIENT }, LockRequests());
+    }
+
+    [TestMethod]
     public void StalkerUnloadedAfterTheSessionEndedDropsTheCameraWithoutAskingTheServer()
     {
         grabs.MayPickUp(stalker, cameraId);
@@ -132,8 +145,13 @@ public sealed class StalkerCameraGrabsTest
         public int Dropped { get; private set; }
         public int Forgotten { get; private set; }
         public bool StillWantsTarget { get; set; } = true;
+        public bool RefusesPickUp { get; set; }
 
-        public void PickUp() => PickedUp++;
+        public bool PickUp()
+        {
+            PickedUp++;
+            return !RefusesPickUp;
+        }
 
         public void Drop() => Dropped++;
 

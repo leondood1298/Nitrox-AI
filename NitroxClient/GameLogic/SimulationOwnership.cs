@@ -32,6 +32,26 @@ public class SimulationOwnership
 
     private bool initialListApplied;
 
+    /// <summary>
+    ///     Entities this client holds an exclusive lock on for a creature of its game that carries them (a Stalker with
+    ///     an item or a Scanner Room camera in its mouth).
+    /// </summary>
+    private readonly HashSet<NitroxId> carriedByCreatureIds = [];
+
+    public void SetCarriedByCreature(NitroxId id, bool carried)
+    {
+        if (carried)
+        {
+            carriedByCreatureIds.Add(id);
+        }
+        else
+        {
+            carriedByCreatureIds.Remove(id);
+        }
+    }
+
+    public bool IsCarriedByCreature(NitroxId id) => carriedByCreatureIds.Contains(id);
+
     public SimulationOwnership(IMultiplayerSession multiplayerSession, IPacketSender packetSender)
     {
         this.multiplayerSession = multiplayerSession;
@@ -127,6 +147,7 @@ public class SimulationOwnership
     public void StopSimulatingEntity(NitroxId id)
     {
         simulatedIdsByLockType.Remove(id);
+        carriedByCreatureIds.Remove(id);
     }
 
     public bool IsLocalPlayer(SessionId sessionId) => multiplayerSession.Reservation.SessionId == sessionId;
@@ -203,7 +224,17 @@ public class SimulationOwnership
 
             if (HasExclusiveLock(simulatedEntity.Id))
             {
-                Log.Warn($"The server has forcibly revoked an exclusive lock - this may cause undefined behaviour.  GUID: {simulatedEntity.Id}");
+                if (IsCarriedByCreature(simulatedEntity.Id))
+                {
+                    // Expected: the server takes simulation of whatever is in a cell this player stops seeing, and a carried
+                    // item is in the cell of the place last sent. A player may also take a camera a Stalker carries.
+                    // The creature lets go of it (StalkerShinyGrabs.LockLost, StalkerCameraGrabs.LockLost).
+                    Log.Info($"The server gave the exclusive lock on {simulatedEntity.Id}, held for a creature of this game that carries it, to {simulatedEntity.SessionId}; the creature drops it");
+                }
+                else
+                {
+                    Log.Warn($"The server has forcibly revoked an exclusive lock - this may cause undefined behaviour.  GUID: {simulatedEntity.Id}");
+                }
             }
 
             StopSimulatingEntity(simulatedEntity.Id);

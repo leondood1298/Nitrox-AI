@@ -49,6 +49,13 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         {
             return true;
         }
+        if (target.GetComponentInParent<Player>())
+        {
+            // The game lets go of what its own player holds and looks again later. Asking first got the exclusive lock
+            // of an inventory item (a knife in the hand), which was then never given back and whose place was sent
+            // to a server that has no place for it.
+            return true;
+        }
         if (target.GetComponent<MapRoomCamera>())
         {
             return stalkerCameraGrabs.MayPickUp(collectShiny);
@@ -154,6 +161,7 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         if (carriersByItemId.TryGetValue(itemId, out IStalker stalker))
         {
             carriersByItemId.Remove(itemId);
+            simulationOwnership.SetCarriedByCreature(itemId, false);
             stalker.Drop();
         }
     }
@@ -196,20 +204,22 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
             stalker.ForgetTarget();
             return;
         }
-        Carry(stalker, itemId);
-        bool pickedUp = false;
+        bool carries = false;
         try
         {
             applyingGrantedPickup = true;
-            stalker.PickUp();
-            pickedUp = true;
+            carries = stalker.PickUp();
         }
         finally
         {
             applyingGrantedPickup = false;
-            if (!pickedUp)
+            // The game can still refuse: the item went into a player's hands meanwhile, for example
+            if (carries)
             {
-                carriersByItemId.Remove(itemId);
+                Carry(stalker, itemId);
+            }
+            else
+            {
                 GiveLockBack(itemId);
             }
         }
@@ -218,6 +228,7 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
     private void Carry(IStalker stalker, NitroxId itemId)
     {
         carriersByItemId[itemId] = stalker;
+        simulationOwnership.SetCarriedByCreature(itemId, true);
         if (EntityPositionBroadcaster.Instance)
         {
             EntityPositionBroadcaster.Instance.WatchEntity(itemId);
@@ -230,6 +241,7 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
     /// </summary>
     private void GiveLockBack(NitroxId itemId)
     {
+        simulationOwnership.SetCarriedByCreature(itemId, false);
         if (simulationOwnership.HasExclusiveLock(itemId))
         {
             // Known here at once, so that the next Stalker asks for the exclusive lock again
@@ -248,7 +260,8 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         /// </summary>
         bool StillWantsTarget { get; }
 
-        void PickUp();
+        /// <returns>Whether the Stalker carries the item now.</returns>
+        bool PickUp();
         void Drop();
         void ForgetTarget();
     }
@@ -257,10 +270,11 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
     {
         public bool StillWantsTarget => collectShiny && item && collectShiny.shinyTarget == item;
 
-        public void PickUp()
+        public bool PickUp()
         {
             collectShiny.TryPickupShinyTarget();
             LogCarry("pickup", collectShiny, item);
+            return StillWantsTarget && collectShiny.targetPickedUp;
         }
 
         public void Drop()
