@@ -14,11 +14,11 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 [TestClass]
-public class CreatureDamageActionProcessorTest
+public class DamageActionProcessorTest
 {
     private RecordingPacketSender packetSender;
     private SimulationOwnershipData simulationOwnershipData;
-    private CreatureDamageActionProcessor processor;
+    private DamageActionProcessor processor;
     private Player attacker;
     private Player simulatingPlayer;
     private AuthProcessorContext context;
@@ -28,7 +28,7 @@ public class CreatureDamageActionProcessorTest
     {
         packetSender = new RecordingPacketSender();
         simulationOwnershipData = new SimulationOwnershipData();
-        processor = new CreatureDamageActionProcessor(simulationOwnershipData, NullLogger<CreatureDamageActionProcessor>.Instance);
+        processor = new DamageActionProcessor(simulationOwnershipData, NullLogger<DamageActionProcessor>.Instance);
         attacker = CreatePlayer(1);
         simulatingPlayer = CreatePlayer(2);
         context = new AuthProcessorContext(attacker, packetSender);
@@ -39,7 +39,7 @@ public class CreatureDamageActionProcessorTest
     {
         NitroxId creatureId = new();
         simulationOwnershipData.TryAcquire(creatureId, simulatingPlayer, SimulationLockType.TRANSIENT);
-        CreatureDamageAction hit = CreateHit(creatureId, 25f, 0);
+        DamageAction hit = CreateHit(creatureId, 25f, 0);
 
         await processor.Process(context, hit);
 
@@ -103,7 +103,7 @@ public class CreatureDamageActionProcessorTest
         NitroxId creatureId = new();
         simulationOwnershipData.TryAcquire(creatureId, simulatingPlayer, SimulationLockType.TRANSIENT);
 
-        await processor.Process(context, CreateHit(creatureId, 25f, CreatureDamageAction.MAX_HOPS + 1));
+        await processor.Process(context, CreateHit(creatureId, 25f, DamageAction.MAX_HOPS + 1));
 
         packetSender.Sent.Should().BeEmpty();
     }
@@ -123,9 +123,9 @@ public class CreatureDamageActionProcessorTest
         packetSender.Sent.Should().BeEmpty();
     }
 
-    private static CreatureDamageAction CreateHit(NitroxId creatureId, float damage, int hops)
+    private static DamageAction CreateHit(NitroxId creatureId, float damage, int hops)
     {
-        return new CreatureDamageAction(creatureId, damage, DamageType.Normal, NitroxVector3.Zero, Optional.Empty, (byte)hops);
+        return new DamageAction(creatureId, damage, DamageType.Normal, NitroxVector3.Zero, Optional.Empty, (byte)hops);
     }
 
     private static Player CreatePlayer(ushort sessionId)

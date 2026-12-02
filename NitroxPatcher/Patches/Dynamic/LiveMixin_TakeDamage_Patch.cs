@@ -38,12 +38,25 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return Resolve<MapRoomCameraStates>().ChangesHealthHere(camera);
         }
 
-        if (!Resolve<LiveMixinManager>().IsWhitelistedUpdateType(__instance))
+        LiveMixinManager liveMixinManager = Resolve<LiveMixinManager>();
+        if (!liveMixinManager.IsWhitelistedUpdateType(__instance))
         {
             return true; // everyone should process this locally
         }
 
-        return Resolve<LiveMixinManager>().ShouldApplyNextHealthUpdate(__instance, dealer);
+        // The simulating player's health update, played on this copy
+        if (liveMixinManager.IsRemoteHealthChanging)
+        {
+            return true;
+        }
+
+        if (!__instance.TryGetNitroxId(out NitroxId vehicleId) || LiveMixinManager.IsDockedVehicleCollision(__instance, dealer))
+        {
+            return false;
+        }
+
+        // Only the simulating player changes a vehicle's or Cyclops' health; a hit only this game deals is sent there
+        return Resolve<CreatureHealthManager>().ShouldApplyVehicleDamage(__instance, vehicleId, originalDamage, position, type, dealer);
     }
 
     public static void Postfix(float __state, LiveMixin __instance, float originalDamage, DamageType type, GameObject dealer, bool __runOriginal)
