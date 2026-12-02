@@ -498,6 +498,115 @@ public sealed class EntitySimulationTest
         Assert.AreEqual(downstream.SessionId, changes.Single().SessionId);
     }
 
+    [TestMethod]
+    public void HolderWhoseGameCannotSimulateTheVehicleHandsItToAPlayerWhoHasItLoaded()
+    {
+        // The server counts the holder as loaded (40 m), but the holder's game holds the vehicle still
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 40f);
+        Player near = scenario.Player(2, "Near", 10f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, holder);
+
+        List<SimulatedEntity> changes = [];
+        Assert.IsTrue(scenario.Simulation.TryRefuseBackgroundSimulation(holder, vehicle, [near], changes));
+
+        Assert.AreEqual(near, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        Assert.AreEqual(near.SessionId, changes.Single().SessionId);
+        Assert.IsTrue(EntitySimulation.HasRefused(holder, vehicle.Id));
+    }
+
+    [TestMethod]
+    public void HolderWhoCannotSimulateTheVehicleKeepsItWhenNobodyElseHasItLoaded()
+    {
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 40f);
+        Player far = scenario.Player(2, "Far", 1000f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, holder);
+
+        List<SimulatedEntity> changes = [];
+        Assert.IsTrue(scenario.Simulation.TryRefuseBackgroundSimulation(holder, vehicle, [far], changes));
+
+        Assert.AreEqual(0, changes.Count);
+        Assert.AreEqual(holder, scenario.Ownership.GetPlayerForLock(vehicle.Id), "Anybody else would hold it still too; every game shows it where the holder has it.");
+        Assert.AreEqual(0, scenario.HandOver(holder, [far]).Count);
+    }
+
+    [TestMethod]
+    public void VehicleDoesNotGoBackAndForthBetweenTwoPlayersWhoBothCannotSimulateIt()
+    {
+        HandOverScenario scenario = new();
+        Player first = scenario.Player(1, "First", 40f);
+        Player second = scenario.Player(2, "Second", 30f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, first);
+
+        List<SimulatedEntity> changes = [];
+        scenario.Simulation.TryRefuseBackgroundSimulation(first, vehicle, [second], changes);
+        Assert.AreEqual(second, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        scenario.Simulation.TryRefuseBackgroundSimulation(second, vehicle, [first], changes);
+        Assert.AreEqual(second, scenario.Ownership.GetPlayerForLock(vehicle.Id), "The first one said it cannot either.");
+
+        // Neither player's packets move it while both refusals hold
+        for (int round = 0; round < 5; round++)
+        {
+            scenario.HandOver(first, [second]);
+            scenario.HandOver(second, [first]);
+        }
+        Assert.AreEqual(second, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        Assert.AreEqual(1, changes.Count);
+    }
+
+    [TestMethod]
+    public void RefusalIsForgottenWhenThePlayerMovedAndThenTheVehicleCanComeBack()
+    {
+        HandOverScenario scenario = new();
+        Player refusing = scenario.Player(1, "Refusing", 40f);
+        Player other = scenario.Player(2, "Other", 1000f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, other);
+        refusing.SimulationRefusals.Refuse(vehicle.Id, refusing.Position, HandOverScenario.Place);
+
+        Assert.AreEqual(0, scenario.HandOver(refusing, [other]).Count);
+
+        refusing.Position += new NitroxVector3(-EntitySimulation.MOVED_THRESHOLD - 10f, 0f, 0f);
+        Assert.AreEqual(1, scenario.HandOver(refusing, [other], EntitySimulation.HandOverTrigger.MOVED).Count);
+        Assert.IsFalse(EntitySimulation.HasRefused(refusing, vehicle.Id));
+    }
+
+    [TestMethod]
+    public void OnlyTheBackgroundHolderCanRefuseAVehicle()
+    {
+        HandOverScenario scenario = new();
+        Player pilot = scenario.Player(1, "Pilot", 1f);
+        Player other = scenario.Player(2, "Other", 10f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        Assert.IsTrue(scenario.Ownership.TryAcquire(vehicle.Id, pilot, SimulationLockType.EXCLUSIVE));
+
+        Assert.IsFalse(scenario.Simulation.TryRefuseBackgroundSimulation(pilot, vehicle, [other], []));
+        Assert.IsFalse(scenario.Simulation.TryRefuseBackgroundSimulation(other, vehicle, [pilot], []));
+        Assert.AreEqual(pilot, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        Assert.IsFalse(EntitySimulation.HasRefused(other, vehicle.Id));
+    }
+
+    [TestMethod]
+    public async Task RefusalsEndWithTheSession()
+    {
+        ConnectedPlayers players = new();
+        ScannerRoomScenarioFixture scenario = new(connectedPlayers: players);
+        Player leaving = scenario.PlayerA;
+        GlobalRootEntity vehicle = new VehicleEntity(new NitroxId(), 0f, new NitroxTransform(new NitroxVector3(5000f, 0f, 0f), NitroxQuaternion.Identity, NitroxVector3.One),
+            "exosuit-class-id", false, new NitroxId(), new NitroxTechType("Exosuit"), null);
+        scenario.WorldEntityManager.AddOrUpdateGlobalRootEntity(vehicle);
+        Assert.IsTrue(scenario.Ownership.TryAcquire(vehicle.Id, leaving, SimulationLockType.TRANSIENT));
+        leaving.SimulationRefusals.Refuse(vehicle.Id, leaving.Position, vehicle.Transform.Position);
+
+        await scenario.DisconnectAsync(leaving);
+
+        Assert.IsFalse(EntitySimulation.HasRefused(leaving, vehicle.Id));
+    }
+
     private static WorldEntity Camera() =>
         new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("MapRoomCamera"), 0, "camera-class-id", false, new NitroxId(), null);
 

@@ -47,6 +47,22 @@ public class MovementBroadcaster : MonoBehaviour
         }
         latestBroadcastTime = currentTime;
         BroadcastLocalData(currentTime);
+        CheckHeldStillVehicles(currentTime);
+    }
+
+    /// <summary>
+    ///     Tells the server about the vehicles this game simulates but holds still for the world around them.
+    /// </summary>
+    private void CheckHeldStillVehicles(float time)
+    {
+        BackgroundVehicleRefusals refusals = this.Resolve<BackgroundVehicleRefusals>();
+        foreach (KeyValuePair<NitroxId, WatchedEntry> entry in watchedEntries)
+        {
+            if (entry.Value.Vehicle)
+            {
+                refusals.Check(entry.Key, entry.Value.Vehicle, time);
+            }
+        }
     }
 
     public void BroadcastLocalData(float time)

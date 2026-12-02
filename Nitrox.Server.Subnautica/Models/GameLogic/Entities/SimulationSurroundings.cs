@@ -56,6 +56,11 @@ internal static class SimulationSurroundings
         {
             return false;
         }
+        // The player's game said it cannot simulate it here, whatever the distance says
+        if (player.SimulationRefusals.HasRefused(rootId, player.Position, rootPosition))
+        {
+            return false;
+        }
         if (IsInside(player, rootId))
         {
             return true;

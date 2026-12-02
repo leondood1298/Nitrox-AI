@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
@@ -21,6 +22,15 @@ internal sealed class SimulationOwnershipReleaseProcessor(PlayerManager playerMa
             return;
         }
         List<Player> otherPlayers = playerManager.GetConnectedPlayersExcept(context.Sender);
+        // A vehicle that the sender's game holds still because the world around it is not built goes only to a player
+        // who has that world loaded, and stays with the sender if there is none: anybody else would hold it still too.
+        if (entity is VehicleEntity { ParentId: null } vehicle)
+        {
+            List<SimulatedEntity> handOvers = [];
+            entitySimulation.TryRefuseBackgroundSimulation(context.Sender, vehicle, otherPlayers, handOvers);
+            await entitySimulation.BroadcastSimulationChanges(handOvers);
+            return;
+        }
         if (!entitySimulation.TryReleaseBackgroundSimulation(context.Sender, entity, otherPlayers, out List<SimulatedEntity>? takenOver))
         {
             basePowerDiagnostics?.RecordHandBack(entity, context.Sender.SessionId, false, false);

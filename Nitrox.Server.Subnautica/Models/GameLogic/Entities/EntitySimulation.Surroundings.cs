@@ -33,8 +33,50 @@ internal sealed partial class EntitySimulation
         ENTERED,
         DISCONNECT,
         MOVED,
-        FIRST_POSITION
+        FIRST_POSITION,
+        REFUSED
     }
+
+    /// <summary>
+    ///     A player's game said it cannot simulate a vehicle it holds in the background: the game holds it still
+    ///     while the world around it is not built. The refusal is remembered (see <see cref="SimulationRefusals" />)
+    ///     and the vehicle goes to the best other player who has its surroundings loaded and has not refused it. If
+    ///     there is none the holder keeps it: it hangs, as it does in the game when nobody is near, and every game shows
+    ///     it at the place the holder sends.
+    /// </summary>
+    /// <returns>False when <paramref name="player" /> does not hold the vehicle in the background.</returns>
+    public bool TryRefuseBackgroundSimulation(Player player, GlobalRootEntity vehicle, IReadOnlyList<Player> otherPlayers, List<SimulatedEntity> ownershipChanges)
+    {
+        if (!SimulationSurroundings.IsHandOverRoot(vehicle, out NitroxVector3 position))
+        {
+            return false;
+        }
+        lock (surroundingsLock)
+        {
+            if (!simulationOwnershipData.TryGetLock(vehicle.Id, out SimulationOwnershipData.PlayerLock heldLock) || heldLock.Player != player ||
+                heldLock.LockType != SimulationLockType.TRANSIENT)
+            {
+                return false;
+            }
+            player.SimulationRefusals.Refuse(vehicle.Id, player.Position, position);
+            Player? candidate = SimulationSurroundings.ChooseCandidate(vehicle.Id, position, otherPlayers);
+            if (candidate != null && candidate != player)
+            {
+                MoveGlobalEntity(vehicle, position, player, candidate, HandOverTrigger.REFUSED, ownershipChanges);
+            }
+            else
+            {
+                logger.ZLogInformation($"[OWN1] {vehicle.Id} {vehicle.GetType().Name} {vehicle.TechType?.Name} refused by {player.Name}, nobody else has it loaded: kept");
+            }
+            return true;
+        }
+    }
+
+    /// <summary>
+    ///     Whether <paramref name="player" /> has refused <paramref name="entityId" /> and the refusal is still
+    ///     remembered. For the diagnostics.
+    /// </summary>
+    internal static bool HasRefused(Player player, NitroxId entityId) => player.SimulationRefusals.Contains(entityId);
 
     /// <summary>
     ///     How far, along any axis, a player or a global entity moves before the server looks again. Games report no
