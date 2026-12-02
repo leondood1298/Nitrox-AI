@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Newtonsoft.Json.Linq;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
@@ -8,12 +9,12 @@ using Nitrox.Model.Serialization;
 using Nitrox.Model.Server;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.GameLogic.Players;
 using Nitrox.Server.Subnautica.Models.GameLogic.Unlockables;
-using Nitrox.Server.Subnautica.Models.Serialization.SaveDataUpgrades;
 using Nitrox.Server.Subnautica.Services;
 using Nitrox.Server.Subnautica.Services.Core;
 
@@ -21,7 +22,6 @@ namespace Nitrox.Server.Subnautica.Models.Serialization.World;
 
 internal class WorldService : IHostedService
 {
-    private readonly BatchEntitySpawner batchEntitySpawner;
     private readonly EntityRegistry entityRegistry;
     private readonly EscapePodManager escapePodManager;
     private readonly ILogger<WorldService> logger;
@@ -31,21 +31,28 @@ internal class WorldService : IHostedService
 
     private readonly TaskCompletionSource<bool> hasFinishedLoadingTcs = new();
     private readonly SaveService saveService;
+    private readonly ScannerRoomManager scannerRoomManager;
     private readonly IProgressReporter progressReporter;
     private readonly IOptions<ServerStartOptions> startOptions;
     private readonly StoryManager storyManager;
     private readonly StoryScheduler storyScheduler;
     private readonly TimeService timeService;
-    private readonly SaveDataUpgrade[] upgrades;
+    private readonly SaveGenerationStore generationStore = new();
     private readonly WorldEntityManager worldEntityManager;
+    private readonly ActiveTeleporters activeTeleporters;
+    private readonly CollectedTimeCapsules collectedTimeCapsules;
+    private readonly CrashHomeRespawns crashHomeRespawns;
     public IServerSerializer Serializer { get; private set; }
+
+    /// <summary>
+    ///     False when the last save wrote exactly what was saved before.
+    /// </summary>
+    public bool LastSaveChangedWorld { get; private set; } = true;
     private string FileEnding => Serializer?.FileEnding ?? "";
 
     public WorldService(
         ServerJsonSerializer jsonSerializer,
         IOptions<SubnauticaServerOptions> options,
-        IEnumerable<SaveDataUpgrade> upgrades,
-        BatchEntitySpawner batchEntitySpawner,
         EntityRegistry entityRegistry,
         PlayerManager playerManager,
         StoryScheduler storyScheduler,
@@ -55,13 +62,18 @@ internal class WorldService : IHostedService
         PdaManager pdaManager,
         EscapePodManager escapePodManager,
         SaveService saveService,
+        
+        ScannerRoomManager scannerRoomManager,
         IProgressReporter progressReporter,
         IOptions<ServerStartOptions> startOptions,
+        ActiveTeleporters activeTeleporters,
+        CollectedTimeCapsules collectedTimeCapsules,
+        CrashHomeRespawns crashHomeRespawns,
         ILogger<WorldService> logger)
     {
+        // Made at startup, so that it hears of every crashfish that leaves the registry
+        this.crashHomeRespawns = crashHomeRespawns;
         this.options = options;
-        this.upgrades = upgrades.ToArray();
-        this.batchEntitySpawner = batchEntitySpawner;
         this.entityRegistry = entityRegistry;
         this.playerManager = playerManager;
         this.storyScheduler = storyScheduler;
@@ -71,8 +83,11 @@ internal class WorldService : IHostedService
         this.pdaManager = pdaManager;
         this.escapePodManager = escapePodManager;
         this.saveService = saveService;
+        this.scannerRoomManager = scannerRoomManager;
         this.progressReporter = progressReporter;
         this.startOptions = startOptions;
+        this.activeTeleporters = activeTeleporters;
+        this.collectedTimeCapsules = collectedTimeCapsules;
         this.logger = logger;
 
         Serializer = jsonSerializer;
@@ -90,18 +105,30 @@ internal class WorldService : IHostedService
             return false;
         }
 
+        // A copy of every room taken at one moment, so packet handling never waits for a save
+        List<GlobalRootEntity> globalRootEntities = scannerRoomManager.DetachRooms(worldEntityManager.GetPersistentGlobalRootEntities(),
+            out IReadOnlyList<ScannerRoomSnapshot> savedRooms);
+        (List<NitroxInt3> spawnedBatches, List<Entity> entities) = worldEntityManager.SnapshotForSave();
         PersistedWorldData persistedWorld = new()
         {
             WorldData = new()
             {
-                ParsedBatchCells = batchEntitySpawner.SerializableParsedBatches,
-                GameData = GameData.From(pdaManager, storyManager.StoryGoalData, storyScheduler, storyManager, timeService)
+                ParsedBatchCells = spawnedBatches,
+                GameData = GameData.From(pdaManager, storyManager.StoryGoalData, storyScheduler, storyManager, timeService, activeTeleporters, collectedTimeCapsules)
             },
             PlayerData = PlayerData.From(playerManager.GetAllPlayers()),
-            GlobalRootData = GlobalRootData.From(worldEntityManager.GetPersistentGlobalRootEntities()),
-            EntityData = EntityData.From(entityRegistry.GetAllEntities(true))
+            GlobalRootData = GlobalRootData.From(globalRootEntities),
+            EntityData = EntityData.From(PersistedEntities.SelectForSave(entities))
         };
-        return Save(persistedWorld, saveDir);
+        // Once files are being written the save must finish, so the stopping token is not passed on
+        bool saved = Save(persistedWorld, saveDir);
+        if (saved)
+        {
+            foreach (ScannerRoomSnapshot savedRoom in savedRooms)
+            {
+            }
+        }
+        return saved;
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -157,64 +184,108 @@ internal class WorldService : IHostedService
     {
         try
         {
-            Directory.CreateDirectory(saveDir);
+            SaveManifest manifest = generationStore.Write(saveDir,
+            [
+                new GenerationFile($"Version{FileEnding}", path => SerializeSnapshot(path, new SaveFileVersion())),
+                new GenerationFile($"PlayerData{FileEnding}", path => SerializeSnapshot(path, persistedData.PlayerData)),
+                new GenerationFile($"WorldData{FileEnding}", path => SerializeSnapshot(path, persistedData.WorldData)),
+                new GenerationFile($"GlobalRootData{FileEnding}", path => SerializeSnapshot(path, persistedData.GlobalRootData)),
+                new GenerationFile($"EntityData{FileEnding}", path => SerializeSnapshot(path, persistedData.EntityData))
+            ], out bool changed);
+            LastSaveChangedWorld = changed;
 
-            Serializer.Serialize(Path.Combine(saveDir, $"Version{FileEnding}"), new SaveFileVersion());
-            Serializer.Serialize(Path.Combine(saveDir, $"PlayerData{FileEnding}"), persistedData.PlayerData);
-            Serializer.Serialize(Path.Combine(saveDir, $"WorldData{FileEnding}"), persistedData.WorldData);
-            Serializer.Serialize(Path.Combine(saveDir, $"GlobalRootData{FileEnding}"), persistedData.GlobalRootData);
-            Serializer.Serialize(Path.Combine(saveDir, $"EntityData{FileEnding}"), persistedData.EntityData);
-
-            logger.ZLogInformation($"World state saved");
+            logger.ZLogInformation($"World state saved (generation {manifest.Generation}{(changed ? "" : ", unchanged")})");
             return true;
         }
         catch (Exception ex)
         {
-            logger.ZLogError(ex, $"Could not save world :");
+            logger.ZLogError(ex, $"Could not save world; the last complete save stays in place:");
             return false;
         }
     }
 
-    internal PersistedWorldData? LoadPersistedWorld(string saveDir)
+    /// <summary>
+    ///     Packet processors keep changing entities on other threads, so a list can change under the serializer and throw.
+    ///     The file goes into the unfinished generation only, so it is simply written again.
+    /// </summary>
+    private void SerializeSnapshot(string path, object? data)
     {
-        try
+        const int ATTEMPTS = 3;
+        for (int attempt = 1; ; attempt++)
         {
-            PersistedWorldData persistedData = new()
+            try
             {
-                PlayerData = Serializer.Deserialize<PlayerData>(Path.Combine(saveDir, $"PlayerData{FileEnding}")),
-                WorldData = Serializer.Deserialize<WorldData>(Path.Combine(saveDir, $"WorldData{FileEnding}")),
-                GlobalRootData = Serializer.Deserialize<GlobalRootData>(Path.Combine(saveDir, $"GlobalRootData{FileEnding}")),
-                EntityData = Serializer.Deserialize<EntityData>(Path.Combine(saveDir, $"EntityData{FileEnding}"))
-            };
-            EntityDataPostProcessing(persistedData.EntityData);
-            GlobalRootDataPostProcessing(persistedData.GlobalRootData);
-
-            if (!persistedData.IsValid())
-            {
-                throw new InvalidDataException("Save files are not valid");
+                Serializer.Serialize(path, data);
+                return;
             }
-
-            return persistedData;
-        }
-        catch (Exception ex)
-        {
-            // Check if the world was newly created using the world manager
-            if (new FileInfo(Path.Combine(saveDir, $"Version{FileEnding}")).Length > 0)
+            catch (Exception ex) when (attempt < ATTEMPTS && IsConcurrentChange(ex))
             {
-                // Give error saying that world could not be used, and to restore a backup
-                logger.ZLogError($"Could not load world, please restore one of your backups to continue using this world. : {ex.GetType()} {ex.Message}");
-
-                throw;
+                logger.ZLogWarning($"{Path.GetFileName(path)} changed while being saved, writing it again (attempt {attempt + 1} of {ATTEMPTS})");
             }
         }
 
-        return null;
+        static bool IsConcurrentChange(Exception? ex)
+        {
+            for (; ex != null; ex = ex.InnerException)
+            {
+                if (ex is InvalidOperationException)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    internal PersistedWorldData LoadPersistedWorld(ResolvedGeneration generation)
+    {
+        PersistedWorldData persistedData = new()
+        {
+            PlayerData = Serializer.Deserialize<PlayerData>(generation.PathOf($"PlayerData{FileEnding}")),
+            WorldData = Serializer.Deserialize<WorldData>(generation.PathOf($"WorldData{FileEnding}")),
+            GlobalRootData = Serializer.Deserialize<GlobalRootData>(generation.PathOf($"GlobalRootData{FileEnding}")),
+            EntityData = Serializer.Deserialize<EntityData>(generation.PathOf($"EntityData{FileEnding}"))
+        };
+        if (!persistedData.IsValid())
+        {
+            throw new InvalidDataException("Save files are not valid");
+        }
+        EntityDataPostProcessing(persistedData.EntityData);
+        GlobalRootDataPostProcessing(persistedData.GlobalRootData);
+        IReadOnlyList<BuildEntity> removedEmptyBuildEntities = RemoveChildlessStructurallyEmptyBuildEntities(persistedData.GlobalRootData);
+        foreach (BuildEntity buildEntity in removedEmptyBuildEntities)
+        {
+            logger.ZLogWarning($"Removed childless structurally empty base {buildEntity.Id} while loading the save.");
+        }
+        foreach (BuildEntity buildEntity in persistedData.GlobalRootData.Entities.OfType<BuildEntity>())
+        {
+            if (!buildEntity.TryIsStructurallyEmpty(out bool isStructurallyEmpty))
+            {
+                logger.ZLogError($"Base {buildEntity.Id} has malformed cell data and was retained for manual recovery.");
+            }
+            else if (isStructurallyEmpty)
+            {
+                logger.ZLogError($"Base {buildEntity.Id} is structurally empty but has {buildEntity.ChildEntities.Count} child entities, so the server retained and clients will quarantine it for manual recovery.");
+            }
+        }
+        return persistedData;
 
         void EntityDataPostProcessing(EntityData entityData)
         {
-            // After deserialization, we want to assign all of the
-            // children to their respective parent entities.
-            Dictionary<NitroxId, Entity> entitiesById = entityData.Entities.ToDictionary(entity => entity.Id);
+            PersistedEntities.LoadedEntities loadedEntities = PersistedEntities.PrepareLoaded(entityData.Entities, persistedData.GlobalRootData.Entities);
+            entityData.Entities = loadedEntities.Entities;
+            if (loadedEntities.Orphans > 0)
+            {
+                logger.ZLogWarning($"Left out {loadedEntities.Orphans} saved entities whose parent was not saved (such as the contents of a destroyed Cyclops).");
+            }
+            if (loadedEntities.DuplicateChildren > 0)
+            {
+                logger.ZLogInformation($"Removed {loadedEntities.DuplicateChildren} stale copies of children that had the id of another child under the same parent (such as a dropped tool's battery).");
+            }
+            if (loadedEntities.SerializedDuplicates > 0)
+            {
+                logger.ZLogInformation($"Removed {loadedEntities.SerializedDuplicates} copies of the game's lights and other fixed objects, which an older build made twice.");
+            }
 
             bool brokenEntitiesFound = false;
 
@@ -245,33 +316,20 @@ internal class WorldService : IHostedService
                         brokenEntitiesFound = true;
                     }
                 }
-
-                // We will re-build the child hierarchy below and want to avoid duplicates.
-                // TODO: Rework system to no longer persist children entities because they are duplicates.
-                entity.ChildEntities.Clear();
             }
 
             if (brokenEntitiesFound)
             {
                 logger.ZLogWarningOnce($"Please consider reporting the above issues on the Discord server.");
             }
-
-            foreach (Entity entity in entityData.Entities)
-            {
-                if (entity.ParentId != null && entitiesById.TryGetValue(entity.ParentId, out Entity parentEntity))
-                {
-                    parentEntity.ChildEntities.Add(entity);
-
-                    if (entity is WorldEntity worldEntity && parentEntity is WorldEntity parentWorldEntity)
-                    {
-                        worldEntity.Transform.SetParent(parentWorldEntity.Transform, false);
-                    }
-                }
-            }
         }
 
         void GlobalRootDataPostProcessing(GlobalRootData globalRootData)
         {
+            foreach ((WorldEntity healed, string place) in HealTransformsThatAreNotFinite(globalRootData.Entities))
+            {
+                logger.ZLogWarning($"{healed.GetType().Name} {healed.Id} ({healed.TechType}) was saved with a position, rotation or scale that is not a finite number and was put {place}");
+            }
             foreach (GlobalRootEntity entity in globalRootData.Entities)
             {
                 EnsureChildrenTransformAreParented(entity);
@@ -315,6 +373,55 @@ internal class WorldService : IHostedService
         }
     }
 
+    /// <summary>
+    ///     Puts an entity whose transform is not finite at its parent or the world's origin, as it would break the object on
+    ///     every client. Scanner Room cameras are left to <see cref="ScannerRoomManager.WorldLoaded" />.
+    /// </summary>
+    internal static List<(WorldEntity Entity, string Place)> HealTransformsThatAreNotFinite(IEnumerable<GlobalRootEntity> entities)
+    {
+        List<(WorldEntity, string)> healed = [];
+        foreach (GlobalRootEntity entity in entities)
+        {
+            Heal(entity, null);
+        }
+        return healed;
+
+        void Heal(Entity entity, Entity? parent)
+        {
+            if (entity is WorldEntity { Transform: { } transform } worldEntity && !transform.IsFinite() && !ScannerRoomManager.IsCamera(entity))
+            {
+                bool moved = !transform.LocalPosition.IsFinite();
+                transform.LocalPosition = moved ? NitroxVector3.Zero : transform.LocalPosition;
+                transform.LocalRotation = transform.LocalRotation.IsFinite() ? transform.LocalRotation : NitroxQuaternion.Identity;
+                transform.LocalScale = transform.LocalScale.IsFinite() ? transform.LocalScale : NitroxVector3.One;
+                string place = !moved ? "where it was, with its rotation and scale made finite" : parent is WorldEntity ? $"at its parent {parent.Id}" : "at the origin of the world";
+                healed.Add((worldEntity, place));
+            }
+            foreach (Entity child in entity.ChildEntities)
+            {
+                Heal(child, entity);
+            }
+        }
+    }
+
+    internal static IReadOnlyList<BuildEntity> RemoveChildlessStructurallyEmptyBuildEntities(GlobalRootData globalRootData)
+    {
+        List<BuildEntity> removedBuildEntities = [];
+        foreach (BuildEntity buildEntity in globalRootData.Entities.OfType<BuildEntity>().ToList())
+        {
+            if (!buildEntity.TryIsStructurallyEmpty(out bool isStructurallyEmpty) ||
+                !isStructurallyEmpty ||
+                buildEntity.ChildEntities.Count != 0)
+            {
+                continue;
+            }
+
+            globalRootData.Entities.Remove(buildEntity);
+            removedBuildEntities.Add(buildEntity);
+        }
+        return removedBuildEntities;
+    }
+
     // TODO: This method should be removed. Each service should load its own data instead of centralizing it here.
     private async Task LoadPersistedWorldIntoServicesAsync(PersistedWorldData pWorldData)
     {
@@ -329,6 +436,15 @@ internal class WorldService : IHostedService
             // Entities
             entityRegistry.AddEntities(pWorldData.EntityData.Entities);
             entityRegistry.AddEntitiesIgnoringDuplicate(pWorldData.GlobalRootData.Entities.OfType<Entity>().ToList());
+            int repairedCrashHomes = crashHomeRespawns.RepairAfterLoad();
+            if (repairedCrashHomes > 0)
+            {
+                logger.ZLogInformation($"{repairedCrashHomes} crash homes without their crashfish make a new one when next loaded.");
+            }
+            RepairPlanters();
+            // Before loaded entities become available to automatic simulation.
+            scannerRoomManager.WorldLoaded();
+            LavaLarvaAttachments.DetachFromMissingVehicles(entityRegistry);
             await escapePodManager.AddKnownPodsAsync(entityRegistry.GetEntities<EscapePodEntity>());
 
             // TODO: hacky code - see WorldEntityManager for more information.
@@ -342,7 +458,7 @@ internal class WorldService : IHostedService
             {
                 playerManager.AddSavedPlayer(player);
             }
-            batchEntitySpawner.SerializableParsedBatches = pWorldData.WorldData.ParsedBatchCells;
+            worldEntityManager.LoadSpawnedBatches(pWorldData.WorldData.ParsedBatchCells ?? []);
             // Pda
             pdaManager.PdaState = pWorldData.WorldData.GameData.PDAState;
             // Story progression
@@ -353,6 +469,10 @@ internal class WorldService : IHostedService
             storyManager.AuroraWarningTimeMs = pWorldData.WorldData.GameData.StoryTiming.AuroraWarningTime ?? timeService.GameTime.TotalMilliseconds;
             // +27 is from CrashedShipExploder.IsExploded, -480 is from the default time (see TimeService)
             storyManager.AuroraRealExplosionTime = TimeSpan.FromSeconds(pWorldData.WorldData.GameData.StoryTiming.AuroraRealExplosionTime ?? storyManager.AuroraCountdownTimeMs * 0.001 + 27 - TimeService.DEFAULT_STARTING_GAME_TIME_SECONDS);
+            // Precursor teleporters
+            activeTeleporters.Load(pWorldData.WorldData.GameData.ActiveTeleporters);
+            // Encyclopedia entries of the collected time capsules
+            collectedTimeCapsules.Load(pWorldData.WorldData.GameData.CollectedTimeCapsules);
         }
         finally
         {
@@ -362,23 +482,106 @@ internal class WorldService : IHostedService
         logger.ZLogInformation($"World finished loading");
     }
 
+    private void RepairPlanters()
+    {
+        PlanterRepair repair = PlanterSlots.RepairAfterLoad(entityRegistry.GetAllEntities());
+        foreach (PlanterRepair.Move move in repair.Moved)
+        {
+            logger.ZLogWarning($"Plant {move.Plant.Id} ({move.Plant.TechType}) stood on another plant in planter {move.Plant.ParentId}: moved from slot {move.FromSlot} to {move.ToSlot}");
+        }
+        foreach (PlanterRepair.Removal removal in repair.Removed)
+        {
+            logger.ZLogWarning($"Plant {removal.Plant.Id} ({removal.Plant.TechType}) in planter {removal.Plant.ParentId} was removed: it {removal.Reason}");
+            entityRegistry.RemoveEntity(removal.Plant.Id);
+        }
+    }
+
+    /// <summary>
+    ///     Loads the last save, else the one before it, else the newest backup.
+    /// </summary>
+    /// <returns>False if the world has never been saved.</returns>
     private async Task<bool> LoadWorldFromSavePathAsync(string saveDir)
     {
-        if (!Directory.Exists(saveDir) || !File.Exists(Path.Combine(saveDir, $"Version{FileEnding}")))
+        string worldName = Path.GetFileName(saveDir);
+        string versionFileName = $"Version{FileEnding}";
+        IReadOnlyList<ResolvedGeneration> generations = Directory.Exists(saveDir) ? generationStore.FindGenerations(saveDir) : [];
+
+        // The newest files decide whether this build can read the world at all
+        string newestVersionPath = generations.Count > 0 ? generations[0].PathOf(versionFileName) : Path.Combine(saveDir, versionFileName);
+        if (generations.Count == 0 && (!File.Exists(newestVersionPath) || new FileInfo(newestVersionPath).Length == 0))
         {
+            // The launcher makes a new world with an empty Version file
             logger.ZLogWarning($"No previous save file found, creating a new one");
             return false;
         }
-
-        UpgradeSave(saveDir);
-
-        PersistedWorldData persistedData = LoadPersistedWorld(saveDir);
-        if (persistedData == null)
+        if (TryReadSaveFormat(newestVersionPath) is { } newestFormat && NitroxSaveFormat.DescribeMismatch(worldName, newestFormat) is { } mismatch)
         {
-            return false;
+            throw new WorldLoadException(mismatch);
         }
-        await LoadPersistedWorldIntoServicesAsync(persistedData);
+
+        HashSet<string> triedBackups = new(StringComparer.OrdinalIgnoreCase);
+        string backupsDir = startOptions.Value.GetServerSaveBackupsPath();
+        PersistedWorldData? loaded = null;
+        foreach (ResolvedGeneration candidate in Candidates())
+        {
+            try
+            {
+                if (TryReadSaveFormat(candidate.PathOf(versionFileName)) is not { } candidateFormat || !NitroxSaveFormat.CanRead(candidateFormat))
+                {
+                    logger.ZLogWarning($"Skipped the {candidate.Description} of world \"{worldName}\": it is of another save format.");
+                    continue;
+                }
+                loaded = LoadPersistedWorld(candidate);
+                ReportFallback(candidate);
+                break;
+            }
+            catch (Exception ex)
+            {
+                logger.ZLogError(ex, $"Could not load the {candidate.Description} of world \"{worldName}\" (generation {candidate.Manifest.Generation}):");
+            }
+            finally
+            {
+                if (candidate.Source == GenerationSource.BACKUP)
+                {
+                    SaveGenerationStore.RemoveRestoreFolder(saveDir);
+                }
+            }
+        }
+        if (loaded == null)
+        {
+            throw new WorldLoadException($"No save of world \"{worldName}\" could be loaded: not the last save, not the one before it and no backup. The files were left as they are; the log above says what was wrong with each.");
+        }
+
+        await LoadPersistedWorldIntoServicesAsync(loaded);
         return true;
+
+        IEnumerable<ResolvedGeneration> Candidates()
+        {
+            foreach (ResolvedGeneration generation in generations)
+            {
+                yield return generation;
+            }
+            while (generationStore.ExtractNewestBackup(saveDir, backupsDir, triedBackups) is { } backup)
+            {
+                yield return backup;
+            }
+        }
+
+        void ReportFallback(ResolvedGeneration used)
+        {
+            switch (used.Source)
+            {
+                case GenerationSource.UNFINISHED_SAVE:
+                    logger.ZLogWarning($"The last save of world \"{worldName}\" stopped while its files were being put in place. All of them had been written, so that save (generation {used.Manifest.Generation}) was loaded and nothing is lost.");
+                    break;
+                case GenerationSource.PREVIOUS:
+                    logger.ZLogWarning($"The last save of world \"{worldName}\" is incomplete or damaged. Loaded the save before it (generation {used.Manifest.Generation}) instead; what happened after that save is lost.");
+                    break;
+                case GenerationSource.BACKUP:
+                    logger.ZLogWarning($"Neither the last save of world \"{worldName}\" nor the one before it could be loaded. Loaded the {used.Description} (generation {used.Manifest.Generation}) instead; what happened after that backup is lost.");
+                    break;
+            }
+        }
     }
 
     private async Task CreateAndLoadWorldAsync()
@@ -414,42 +617,19 @@ internal class WorldService : IHostedService
         }
     }
 
-    private void UpgradeSave(string saveDir)
+    /// <summary>
+    ///     Read by hand: the serializer leaves the get-only properties of <see cref="SaveFileVersion" /> at this build's values.
+    /// </summary>
+    internal static int? TryReadSaveFormat(string versionPath)
     {
-        SaveFileVersion saveFileVersion;
-
         try
         {
-            saveFileVersion = Serializer.Deserialize<SaveFileVersion>(Path.Combine(saveDir, $"Version{FileEnding}"));
+            JObject version = JObject.Parse(File.ReadAllText(versionPath));
+            return version.Value<int?>(nameof(SaveFileVersion.SaveFormat)) ?? NitroxSaveFormat.UNKNOWN;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            logger.ZLogError(ex, $"Error while upgrading save file. \"Version{FileEnding}\" couldn't be read.");
-            return;
+            return null;
         }
-
-        if (saveFileVersion == null || saveFileVersion.Version == NitroxEnvironment.Version)
-        {
-            return;
-        }
-
-        try
-        {
-            foreach (SaveDataUpgrade upgrade in upgrades)
-            {
-                if (upgrade.TargetVersion > saveFileVersion.Version)
-                {
-                    upgrade.UpgradeSaveFiles(saveDir, FileEnding);
-                }
-            }
-        }
-        catch (Exception ex)
-        {
-            logger.ZLogError(ex, $"Error while upgrading save file.");
-            return;
-        }
-
-        Serializer.Serialize(Path.Combine(saveDir, $"Version{FileEnding}"), new SaveFileVersion());
-        logger.ZLogInformation($"Save file was upgraded to {NitroxEnvironment.Version:@Version}");
     }
 }

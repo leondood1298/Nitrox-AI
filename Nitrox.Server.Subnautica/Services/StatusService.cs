@@ -5,6 +5,7 @@ using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.AppEvents.Core;
+using Nitrox.Server.Subnautica.Models.Logging;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Services;
@@ -34,6 +35,17 @@ internal sealed class StatusService(
 
     public Task StartingAsync(CancellationToken cancellationToken)
     {
+        try
+        {
+            if (ServerLogRetention.Prune(startOptions.Value.GetServerLogsPath(), DateTime.Now) is > 0 and int deleted)
+            {
+                logger.ZLogInformation($"Deleted {deleted} old server log file(s)");
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.ZLogWarning(ex, $"Could not delete old server log files");
+        }
         logger.LogServerStarting(NitroxEnvironment.ReleasePhase, NitroxEnvironment.Version, gameInfo.FullName);
         logger.LogGamePath(startOptions.Value.GamePath ?? "unknown");
         logger.LogSaveUsage(startOptions.Value.SaveName);
@@ -48,7 +60,7 @@ internal sealed class StatusService(
         logger.ZLogInformation($"Server is listening on port {o.ServerPort} UDP");
         logger.ZLogInformation($"Server Password: '{(string.IsNullOrWhiteSpace(o.ServerPassword) ? "" : o.ServerPassword):@password}'");
         logger.ZLogInformation($"Admin Password: '{(string.IsNullOrWhiteSpace(o.AdminPassword) ? "" : o.AdminPassword):@password}'");
-        logger.ZLogInformation($"Autobackup: {(o.MaxBackups < 1 ? "DISABLED" : $"ENABLED (Max: {o.MaxBackups})")}");
+        logger.ZLogInformation($"Autobackup: {(o.MaxBackups < 1 ? "DISABLED" : $"ENABLED (Max: {o.MaxBackups}, at most every {o.BackupIntervalMinutes} min)")}");
         logger.ZLogInformation($"Loaded save:");
         await LogServerSummary();
         await LogIpsAsync();

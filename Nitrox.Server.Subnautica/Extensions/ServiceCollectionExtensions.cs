@@ -195,6 +195,8 @@ internal static partial class ServiceCollectionExtensions
                     .AddSingleton<ItemClaims>()
                     .AddSingleton<RepairedBaseLeaks>()
                     .AddSingleton<BatchEntitySpawner>()
+                    .AddSingleton<IBatchEntityGenerator>(provider => provider.GetRequiredService<BatchEntitySpawner>())
+                    .AddSingleton<SpawnedBatches>()
                     .AddSingleton<CrashHomeRespawns>()
                     .AddSingleton<EntityRegistry>()
                     .AddSingleton<VehicleDockingTimes>()

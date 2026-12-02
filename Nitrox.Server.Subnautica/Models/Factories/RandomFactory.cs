@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using Nitrox.Model.DataStructures;
 using Nitrox.Server.Subnautica.Models.Helper;
 
 namespace Nitrox.Server.Subnautica.Models.Factories;
@@ -26,4 +27,7 @@ internal sealed class RandomFactory(IOptions<SubnauticaServerOptions> options)
 
     /// <inheritdoc cref="GetDotnetRandom" />
     public XorRandom GetUnityLikeRandom(int seedId = 0, [CallerFilePath] string filePath = "") => new(CreateSeedInt32(options.Value.Seed, filePath, seedId));
+
+    // Depends only on the seed and the batch, so a batch is filled the same way whatever was filled before it
+    public XorRandom GetBatchRandom(NitroxInt3 batchId) => new(CreateSeedInt32(options.Value.Seed, $"WorldBatch/{batchId.X}/{batchId.Y}/{batchId.Z}"));
 }

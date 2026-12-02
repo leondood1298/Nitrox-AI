@@ -314,6 +314,7 @@ internal sealed partial class ServerEntry : ObservableObject
         Process = ServerProcess.Start(Path.Combine(savesDir, Name), cts, embedded, existingProcessId);
 
         Output.Clear();
+        LastExitCode = null;
         IsServerStarting = true;
         IsNewServer = false;
         // Set loading state BEFORE IsOnline to ensure UI shows loading first
@@ -380,8 +381,19 @@ internal sealed partial class ServerEntry : ObservableObject
                 await Dispatcher.UIThread.InvokeAsync(() => IsServerClosing = true);
                 await Dispatcher.UIThread.InvokeAsync(async () =>
                 {
-                    while (ProcessEx.ProcessExists(GetServerProcessName(), ex => ex.Id == LastProcessId))
+                    int processId = LastProcessId;
+                    Stopwatch waited = Stopwatch.StartNew();
+                    bool forced = false;
+                    while (ProcessEx.ProcessExists(GetServerProcessName(), ex => ex.Id == processId))
                     {
+                        if (!forced && waited.Elapsed > FORCED_STOP_AFTER)
+                        {
+                            // A server that never got "quit" would otherwise run hidden forever, holding its port
+                            forced = true;
+                            AddOutput(new OutputLine { LocalTime = DateTimeOffset.Now, Type = OutputLineType.WARNING_LOG, LogText = $"The server did not stop within {FORCED_STOP_AFTER.TotalMinutes:0} minutes of being asked to and is being ended. Its last complete save is kept." });
+                            using ProcessEx? stuck = ProcessEx.GetFirstProcess(GetServerProcessName(), ex => ex.Id == processId);
+                            stuck?.Terminate();
+                        }
                         try
                         {
                             await CommandQueue.Writer.WriteAsync("quit");
@@ -395,9 +407,10 @@ internal sealed partial class ServerEntry : ObservableObject
                     CommandQueue = Channel.CreateUnbounded<string>();
                     PlayerCount = 0;
                     PlayerNames = [];
+                    LastExitCode = Process?.ExitCode;
+                    AddOutput(new OutputLine { LocalTime = DateTimeOffset.Now, Type = LastExitCode is null or 0 ? OutputLineType.INFO_LOG : OutputLineType.ERROR_LOG, LogText = ServerExitCodes.Describe(LastExitCode) });
                     IsOnline = false;
                     LoadingStage = null;
-                    Output.Clear();
                 });
                 await Dispatcher.UIThread.InvokeAsync(() => IsServerClosing = false);
             }
@@ -409,6 +422,43 @@ internal sealed partial class ServerEntry : ObservableObject
     }
 
     private bool CanOpenSaveFolder() => !string.IsNullOrWhiteSpace(Name);
+
+    private static readonly TimeSpan FORCED_STOP_AFTER = TimeSpan.FromMinutes(2);
+
+    internal const int MAX_OUTPUT_LINES = 5000;
+
+    public int? LastExitCode { get; private set; }
+
+    private volatile bool isManagementConnected;
+
+    public void AddOutput(OutputLine line)
+    {
+        Output.Add(line);
+        if (Output.Count > MAX_OUTPUT_LINES)
+        {
+            Output.RemoveRange(0, Output.Count - MAX_OUTPUT_LINES);
+        }
+    }
+
+    internal void OnManagementConnected() => isManagementConnected = true;
+
+    // Not a stop: a server that only reconnects must not get a queued "quit", so it is marked stopped once its process is gone
+    internal async Task OnManagementConnectionLostAsync(int processId)
+    {
+        isManagementConnected = false;
+        while (!isManagementConnected)
+        {
+            if (!ProcessEx.ProcessExists(GetServerProcessName(), ex => ex.Id == processId))
+            {
+                if (LastProcessId == processId)
+                {
+                    await ResetCtsAsync(true);
+                }
+                return;
+            }
+            await Task.Delay(500);
+        }
+    }
 
     // The server finds its worlds, logs and backups from its command line; without the data folder it uses the default one
     internal static List<string> GetServerArguments(string saveDir, string gamePath, string launcherDataPath)
@@ -482,11 +532,40 @@ internal sealed partial class ServerEntry : ObservableObject
                 }
                 Log.Info($"Starting server:{Environment.NewLine}File: {startInfo.FileName}{Environment.NewLine}Working directory: {startInfo.WorkingDirectory}{Environment.NewLine}Arguments: {string.Join(", ", startInfo.ArgumentList)}");
 
-                serverProcess = ProcessEx.From(startInfo);
+                exitCodeSource = System.Diagnostics.Process.Start(startInfo);
+                serverProcess = ProcessEx.From(exitCodeSource);
             }
             else
             {
-                serverProcess = ProcessEx.From(System.Diagnostics.Process.GetProcessById(processId));
+                exitCodeSource = System.Diagnostics.Process.GetProcessById(processId);
+                serverProcess = ProcessEx.From(exitCodeSource);
+            }
+            try
+            {
+                // The exit code can only be read later through a handle opened while the process still runs
+                _ = exitCodeSource?.Handle;
+            }
+            catch (Exception)
+            {
+                exitCodeSource = null;
+            }
+        }
+
+        // Kept past Dispose, which runs as soon as the server is asked to stop, to read its exit code once it has
+        private System.Diagnostics.Process? exitCodeSource;
+
+        public int? ExitCode
+        {
+            get
+            {
+                try
+                {
+                    return exitCodeSource is { HasExited: true } ? exitCodeSource.ExitCode : null;
+                }
+                catch (Exception)
+                {
+                    return null;
+                }
             }
         }
 

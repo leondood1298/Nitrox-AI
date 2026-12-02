@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net;
 using LiteNetLib;
 using LiteNetLib.Layers;
@@ -8,6 +9,7 @@ using LiteNetLib.Utils;
 using Nitrox.Model.Core;
 using Nitrox.Model.Networking;
 using Nitrox.Model.Packets.Core;
+using Nitrox.Server.Subnautica.Models;
 using Nitrox.Server.Subnautica.Models.Administration;
 using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.AppEvents.Core;
@@ -23,10 +25,13 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
     private readonly Dictionary<int, PeerContext> contextByPeerId = [];
     private readonly Dictionary<SessionId, PeerContext> contextBySessionId = [];
     private readonly Lock contextLock = new();
-    private readonly NetDataWriter dataWriter = new();
+    private readonly Lock dataWriterLock = new();
+    private NetDataWriter dataWriter = new();
+    private readonly LogThrottle receiveErrorThrottle = new(5, TimeSpan.FromMinutes(1));
     private readonly EventBasedNetListener listener;
     private readonly ILogger<LiteNetLibServerService> logger;
     private readonly IOptions<SubnauticaServerOptions> options;
+    private readonly PacketReadGate packetReadGate;
     private readonly PacketRegistryService packetRegistryService;
     private readonly PacketSerializationService packetSerializationService;
     private readonly PlayerManager playerManager;
@@ -44,8 +49,10 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         this.options = options;
         this.taskQueueService = taskQueueService;
         this.logger = logger;
+        packetReadGate = new PacketReadGate(packetRegistryService, options);
         listener = new EventBasedNetListener();
-        server = new NetManager(listener, NitroxEnvironment.IsReleaseMode ? new Crc32cLayer() : null)
+        // The same framing in Debug and Release builds: a checksum on one side only drops every packet in silence
+        server = new NetManager(listener, new Crc32cLayer())
         {
             UseNativeSockets = true,
             IPv6Enabled = true
@@ -68,7 +75,13 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
 #else
         server.DisconnectTimeout = 30_000; // 30 seconds; prevents false disconnects when post-sync game-loading stalls LiteNetLib briefly
 #endif
-        server.Start(options.Value.ServerPort);
+        if (!server.Start(options.Value.ServerPort))
+        {
+            // Running on would serve nobody while still saving the world
+            string message = $"Port {options.Value.ServerPort} UDP is in use by another program, often another Nitrox server. Close it or choose another port in the server settings.";
+            logger.ZLogCritical($"{message}");
+            throw new StartupFailureException(message, StartupFailureException.PORT_UNAVAILABLE);
+        }
         return Task.CompletedTask;
     }
 
@@ -123,6 +136,10 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
             }
             for (int j = 0; j < i; j++)
             {
+                if (!ReceivesBroadcast(packet, contexts[j].SessionId))
+                {
+                    continue;
+                }
                 SendPacket(packet, contexts[j].Peer);
             }
         }
@@ -132,6 +149,13 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         }
         return ValueTask.CompletedTask;
     }
+
+    /// <summary>
+    ///     Before it is a player, a session's client would apply a broadcast to a world that is not the multiplayer one.
+    /// </summary>
+    internal static bool ReceivesBroadcast(Packet packet, bool isPlayer) => isPlayer || packet is ServerStopped;
+
+    private bool ReceivesBroadcast(Packet packet, SessionId sessionId) => ReceivesBroadcast(packet, playerManager.TryGetPlayerBySessionId(sessionId, out _));
 
     public ValueTask SendPacketToOthersAsync<T>(T packet, SessionId excludedSessionId) where T : Packet
     {
@@ -150,7 +174,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
             }
             for (int j = 0; j < i; j++)
             {
-                if (contexts[j].SessionId == excludedSessionId)
+                if (contexts[j].SessionId == excludedSessionId || !ReceivesBroadcast(packet, contexts[j].SessionId))
                 {
                     continue;
                 }
@@ -188,21 +212,50 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
 
     private void OnConnectionRequest(ConnectionRequest request)
     {
-        if (request.Data.GetString() != "nitrox")
+        string connectionKey = request.Data.GetString();
+        if (!NitroxNetworkProtocol.IsCompatible(connectionKey))
         {
-            request.Reject();
+            logger.ZLogWarningOnce($"Rejected an incompatible multiplayer protocol; expected {NitroxNetworkProtocol.ConnectionKey}");
+            NetDataWriter rejectionData = new();
+            rejectionData.Put(NitroxNetworkProtocol.ConnectionKey);
+            request.Reject(rejectionData);
             return;
         }
         // TODO: Check max connection limit here instead of in PlayerManager.ReservePlayerContext. Once join process is simplified.
 
-        SessionManager.Session session = sessionManager.GetOrCreateSession(request.RemoteEndPoint);
-        NetPeer peer = request.Accept();
-        PeerContext context = new(session.Id, peer);
-        lock (contextLock)
+        try
         {
-            contextBySessionId.TryAdd(session.Id, context);
-            contextByPeerId.TryAdd(peer.Id, context);
+            // Every accepted peer holds a session and buffers before it ever joins
+            lock (contextLock)
+            {
+                if (!PendingConnectionLimit.Allows(contextBySessionId.Values.Where(IsPending).Select(pending => pending.Peer.Address), request.RemoteEndPoint.Address))
+                {
+                    if (receiveErrorThrottle.ShouldLog(DateTimeOffset.UtcNow, out int suppressed))
+                    {
+                        logger.ZLogWarning($"Refused a connection from {request.RemoteEndPoint.Address:@Address}: too many connections that have not joined yet{(suppressed > 0 ? $"; {suppressed} more such messages were not logged" : "")}");
+                    }
+                    request.Reject();
+                    return;
+                }
+            }
+
+            SessionManager.Session session = sessionManager.GetOrCreateSession(request.RemoteEndPoint);
+            NetPeer peer = request.Accept();
+            PeerContext context = new(session.Id, peer);
+            lock (contextLock)
+            {
+                contextBySessionId.TryAdd(session.Id, context);
+                contextByPeerId.TryAdd(peer.Id, context);
+            }
         }
+        catch (Exception ex)
+        {
+            // Out of session ids, for one: refuse rather than leave LiteNetLib's thread to swallow it
+            logger.ZLogError(ex, $"Refused a connection from {request.RemoteEndPoint.Address:@Address}");
+            request.Reject();
+        }
+
+        bool IsPending(PeerContext context) => !playerManager.TryGetPlayerBySessionId(context.SessionId, out _);
     }
 
     private void PeerDisconnected(NetPeer peer, DisconnectInfo disconnectInfo)
@@ -227,36 +280,116 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         }
     }
 
+    /// <summary>
+    ///     Nothing may escape LiteNetLib's receive thread, whose catch-all swallows exceptions and can leave the channel stuck.
+    ///     A sender of unreadable data is dropped: nothing after it on an ordered channel can be trusted to line up.
+    /// </summary>
     private void NetworkDataReceived(NetPeer peer, NetDataReader reader, byte channel, DeliveryMethod deliveryMethod)
     {
-        int packetDataLength = reader.GetInt();
-        byte[] packetData = ArrayPool<byte>.Shared.Rent(packetDataLength);
+        PeerContext? context;
+        lock (contextLock)
+        {
+            contextByPeerId.TryGetValue(peer.Id, out context);
+        }
+        if (context == null)
+        {
+            return;
+        }
+        bool hasJoined = playerManager.TryGetPlayerBySessionId(context.SessionId, out _);
+
+        Packet? packet;
         try
         {
-            reader.GetBytes(packetData, packetDataLength);
-            Packet? packet = Packet.Deserialize(packetData);
-            if (packet == null)
+            packet = ReadPacket(reader, (packetType, length) => CheckBeforeReading(peer, packetType, length, hasJoined));
+        }
+        catch (Exception ex)
+        {
+            if (receiveErrorThrottle.ShouldLog(DateTimeOffset.UtcNow, out int suppressed))
             {
-                return;
+                logger.ZLogError($"Dropped peer {peer.Address:@Address}:{peer.Port:@Port}: it sent data that is not a packet of this build ({ex.GetType().Name}: {ex.Message}){(suppressed > 0 ? $"; {suppressed} more such errors were not logged" : "")}");
             }
-            PeerContext context;
-            lock (contextLock)
-            {
-                contextByPeerId.TryGetValue(peer.Id, out context);
-            }
-            if (context == null)
-            {
-                return;
-            }
+            DisconnectPeerSafely(peer);
+            return;
+        }
+        if (packet == null)
+        {
+            return;
+        }
+
+        try
+        {
 
             if (!taskQueueService.TryQueue(ProcessPacket(context, packet)))
             {
                 logger.ZLogError($"Failed to queue packet processor task for packet type {packet.GetType().Name:@TypeName} from {peer.Address:@Address}:{peer.Port:@Port}");
             }
         }
+        catch (Exception ex)
+        {
+            if (receiveErrorThrottle.ShouldLog(DateTimeOffset.UtcNow, out int suppressed))
+            {
+                logger.ZLogError(ex, $"Error while handing packet {packet.GetType().Name:@TypeName} to its processor{(suppressed > 0 ? $"; {suppressed} more such errors were not logged" : "")}");
+            }
+        }
+    }
+
+    private PacketReadGate.Verdict CheckBeforeReading(NetPeer peer, Type? packetType, int length, bool hasJoined)
+    {
+        PacketReadGate.Verdict verdict = packetReadGate.Check(packetType, length, hasJoined);
+        if (verdict == PacketReadGate.Verdict.SKIP && hasJoined && receiveErrorThrottle.ShouldLog(DateTimeOffset.UtcNow, out int suppressed))
+        {
+            logger.ZLogError($"Dropped a {packetType?.Name:@TypeName} of {length} bytes from {peer.Address:@Address}:{peer.Port:@Port}: larger than the {packetReadGate.MaxBytesOf(packetType!)} bytes such a packet may have{(suppressed > 0 ? $"; {suppressed} more such errors were not logged" : "")}");
+        }
+        return verdict;
+    }
+
+    internal static Packet ReadPacket(NetDataReader reader) => ReadPacket(reader, static (_, _) => PacketReadGate.Verdict.READ)!;
+
+    /// <returns>The packet, or null if it was left unread.</returns>
+    internal static Packet? ReadPacket(NetDataReader reader, Func<Type?, int, PacketReadGate.Verdict> checkBeforeReading)
+    {
+        if (reader.AvailableBytes < sizeof(int))
+        {
+            throw new InvalidDataException($"{reader.AvailableBytes} bytes are too few for a packet length");
+        }
+        int packetDataLength = reader.GetInt();
+        // Unchecked, the peer's length could ask for a 2 GB buffer or read past the data
+        if (packetDataLength <= 0 || packetDataLength > reader.AvailableBytes)
+        {
+            throw new InvalidDataException($"Packet length {packetDataLength} does not fit the {reader.AvailableBytes} bytes received");
+        }
+        Packet.TryPeekType(new ReadOnlySpan<byte>(reader.RawData, reader.Position, packetDataLength), out Type? packetType);
+        switch (checkBeforeReading(packetType, packetDataLength))
+        {
+            case PacketReadGate.Verdict.SKIP:
+                reader.SkipBytes(packetDataLength);
+                return null;
+            case PacketReadGate.Verdict.REFUSE:
+                throw new InvalidDataException(packetType == null
+                                                   ? "The data names no packet type of this build"
+                                                   : $"A {packetType.Name} of {packetDataLength} bytes is not accepted from this sender");
+        }
+        byte[] packetData = ArrayPool<byte>.Shared.Rent(packetDataLength);
+        try
+        {
+            reader.GetBytes(packetData, packetDataLength);
+            return Packet.Deserialize(packetData, packetDataLength) ?? throw new InvalidDataException("The data holds no packet");
+        }
         finally
         {
             ArrayPool<byte>.Shared.Return(packetData, true);
+        }
+    }
+
+    private void DisconnectPeerSafely(NetPeer peer)
+    {
+        try
+        {
+            server.DisconnectPeer(peer);
+        }
+        catch (Exception)
+        {
+            // Already gone
         }
     }
 
@@ -334,24 +467,46 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         ref MemoryStream stream = ref lease.GetRef();
         stream ??= new MemoryStream(ushort.MaxValue);
 
-        int startPos = (int)stream.Position;
-        packetSerializationService.SerializeInto(packet, stream);
-        int bytesWritten = (int)(stream.Position - startPos);
-        Span<byte> packetData = stream.GetBuffer().AsSpan().Slice(startPos, bytesWritten);
-
-        lock (dataWriter)
+        try
         {
-            dataWriter.Reset();
-            dataWriter.Put(packetData.Length);
-            dataWriter.ResizeIfNeed(packetData.Length + 4);
-            packetData.CopyTo(dataWriter.Data.AsSpan().Slice(4));
-            dataWriter.SetPosition(packetData.Length + 4);
-            peer.Send(dataWriter, (byte)packet.UdpChannel, NitroxDeliveryMethod.ToLiteNetLib(packet.DeliveryMethod));
-        }
+            int startPos = (int)stream.Position;
+            packetSerializationService.SerializeInto(packet, stream);
+            int bytesWritten = (int)(stream.Position - startPos);
+            Span<byte> packetData = stream.GetBuffer().AsSpan().Slice(startPos, bytesWritten);
 
-        // Cleanup pooled data.
-        stream.Position = 0;
+            if (packet is InitialPlayerSync && bytesWritten >= InitialSyncTransfer.ANNOUNCED_FROM_BYTES)
+            {
+                // Ahead of it on the same ordered channel, so that the joining client can show the progress
+                SendPacket(new InitialSyncTransfer(bytesWritten), peer);
+            }
+
+            lock (dataWriterLock)
+            {
+                dataWriter.Reset();
+                dataWriter.Put(packetData.Length);
+                dataWriter.ResizeIfNeed(packetData.Length + 4);
+                packetData.CopyTo(dataWriter.Data.AsSpan().Slice(4));
+                dataWriter.SetPosition(packetData.Length + 4);
+                peer.Send(dataWriter, (byte)packet.UdpChannel, NitroxDeliveryMethod.ToLiteNetLib(packet.DeliveryMethod));
+                if (dataWriter.Capacity > MAX_KEPT_BUFFER_BYTES)
+                {
+                    // Grown for one large packet (a first sync)
+                    dataWriter = new NetDataWriter();
+                }
+            }
+        }
+        finally
+        {
+            // Cleanup pooled data, also after a failed serialization, which left the position where it stopped
+            stream.Position = 0;
+            if (stream.Capacity > MAX_KEPT_BUFFER_BYTES)
+            {
+                stream = null;
+            }
+        }
     }
+
+    private const int MAX_KEPT_BUFFER_BYTES = 1024 * 1024;
 
     private enum ProcessorTarget
     {
