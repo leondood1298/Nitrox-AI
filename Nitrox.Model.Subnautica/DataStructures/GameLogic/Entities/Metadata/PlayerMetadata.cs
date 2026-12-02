@@ -26,7 +26,9 @@ public class PlayerMetadata : EntityMetadata
 
     public override string ToString()
     {
-        return $"[PlayerMetadata EquippedItems: {string.Join(",", EquippedItems)}]";
+        // Protobuf reads the empty list of a player with nothing equipped back as null
+        string equippedItems = EquippedItems == null ? "null" : string.Join(",", EquippedItems);
+        return $"[PlayerMetadata EquippedItems: {equippedItems}]";
     }
 
     [Serializable]
