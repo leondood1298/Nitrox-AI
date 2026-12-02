@@ -15,7 +15,7 @@ internal sealed class UserKickedProcessor(IMultiplayerSession session) : IClient
 
         if (!string.IsNullOrEmpty(packet.Reason))
         {
-            message += $"\n {packet.Reason}";
+            message += $"\n{packet.Reason}";
         }
 
         session.Disconnect();
