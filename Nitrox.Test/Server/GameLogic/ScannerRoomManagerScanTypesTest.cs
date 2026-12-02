@@ -126,6 +126,79 @@ public sealed class ScannerRoomManagerScanTypesTest
         Assert.AreEqual("non_owner", scenario.Diagnostics.GetHistory().Single(entry => entry.EventName == "scan_types").Reason);
     }
 
+    [TestMethod]
+    public void ReportOfAPlayerWithoutTheSurroundingsDoesNotBlankOrShrinkTheStoredList()
+    {
+        Assert.IsTrue(TryApplyScanTypesReport(room, scan, Report([quartz, titanium]), [], NitroxVector3.Zero, out _));
+
+        Assert.IsTrue(TryApplyScanTypesReport(room, scan, Report([]), [], NitroxVector3.Zero, false, out bool blanked, out bool keptAfterBlank));
+        Assert.IsTrue(TryApplyScanTypesReport(room, scan, Report([quartz]), [], NitroxVector3.Zero, false, out bool shrunk, out bool keptAfterShrink));
+
+        Assert.IsFalse(blanked);
+        Assert.IsTrue(keptAfterBlank);
+        Assert.IsFalse(shrunk);
+        Assert.IsTrue(keptAfterShrink);
+        CollectionAssert.AreEqual(new[] { quartz, titanium }, scan.AvailableTypes);
+        Assert.AreEqual(1, scan.AvailableTypesVersion);
+    }
+
+    [TestMethod]
+    public void ReportOfAPlayerWithoutTheSurroundingsMayStillAddTypes()
+    {
+        NitroxTechType lead = new("Lead");
+        Assert.IsTrue(TryApplyScanTypesReport(room, scan, Report([quartz]), [], NitroxVector3.Zero, out _));
+
+        Assert.IsTrue(TryApplyScanTypesReport(room, scan, Report([lead, quartz]), [], NitroxVector3.Zero, false, out bool changed, out bool kept));
+
+        Assert.IsTrue(changed);
+        Assert.IsFalse(kept);
+        CollectionAssert.AreEqual(new[] { lead, quartz }, scan.AvailableTypes);
+    }
+
+    [TestMethod]
+    public void ReportOfAPlayerWithTheSurroundingsReplacesTheStoredList()
+    {
+        Assert.IsTrue(TryApplyScanTypesReport(room, scan, Report([quartz, titanium]), [], NitroxVector3.Zero, out _));
+
+        Assert.IsTrue(TryApplyScanTypesReport(room, scan, Report([quartz]), [], NitroxVector3.Zero, true, out bool changed, out bool kept));
+
+        Assert.IsTrue(changed);
+        Assert.IsFalse(kept);
+        CollectionAssert.AreEqual(new[] { quartz }, scan.AvailableTypes);
+    }
+
+    [TestMethod]
+    public async Task FarSimulatingPlayerKeepsTheListAndTheNearOneWhoTakesTheRoomOverReplacesIt()
+    {
+        ConnectedPlayers players = new();
+        ScannerRoomScenarioFixture scenario = new(playerManager: players.PlayerManager);
+        BuildEntity builtBase = BuildEntity.MakeEmpty();
+        builtBase.Id = ScannerRoomScenarioFixture.RoomParentId;
+        builtBase.Transform = new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One);
+        scenario.WorldEntityManager.AddOrUpdateGlobalRootEntity(builtBase);
+        ServerPlayer far = scenario.PlayerA;
+        ServerPlayer near = scenario.PlayerB;
+        far.HasFinishedInitialSync = true;
+        near.HasFinishedInitialSync = true;
+        far.Position = new NitroxVector3(1000f, 0f, 0f);
+        near.Position = new NitroxVector3(10f, 0f, 0f);
+        scenario.StartScan(near, scenario.Room, quartz);
+        await scenario.Manager.ReportScanTypesAsync(near, new MapRoomScanTypesReport(scenario.Room.Id, [quartz, titanium], [], NitroxVector3.Zero, 300f));
+
+        scenario.StartScan(far, scenario.Room, quartz);
+        IReadOnlyList<Packet> sentForFar = await scenario.SentDuringAsync(() =>
+            scenario.Manager.ReportScanTypesAsync(far, new MapRoomScanTypesReport(scenario.Room.Id, [], [], NitroxVector3.Zero, 300f)));
+
+        Assert.AreEqual(0, sentForFar.Count);
+        Assert.AreEqual(2, scenario.Manager.GetSnapshot(scenario.Room.Id)!.ScanTypeCount);
+        Assert.AreEqual("far_holder_kept_types_2", scenario.Diagnostics.GetHistory().Last(entry => entry.EventName == "scan_types").Reason);
+
+        scenario.StartScan(near, scenario.Room, quartz);
+        await scenario.Manager.ReportScanTypesAsync(near, new MapRoomScanTypesReport(scenario.Room.Id, [titanium], [], NitroxVector3.Zero, 300f));
+
+        Assert.AreEqual(1, scenario.Manager.GetSnapshot(scenario.Room.Id)!.ScanTypeCount);
+    }
+
     private MapRoomScanTypesReport Report(List<NitroxTechType> types, List<NitroxTechType>? detectable = null) =>
         new(room.Id, types, detectable ?? [quartz, titanium], NitroxVector3.Zero, 300f);
 
