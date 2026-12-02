@@ -172,6 +172,10 @@ public class VirtualCyclops : MonoBehaviour
     {
         foreach (Openable openable in transform.GetComponentsInChildren<Openable>(true))
         {
+            // The real door plays its sound where the real Cyclops is (Openable.PlayOpenAnimation); this copy's was played
+            // 500 m up in the sky, where nobody can hear it
+            openable.openSound = string.Empty;
+            openable.closeSound = string.Empty;
             virtualOpenableByName.Add(openable.name, openable);
         }
     }
