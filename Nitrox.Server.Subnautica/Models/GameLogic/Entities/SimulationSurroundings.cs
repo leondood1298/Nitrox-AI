@@ -68,8 +68,19 @@ internal static class SimulationSurroundings
             return HasLoaded(player, root.Id, rootPosition);
         }
         // The player's game says whether the world around the vehicle is built; nothing reported yet counts as no
-        return player.HasFinishedInitialSync && player.ReportedVehicleSurroundings.Get(root.Id) == true;
+        return player.HasFinishedInitialSync && player.ReportedVehicleSurroundings.Get(root.Id) == true && !IsSettledReportStale(player, rootPosition);
     }
+
+    /// <summary>
+    ///     A game says "unsettled" only after 5 seconds, so for that long the server still holds "settled" from a player
+    ///     who has left. No game was measured to have the world built around a vehicle more than 60 m away on an axis: a
+    ///     player farther than this cannot have, whatever their last report said. Without this, a vehicle whose holder
+    ///     left was handed to another player who had left at the same moment.
+    /// </summary>
+    internal const float SETTLED_REPORT_RANGE = 100f;
+
+    private static bool IsSettledReportStale(Player player, NitroxVector3 rootPosition) =>
+        player.HasReportedPosition && AxisDistance(player.CurrentPosition, rootPosition) > SETTLED_REPORT_RANGE;
 
     /// <summary>
     ///     A Seamoth or a Prawn Suit: a vehicle whose games report whether the world around it is built. Known from its

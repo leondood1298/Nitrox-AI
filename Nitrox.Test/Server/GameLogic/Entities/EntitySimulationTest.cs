@@ -578,6 +578,21 @@ public sealed class EntitySimulationTest
     }
 
     [TestMethod]
+    public void PrawnIsNotHandedToAPlayerWhoLeftWithItsHolderAndWhoseSettledReportIsStale()
+    {
+        // Both stood beside it and left together: "unsettled" takes five seconds, the holder's came first
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 900f);
+        Player leftToo = scenario.Player(2, "LeftToo", 890f);
+        GlobalRootEntity prawn = scenario.AddPrawn();
+        scenario.Hold(prawn, holder);
+        leftToo.ReportedVehicleSurroundings.Set(prawn.Id, true);
+
+        Assert.AreEqual(0, scenario.Report(holder, prawn, false, [leftToo]).Count);
+        Assert.AreEqual(holder, scenario.Ownership.GetPlayerForLock(prawn.Id));
+    }
+
+    [TestMethod]
     public void HolderKeepsThePrawnWhenNobodyIsSettledAroundIt()
     {
         // Also the first player of an empty server, who holds everything by the join: nothing reported counts as no
