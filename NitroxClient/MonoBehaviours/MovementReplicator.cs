@@ -48,8 +48,25 @@ public abstract class MovementReplicator : MonoBehaviour
         timeManager = this.Resolve<TimeManager>();
     }
 
+    /// <summary>
+    ///     The last movement received, kept after its snapshot has been used or has expired.
+    /// </summary>
+    private MovementData latestReceived;
+
+    /// <summary>
+    ///     Puts the object at the last place its simulating player sent, for a game that takes the simulation over.
+    /// </summary>
+    public void MoveToLatestReceived()
+    {
+        if (latestReceived != null)
+        {
+            SetCoordinates(latestReceived.Position.ToUnity(), latestReceived.Rotation.ToUnity());
+        }
+    }
+
     public void AddSnapshot(MovementData movementData, float snapshotRealTime)
     {
+        latestReceived = movementData;
         float realTime = RealTime;
         float latency = realTime - snapshotRealTime;
 
