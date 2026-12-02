@@ -16,6 +16,9 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
     {
         this.timeManager = timeManager;
 
+        // The locked blueprints of completed goals are added on top of the scanner's restored entries
+        AddDependency<PdaInitialSyncProcessor>();
+
         AddStep(SetTimeData);
         AddStep(SetupStoryGoalManager);
         AddStep(SetupTrackers);
@@ -112,11 +115,33 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
                 {
                     unlockSignalData.Trigger(onGoalUnlockTracker);
                 }
+                RestoreLockedBlueprints(onGoalUnlock);
             }
         }
         
         // recover the notification sound
         prefabSignalPing.vo = pdaNotification;
+    }
+
+    /// <summary>
+    ///     A goal that unlocks a blueprint as "Locked" (the Seamoth and Laser Cutter from a radio message, the Hatching
+    ///     Enzymes from the incubator) gives it a fragment entry at 0 (PDAScanner.AddByUnlockable), shown locked in the
+    ///     PDA and the fabricator menus until its fragments are scanned. The server does not keep such an entry, so it was
+    ///     only in the games online at the goal, and gone for them too after a rejoin. Single player keeps it in the save.
+    /// </summary>
+    /// <remarks>
+    ///     Blueprints unlocked outright (KnownTech) are kept by the server and come with the PDA data. A tech already
+    ///     scanned to the end gets no entry (PDAScanner.Add), as the scanner is restored first.
+    /// </remarks>
+    private static void RestoreLockedBlueprints(OnGoalUnlock onGoalUnlock)
+    {
+        foreach (UnlockBlueprintData blueprint in onGoalUnlock.blueprints)
+        {
+            if (blueprint.unlockType == UnlockBlueprintData.UnlockType.Locked)
+            {
+                PDAScanner.AddByUnlockable(blueprint.techType, 0);
+            }
+        }
     }
 
     // Must happen after CompletedGoals

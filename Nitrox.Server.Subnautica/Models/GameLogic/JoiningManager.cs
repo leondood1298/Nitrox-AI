@@ -291,6 +291,12 @@ internal sealed class JoiningManager(
         }
         bool isFirstPlayer = playerManager.GetConnectedPlayers().Count == 1;
 
+        // The infection is the world's, not the player's: stages and the cure that happened while they were away count.
+        // A save without stats gets the starting ones, which the game would otherwise keep from its fresh player.
+        SubnauticaServerOptions serverOptions = options.Value;
+        player.Stats = storyManager.WithSharedInfection(player.Stats ?? new PlayerStatsData(serverOptions.DefaultOxygenValue, serverOptions.DefaultMaxOxygenValue, serverOptions.DefaultHealthValue,
+                                                                                            serverOptions.DefaultHungerValue, serverOptions.DefaultThirstValue, serverOptions.DefaultInfectionValue));
+
         // Beacons and vehicles that were removed since the player last joined; other players' pings are keyed by their entity
         PingPreferenceAuthority.RemoveGone(player.PingInstancePreferences,
                                            id => entityRegistry.TryGetEntityById(id, out Entity _) || playerManager.GetAllPlayers().Any(other => other.GameObjectId == id));

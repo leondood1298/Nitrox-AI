@@ -30,6 +30,47 @@ public sealed class StoryManagerTest
     }
 
     [TestMethod]
+    public void WithSharedInfection_AReturningPlayerWhoMissedAStage_ComesInAtTheWorldsStage()
+    {
+        storyManager.AddCompletedStory("Infection_Progress1");
+        storyManager.AddCompletedStory("Infection_Progress3");
+        PlayerStatsData stored = new(45f, 45f, 80f, 60f, 70f, 0.25f);
+
+        PlayerStatsData sent = storyManager.WithSharedInfection(stored);
+
+        sent.InfectionAmount.Should().Be(0.75f);
+        sent.Health.Should().Be(80f);
+        sent.Food.Should().Be(60f);
+        sent.Water.Should().Be(70f);
+        sent.Oxygen.Should().Be(45f);
+    }
+
+    [TestMethod]
+    public void WithSharedInfection_APlayerWhoWasInfectedWhenTheWorldWasCured_ComesInCured()
+    {
+        storyManager.AddCompletedStory("Infection_Progress4");
+        storyManager.AddCompletedStory("SelfScan4");
+        storyManager.AddCompletedStory("Infection_Progress5");
+
+        storyManager.WithSharedInfection(new PlayerStatsData(45f, 45f, 100f, 50f, 90f, 1f)).InfectionAmount.Should().Be(0f);
+    }
+
+    [TestMethod]
+    public void WithSharedInfection_ANewWorld_GivesTheStartingInfectionOfTheServerOptions()
+    {
+        storyManager.WithSharedInfection(new PlayerStatsData(45f, 45f, 100f, 50f, 90f, 0f)).InfectionAmount.Should().Be(new SubnauticaServerOptions().DefaultInfectionValue);
+    }
+
+    [TestMethod]
+    public void WithSharedInfection_AStoredAmountAboveTheStory_IsNotKept()
+    {
+        // A save from before the infection was shared: the player's own amount no longer counts
+        storyManager.AddCompletedStory("Infection_Progress1");
+
+        storyManager.WithSharedInfection(new PlayerStatsData(45f, 45f, 100f, 50f, 90f, 1f)).InfectionAmount.Should().Be(0.25f);
+    }
+
+    [TestMethod]
     public void RemovePlayedRadioMessage_RemovesThePlayedMessageEvenIfNotFirst()
     {
         storyManager.QueueRadioStory("RadioFirst");

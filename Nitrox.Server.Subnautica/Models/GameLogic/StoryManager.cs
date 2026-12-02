@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Nitrox.Model.Core;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.AppEvents.Core;
 using Nitrox.Server.Subnautica.Models.GameLogic.Unlockables;
@@ -263,6 +264,20 @@ internal sealed class StoryManager : ISummarize
         return new InitialStoryGoalData([..StoryGoalData.CompletedGoals], [..StoryGoalData.RadioQueue], storyScheduler.GetScheduledStories(), new(player.PersonalCompletedGoalsWithTimestamp));
     }
 
+    /// <summary>
+    ///     The world's infection, which every player has (see <see cref="SharedInfection" />).
+    /// </summary>
+    public float GetSharedInfectionAmount() => SharedInfection.GetAmount(StoryGoalData.CompletedGoals.Contains, options.Value.DefaultInfectionValue);
+
+    /// <summary>
+    ///     A player's stats with the world's infection in place of what was stored for them: a player who was offline
+    ///     when a stage or the cure happened, or who joins for the first time, comes in at the story's current stage.
+    /// </summary>
+    public PlayerStatsData WithSharedInfection(PlayerStatsData stats)
+    {
+        return new PlayerStatsData(stats.Oxygen, stats.MaxOxygen, stats.Health, stats.Food, stats.Water, GetSharedInfectionAmount());
+    }
+
     public bool ContainsCompletedStory(string storyGoalKey) => StoryGoalData.CompletedGoals.Contains(storyGoalKey);
 
     /// <summary>
@@ -281,6 +296,7 @@ internal sealed class StoryManager : ISummarize
         logger.ZLogInformation($"Scheduled goals stored: {StoryGoalData.ScheduledGoals.Count}");
         logger.ZLogInformation($"Story goals completed: {StoryGoalData.CompletedGoals.Count}");
         logger.ZLogInformation($"Unplayed radio messages: {StoryGoalData.RadioQueue.Count}");
+        logger.ZLogInformation($"Players' infection: {GetSharedInfectionAmount()}, revealed: {SharedInfection.IsRevealed(StoryGoalData.CompletedGoals.Contains)}, cured: {StoryGoalData.CompletedGoals.Contains(SharedInfection.CURED_GOAL)}");
 
         return Task.CompletedTask;
 
