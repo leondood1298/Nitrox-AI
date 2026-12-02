@@ -15,7 +15,13 @@ public sealed partial class PlayerCinematicController_Start_Patch : NitroxPatch,
     {
         if (!__instance.TryGetComponentInParent<NitroxEntity>(out var component, includeInactive: true))
         {
-            if (__instance.GetRootParent().gameObject.name != "__LIGHTMAPPED_PREFAB__")
+            // A vehicle being spawned has its controllers registered on its root already (VehicleEntitySpawner) and
+            // gets its id there a few frames after this Start; registering again is a no-op
+            if (__instance.TryGetComponentInParent(out MultiplayerCinematicReference spawnedVehicleReference, includeInactive: true))
+            {
+                spawnedVehicleReference.AddController(__instance);
+            }
+            else if (__instance.GetRootParent().gameObject.name != "__LIGHTMAPPED_PREFAB__")
             {
                 Log.Warn($"[PlayerCinematicController_Start_Patch] - No NitroxEntity for \"{__instance.gameObject.GetFullHierarchyPath()}\" found!");
             }

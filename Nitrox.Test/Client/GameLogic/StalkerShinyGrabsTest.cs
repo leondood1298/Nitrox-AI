@@ -126,6 +126,49 @@ public sealed class StalkerShinyGrabsTest
         Assert.AreEqual(1, LockRequests().Length, "There is no lock left to give back.");
     }
 
+    [TestMethod]
+    public void LockIsGivenBackWhenTheGameRefusesTheGrantedPickup()
+    {
+        // The item went into a player's hands while the lock was asked for
+        stalker.RefusesPickUp = true;
+        grabs.MayPickUp(stalker, itemId);
+
+        simulationOwnership.ReceivedSimulationLockResponse(itemId, true, SimulationLockType.EXCLUSIVE);
+
+        Assert.IsFalse(simulationOwnership.HasExclusiveLock(itemId));
+        Assert.IsFalse(simulationOwnership.IsCarriedByCreature(itemId));
+        CollectionAssert.AreEqual(new[] { SimulationLockType.EXCLUSIVE, SimulationLockType.TRANSIENT }, LockRequests());
+    }
+
+    [TestMethod]
+    public void ItemIsKnownAsCarriedByACreatureFromPickupToDrop()
+    {
+        grabs.MayPickUp(stalker, itemId);
+        Assert.IsFalse(simulationOwnership.IsCarriedByCreature(itemId), "Not before the lock is granted.");
+
+        simulationOwnership.ReceivedSimulationLockResponse(itemId, true, SimulationLockType.EXCLUSIVE);
+        Assert.IsTrue(simulationOwnership.IsCarriedByCreature(itemId));
+
+        grabs.Dropped(itemId);
+        Assert.IsFalse(simulationOwnership.IsCarriedByCreature(itemId));
+    }
+
+    [TestMethod]
+    public async Task StalkerLetsGoOfTheItemWhenTheServerTakesItsLockBack()
+    {
+        grabs.MayPickUp(stalker, itemId);
+        simulationOwnership.ReceivedSimulationLockResponse(itemId, true, SimulationLockType.EXCLUSIVE);
+        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameras, cameraGrabs, null!, grabs);
+
+        // The item is in a cell this player stopped seeing
+        await processor.Process(null!, new SimulationOwnershipChange(itemId, SessionId.SERVER_ID, SimulationLockType.TRANSIENT));
+
+        Assert.AreEqual(1, stalker.Dropped);
+        Assert.IsFalse(simulationOwnership.HasAnyLockType(itemId));
+        Assert.IsFalse(simulationOwnership.IsCarriedByCreature(itemId));
+        Assert.AreEqual(1, LockRequests().Length, "There is no lock left to give back.");
+    }
+
     private SimulationLockType[] LockRequests() =>
         packetSender.ReceivedCalls().Select(call => call.GetArguments()[0]).OfType<SimulationOwnershipRequest>().Select(request => request.LockType).ToArray();
 
@@ -135,8 +178,13 @@ public sealed class StalkerShinyGrabsTest
         public int Dropped { get; private set; }
         public int Forgotten { get; private set; }
         public bool StillWantsTarget { get; set; } = true;
+        public bool RefusesPickUp { get; set; }
 
-        public void PickUp() => PickedUp++;
+        public bool PickUp()
+        {
+            PickedUp++;
+            return !RefusesPickUp;
+        }
 
         public void Drop() => Dropped++;
 

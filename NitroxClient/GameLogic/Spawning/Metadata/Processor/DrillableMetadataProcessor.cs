@@ -15,17 +15,24 @@ public class DrillableMetadataProcessor : EntityMetadataProcessor<DrillableMetad
             return;
         }
 
-        if (drillable.health.Length != metadata.ChunkHealth.Length)
+        // Saves made before the extractor skipped undrilled deposits can hold a metadata without chunk health: nothing to apply
+        if (metadata.ChunkHealth == null)
         {
-            Log.Error($"Malformed drillable metadata: expected {drillable.health.Length} entries, got {metadata.ChunkHealth.Length}");
             return;
         }
 
         drillable.timeLastDrilled = metadata.TimeLastDrilled;
 
+        // Before Drillable.Start the game has no chunk health yet; Start keeps the one given here and shows the chunks to match
         if (drillable.health == null)
         {
-            drillable.health = metadata.ChunkHealth;
+            drillable.health = (float[])metadata.ChunkHealth.Clone();
+            return;
+        }
+
+        if (drillable.health.Length != metadata.ChunkHealth.Length)
+        {
+            Log.Error($"Malformed drillable metadata: expected {drillable.health.Length} entries, got {metadata.ChunkHealth.Length}");
             return;
         }
 

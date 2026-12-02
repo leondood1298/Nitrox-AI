@@ -28,6 +28,8 @@ public class DrillableMetadata : EntityMetadata
 
     public override string ToString()
     {
-        return $"[DrillableMetadata ChunkHealth: {string.Join(",", ChunkHealth)} TimeLastDrilled: {TimeLastDrilled}]";
+        // A deposit whose Drillable.Start has not run yet has no chunk health, and protobuf reads an empty array back as null.
+        string chunkHealth = ChunkHealth == null ? "null" : string.Join(",", ChunkHealth);
+        return $"[DrillableMetadata ChunkHealth: {chunkHealth} TimeLastDrilled: {TimeLastDrilled}]";
     }
 }

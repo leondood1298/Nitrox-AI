@@ -34,6 +34,14 @@ internal sealed partial class ScannerRoomManager
     private readonly HashSet<(NitroxId CameraId, SessionId SessionId)> pendingControllers = [];
 
     /// <summary>
+    ///     The cameras whose control the server ended because their player took another one, and whose release from
+    ///     that player has not arrived yet. The game releases the old camera only once the lock on the new one is
+    ///     granted, which is when the server ended its control already, so that release is expected and changes
+    ///     nothing. Only used inside the gate.
+    /// </summary>
+    private readonly HashSet<(NitroxId CameraId, SessionId SessionId)> switchedAwayFrom = [];
+
+    /// <summary>
     ///     Whether <paramref name="player" /> holds this Scanner Room camera exclusively: by controlling it, or while
     ///     their Stalker carries it. Such a lock is only ended by the camera's own lifecycle (release, pickup, docking,
     ///     destruction, disconnect), never as a side effect of the player losing sight of the camera or handing off
@@ -124,11 +132,16 @@ internal sealed partial class ScannerRoomManager
         {
             CameraView camera = GetCamera(packet.CameraId);
             bool hadSaidSo = pendingControllers.Remove((packet.CameraId, sender.SessionId));
+            bool switchedAway = switchedAwayFrom.Remove((packet.CameraId, sender.SessionId));
             // A release can cross the end of control by the server (the camera was picked up, say), and another
             // player may control the camera by the time it arrives.
             if (!IsController(packet.CameraId, sender.SessionId))
             {
-                if (!hadSaidSo)
+                if (switchedAway)
+                {
+                    diagnostics.RecordAccepted("control_release", camera.DockedRoom, packet.CameraId, sender.SessionId, camera.DockedSlot, "ended_by_switch");
+                }
+                else if (!hadSaidSo)
                 {
                     diagnostics.RecordRejected("control_release", camera.DockedRoom, packet.CameraId, sender.SessionId, camera.DockedSlot, "not_controller");
                 }
@@ -186,12 +199,15 @@ internal sealed partial class ScannerRoomManager
         // release may still be on its way or may never come.
         NitroxId[] previousCameraIds = GetCamerasControlledBy(holder.SessionId).ToArray();
         controllers[cameraId] = new ControlSession(holder.SessionId);
+        // A release for this camera from before is no longer one this player owes for a switch
+        switchedAwayFrom.Remove((cameraId, holder.SessionId));
         diagnostics.RecordAccepted("control_acquire", camera.DockedRoom, cameraId, holder.SessionId, camera.DockedSlot);
         await SendToOthersAsync(holder, new MapRoomCameraControlChanged(cameraId, holder.SessionId, true));
         foreach (NitroxId previousCameraId in previousCameraIds)
         {
             if (EndControlOfLock(previousCameraId, holder.SessionId, "switch") is { } release)
             {
+                switchedAwayFrom.Add((previousCameraId, holder.SessionId));
                 await SendToAllAsync(release);
             }
             await GiveUpExclusiveLockAsync(previousCameraId, holder);
@@ -267,6 +283,7 @@ internal sealed partial class ScannerRoomManager
         using Hold held = await EnterAsync();
         List<SimulationOwnershipData.RevokedLock> revokedLocks = simulationOwnershipData.RevokeAllLocksForOwner(sessionId);
         pendingControllers.RemoveWhere(pending => pending.SessionId == sessionId);
+        switchedAwayFrom.RemoveWhere(switched => switched.SessionId == sessionId);
         foreach (NitroxId cameraId in GetCamerasControlledBy(sessionId).ToArray())
         {
             if (EndControlOfLock(cameraId, sessionId, "disconnect") is { } release)

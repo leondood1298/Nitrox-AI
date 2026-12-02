@@ -49,6 +49,13 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         {
             return true;
         }
+        if (target.GetComponentInParent<Player>())
+        {
+            // The game lets go of what its own player holds and looks again later. Asking first got the exclusive lock
+            // of an inventory item (a knife in the hand), which was then never given back and whose place was sent
+            // to a server that has no place for it.
+            return true;
+        }
         if (target.GetComponent<MapRoomCamera>())
         {
             return stalkerCameraGrabs.MayPickUp(collectShiny);
@@ -67,6 +74,31 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
             return true;
         }
         return MayPickUp(new GameStalker(collectShiny, target), itemId);
+    }
+
+    /// <summary>
+    ///     Called after the game let a Stalker try to pick up what it went for (items and Scanner Room cameras alike).
+    ///     <para>
+    ///     The game parents the item to the Stalker's attach point and makes its body kinematic with UWE.Utils.SetIsKinematic,
+    ///     which leaves the interpolation as it was. An item that lay loose (dropped by a Stalker or a player) has the
+    ///     interpolation WorldForces gives every moving body. Until the next physics step turns it off, Unity puts an
+    ///     interpolated body back where physics last had it each frame: the item is moved back to where it lay, and keeps
+    ///     that offset from the mouth for the whole carry (seen 1 to 2 m, in the Stalker's body). This covers every
+    ///     pickup this game makes, granted after a lock request or not; the positions sent to other players are then the
+    ///     mouth's.
+    ///     </para>
+    /// </summary>
+    public void PickedUp(CollectShiny collectShiny)
+    {
+        GameObject target = collectShiny.shinyTarget;
+        if (!collectShiny.targetPickedUp || !target || target.transform.parent != collectShiny.shinyTargetAttach ||
+            !target.TryGetComponent(out Rigidbody rigidbody) || !rigidbody.isKinematic || rigidbody.interpolation == RigidbodyInterpolation.None)
+        {
+            return;
+        }
+        target.TryGetNitroxId(out NitroxId itemId);
+        Log.Info($"[SSG1] ev=interpolationOff item={itemId} was={rigidbody.interpolation}");
+        rigidbody.interpolation = RigidbodyInterpolation.None;
     }
 
     /// <summary>
@@ -129,6 +161,7 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         if (carriersByItemId.TryGetValue(itemId, out IStalker stalker))
         {
             carriersByItemId.Remove(itemId);
+            simulationOwnership.SetCarriedByCreature(itemId, false);
             stalker.Drop();
         }
     }
@@ -171,20 +204,22 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
             stalker.ForgetTarget();
             return;
         }
-        Carry(stalker, itemId);
-        bool pickedUp = false;
+        bool carries = false;
         try
         {
             applyingGrantedPickup = true;
-            stalker.PickUp();
-            pickedUp = true;
+            carries = stalker.PickUp();
         }
         finally
         {
             applyingGrantedPickup = false;
-            if (!pickedUp)
+            // The game can still refuse: the item went into a player's hands meanwhile, for example
+            if (carries)
             {
-                carriersByItemId.Remove(itemId);
+                Carry(stalker, itemId);
+            }
+            else
+            {
                 GiveLockBack(itemId);
             }
         }
@@ -193,6 +228,7 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
     private void Carry(IStalker stalker, NitroxId itemId)
     {
         carriersByItemId[itemId] = stalker;
+        simulationOwnership.SetCarriedByCreature(itemId, true);
         if (EntityPositionBroadcaster.Instance)
         {
             EntityPositionBroadcaster.Instance.WatchEntity(itemId);
@@ -205,6 +241,7 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
     /// </summary>
     private void GiveLockBack(NitroxId itemId)
     {
+        simulationOwnership.SetCarriedByCreature(itemId, false);
         if (simulationOwnership.HasExclusiveLock(itemId))
         {
             // Known here at once, so that the next Stalker asks for the exclusive lock again
@@ -223,7 +260,8 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         /// </summary>
         bool StillWantsTarget { get; }
 
-        void PickUp();
+        /// <returns>Whether the Stalker carries the item now.</returns>
+        bool PickUp();
         void Drop();
         void ForgetTarget();
     }
@@ -232,10 +270,11 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
     {
         public bool StillWantsTarget => collectShiny && item && collectShiny.shinyTarget == item;
 
-        public void PickUp()
+        public bool PickUp()
         {
             collectShiny.TryPickupShinyTarget();
             LogCarry("pickup", collectShiny, item);
+            return StillWantsTarget && collectShiny.targetPickedUp;
         }
 
         public void Drop()
