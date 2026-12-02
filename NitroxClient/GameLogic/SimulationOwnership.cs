@@ -71,14 +71,32 @@ public class SimulationOwnership
         return item.GetComponent<MapRoomCamera>() || !item.TryGetNitroxId(out NitroxId id) || !IsHeldExclusivelyByAnotherPlayer(id);
     }
 
+    /// <summary>
+    ///     False once the session has ended (its reservation is cleared on disconnect) while the game is still being torn
+    ///     down: a Stalker unloaded on the way to the main menu drops what it carries and gives the lock back.
+    /// </summary>
+    private bool HasSession => multiplayerSession.Reservation != null;
+
     public void RequestSimulationLock(NitroxId id, SimulationLockType lockType)
     {
+        if (!HasSession)
+        {
+            // Nobody to ask: the server already released this player's locks with the session
+            Log.Debug($"No simulation lock asked for {id} ({lockType}): the session has ended");
+            return;
+        }
         SimulationOwnershipRequest ownershipRequest = new SimulationOwnershipRequest(multiplayerSession.Reservation.SessionId, id, lockType);
         packetSender.Send(ownershipRequest);
     }
 
     public void RequestSimulationLock(LockRequestBase lockRequest)
     {
+        if (!HasSession)
+        {
+            // Never answered: no request is kept
+            RequestSimulationLock(lockRequest.Id, lockRequest.LockType);
+            return;
+        }
         lockRequestsById[lockRequest.Id] = lockRequest;
         RequestSimulationLock(lockRequest.Id, lockRequest.LockType);
     }

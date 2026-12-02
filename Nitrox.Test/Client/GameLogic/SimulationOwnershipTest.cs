@@ -113,5 +113,18 @@ public sealed class SimulationOwnershipTest
         Assert.IsTrue(simulationOwnership.IsHeldExclusivelyByAnotherPlayer(sourceId));
     }
 
+    [TestMethod]
+    public void NoLockIsAskedForOnceTheSessionHasEnded()
+    {
+        IMultiplayerSession endedSession = Substitute.For<IMultiplayerSession>();
+        endedSession.Reservation.Returns((MultiplayerSessionReservation)null!);
+        IPacketSender packetSender = Substitute.For<IPacketSender>();
+        SimulationOwnership afterSession = new(endedSession, packetSender);
+
+        afterSession.RequestSimulationLock(sourceId, SimulationLockType.TRANSIENT);
+
+        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
+    }
+
     private SimulatedEntity Simulated(SessionId by, SimulationLockType lockType = SimulationLockType.TRANSIENT) => new(sourceId, by, false, lockType);
 }
