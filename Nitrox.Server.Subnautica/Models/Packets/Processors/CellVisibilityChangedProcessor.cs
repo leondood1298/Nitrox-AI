@@ -56,5 +56,13 @@ sealed class CellVisibilityChangedProcessor(EntitySimulation entitySimulation, W
 
         // We send this data whether it's empty or not because the client needs to know about it (see Terrain)
         await context.ReplyAsync(new SpawnEntities(totalEntities, simulationChanges, packet.Added, true));
+
+        if (packet.Added.Count > 0 || packet.Removed.Count > 0)
+        {
+            // Vehicles, the Cyclops and bases are in no cell: who simulates them follows who has their surroundings loaded
+            List<SimulatedEntity> handOvers = [];
+            entitySimulation.HandOverBySurroundings(context.Sender, EntitySimulation.HandOverTrigger.CELLS, handOvers);
+            await entitySimulation.BroadcastSimulationChanges(handOvers);
+        }
     }
 }
