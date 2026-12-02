@@ -6,7 +6,8 @@ using NitroxClient.GameLogic.HUD;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-internal sealed class DisconnectProcessor(PlayerManager remotePlayerManager, PlayerVitalsManager vitalsManager) : IClientPacketProcessor<Disconnect>
+internal sealed class DisconnectProcessor(PlayerManager remotePlayerManager, PlayerVitalsManager vitalsManager, RemoteHeldItems remoteHeldItems, FireExtinguishers fireExtinguishers)
+    : IClientPacketProcessor<Disconnect>
 {
     private readonly PlayerManager remotePlayerManager = remotePlayerManager;
     private readonly PlayerVitalsManager vitalsManager = vitalsManager;
@@ -17,6 +18,13 @@ internal sealed class DisconnectProcessor(PlayerManager remotePlayerManager, Pla
         //      a coroutine to finally remove.
         vitalsManager.RemoveForPlayer(disconnect.SessionId);
         remotePlayerManager.Departed(disconnect.SessionId);
+
+        // Their held-item updates still waiting for an item are dropped, and an extinguisher they sprayed stops
+        Optional<NitroxId> heldItemId = remoteHeldItems.Forget(disconnect.SessionId);
+        if (heldItemId.HasValue)
+        {
+            fireExtinguishers.StopUsing(heldItemId.Value);
+        }
 
         Optional<RemotePlayer> remotePlayer = remotePlayerManager.Find(disconnect.SessionId);
         if (remotePlayer.HasValue)

@@ -104,6 +104,19 @@ public sealed class PlayerChatManager
         }
     }
 
+    /// <summary>
+    ///     When the chat is deselected, the game locks the cursor again if it was locked when the chat was selected. A
+    ///     click outside the chat deselects it, and a debugger window is outside it for the game, which sees only its own
+    ///     interface. While the debuggers are open the cursor is theirs, so the chat leaves it free.
+    /// </summary>
+    public void LeaveCursorFreeOnDeselect()
+    {
+        if (IsChatSelected)
+        {
+            playerChat.cursorLockCached = false;
+        }
+    }
+
     public void AddMessage(string playerName, string message, Color color, bool isServer = false)
     {
         CoroutineHost.StartCoroutine(AddMessageAsync(playerName, message, color));

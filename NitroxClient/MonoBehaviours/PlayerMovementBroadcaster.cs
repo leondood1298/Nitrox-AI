@@ -79,21 +79,9 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             ? bodyRotation
             : Player.main.camRoot.GetAimingTransform().rotation;
 
-        SubRoot subRoot = Player.main.GetCurrentSub();
-
-        // If in a subroot the position will be relative to the subroot
-        if (subRoot)
-        {
-            // Rotate relative player position relative to the subroot (else there are problems with respawning)
-            Transform subRootTransform = subRoot.transform;
-            Quaternion undoVehicleAngle = subRootTransform.rotation.GetInverse();
-            currentPosition = currentPosition - subRootTransform.position;
-            currentPosition = undoVehicleAngle * currentPosition;
-            bodyRotation = undoVehicleAngle * bodyRotation;
-            aimingRotation = undoVehicleAngle * aimingRotation;
-            currentPosition = subRootTransform.TransformPoint(currentPosition);
-        }
-
+        // Position and rotations go out as the world's, inside a base too. The server stores the body rotation as the
+        // player entity's world rotation and gives it back on joining; a rotation relative to the base, as was sent
+        // before, made a player who joined in a turned base face the wrong way.
         if (!movementThrottle.ShouldSend(currentPosition.ToDto(), bodyRotation.ToDto(), aimingRotation.ToDto(), playerVelocity.magnitude, Time.unscaledTime))
         {
             return;

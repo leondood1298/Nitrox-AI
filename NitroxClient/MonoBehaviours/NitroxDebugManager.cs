@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using NitroxClient.Debuggers;
+using NitroxClient.GameLogic.ChatUI;
 using Nitrox.Model.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -60,6 +61,9 @@ public class NitroxDebugManager : MonoBehaviour
 
         if (isDebugging)
         {
+            // Else a click on a debugger window while the chat is selected locks the cursor in the middle of the click
+            PlayerChatManager.Instance.LeaveCursorFreeOnDeselect();
+
             if (Input.GetKeyDown(KeyCode.C) && Input.GetKey(KeyCode.LeftControl))
             {
                 ToggleCursor();

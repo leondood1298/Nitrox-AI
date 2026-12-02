@@ -208,15 +208,8 @@ public class RemotePlayer : INitroxPlayer
         SetPilotingChair(null);
         StopCyclopsWalk();
 
-        // The rotations are sent relative to a base the player is in (the position is sent in world space). They are
-        // turned into the world's first, so that a body moved by a teleport faces the right way at once.
+        // Position and rotations come in the world's, inside a base too (PlayerMovementBroadcaster).
         Vector3 worldPosition = position;
-        if (SubRoot && SubRoot.isBase)
-        {
-            Quaternion baseRotation = SubRoot.transform.rotation;
-            bodyRotation = baseRotation * bodyRotation;
-            aimingRotation = baseRotation * aimingRotation;
-        }
 
         float teleportThreshold = MovementHelper.GetTeleportThreshold(velocity.magnitude);
         MovementHelper.TeleportIfTooFar(Body.transform, RigidBody, worldPosition, bodyRotation, teleportThreshold);

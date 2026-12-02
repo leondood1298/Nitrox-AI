@@ -8,7 +8,7 @@
     and the assembly name are unchanged.
   -->
   <PropertyGroup>
-    <TargetFrameworks>net472;net10.0</TargetFrameworks>
+    <TargetFrameworks>net472;net11.0</TargetFrameworks>
     <AssemblyName>BinaryPack</AssemblyName>
     <RootNamespace>BinaryPack</RootNamespace>
     <Nullable>enable</Nullable>

@@ -16,7 +16,7 @@ public sealed class RemoteBodyPlacementTest
     {
         Quaternion facing = facingEast;
 
-        (Vector3 position, Quaternion? rotation) = RemoteBodyPlacement.Place(new Vector3(10, -5, 20), facing, false, Vector3.zero, Quaternion.identity, false);
+        (Vector3 position, Quaternion rotation) = RemoteBodyPlacement.Place(new Vector3(10, -5, 20), facing, false, Vector3.zero, Quaternion.identity);
 
         position.Should().Be(new Vector3(10, -5, 20));
         rotation.Should().Be(facing);
@@ -27,18 +27,22 @@ public sealed class RemoteBodyPlacementTest
     {
         Quaternion cyclopsFacingEast = facingEast;
 
-        (Vector3 position, Quaternion? rotation) = RemoteBodyPlacement.Place(new Vector3(0, 0, 2), Quaternion.identity, true, new Vector3(100, -20, 100), cyclopsFacingEast, false);
+        (Vector3 position, Quaternion rotation) = RemoteBodyPlacement.Place(new Vector3(0, 0, 2), Quaternion.identity, true, new Vector3(100, -20, 100), cyclopsFacingEast);
 
         (position - new Vector3(102, -20, 100)).magnitude.Should().BeLessThan(0.001f);
-        Quaternion.Angle(rotation!.Value, cyclopsFacingEast).Should().BeLessThan(0.01f);
+        Quaternion.Angle(rotation, cyclopsFacingEast).Should().BeLessThan(0.01f);
     }
 
     [TestMethod]
-    public void PlayerInABaseIsPlacedButNotTurned()
+    public void PlayerInATurnedBaseFacesTheWayTheyLastLooked()
     {
-        (Vector3 position, Quaternion? rotation) = RemoteBodyPlacement.Place(new Vector3(1, 0, 0), Quaternion.identity, true, new Vector3(5, 5, 5), Quaternion.identity, true);
+        // The server keeps the player's rotation under the base as the world's turned back by the base's.
+        Quaternion baseFacingEast = facingEast;
+        Quaternion lookingAlongTheBase = Quaternion.identity;
 
-        position.Should().Be(new Vector3(6, 5, 5));
-        rotation.Should().BeNull();
+        (Vector3 position, Quaternion rotation) = RemoteBodyPlacement.Place(new Vector3(0, 0, 1), lookingAlongTheBase, true, new Vector3(5, 5, 5), baseFacingEast);
+
+        (position - new Vector3(6, 5, 5)).magnitude.Should().BeLessThan(0.001f);
+        Quaternion.Angle(rotation, facingEast).Should().BeLessThan(0.01f);
     }
 }

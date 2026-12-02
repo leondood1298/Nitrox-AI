@@ -1,5 +1,6 @@
-﻿using System.Text.RegularExpressions;
-using LitJson;
+﻿using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using Nitrox.Model.Helper;
 using NitroxClient.Communication.MultiplayerSession;
 
@@ -20,8 +21,8 @@ public class Language_LoadLanguageFile_PatchTest
         using StreamReader streamReader = new(defaultLanguageFilePath);
         try
         {
-            JsonData defaultLanguage = JsonMapper.ToObject(streamReader);
-            Assert.IsTrue(defaultLanguage.Keys.Count > 0, "The english language file has no entries.");
+            using JsonDocument defaultLanguage = JsonDocument.Parse(streamReader.ReadToEnd());
+            Assert.IsTrue(defaultLanguage.RootElement.EnumerateObject().Any(), "The english language file has no entries.");
         }
         catch (Exception ex)
         {
@@ -64,14 +65,13 @@ public class Language_LoadLanguageFile_PatchTest
 
     private static Dictionary<string, string> ReadLanguage(string language)
     {
-        using StreamReader streamReader = new(Path.Combine(NitroxUser.AssetsPath, "LanguageFiles", $"{language}.json"));
-        JsonData json = JsonMapper.ToObject(streamReader);
+        using JsonDocument json = JsonDocument.Parse(File.ReadAllText(Path.Combine(NitroxUser.AssetsPath, "LanguageFiles", $"{language}.json")));
         Dictionary<string, string> texts = [];
-        foreach (string key in json.Keys)
+        foreach (JsonProperty property in json.RootElement.EnumerateObject())
         {
-            if (json[key].IsString)
+            if (property.Value.ValueKind == JsonValueKind.String)
             {
-                texts[key] = (string)json[key];
+                texts[property.Name] = property.Value.GetString();
             }
         }
         return texts;

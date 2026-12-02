@@ -23,6 +23,8 @@ public class EscapePodEntitySpawner : SyncEntitySpawner<EscapePodEntity>
      */
     public static bool SuppressEscapePodAwakeMethod;
 
+    private const float ESCAPE_POD_WAIT_SECONDS = 30;
+
     private readonly LocalPlayer localPlayer;
 
     public EscapePodEntitySpawner(LocalPlayer localPlayer)
@@ -32,20 +34,37 @@ public class EscapePodEntitySpawner : SyncEntitySpawner<EscapePodEntity>
 
     protected override IEnumerator SpawnAsync(EscapePodEntity entity, TaskResult<Optional<GameObject>> result)
     {
+        // The game's own Lifepod is the one used, and the entities can come before its scene has woken it
+        float giveUpAt = Time.realtimeSinceStartup + ESCAPE_POD_WAIT_SECONDS;
+        yield return new WaitUntil(() => EscapePod.main || Time.realtimeSinceStartup > giveUpAt);
+        if (!EscapePod.main)
+        {
+            Log.Error($"[{nameof(EscapePodEntitySpawner)}] The game's Lifepod was still missing after {ESCAPE_POD_WAIT_SECONDS} seconds; Lifepod {entity.Id} is not spawned");
+            yield break;
+        }
         SpawnSync(entity, result);
-        return null;
     }
 
     protected override bool SpawnSync(EscapePodEntity entity, TaskResult<Optional<GameObject>> result)
     {
+        if (!EscapePod.main)
+        {
+            return false;
+        }
+
+        // Left set by a failed spawn, the flag would keep every later Lifepod, a next session's included, from
+        // becoming EscapePod.main
+        bool wasSuppressed = SuppressEscapePodAwakeMethod;
         SuppressEscapePodAwakeMethod = true;
-
-        GameObject escapePod = CreateNewEscapePod(entity);
-
-        SuppressEscapePodAwakeMethod = false;
-
-        result.Set(Optional.Of(escapePod));
-        return true;
+        try
+        {
+            result.Set(Optional.Of(CreateNewEscapePod(entity)));
+            return true;
+        }
+        finally
+        {
+            SuppressEscapePodAwakeMethod = wasSuppressed;
+        }
     }
 
     protected override bool SpawnsOwnChildren(EscapePodEntity entity) => false;
