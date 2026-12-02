@@ -23,6 +23,7 @@ public sealed partial class BaseDeconstructable_Deconstruct_Patch : NitroxPatch,
 
     private static TemporaryBuildData Temp => BuildingHandler.Main.Temp;
     private static BuildPieceIdentifier cachedPieceIdentifier;
+    private static NitroxBaseFace? cachedAnchoredFace;
 
     public static readonly InstructionsPattern BaseDeconstructInstructionPattern1 = new()
     {
@@ -68,6 +69,29 @@ public sealed partial class BaseDeconstructable_Deconstruct_Patch : NitroxPatch,
     public static void Prefix(BaseDeconstructable __instance)
     {
         BuildUtils.TryGetIdentifier(__instance, out cachedPieceIdentifier, null, __instance.face);
+
+        // Relative to the anchor, as the bulkhead doors are registered; the deconstruction can move the anchor
+        cachedAnchoredFace = null;
+        Base @base = __instance.GetComponentInParent<Base>();
+        if (__instance.face.HasValue && @base)
+        {
+            Base.Face anchoredFace = __instance.face.Value;
+            anchoredFace.cell -= @base.GetAnchor();
+            cachedAnchoredFace = anchoredFace.ToDto();
+        }
+    }
+
+    /// <summary>
+    ///     A deconstructed bulkhead takes its door's entity with it: its ghost gets the door's id, so that the server
+    ///     removes the door as the piece the ghost replaces, as for a Moonpool.
+    /// </summary>
+    private static NitroxId? DeregisterBulkheadDoor(Base @base)
+    {
+        if (cachedAnchoredFace.HasValue && @base.TryGetComponent(out BulkheadDoorManager bulkheadDoorManager))
+        {
+            return bulkheadDoorManager.DeregisterDoor(cachedAnchoredFace.Value);
+        }
+        return null;
     }
 
     public static void PieceDeconstructed(BaseDeconstructable baseDeconstructable, ConstructableBase constructableBase, Base @base, bool destroyed)
@@ -111,6 +135,10 @@ public sealed partial class BaseDeconstructable_Deconstruct_Patch : NitroxPatch,
             {
                 moonpoolManager.DeregisterMoonpool(constructableBase.transform);
             }
+            else if (constructableBase.techType.Equals(TechType.BaseBulkhead))
+            {
+                DeregisterBulkheadDoor(@base);
+            }
 
             NitroxEntity.SetNewId(constructableBase.gameObject, Temp.Id);
             // We don't need to go any further
@@ -140,6 +168,9 @@ public sealed partial class BaseDeconstructable_Deconstruct_Patch : NitroxPatch,
                     {
                         pieceId = moonpoolManager.DeregisterMoonpool(constructableBase.transform); // pieceId can still be null
                     }
+                    break;
+                case TechType.BaseBulkhead:
+                    pieceId = DeregisterBulkheadDoor(@base); // null for a door nobody ever toggled
                     break;
                 case TechType.BaseMapRoom:
                     Int3 mapRoomFunctionalityCell = BuildUtils.GetMapRoomFunctionalityCell(constructableBase.model.GetComponent<BaseGhost>());

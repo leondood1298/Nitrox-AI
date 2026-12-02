@@ -3,6 +3,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Bases;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 
 namespace Nitrox.Test.Server.GameLogic.Bases;
@@ -220,6 +221,29 @@ public sealed class BuildingManagerTest
     private static UpdateBase Update(NitroxId ghostId, (NitroxId, NitroxId) transfer, int operationId, Entity? builtPiece = null) =>
         new(BuildingScenarioFixture.BaseId, ghostId, new BaseData(), builtPiece, new Dictionary<NitroxId, NitroxBaseFace>(), new Dictionary<NitroxId, NitroxInt3>(),
             new Dictionary<NitroxId, NitroxInt3>(), transfer, operationId);
+
+    /// <summary>
+    ///     A deconstructed bulkhead gives its ghost the id of its door, so the server keeps no door for a face that has no
+    ///     bulkhead any more. One built again there and opened is a new door.
+    /// </summary>
+    [TestMethod]
+    public void DeconstructedBulkheadTakesItsDoorAlong()
+    {
+        BuildingScenarioFixture scenario = new();
+        NitroxId doorId = new("00000000-0000-0000-0000-000000000a11");
+        BulkheadDoorEntity door = new(doorId, BuildingScenarioFixture.BaseId, new NitroxBaseFace(new NitroxInt3(1, 0, 2), 3), new BulkheadDoorMetadata(true));
+        scenario.WorldEntityManager.AddOrUpdateGlobalRootEntity(door);
+
+        Assert.IsTrue(scenario.BuildingManager.ReplacePieceByGhost(scenario.PlayerA, Deconstructed(doorId, 1), out Entity? removed, out _));
+
+        Assert.AreSame(door, removed);
+        Assert.IsFalse(scenario.Base.ChildEntities.OfType<BulkheadDoorEntity>().Any());
+        Assert.IsTrue(scenario.EntityRegistry.TryGetEntityById(doorId, out GhostEntity _));
+
+        // Built again: the ghost goes, and no door remains
+        Assert.IsTrue(scenario.BuildingManager.UpdateBase(scenario.PlayerB, Update(doorId, default, 2), out _));
+        Assert.IsFalse(scenario.EntityRegistry.GetEntityById(doorId).HasValue);
+    }
 
     [TestMethod]
     public void GhostIsRemovedWhenUnbuilt()
