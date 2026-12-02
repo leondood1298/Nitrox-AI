@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.WorldEntities;
@@ -37,8 +38,14 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
 
         DefaultWorldEntitySpawner.SetupObject(entity, parent, groupObject, entity.TechType.ToUnity(), false);
 
+        bool registersInCell = !parent.HasValue && largeWorldEntity;
+        if (!parent.HasValue && !largeWorldEntity)
+        {
+            Log.WarnOnce($"[{nameof(PlaceholderGroupWorldEntitySpawner)}] {entity.Id} [classId: {entity.ClassId}, TechType: {entity.TechType}] has no parent and no {nameof(LargeWorldEntity)}; it is spawned without a cell");
+        }
+
         // Prevent the entity from disappearing because of parent cell going to sleep until it's fully spawned
-        if (!parent.HasValue)
+        if (registersInCell)
         {
             largeWorldEntity.enabled = false;
         }
@@ -54,6 +61,11 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
 
         while (stack.Count > 0)
         {
+            // Children are spawned over several frames, and the group can be destroyed meanwhile
+            if (EndIfGroupGone(placeholderGroupEntity, groupObject))
+            {
+                yield break;
+            }
             childResult.Set(Optional.Empty);
             Entity current = stack.Pop();
             switch (current)
@@ -84,6 +96,11 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
                     continue;
             }
 
+            if (EndIfGroupGone(placeholderGroupEntity, groupObject))
+            {
+                yield break;
+            }
+
             if (!childResult.value.HasValue)
             {
                 Log.Error($"[{nameof(PlaceholderGroupWorldEntitySpawner)}] Spawning of child failed {current}");
@@ -111,10 +128,15 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
             }
         }
 
+        if (EndIfGroupGone(placeholderGroupEntity, groupObject))
+        {
+            yield break;
+        }
+
         // Handle setting isKinematic on Floating Stones
         prefabPlaceholderGroup.OnPrefabGroupSpawned?.Invoke();
 
-        if (!parent.HasValue)
+        if (registersInCell)
         {
             largeWorldEntity.enabled = true;
             LargeWorldEntity.Register(groupObject);
@@ -124,6 +146,24 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
     }
 
     public bool SpawnsOwnChildren() => true;
+
+    /// <summary>
+    ///     Ends a spawn whose group object was destroyed before all its children spawned.
+    /// </summary>
+    private bool EndIfGroupGone(PlaceholderGroupWorldEntity entity, GameObject groupObject)
+    {
+        if (groupObject)
+        {
+            return false;
+        }
+
+        Log.Warn($"[{nameof(PlaceholderGroupWorldEntitySpawner)}] {entity.Id} [classId: {entity.ClassId}, TechType: {entity.TechType}] was destroyed while its children were spawned; its spawn ends here");
+        if (!NitroxEntity.TryGetObjectFrom(entity.Id, out _))
+        {
+            entities.RemoveEntityHierarchy(entity);
+        }
+        return true;
+    }
 
     private IEnumerator SpawnWorldEntityChildAsync(WorldEntity worldEntity, EntityCell cellRoot, GameObject parent, TaskResult<Optional<GameObject>> worldEntityResult)
     {
