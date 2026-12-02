@@ -18,6 +18,12 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
     private readonly Lock pdaStateLock = new();
 
     /// <summary>
+    ///     Fragments destroyed by their scan since the server started. Not saved: a destroyed fragment's entity is gone
+    ///     from the world, so it can only be scanned again by a game that had not heard of the scan yet.
+    /// </summary>
+    private readonly HashSet<NitroxId> scannedDestroyedFragments = [];
+
+    /// <summary>
     ///     Any access to this state must use the same thread-safe lock to avoid one list being updated based on the invalid
     ///     state of another.
     /// </summary>
@@ -146,12 +152,42 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
         }
     }
 
-    public void AddScannerFragment(NitroxId id)
+    /// <summary>
+    ///     Counts a finished scan of the fragment <paramref name="fragmentId" />, once: in the game a fragment is scanned
+    ///     once and is then destroyed (or, if it stays, refused for a second scan). When two players finish the scan of the
+    ///     same fragment at the same moment, the first to tell the server counts and the other's scan counts nothing.
+    ///     Scans of different fragments all count (see <see cref="AddScannedFragment" />).
+    /// </summary>
+    /// <param name="fragmentId">The scanned object, or null for one without an id (always counted).</param>
+    /// <param name="destroyed">Whether the fragment is destroyed by its scan; one that stays is kept as scanned.</param>
+    /// <param name="unlocked">The count after this scan, or the count as it is when the scan did not count.</param>
+    /// <returns>True if the scan counted.</returns>
+    public bool TryAddScannedFragment(NitroxId? fragmentId, bool destroyed, NitroxTechType techType, int totalFragments, out int unlocked, out bool fullyResearched)
     {
         lock (pdaStateLock)
         {
-            PdaState.ScannerFragments.Add(id);
+            if (fragmentId != null)
+            {
+                bool firstScan = destroyed ? scannedDestroyedFragments.Add(fragmentId) : PdaState.ScannerFragments.Add(fragmentId);
+                if (!firstScan)
+                {
+                    unlocked = GetScannedFragmentCount(techType, Math.Max(1, totalFragments), out fullyResearched);
+                    return false;
+                }
+            }
+            unlocked = AddScannedFragment(techType, totalFragments, out fullyResearched);
+            return true;
         }
+    }
+
+    private int GetScannedFragmentCount(NitroxTechType techType, int totalFragments, out bool fullyResearched)
+    {
+        fullyResearched = PdaState.ScannerComplete.Contains(techType);
+        if (fullyResearched)
+        {
+            return totalFragments;
+        }
+        return PdaState.ScannerPartial.FirstOrDefault(e => e.TechType.Equals(techType))?.Unlocked ?? 0;
     }
 
     /// <summary>
