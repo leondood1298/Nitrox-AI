@@ -172,21 +172,24 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
     private void SetDestroyed(GameObject gameObject, bool isDestroyed)
     {
         CyclopsDestructionEvent destructionEvent = gameObject.RequireComponentInChildren<CyclopsDestructionEvent>(true);
+        SubRoot subRoot = destructionEvent.subRoot;
 
-        // Don't play VFX and SFX if the Cyclops is already destroyed or was spawned in as destroyed
-        if (destructionEvent.subRoot.subDestroyed == isDestroyed) return;
-
-        if (isDestroyed)
+        // A destroyed Cyclops is never restored: "restorecyclops" is refused and the server keeps it destroyed. An update
+        // that says otherwise was sent before the explosion; this game may already have exploded it at the end of the
+        // same countdown (Cyclops.ReplayHit), a moment before the simulating player's game did.
+        if (!isDestroyed || Cyclops.IsDestroyedOrExploding(subRoot))
         {
-            // Use packet suppressor as sentinel so the patch callback knows not to spawn loot
-            using (PacketSuppressor<EntitySpawnedByClient>.Suppress())
-            {
-                destructionEvent.DestroyCyclops();
-            }
+            return;
         }
-        else
+
+        // The simulating player's explosion came first: this game's own countdown must not explode it a second time
+        subRoot.CancelInvoke(nameof(SubRoot.PowerDownCyclops));
+        subRoot.CancelInvoke(nameof(SubRoot.DestroyCyclopsSubRoot));
+
+        // Use packet suppressor as sentinel so the patch callback knows not to spawn loot
+        using (PacketSuppressor<EntitySpawnedByClient>.Suppress())
         {
-            destructionEvent.RestoreCyclops();
+            destructionEvent.DestroyCyclops();
         }
     }
 }

@@ -74,6 +74,32 @@ public sealed class CyclopsMetadataAuthorityTest
     }
 
     [TestMethod]
+    public void SimulatingPlayersUpdateSentBeforeTheExplosionKeepsTheWreck()
+    {
+        // The hull reached zero (countdown running, not yet destroyed), the explosion was reported, then a late update
+        CyclopsMetadata exploded = new(false, false, false, true, 1, 0f, true);
+        CyclopsMetadata sentDuringCountdown = new(false, false, false, true, 1, 0f, false);
+
+        CyclopsMetadata accepted = CyclopsMetadataAuthority.Merge(exploded, sentDuringCountdown, true, true);
+
+        Assert.IsTrue(accepted.IsDestroyed);
+        Assert.IsFalse(CyclopsMetadataAuthority.IsNewlyDestroyed(exploded, accepted));
+    }
+
+    [TestMethod]
+    public void HullAtZeroIsNotDestroyedUntilTheExplosion()
+    {
+        // During the 18 s countdown the hull is at zero but the Cyclops is still whole: nothing docked in it is destroyed
+        CyclopsMetadata alive = new(false, false, false, true, 1, 150f, false);
+        CyclopsMetadata countingDown = new(false, false, false, true, 1, 0f, false);
+
+        CyclopsMetadata accepted = CyclopsMetadataAuthority.Merge(alive, countingDown, true, true);
+
+        Assert.IsFalse(accepted.IsDestroyed);
+        Assert.IsFalse(CyclopsMetadataAuthority.IsNewlyDestroyed(alive, accepted));
+    }
+
+    [TestMethod]
     public void FirstMetadataIsAcceptedAsSent()
     {
         CyclopsMetadata first = new(false, false, false, true, 1, 1500f, false);
