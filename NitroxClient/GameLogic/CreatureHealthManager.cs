@@ -4,6 +4,7 @@ using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic.FMOD;
+using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
@@ -237,7 +238,11 @@ public class CreatureHealthManager
         RetryPendingHits(now);
     }
 
-    private HitSource GetHitSource(GameObject dealer, DamageType type)
+    /// <summary>
+    ///     Where a hit comes from, seen from this game: dealt only here, dealt by every game on its own copy, or dealt by the copy of
+    ///     something another game simulates. Also used for base cells (<see cref="BaseHullDamages" />).
+    /// </summary>
+    public HitSource GetHitSource(GameObject dealer, DamageType type)
     {
         // Prawn suit claw and drill, punching a bleeder: no dealer (see the *_OnHit_Patch scopes)
         if (LocalAttackCount > 0)
@@ -252,6 +257,11 @@ public class CreatureHealthManager
         if (dealer == Player.mainObject)
         {
             return HitSource.Local;
+        }
+        // Another player's body: that player's game deals its hits
+        if (dealer.GetComponentInParent<RemotePlayerIdentifier>())
+        {
+            return HitSource.RemoteCopy;
         }
         // Seamoth perimeter defense: spawned under the seamoth for its pilot (SeaMoth.OnUpgradeModuleUse) and as a copy for the others (SeamothModuleActionProcessor)
         if (dealer.GetComponent<ElectricalDefense>())
@@ -283,7 +293,12 @@ public class CreatureHealthManager
             }
             return IsSimulatedRemotely(dealer) ? HitSource.RemoteCopy : HitSource.World;
         }
-        return HitSource.World;
+        // Any other dealer this game or another simulates deals its hits in that game only
+        if (IsSimulatedLocally(dealer))
+        {
+            return HitSource.Local;
+        }
+        return IsSimulatedRemotely(dealer) ? HitSource.RemoteCopy : HitSource.World;
     }
 
     private bool IsSimulatedLocally(GameObject gameObject)

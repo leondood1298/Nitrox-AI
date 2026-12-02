@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
@@ -37,6 +38,10 @@ public sealed partial class Charger_Update_Patch : NitroxPatch, IDynamicPatch
      * bool flag = false;
      * Charger_Update_Patch.CheckSimulation(this); <--- [INSERTED LINE]
      * if (this.nextChargeAttemptTimer <= 0f)
+     * ...
+     * this.ToggleChargeSound(flag);
+     * becomes
+     * Charger_Update_Patch.ToggleChargeSound(this, flag);
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
@@ -49,7 +54,11 @@ public sealed partial class Charger_Update_Patch : NitroxPatch, IDynamicPatch
                                             .InsertAndAdvance([
                                                 new CodeInstruction(OpCodes.Ldarg_0),
                                                 new CodeInstruction(OpCodes.Call, Reflect.Method(() => CheckSimulation(default)))
-                                            ]).InstructionEnumeration();
+                                            ])
+                                            .MatchStartForward(new CodeMatch(OpCodes.Call, Reflect.Method((Charger t) => t.ToggleChargeSound(default))))
+                                            .ThrowIfInvalid($"Could not find the charge sound in {nameof(Charger)}.{nameof(Charger.Update)}")
+                                            .SetOperandAndAdvance(Reflect.Method(() => ToggleChargeSound(default, default)))
+                                            .InstructionEnumeration();
     }
 
     public static void CheckSimulation(Charger charger)
@@ -61,14 +70,15 @@ public sealed partial class Charger_Update_Patch : NitroxPatch, IDynamicPatch
         }
 
         // In case we don't locally simulate the SubRoot responsible for this charger, we postpone the next charge attempt
-        if (charger.transform.parent.TryGetNitroxId(out NitroxId parentId) &&
-            !Resolve<SimulationOwnership>().HasAnyLockType(parentId))
+        if (!IsSimulatedHere(charger))
         {
             // 5 seconds is the regular value between two attempts (see Update)
             charger.nextChargeAttemptTimer = 5f;
 
-            // Copied from Update to ensure UI is still updated
-            charger.ToggleUIPowered(true);
+            // The screen the game's own attempt would have shown for this base's power, without charging
+            PowerRelay relay = PowerSource.FindRelay(charger.transform);
+            float? relayPower = relay ? relay.GetPower() : (float?)null;
+            charger.ToggleUIPowered(ChargerDisplays.ShowsPoweredScreen(GetBatteries(charger), charger.chargeSpeed, DayNightCycle.main.deltaTime, relayPower));
             foreach (KeyValuePair<string, IBattery> entry in charger.batteries)
             {
                 IBattery battery = entry.Value;
@@ -78,5 +88,28 @@ public sealed partial class Charger_Update_Patch : NitroxPatch, IDynamicPatch
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///     Stands in for Charger.ToggleChargeSound at the end of Charger.Update. A game that does not charge never sets
+    ///     the game's "charged" flag, so it hums while its screen says the base pays for the charge, as the holder's does.
+    /// </summary>
+    public static void ToggleChargeSound(Charger charger, bool charging)
+    {
+        if (!charging && charger.uiPowered && charger.uiPowered.activeSelf && !IsSimulatedHere(charger))
+        {
+            charging = ChargerDisplays.Hums(true, GetBatteries(charger));
+        }
+        charger.ToggleChargeSound(charging);
+    }
+
+    private static bool IsSimulatedHere(Charger charger)
+    {
+        return !charger.transform.parent.TryGetNitroxId(out NitroxId parentId) || Resolve<SimulationOwnership>().HasAnyLockType(parentId);
+    }
+
+    private static IEnumerable<(float Charge, float Capacity)> GetBatteries(Charger charger)
+    {
+        return charger.batteries.Values.Where(battery => battery != null).Select(battery => (battery.charge, battery.capacity));
     }
 }

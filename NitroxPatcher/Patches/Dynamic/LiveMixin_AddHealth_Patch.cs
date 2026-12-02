@@ -124,9 +124,9 @@ public sealed partial class LiveMixin_AddHealth_Patch : NitroxPatch, IDynamicPat
                 }
             }
         }
-        else if (liveMixin.TryGetComponentInParent(out BaseHullStrength baseHullStrength, true))
+        else
         {
-            BaseHullStrength_CrushDamageUpdate_Patch.BroadcastChange(baseHullStrength, liveMixin);
+            Resolve<BaseHullDamages>().Report(liveMixin);
         }
     }
 

@@ -1,4 +1,6 @@
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.DataStructures.GameLogic;
+using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Bases;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
@@ -218,8 +220,8 @@ public sealed class BuildingManagerTest
 
     private const string WATER_PARK_CLASS_ID = "31662630-7cba-4583-8456-2fa1c4cc31aa";
 
-    private static UpdateBase Update(NitroxId ghostId, (NitroxId, NitroxId) transfer, int operationId, Entity? builtPiece = null) =>
-        new(BuildingScenarioFixture.BaseId, ghostId, new BaseData(), builtPiece, new Dictionary<NitroxId, NitroxBaseFace>(), new Dictionary<NitroxId, NitroxInt3>(),
+    private static UpdateBase Update(NitroxId ghostId, (NitroxId, NitroxId) transfer, int operationId, Entity? builtPiece = null, BaseData? baseData = null) =>
+        new(BuildingScenarioFixture.BaseId, ghostId, baseData ?? new BaseData(), builtPiece, new Dictionary<NitroxId, NitroxBaseFace>(), new Dictionary<NitroxId, NitroxInt3>(),
             new Dictionary<NitroxId, NitroxInt3>(), transfer, operationId);
 
     /// <summary>
@@ -244,6 +246,87 @@ public sealed class BuildingManagerTest
         Assert.IsTrue(scenario.BuildingManager.UpdateBase(scenario.PlayerB, Update(doorId, default, 2), out _));
         Assert.IsFalse(scenario.EntityRegistry.GetEntityById(doorId).HasValue);
     }
+
+    /// <summary>
+    ///     fbase1 B3: both players finished the reactor ghost within 17 ms. The second finish is the same piece on the same
+    ///     base: it is refused quietly instead of an error and a resync of the whole base.
+    /// </summary>
+    [TestMethod]
+    public void SecondFinishOfTheSameGhostIsRefusedWithoutDesync()
+    {
+        BuildingScenarioFixture scenario = new();
+        NitroxId ghostId = new("00000000-0000-0000-0000-000000000541");
+        scenario.AddGhost(ghostId);
+
+        Assert.IsTrue(scenario.BuildingManager.UpdateBase(scenario.PlayerA, Update(ghostId, default, 1, Reactor(ghostId), Shape(1)), out _));
+        Assert.IsFalse(scenario.BuildingManager.UpdateBase(scenario.PlayerB, Update(ghostId, default, 1, Reactor(ghostId), Shape(1)), out _));
+
+        Assert.IsEmpty(scenario.SentTo<BuildingDesyncWarning>(scenario.PlayerB));
+        Assert.AreEqual(1, scenario.Base.OperationId);
+    }
+
+    [TestMethod]
+    public void SecondFinishThatLeftAnotherBaseShapeIsResynced()
+    {
+        BuildingScenarioFixture scenario = new();
+        NitroxId ghostId = new("00000000-0000-0000-0000-000000000541");
+        scenario.AddGhost(ghostId);
+
+        Assert.IsTrue(scenario.BuildingManager.UpdateBase(scenario.PlayerA, Update(ghostId, default, 1, null, Shape(1)), out _));
+        Assert.IsFalse(scenario.BuildingManager.UpdateBase(scenario.PlayerB, Update(ghostId, default, 1, null, Shape(2)), out _));
+
+        Assert.HasCount(1, scenario.SentTo<BuildingDesyncWarning>(scenario.PlayerB));
+    }
+
+    [TestMethod]
+    public void FinishOfAGhostAfterANewerOperationIsResynced()
+    {
+        BuildingScenarioFixture scenario = new();
+        NitroxId ghostA = new("00000000-0000-0000-0000-000000000541");
+        NitroxId ghostB = new("00000000-0000-0000-0000-000000000542");
+        scenario.AddGhost(ghostA);
+        scenario.AddGhost(ghostB);
+
+        Assert.IsTrue(scenario.BuildingManager.UpdateBase(scenario.PlayerA, Update(ghostA, default, 1, null, Shape(1)), out _));
+        Assert.IsTrue(scenario.BuildingManager.UpdateBase(scenario.PlayerA, Update(ghostB, default, 2, null, Shape(1)), out _));
+        Assert.IsFalse(scenario.BuildingManager.UpdateBase(scenario.PlayerB, Update(ghostA, default, 1, null, Shape(1)), out _));
+
+        Assert.HasCount(1, scenario.SentTo<BuildingDesyncWarning>(scenario.PlayerB));
+    }
+
+    [TestMethod]
+    public void SecondFinishOfAScannerRoomIsResynced()
+    {
+        BuildingScenarioFixture scenario = new();
+        NitroxId ghostId = new("00000000-0000-0000-0000-000000000541");
+        scenario.AddGhost(ghostId);
+        UpdateBase first = Update(ghostId, default, 1, null, Shape(1));
+        Assert.IsTrue(scenario.BuildingManager.UpdateBase(scenario.PlayerA, first, out _));
+
+        UpdateBase second = Update(ghostId, default, 1, new MapRoomEntity(ghostId, BuildingScenarioFixture.BaseId, new NitroxInt3(0, 0, 0)), Shape(1));
+
+        Assert.IsFalse(scenario.BuildingManager.IsSameFinishAsLast(second));
+    }
+
+    private static InteriorPieceEntity Reactor(NitroxId id)
+    {
+        InteriorPieceEntity reactor = InteriorPieceEntity.MakeEmpty();
+        reactor.Id = id;
+        reactor.ParentId = BuildingScenarioFixture.BaseId;
+        reactor.TechType = new NitroxTechType("BaseNuclearReactor");
+        reactor.Transform = new NitroxTransform();
+        return reactor;
+    }
+
+    private static BaseData Shape(byte cell) => new()
+    {
+        BaseShape = new NitroxInt3(1, 1, 1),
+        PreCompressionSize = 1,
+        Faces = [0],
+        Cells = [cell],
+        Links = [0],
+        IsGlass = [0]
+    };
 
     [TestMethod]
     public void GhostIsRemovedWhenUnbuilt()
