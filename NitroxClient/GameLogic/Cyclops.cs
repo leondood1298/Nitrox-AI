@@ -55,6 +55,12 @@ namespace NitroxClient.GameLogic
             this.simulationOwnership = simulationOwnership;
         }
 
+        /// <summary>
+        ///     Whether SubRoot.OnTakeDamage's shock of the shield on the attacker is dealt only by this game: in the simulating game's own
+        ///     run. A replayed hit carries no attacker, so the others never shock.
+        /// </summary>
+        public static bool IsShieldShockDealtOnlyHere(bool simulatedHere, bool replayingHit) => simulatedHere && !replayingHit;
+
         public static HitReplay GetHitReplay(bool simulatedHere, bool destroyedOrExploding, bool localPlayerAboard)
         {
             if (simulatedHere || destroyedOrExploding)

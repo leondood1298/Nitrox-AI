@@ -15,8 +15,9 @@ internal sealed partial class SubRoot_OnTakeDamage_Patch : NitroxPatch, IDynamic
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((SubRoot t) => t.OnTakeDamage(default));
 
-    public static bool Prefix(SubRoot __instance, DamageInfo damageInfo)
+    public static bool Prefix(SubRoot __instance, DamageInfo damageInfo, out bool __state)
     {
+        __state = false;
         // This is a whitelisted type of damage from CyclopsDestroyedProcessor
         if (damageInfo != null && damageInfo.type == EntityDestroyedProcessor.DAMAGE_TYPE_RUN_ORIGINAL)
         {
@@ -43,6 +44,21 @@ internal sealed partial class SubRoot_OnTakeDamage_Patch : NitroxPatch, IDynamic
         {
             Resolve<Cyclops>().BroadcastHit(id, __instance, damageInfo);
         }
+        // The shield's shock on the attacker (LiveMixin.TakeDamage with no dealer) only happens here: marked as an attack of this
+        // game, it reaches the attacker's simulating game (see CreatureHealthManager)
+        __state = Cyclops.IsShieldShockDealtOnlyHere(true, Resolve<Cyclops>().IsReplayingHit);
+        if (__state)
+        {
+            Resolve<CreatureHealthManager>().LocalAttackCount++;
+        }
         return true;
+    }
+
+    public static void Finalizer(bool __state)
+    {
+        if (__state)
+        {
+            Resolve<CreatureHealthManager>().LocalAttackCount--;
+        }
     }
 }

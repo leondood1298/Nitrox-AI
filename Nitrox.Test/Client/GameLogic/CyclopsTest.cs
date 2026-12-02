@@ -31,4 +31,13 @@ public sealed class CyclopsTest
     {
         Cyclops.GetHitReplay(simulatedHere: false, destroyedOrExploding: true, localPlayerAboard: true).Should().Be(Cyclops.HitReplay.NONE);
     }
+
+    [TestMethod]
+    public void OnlyTheSimulatingGamesOwnRunOfAHitShocksTheAttacker()
+    {
+        // Its shock then reaches the game that simulates the attacker, which alone changes the attacker's health
+        Cyclops.IsShieldShockDealtOnlyHere(simulatedHere: true, replayingHit: false).Should().BeTrue();
+        Cyclops.IsShieldShockDealtOnlyHere(simulatedHere: false, replayingHit: true).Should().BeFalse();
+        Cyclops.IsShieldShockDealtOnlyHere(simulatedHere: true, replayingHit: true).Should().BeFalse();
+    }
 }
