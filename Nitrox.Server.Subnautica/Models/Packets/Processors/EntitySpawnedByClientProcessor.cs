@@ -101,11 +101,17 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
             return false;
         }
 
-        // One planter slot holds one plant: the later of two seeds planted in it at the same moment is moved by its game
-        if (entity.ParentId != null && entityRegistry.TryGetEntityById(entity.ParentId, out Entity? planter) && PlanterSlots.IsTaken(planter.ChildEntities, entity))
+        // One plant stands on one ground: the later of two seeds planted over each other at the same moment goes to the
+        // free slot the server gives it, in every game
+        if (entity.ParentId != null && entityRegistry.TryGetEntityById(entity.ParentId, out Entity? planter) && PlanterSlots.IsTaken(planter, entity, out int slotToTake))
         {
-            await context.ReplyAsync(new PlanterSlotTaken(entity.Id, ((PlantableMetadata)entity.Metadata).SlotID));
-            return false;
+            PlantableMetadata planted = (PlantableMetadata)entity.Metadata;
+            await context.ReplyAsync(new PlanterSlotTaken(entity.Id, planted.SlotID, slotToTake));
+            if (slotToTake < 0)
+            {
+                return false;
+            }
+            planted.SlotID = slotToTake;
         }
 
         // One slot holds one item: two players who filled the same slot at the same moment

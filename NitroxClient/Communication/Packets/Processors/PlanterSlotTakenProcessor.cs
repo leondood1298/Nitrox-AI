@@ -13,7 +13,7 @@ internal sealed class PlanterSlotTakenProcessor(Planters planters) : IClientPack
 
     public Task Process(ClientProcessorContext context, PlanterSlotTaken packet)
     {
-        planters.SlotTaken(packet.PlantableId, packet.SlotId);
+        planters.SlotTaken(packet.PlantableId, packet.SlotId, packet.NewSlotId);
         return Task.CompletedTask;
     }
 }
