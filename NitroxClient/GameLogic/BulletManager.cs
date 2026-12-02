@@ -36,6 +36,17 @@ public class BulletManager
         this.playerManager = playerManager;
     }
 
+    /// <summary>
+    ///     The speed argument Vehicle.TorpedoShot gave SeamothTorpedo.Shoot: the launcher's forward velocity. Shoot adds the torpedo's own
+    ///     speed to it, so <paramref name="bulletSpeed" /> (the flying speed Bullet keeps) minus that own speed gives it back.
+    /// </summary>
+    public static float GetTorpedoLauncherSpeed(float bulletSpeed, float torpedoOwnSpeed)
+    {
+        return bulletSpeed - torpedoOwnSpeed;
+    }
+
+    /// <param name="speed">The launcher's forward velocity, which SeamothTorpedo.Shoot adds to the torpedo's own speed.</param>
+    /// <param name="lifeTime">Unused by SeamothTorpedo.Shoot, which takes its own lifeTime field.</param>
     public void ShootSeamothTorpedo(NitroxId bulletId, TechType techType, Vector3 position, Quaternion rotation, float speed, float lifeTime)
     {
         if (!torpedoPrefabByTechType.TryGetValue(techType, out GameObject prefab))
