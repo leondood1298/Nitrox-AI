@@ -36,6 +36,12 @@ public class BulletManager
         this.playerManager = playerManager;
     }
 
+    // SeamothTorpedo.Shoot adds the torpedo's own speed to the launcher's forward velocity
+    public static float GetTorpedoLauncherSpeed(float bulletSpeed, float torpedoOwnSpeed)
+    {
+        return bulletSpeed - torpedoOwnSpeed;
+    }
+
     public void ShootSeamothTorpedo(NitroxId bulletId, TechType techType, Vector3 position, Quaternion rotation, float speed, float lifeTime)
     {
         if (!torpedoPrefabByTechType.TryGetValue(techType, out GameObject prefab))
