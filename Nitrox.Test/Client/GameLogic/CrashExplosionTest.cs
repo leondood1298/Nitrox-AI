@@ -23,4 +23,13 @@ public sealed class CrashExplosionTest
         CrashExplosion.DamageAt(50f, 10f, 12f).Should().Be(0f);
         CrashExplosion.DamageAt(50f, 0f, 0f).Should().Be(0f);
     }
+
+    [TestMethod]
+    public void TheSimulatingGamesExplosionIsSentToWhoeverSimulatesWhatItHits()
+    {
+        // Only that game runs Crash.Detonate: a vehicle or creature another game simulates would otherwise take nothing
+        CrashExplosion.IsAttackOfThisGame(detonatesHere: true, hasId: true).Should().BeTrue();
+        CrashExplosion.IsAttackOfThisGame(detonatesHere: false, hasId: true).Should().BeFalse("a copy shows the explosion and hurts only its own player");
+        CrashExplosion.IsAttackOfThisGame(detonatesHere: true, hasId: false).Should().BeFalse("a fish without an id explodes in every game");
+    }
 }

@@ -25,6 +25,12 @@ public static class CrashExplosion
         return maxDamage * Mathf.Max(0f, (radius - distance) / radius);
     }
 
+    /// <summary>
+    ///     Whether the game's own explosion (Crash.Detonate) is an attack only this game deals: it runs only in the simulating game
+    ///     (<see cref="CreatureEffects.MayDetonate" />). A fish without an id explodes in every game and keeps its hits local.
+    /// </summary>
+    public static bool IsAttackOfThisGame(bool detonatesHere, bool hasId) => detonatesHere && hasId;
+
     public static void ShowOnCopy(Crash crash)
     {
         // The copy follows the simulating game a moment behind: the explosion is where that game last had the fish
