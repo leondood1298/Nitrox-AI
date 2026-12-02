@@ -133,6 +133,22 @@ public sealed class SimulationSurroundingsTest
         Assert.IsFalse(SimulationSurroundings.TryGetRoot(registry, playerEntity, out _, out _));
     }
 
+    [TestMethod]
+    public void LogNamesTheClauseThatCountedThePlayerAsHavingItLoaded()
+    {
+        Player inBox = CreatePlayer(1, "Box", rootPosition + new NitroxVector3(20f, 0f, 0f));
+        Player byCell = CreatePlayer(2, "Cell", rootPosition + new NitroxVector3(60f, 0f, 0f));
+        byCell.AddCells([new AbsoluteEntityCell(rootPosition, SimulationSurroundings.CELL_LEVEL)]);
+        Player inside = CreatePlayer(3, "Inside", rootPosition + new NitroxVector3(300f, 0f, 0f));
+        inside.SubRootId = Optional.Of(rootId);
+        Player far = CreatePlayer(4, "Far", rootPosition + new NitroxVector3(300f, 0f, 0f));
+
+        Assert.AreEqual("box", SimulationSurroundings.DescribeLoaded(inBox, rootId, rootPosition));
+        Assert.AreEqual("cell", SimulationSurroundings.DescribeLoaded(byCell, rootId, rootPosition));
+        Assert.AreEqual("inside", SimulationSurroundings.DescribeLoaded(inside, rootId, rootPosition));
+        Assert.AreEqual("none", SimulationSurroundings.DescribeLoaded(far, rootId, rootPosition));
+    }
+
     internal static BuildEntity CreateBase(NitroxId id, NitroxVector3 position)
     {
         BuildEntity builtBase = BuildEntity.MakeEmpty();

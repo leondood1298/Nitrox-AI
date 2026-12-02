@@ -78,6 +78,23 @@ internal static class SimulationSurroundings
         return distance <= CELL_LOOKUP_RANGE && player.HasCellLoaded(new AbsoluteEntityCell(rootPosition, CELL_LEVEL));
     }
 
+    /// <summary>
+    ///     Which clause of <see cref="HasLoaded" /> holds for the player, for the [OWN1] log: inside, box, cell, or
+    ///     none (a disconnect hands an entity to somebody also when nobody has it loaded).
+    /// </summary>
+    internal static string DescribeLoaded(Player player, NitroxId rootId, NitroxVector3 rootPosition)
+    {
+        if (!HasLoaded(player, rootId, rootPosition))
+        {
+            return "none";
+        }
+        if (IsInside(player, rootId))
+        {
+            return "inside";
+        }
+        return AxisDistance(player.CurrentPosition, rootPosition) <= LOADED_RANGE ? "box" : "cell";
+    }
+
     internal static bool IsInside(Player player, NitroxId rootId) => player.SubRootId.HasValue && rootId.Equals(player.SubRootId.Value);
 
     /// <summary>

@@ -376,9 +376,16 @@ internal sealed partial class EntitySimulation
         return remaining;
     }
 
+    /// <remarks>
+    ///     The places are the ones the decision was made with. A fast move (a warp, a vehicle at speed) is decided at
+    ///     the first position the server hears that passes the rule, which can be far from where the player stops.
+    /// </remarks>
     private void LogHandOver(GlobalRootEntity root, string? oldHolderName, Player newHolder, HandOverTrigger trigger, int descendants, NitroxVector3 position)
     {
-        float distance = SimulationSurroundings.Distance(newHolder.CurrentPosition, position);
-        logger.ZLogInformation($"[OWN1] {root.Id} {root.GetType().Name} {root.TechType?.Name} from={oldHolderName ?? "-"} to={newHolder.Name} trigger={trigger} descendants={descendants} distance={distance:0.0}");
+        NitroxVector3 holderPosition = newHolder.CurrentPosition;
+        float distance = SimulationSurroundings.Distance(holderPosition, position);
+        float axis = SimulationSurroundings.AxisDistance(holderPosition, position);
+        string loadedBy = SimulationSurroundings.DescribeLoaded(newHolder, root.Id, position);
+        logger.ZLogInformation($"[OWN1] {root.Id} {root.GetType().Name} {root.TechType?.Name} from={oldHolderName ?? "-"} to={newHolder.Name} trigger={trigger} descendants={descendants} distance={distance:0.0} axis={axis:0.0} by={loadedBy} holderAt=({holderPosition.X:0.0},{holderPosition.Y:0.0},{holderPosition.Z:0.0}) entityAt=({position.X:0.0},{position.Y:0.0},{position.Z:0.0})");
     }
 }
