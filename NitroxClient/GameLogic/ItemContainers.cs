@@ -19,6 +19,7 @@ public class ItemContainers
     private readonly Items items;
     private readonly Entities entities;
     private readonly Trashcans trashcans;
+    private readonly RecreatedInventoryItems recreatedItems = new();
 
     public ItemContainers(IPacketSender packetSender, EntityMetadataManager entityMetadataManager, Items items, Entities entities, Trashcans trashcans)
     {
@@ -73,6 +74,11 @@ public class ItemContainers
         if (!entities.IsKnownEntity(itemId) || entities.RequireEntityType(itemId) != typeof(InventoryItemEntity))
         {
             items.MovedIntoInventory(pickupable.gameObject, ownerId);
+            return;
+        }
+
+        if (recreatedItems.TakeArrival(itemId, ownerId))
+        {
             return;
         }
 
@@ -165,5 +171,7 @@ public class ItemContainers
             return;
         }
         items.MovedIntoInventory(battery.gameObject, playerId);
+        // The game puts it into the inventory next: that is this same move
+        recreatedItems.Remember(batteryId, playerId);
     }
 }
