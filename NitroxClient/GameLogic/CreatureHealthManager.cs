@@ -79,7 +79,9 @@ public class CreatureHealthManager
 
         HitSource source = GetHitSource(dealer, type);
         bool simulatedHere = simulationOwnership.HasAnyLockType(creatureId);
-        bool simulatedElsewhere = !simulatedHere && liveMixin.GetComponent<RemotelyControlled>();
+        // Not only RemotelyControlled: a creature that stays still sends no position, and its copy would keep its own damage, which
+        // the simulating player never sends back (its health only goes out when it changes there)
+        bool simulatedElsewhere = !simulatedHere && IsSimulatedRemotely(liveMixin.gameObject);
         // A creature nobody simulates (e.g. one the server doesn't simulate) keeps being damaged locally like before instead of
         // becoming immune to the environment and other creatures
         HitOutcome outcome = Route(source, simulatedHere, simulatedElsewhere, changesWithoutSimulator: true);
@@ -162,7 +164,7 @@ public class CreatureHealthManager
     /// <returns>True if the heal must change the local health</returns>
     public bool ShouldApplyHeal(LiveMixin liveMixin, NitroxId creatureId)
     {
-        return simulationOwnership.HasAnyLockType(creatureId) || !liveMixin.GetComponent<RemotelyControlled>();
+        return simulationOwnership.HasAnyLockType(creatureId) || !IsSimulatedRemotely(liveMixin.gameObject);
     }
 
     /// <summary>

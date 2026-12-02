@@ -16,18 +16,28 @@ public sealed partial class SeamothTorpedo_Explode_Patch : NitroxPatch, IDynamic
 
     public static void Prefix(SeamothTorpedo __instance)
     {
-        if (__instance.GetComponent<BulletManager.RemotePlayerBullet>() || !__instance.TryGetNitroxId(out NitroxId bulletId))
+        // A torpedo that struck something was already broadcast by SeamothTorpedo_OnHit_Patch: this is one that ran out of energy
+        BroadcastExplosion(__instance, false);
+    }
+
+    /// <summary>
+    ///     Sends the torpedo's explosion once, with whether it struck something: the other games then explode their copy as many
+    ///     times as this game does (see <see cref="TorpedoHit.Collided" />).
+    /// </summary>
+    public static void BroadcastExplosion(SeamothTorpedo torpedo, bool collided)
+    {
+        if (torpedo.GetComponent<BulletManager.RemotePlayerBullet>() || !torpedo.TryGetNitroxId(out NitroxId bulletId))
         {
             return;
         }
         // When Bullet.Update detects a collision with the spherecast, it calls Deactivate which sets _energy to 0
-        // So Bullet.OnEnergyDepleted is also called by Bullet.Update, therefore this patch is executed twice
+        // So Bullet.OnEnergyDepleted is also called by Bullet.Update, therefore Explode is executed twice
         // We can mark the torpedo as if it was a remote torpedo so we don't send a hit packet twice
-        __instance.gameObject.AddComponent<BulletManager.RemotePlayerBullet>();
+        torpedo.gameObject.AddComponent<BulletManager.RemotePlayerBullet>();
 
-        NitroxVector3 position = __instance.tr.position.ToDto();
-        NitroxQuaternion rotation = __instance.tr.rotation.ToDto();
+        NitroxVector3 position = torpedo.tr.position.ToDto();
+        NitroxQuaternion rotation = torpedo.tr.rotation.ToDto();
 
-        Resolve<IPacketSender>().Send(new TorpedoHit(bulletId, position, rotation));
+        Resolve<IPacketSender>().Send(new TorpedoHit(bulletId, position, rotation, collided));
     }
 }
