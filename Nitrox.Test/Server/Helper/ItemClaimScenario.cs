@@ -39,6 +39,8 @@ internal sealed class ItemClaimScenario
         PlayerB = Players.Connect("Bob");
         foreach (ServerPlayer player in new[] { PlayerA, PlayerB })
         {
+            // Both are in the world; a test of a player still loading says so
+            player.HasFinishedInitialSync = true;
             EntityRegistry.AddOrUpdate(new PlayerEntity(new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One), 0, null, false,
                                                         player.GameObjectId, NitroxTechType.None, null, null, []));
         }
