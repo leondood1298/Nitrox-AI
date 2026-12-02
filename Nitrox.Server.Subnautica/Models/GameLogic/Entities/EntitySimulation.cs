@@ -257,6 +257,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     public void EntityDestroyed(NitroxId id)
     {
         simulationOwnershipData.RevokeOwnerOfId(id);
+        ForgetRootCheck(id);
     }
 
     public async Task OnEventAsync(ISessionCleaner.Args args)

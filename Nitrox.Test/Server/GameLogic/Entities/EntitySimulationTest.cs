@@ -395,6 +395,84 @@ public sealed class EntitySimulationTest
         Assert.AreEqual(far, scenario.Ownership.GetPlayerForLock(builtBase.Id), "Somebody has to hold it; a player in the world before one still loading.");
     }
 
+    [TestMethod]
+    public void MovementUnderTheThresholdOnEveryAxisIsNotAMove()
+    {
+        NitroxVector3 last = new(10f, 10f, 10f);
+        float under = EntitySimulation.MOVED_THRESHOLD - 0.1f;
+
+        Assert.IsFalse(EntitySimulation.HasMovedSinceCheck(last, last + new NitroxVector3(under, -under, under)));
+        Assert.IsTrue(EntitySimulation.HasMovedSinceCheck(last, last + new NitroxVector3(0f, EntitySimulation.MOVED_THRESHOLD, 0f)));
+        Assert.IsTrue(EntitySimulation.HasMovedSinceCheck(null, last), "A player never looked at is looked at.");
+    }
+
+    [TestMethod]
+    public async Task PlayerWhoMovesUnderTheThresholdIsNotLookedAtAgain()
+    {
+        HandOverScenario scenario = new();
+        Player far = scenario.Player(1, "Far", 1000f);
+        Player near = scenario.Player(2, "Near", 10f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, far);
+        NitroxVector3 lastCheck = near.Position + new NitroxVector3(EntitySimulation.MOVED_THRESHOLD - 1f, 0f, 0f);
+        near.LastSurroundingsCheckPosition = lastCheck;
+
+        await scenario.Simulation.HandOverIfPlayerMovedAsync(near);
+
+        Assert.AreEqual(far, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        Assert.AreEqual(lastCheck, near.LastSurroundingsCheckPosition);
+    }
+
+    [TestMethod]
+    public async Task PlayerWhoSwimsUpToAHangingVehicleTakesItWithoutACellChange()
+    {
+        HandOverScenario scenario = new();
+        Player far = scenario.Player(1, "Far", 1000f);
+        Player swimmer = scenario.Player(2, "Swimmer", 100f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, far);
+        await scenario.Simulation.HandOverIfPlayerMovedAsync(swimmer);
+        Assert.AreEqual(far, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+
+        swimmer.Position = HandOverScenario.Place + new NitroxVector3(20f, 0f, 0f);
+        await scenario.Simulation.HandOverIfPlayerMovedAsync(swimmer);
+
+        Assert.AreEqual(swimmer, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        Assert.AreEqual(swimmer.Position, swimmer.LastSurroundingsCheckPosition);
+    }
+
+    [TestMethod]
+    public void EveryTriggerRemembersWhereThePlayerWasLookedAt()
+    {
+        HandOverScenario scenario = new();
+        Player player = scenario.Player(1, "Player", 10f);
+
+        foreach (EntitySimulation.HandOverTrigger trigger in new[] { EntitySimulation.HandOverTrigger.CELLS, EntitySimulation.HandOverTrigger.SYNC_FINISHED, EntitySimulation.HandOverTrigger.ENTERED })
+        {
+            player.Position += new NitroxVector3(1f, 0f, 0f);
+            scenario.HandOver(player, [], trigger);
+            Assert.AreEqual(player.Position, player.LastSurroundingsCheckPosition, trigger.ToString());
+        }
+    }
+
+    [TestMethod]
+    public void VehicleThatLeftItsHolderGoesToThePlayerItCameTo()
+    {
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 10f);
+        Player downstream = scenario.Player(2, "Downstream", 200f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, holder);
+        NitroxVector3 drifted = HandOverScenario.Place + new NitroxVector3(190f, 0f, 0f);
+        vehicle.Transform.Position = drifted;
+
+        List<SimulatedEntity> changes = [];
+        scenario.Simulation.HandOverRootIfHolderLeft(vehicle, drifted, [holder, downstream], changes);
+
+        Assert.AreEqual(downstream, scenario.Ownership.GetPlayerForLock(vehicle.Id));
+        Assert.AreEqual(downstream.SessionId, changes.Single().SessionId);
+    }
+
     private static WorldEntity Camera() =>
         new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("MapRoomCamera"), 0, "camera-class-id", false, new NitroxId(), null);
 
@@ -407,7 +485,7 @@ public sealed class EntitySimulationTest
 
         private readonly EntityRegistry registry = new(NullLogger<EntityRegistry>.Instance);
         private readonly WorldEntityManager world;
-        private readonly EntitySimulation simulation;
+        internal EntitySimulation Simulation { get; }
 
         internal SimulationOwnershipData Ownership { get; } = new();
 
@@ -418,7 +496,7 @@ public sealed class EntitySimulationTest
             world = new WorldEntityManager(packetSender, registry, null!, playerManager, null!, NullLogger<WorldEntityManager>.Instance);
             ScannerRoomManager manager = ScannerRoomScenarioFixture.CreateManager(registry, Ownership, new ScannerRoomDiagnostics(NullLogger<ScannerRoomDiagnostics>.Instance),
                 packetSender, playerManager, world);
-            simulation = new EntitySimulation(packetSender, registry, world, Ownership, playerManager, manager, NullLogger<EntitySimulation>.Instance);
+            Simulation = new EntitySimulation(packetSender, registry, world, Ownership, playerManager, manager, NullLogger<EntitySimulation>.Instance);
         }
 
         /// <param name="distance">How far from <see cref="Place" />, along x.</param>
@@ -457,7 +535,7 @@ public sealed class EntitySimulationTest
         internal List<SimulatedEntity> HandOver(Player changedPlayer, List<Player> otherPlayers, EntitySimulation.HandOverTrigger trigger = EntitySimulation.HandOverTrigger.CELLS)
         {
             List<SimulatedEntity> changes = [];
-            simulation.HandOverBySurroundings(changedPlayer, trigger, changes, otherPlayers);
+            Simulation.HandOverBySurroundings(changedPlayer, trigger, changes, otherPlayers);
             return changes;
         }
     }

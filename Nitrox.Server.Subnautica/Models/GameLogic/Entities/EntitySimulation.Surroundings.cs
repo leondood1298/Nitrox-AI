@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
@@ -30,8 +31,96 @@ internal sealed partial class EntitySimulation
         CELLS,
         SYNC_FINISHED,
         ENTERED,
-        DISCONNECT
+        DISCONNECT,
+        MOVED
     }
+
+    /// <summary>
+    ///     How far, along any axis, a player or a global entity moves before the server looks again. Games report no
+    ///     cell change while moving over open water, so movement has to be a trigger too. 8 m is half a level 0 cell
+    ///     and less than a fifth of <see cref="SimulationSurroundings.LOADED_RANGE" />: a holder who leaves is noticed
+    ///     before 53 m, inside the 48 to 64 m at which the game starts to hold a vehicle still. A Seamoth at full speed
+    ///     crosses it about twice a second, which is how often the server then walks the global entities.
+    /// </summary>
+    internal const float MOVED_THRESHOLD = 8f;
+
+    /// <summary>
+    ///     Where each global entity was when it was last looked at for its own movement.
+    /// </summary>
+    private readonly ConcurrentDictionary<NitroxId, NitroxVector3> lastRootCheckPositionById = new();
+
+    /// <summary>
+    ///     Whether <paramref name="current" /> is at least <see cref="MOVED_THRESHOLD" /> from where it was last
+    ///     looked at, along any axis. Never looked at counts as moved.
+    /// </summary>
+    internal static bool HasMovedSinceCheck(NitroxVector3? lastCheck, NitroxVector3 current) =>
+        lastCheck is not { } last ||
+        Math.Abs(current.X - last.X) >= MOVED_THRESHOLD || Math.Abs(current.Y - last.Y) >= MOVED_THRESHOLD || Math.Abs(current.Z - last.Z) >= MOVED_THRESHOLD;
+
+    /// <summary>
+    ///     Called whenever the server learns a player's new position. Looks again at the global entities only when
+    ///     the player has moved <see cref="MOVED_THRESHOLD" /> since the last look, whatever triggered that.
+    /// </summary>
+    public async Task HandOverIfPlayerMovedAsync(Player player)
+    {
+        if (!HasMovedSinceCheck(player.LastSurroundingsCheckPosition, player.Position))
+        {
+            return;
+        }
+        List<SimulatedEntity> handOvers = [];
+        HandOverBySurroundings(player, HandOverTrigger.MOVED, handOvers);
+        await BroadcastSimulationChanges(handOvers);
+    }
+
+    /// <summary>
+    ///     Called when a global entity's own movement was accepted: a Cyclops left with its engine on or a vehicle
+    ///     sinking can leave its holder's surroundings while nobody moves. When it has moved
+    ///     <see cref="MOVED_THRESHOLD" /> since the last look and its holder no longer has it loaded, it goes to the
+    ///     best player who has.
+    /// </summary>
+    public async Task HandOverIfRootMovedAsync(WorldEntity entity)
+    {
+        if (entity is not GlobalRootEntity root || root.ParentId != null || !SimulationSurroundings.IsHandOverRoot(root, out NitroxVector3 position) ||
+            !HasMovedSinceCheck(lastRootCheckPositionById.TryGetValue(root.Id, out NitroxVector3 last) ? last : null, position))
+        {
+            return;
+        }
+        lastRootCheckPositionById[root.Id] = position;
+        // A piloted vehicle, or one whose holder is still near, is the common case and needs no list of players
+        if (!simulationOwnershipData.TryGetLock(root.Id, out SimulationOwnershipData.PlayerLock rootLock) || rootLock.LockType == SimulationLockType.EXCLUSIVE ||
+            SimulationSurroundings.HasLoaded(rootLock.Player, root.Id, position))
+        {
+            return;
+        }
+        List<SimulatedEntity> handOvers = [];
+        HandOverRootIfHolderLeft(root, position, playerManager.GetConnectedPlayers(), handOvers);
+        await BroadcastSimulationChanges(handOvers);
+    }
+
+    /// <summary>
+    ///     Moves one global entity to the best player who has it loaded, if its holder does not.
+    /// </summary>
+    internal void HandOverRootIfHolderLeft(GlobalRootEntity root, NitroxVector3 position, IReadOnlyList<Player> players, List<SimulatedEntity> ownershipChanges)
+    {
+        lock (surroundingsLock)
+        {
+            if (!simulationOwnershipData.TryGetLock(root.Id, out SimulationOwnershipData.PlayerLock rootLock) || rootLock.LockType == SimulationLockType.EXCLUSIVE ||
+                SimulationSurroundings.HasLoaded(rootLock.Player, root.Id, position))
+            {
+                return;
+            }
+            Player? candidate = SimulationSurroundings.ChooseCandidate(root.Id, position, players);
+            if (candidate != null && candidate != rootLock.Player)
+            {
+                MoveGlobalEntity(root, position, rootLock.Player, candidate, HandOverTrigger.MOVED, ownershipChanges);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Forgets what is remembered of a global entity that no longer exists.
+    /// </summary>
+    private void ForgetRootCheck(NitroxId id) => lastRootCheckPositionById.TryRemove(id, out _);
 
     /// <summary>
     ///     Kept per thread: cell visibility packets are frequent, and the list is filled and read without awaiting.
@@ -54,6 +143,7 @@ internal sealed partial class EntitySimulation
     /// <param name="otherPlayers">The connected players but <paramref name="changedPlayer" />; looked up when needed if null.</param>
     public void HandOverBySurroundings(Player changedPlayer, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges, IReadOnlyList<Player>? otherPlayers = null)
     {
+        changedPlayer.LastSurroundingsCheckPosition = changedPlayer.Position;
         List<GlobalRootEntity> roots = topLevelRootsBuffer ??= [];
         worldEntityManager.FillTopLevelGlobalRootEntities(roots);
         try
