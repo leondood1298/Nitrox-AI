@@ -22,6 +22,10 @@ public abstract class Modal
     /// </summary>
     public static Modal CurrentModal;
 
+    private const float WINDOW_WIDTH = 700f;
+    private const float TEXT_SIDE_PADDING = 30f;
+    private const float SCREEN_SHARE = 0.9f;
+
     private GameObject modalSubWindow;
     private TextMeshProUGUI text;
 
@@ -127,13 +131,21 @@ public abstract class Modal
             modalSubWindow = UnityEngine.Object.Instantiate(derivedSubWindow, IngameMenu.main.transform, false);
             modalSubWindow.name = SubWindowName;
 
-            // Styling.
             RectTransform main = modalSubWindow.GetComponent<RectTransform>();
-            main.sizeDelta = new Vector2(700, Height);
+            main.sizeDelta = new Vector2(WINDOW_WIDTH, Height);
 
+            // Hung from the top edge, so a taller text grows the window instead of spilling over the buttons
             RectTransform messageTransform = modalSubWindow.FindChild("Header").GetComponent<RectTransform>();
-            messageTransform.sizeDelta = new Vector2(700, Height);
-            messageTransform.anchoredPosition = new Vector2(0, 50 - Height / 2);
+            messageTransform.anchorMin = new Vector2(0.5f, 1f);
+            messageTransform.anchorMax = new Vector2(0.5f, 1f);
+            messageTransform.pivot = new Vector2(0.5f, 1f);
+            messageTransform.anchoredPosition = new Vector2(0, -ModalLayout.TOP_PADDING);
+            messageTransform.sizeDelta = new Vector2(WINDOW_WIDTH - 2 * TEXT_SIDE_PADDING, Height);
+
+            TextMeshProUGUI header = messageTransform.GetComponent<TextMeshProUGUI>();
+            header.enableWordWrapping = true;
+            header.alignment = TextAlignmentOptions.Center;
+            header.overflowMode = TextOverflowModes.Ellipsis;
         }
 
         modalSubWindow.GetComponent<Image>().color = Color.white.WithAlpha(Transparency);
@@ -181,6 +193,50 @@ public abstract class Modal
         }
     }
 
+    // Runs while the window is active: TextMeshPro measures text reliably only then
+    private void ApplyLayout()
+    {
+        RectTransform window = modalSubWindow.GetComponent<RectTransform>();
+        Vector2 available = GetAvailableSize(window);
+
+        float windowWidth = Mathf.Min(WINDOW_WIDTH, available.x * SCREEN_SHARE);
+        float textWidth = windowWidth - 2 * TEXT_SIDE_PADDING;
+        float preferredTextHeight = text.GetPreferredValues(text.text, textWidth, 100000f).y;
+
+        RectTransform yesButtonTransform = modalSubWindow.FindChild("ButtonYes").GetComponent<RectTransform>();
+        ModalLayout layout = ModalLayout.Compute(Height, available.y * SCREEN_SHARE, preferredTextHeight, yesButtonTransform.rect.height);
+
+        window.sizeDelta = new Vector2(windowWidth, layout.WindowHeight);
+        text.rectTransform.sizeDelta = new Vector2(textWidth, layout.TextHeight);
+        yesButtonTransform.anchoredPosition = new Vector2(yesButtonTransform.anchoredPosition.x, layout.ButtonY);
+
+        GameObject buttonNoObject = modalSubWindow.FindChild("ButtonNo");
+        if (buttonNoObject && !HideNoButton)
+        {
+            RectTransform noButtonTransform = buttonNoObject.GetComponent<RectTransform>();
+            noButtonTransform.anchoredPosition = new Vector2(noButtonTransform.anchoredPosition.x, layout.ButtonY);
+        }
+
+        if (layout.TextCut)
+        {
+            Log.Warn($"[{SubWindowName}] The text is too long for the screen and is cut short: {text.text}");
+        }
+    }
+
+    private static Vector2 GetAvailableSize(RectTransform window)
+    {
+        Canvas canvas = window.GetComponentInParent<Canvas>();
+        Vector3 windowScale = window.lossyScale;
+        if (!canvas || windowScale.x <= 0f || windowScale.y <= 0f)
+        {
+            return new Vector2(float.MaxValue, float.MaxValue);
+        }
+
+        RectTransform canvasTransform = (RectTransform)canvas.rootCanvas.transform;
+        Vector3 canvasScale = canvasTransform.lossyScale;
+        return new Vector2(canvasTransform.rect.width * canvasScale.x / windowScale.x, canvasTransform.rect.height * canvasScale.y / windowScale.y);
+    }
+
     public virtual void ClickYes() { }
     public virtual void ClickNo() { }
 
@@ -194,6 +250,7 @@ public abstract class Modal
         IngameMenu.main.Select();
         yield return new WaitForEndOfFrame();
         IngameMenu.main.ChangeSubscreen(SubWindowName);
+        ApplyLayout();
         yield return new WaitForEndOfFrame();
         if (FreezeGame)
         {
