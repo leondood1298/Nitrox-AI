@@ -208,6 +208,11 @@ internal sealed partial class EntitySimulation
                     {
                         if (rootLock.LockType == SimulationLockType.EXCLUSIVE)
                         {
+                            // Not on cell changes, which come many times a second: the walk goes through every part
+                            if (trigger != HandOverTrigger.CELLS)
+                            {
+                                MovePartsToPilot(root, position, rootLock.Player, trigger, ownershipChanges);
+                            }
                             continue;
                         }
                         holder = rootLock.Player;
@@ -252,6 +257,23 @@ internal sealed partial class EntitySimulation
         ownershipChanges.Add(new SimulatedEntity(root.Id, newHolder.SessionId, SimulationWhitelist.ShouldSimulateEntityMovement(root), SimulationLockType.TRANSIENT));
         int descendants = MoveDescendants(root, root.Id, position, newHolder, ownershipChanges);
         LogHandOver(root, oldHolder?.Name, newHolder, trigger, descendants, position);
+    }
+
+    /// <summary>
+    ///     The pilot of a vehicle or Cyclops keeps it, but its parts held in the background by a player who does not
+    ///     have its surroundings loaded go to the pilot, who has.
+    /// </summary>
+    private void MovePartsToPilot(GlobalRootEntity root, NitroxVector3 position, Player pilot, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges)
+    {
+        if (!SimulationSurroundings.HasLoaded(pilot, root.Id, position))
+        {
+            return;
+        }
+        int moved = MoveDescendants(root, root.Id, position, pilot, ownershipChanges);
+        if (moved > 0)
+        {
+            LogHandOver(root, "parts", pilot, trigger, moved, position);
+        }
     }
 
     private int MoveDescendants(Entity parent, NitroxId rootId, NitroxVector3 rootPosition, Player newHolder, List<SimulatedEntity> ownershipChanges)

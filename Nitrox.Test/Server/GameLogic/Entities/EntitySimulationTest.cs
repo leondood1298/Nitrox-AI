@@ -607,6 +607,34 @@ public sealed class EntitySimulationTest
         Assert.IsFalse(EntitySimulation.HasRefused(leaving, vehicle.Id));
     }
 
+    [TestMethod]
+    public void PartsOfAPilotedCyclopsHeldByAFarPlayerGoToThePilot()
+    {
+        HandOverScenario scenario = new();
+        Player pilot = scenario.Player(1, "Pilot", 300f);
+        Player far = scenario.Player(2, "Far", 517f);
+        GlobalRootEntity cyclops = scenario.AddVehicle();
+        pilot.SubRootId = Optional.Of(cyclops.Id);
+        ModuleEntity locker = ModuleEntity.MakeEmpty();
+        locker.Id = new NitroxId();
+        scenario.AddGlobal(locker, cyclops);
+        PlayerEntity passenger = new(new NitroxTransform(HandOverScenario.Place, NitroxQuaternion.Identity, NitroxVector3.One), 0, "player", false, new NitroxId(),
+            new NitroxTechType("Player"), null, null, []);
+        scenario.AddGlobal(passenger, cyclops);
+        Assert.IsTrue(scenario.Ownership.TryAcquire(cyclops.Id, pilot, SimulationLockType.EXCLUSIVE));
+        scenario.Hold(locker, far);
+        scenario.Hold(passenger, far);
+
+        Assert.AreEqual(0, scenario.HandOver(far, [pilot]).Count, "Not looked at on every cell change.");
+        List<SimulatedEntity> changes = scenario.HandOver(far, [pilot], EntitySimulation.HandOverTrigger.MOVED);
+
+        Assert.AreEqual(locker.Id, changes.Single().Id);
+        Assert.AreEqual(pilot, scenario.Ownership.GetPlayerForLock(locker.Id));
+        Assert.IsTrue(scenario.Ownership.TryGetLock(cyclops.Id, out SimulationOwnershipData.PlayerLock pilotLock));
+        Assert.AreEqual(SimulationLockType.EXCLUSIVE, pilotLock.LockType);
+        Assert.AreEqual(far, scenario.Ownership.GetPlayerForLock(passenger.Id), "Nobody simulates another player.");
+    }
+
     private static WorldEntity Camera() =>
         new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("MapRoomCamera"), 0, "camera-class-id", false, new NitroxId(), null);
 
