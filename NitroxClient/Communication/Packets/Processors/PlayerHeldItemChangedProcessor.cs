@@ -90,10 +90,6 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
                 Validate.IsTrue(tool);
                 ModelPlug.PlugIntoSocket(tool, player.ItemAttachPoint);
                 Utils.SetLayerRecursively(item, viewModelLayer);
-                foreach (Animator componentsInChild in tool.GetComponentsInChildren<Animator>())
-                {
-                    componentsInChild.cullingMode = AnimatorCullingMode.AlwaysAnimate;
-                }
                 if (tool.mainCollider)
                 {
                     tool.mainCollider.enabled = false;
@@ -113,6 +109,7 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
                 {
                     fpModelDraw.OnEquip(null, null);
                 }
+                SetToolAnimatorCullingMode(tool, AnimatorCullingMode.AlwaysAnimate);
                 break;
 
             case PlayerHeldItemChanged.ChangeType.HOLSTER_AS_TOOL:
@@ -129,10 +126,6 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
                     floater.collider.enabled = true;
                 }
                 pickupable.Reparent(inventory.tr);
-                foreach (Animator componentsInChild in tool.GetComponentsInChildren<Animator>())
-                {
-                    componentsInChild.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
-                }
                 SafeAnimator.SetBool(player.ArmsController.GetComponent<Animator>(), $"holding_{tool.animToolName}", false);
                 player.AnimationController["using_tool_first"] = false;
                 if (player.HeldTool == tool)
@@ -144,7 +137,7 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
                 {
                     fpModelHolster.OnUnequip(null, null);
                 }
-
+                SetToolAnimatorCullingMode(tool, AnimatorCullingMode.CullUpdateTransforms);
                 break;
 
             // inventoryItem.item is the pickupable itself; an item held without being in an inventory (the Mobile
@@ -163,6 +156,27 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(packet.Type));
+        }
+    }
+
+    /// <remarks>
+    ///     QuickSlots searches the tool before switching it on and after switching it off, when a search without inactive
+    ///     objects finds no animator on a tool stored switched off; here the search runs after the switch and includes inactive objects, such as the view model
+    ///     FPModel switches.
+    /// </remarks>
+    private static void SetToolAnimatorCullingMode(PlayerTool tool, AnimatorCullingMode cullingMode)
+    {
+        foreach (Animator animator in tool.GetComponentsInChildren<Animator>(true))
+        {
+            animator.cullingMode = cullingMode;
+        }
+
+        if (tool.TryGetComponent(out FPModel fpModel) && fpModel.viewModel)
+        {
+            foreach (Animator animator in fpModel.viewModel.GetComponentsInChildren<Animator>(true))
+            {
+                animator.cullingMode = cullingMode;
+            }
         }
     }
 
