@@ -96,6 +96,33 @@ public sealed class PickupItemPacketProcessorTest
         lost.WinnerName.Should().Be("Alice");
     }
 
+    [TestMethod]
+    public async Task ANewPlayersStartingItemsReachTheOthersWithThePlayerNotBefore()
+    {
+        ItemClaimScenario scenario = new();
+        PickupItemPacketProcessor processor = CreateProcessor(scenario);
+        scenario.PlayerB.HasFinishedInitialSync = false;
+        InventoryItemEntity startingItem = new(new NitroxId(), "water", new NitroxTechType("FilteredWater"), null, scenario.PlayerB.GameObjectId, []);
+
+        await processor.Process(scenario.Context(scenario.PlayerB), new PickupItem(startingItem));
+
+        // Alice's game does not know Bob's body yet: it gets the item with Bob's announcement, which carries the body
+        scenario.SentToOthersOf<SpawnEntities>(scenario.PlayerB).Should().BeEmpty();
+        scenario.EntityRegistry.GetEntityById(scenario.PlayerB.GameObjectId).Value.ChildEntities.Should().ContainSingle().Which.Should().BeSameAs(startingItem);
+    }
+
+    [TestMethod]
+    public void OthersAreToldOfAnItemUnlessItWentIntoTheInventoryOfAPlayerTheyDoNotKnowYet()
+    {
+        NitroxId body = new();
+        InventoryItemEntity inOwnInventory = new(new NitroxId(), "water", new NitroxTechType("FilteredWater"), null, body, []);
+        InventoryItemEntity inALocker = new(new NitroxId(), "water", new NitroxTechType("FilteredWater"), null, new NitroxId(), []);
+
+        PickupItemPacketProcessor.OthersAreTold(inOwnInventory, body, senderHasFinishedLoading: false).Should().BeFalse();
+        PickupItemPacketProcessor.OthersAreTold(inOwnInventory, body, senderHasFinishedLoading: true).Should().BeTrue();
+        PickupItemPacketProcessor.OthersAreTold(inALocker, body, senderHasFinishedLoading: false).Should().BeTrue();
+    }
+
     private static PickupItemPacketProcessor CreateProcessor(ItemClaimScenario scenario) =>
         new(scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.ScannerRoomManager, scenario.ItemClaims);
 }

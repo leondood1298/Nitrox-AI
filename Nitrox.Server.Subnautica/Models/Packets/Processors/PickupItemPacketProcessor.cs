@@ -50,8 +50,23 @@ internal sealed class PickupItemPacketProcessor(EntityRegistry entityRegistry, W
         entityRegistry.AddOrUpdate(packet.Item);
 
         // Have other players respawn the item inside the inventory.
-        await context.SendToOthersAsync(new SpawnEntities(packet.Item, forceRespawn: true));
+        if (OthersAreTold(packet.Item, context.Sender.GameObjectId, context.Sender.HasFinishedInitialSync))
+        {
+            await context.SendToOthersAsync(new SpawnEntities(packet.Item, forceRespawn: true));
+        }
     }
+
+    /// <summary>
+    ///     Whether the other players are sent an item that went into the sender's inventory.
+    /// </summary>
+    /// <remarks>
+    ///     A brand-new player's game puts the starting items into its inventory while it is still loading, before the
+    ///     others are told the player exists (JoiningManager announces the player once its game finished loading). Their
+    ///     games had no body to put the items in yet and logged "Could not find parent" for each. The registry keeps the
+    ///     items as children of the player's body, and the announcement carries that body with them, so the others get the
+    ///     items in the player's inventory from there, once.
+    /// </remarks>
+    internal static bool OthersAreTold(Entity item, NitroxId senderBodyId, bool senderHasFinishedLoading) => senderHasFinishedLoading || !Equals(item.ParentId, senderBodyId);
 
     private void StopTrackingExistingWorldEntity(NitroxId id)
     {
