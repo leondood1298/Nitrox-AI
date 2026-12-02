@@ -4,8 +4,14 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.DataStructures.Unity;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic.Spawning.Metadata;
 using NitroxClient.MonoBehaviours;
 using Story;
 using UnityEngine;
@@ -27,8 +33,10 @@ namespace NitroxClient.GameLogic;
 ///     game of the player in the void it hunts, as in the game. Unity-bound but for <see cref="IsNearest" /> and
 ///     <see cref="GetJuvenileId" />.
 /// </remarks>
-public sealed class SharedCreatureSpawns(SimulationOwnership simulationOwnership, IPacketSender packetSender, Items items, PlayerManager playerManager, Entities entities)
+public sealed class SharedCreatureSpawns(SimulationOwnership simulationOwnership, IPacketSender packetSender, Items items, PlayerManager playerManager, Entities entities,
+    EntityMetadataManager entityMetadataManager)
 {
+    private readonly EntityMetadataManager entityMetadataManager = entityMetadataManager;
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
     private readonly IPacketSender packetSender = packetSender;
     private readonly Items items = items;
@@ -116,6 +124,47 @@ public sealed class SharedCreatureSpawns(SimulationOwnership simulationOwnership
             return;
         }
         items.Dropped(creature);
+    }
+
+    /// <summary>
+    ///     Announces a void Ghost Leviathan this game's VoidGhostLeviathansSpawner made. Its template, in the Essentials
+    ///     scene, has no PrefabIdentifier, so it cannot go as an item (<see cref="Items.Dropped" />) and no game could load
+    ///     it by a class id of the game's: it goes with <see cref="NitroxClassIds.VOID_GHOST_LEVIATHAN" />, from which every
+    ///     game makes it from the same template (<see cref="CreateVoidGhostCopy" />). It goes as a global root entity, as
+    ///     the game keeps it outside the cells: every game is sent it and its end wherever its player is.
+    /// </summary>
+    public void AnnounceVoidGhost(GhostLeviatanVoid ghost)
+    {
+        GameObject creature = ghost.gameObject;
+        if (creature.TryGetNitroxId(out _))
+        {
+            return;
+        }
+        NitroxId id = NitroxEntity.GenerateNewId(creature);
+        GlobalRootEntity entity = CreateVoidGhostEntity(id, creature.transform.ToLocalDto(), entityMetadataManager.Extract(creature).OrNull());
+        // The game that made it hunts with it and removes it (MayUpdateVoidGhost): it simulates it from the start
+        simulationOwnership.TakeOwnership(id, SimulationLockType.TRANSIENT, true);
+        packetSender.Send(new EntitySpawnedByClient(entity, true, true));
+    }
+
+    public static GlobalRootEntity CreateVoidGhostEntity(NitroxId id, NitroxTransform transform, EntityMetadata metadata)
+    {
+        return new GlobalRootEntity(transform, GlobalRootEntity.GLOBAL_ROOT_LEVEL, NitroxClassIds.VOID_GHOST_LEVIATHAN, false, id, TechType.GhostLeviathan.ToDto(), metadata, null, []);
+    }
+
+    /// <summary>
+    ///     Makes another game's void Ghost Leviathan, as VoidGhostLeviathansSpawner makes its own.
+    /// </summary>
+    /// <returns>Null if this game has no void spawner yet.</returns>
+    public static GameObject CreateVoidGhostCopy(NitroxId id)
+    {
+        VoidGhostLeviathansSpawner spawner = VoidGhostLeviathansSpawner.main;
+        if (!spawner || !spawner.ghostLeviathanPrefab)
+        {
+            Log.Error($"[{nameof(SharedCreatureSpawns)}] Cannot make the void Ghost Leviathan {id}: this game has no {nameof(VoidGhostLeviathansSpawner)}");
+            return null;
+        }
+        return GameObjectExtensions.InstantiateWithId(spawner.ghostLeviathanPrefab, id);
     }
 
     /// <summary>

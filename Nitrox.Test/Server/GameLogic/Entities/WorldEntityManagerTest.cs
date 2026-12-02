@@ -5,6 +5,7 @@ using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
+using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
@@ -142,6 +143,24 @@ public sealed class WorldEntityManagerTest
         storedRotation.Should().BeFalse();
         fish.Transform.IsFinite().Should().BeTrue();
         fish.Transform.Position.Should().Be(before);
+    }
+
+    [TestMethod]
+    public void AVoidGhostLeviathanIsSharedButNotSaved()
+    {
+        GlobalRootEntity voidGhost = NewGlobalRootCreature(NitroxClassIds.VOID_GHOST_LEVIATHAN);
+        GlobalRootEntity seamoth = NewGlobalRootCreature("seamoth");
+        manager.AddOrUpdateGlobalRootEntity(voidGhost);
+        manager.AddOrUpdateGlobalRootEntity(seamoth);
+
+        manager.GetGlobalRootEntities().Should().Contain(voidGhost);
+        manager.GetPersistentGlobalRootEntities().Should().ContainSingle().Which.Should().BeSameAs(seamoth);
+    }
+
+    private static GlobalRootEntity NewGlobalRootCreature(string classId)
+    {
+        return new GlobalRootEntity(new NitroxTransform(new NitroxVector3(1800f, -250f, -1500f), NitroxQuaternion.Identity, NitroxVector3.One), GlobalRootEntity.GLOBAL_ROOT_LEVEL,
+                                    classId, false, new NitroxId(), new NitroxTechType("GhostLeviathan"), null, null, []);
     }
 
     private static WorldEntity NewFish()
