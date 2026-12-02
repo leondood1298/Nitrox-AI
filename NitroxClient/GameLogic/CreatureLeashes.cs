@@ -40,6 +40,14 @@ public sealed class CreatureLeashes(SimulationOwnership simulationOwnership, Ent
     public static bool LeashMovedEnough(float distance) => distance >= LEASH_RESEND_DISTANCE;
 
     /// <summary>
+    ///     Whether a creature takes the size its simulating player's game rolled. Only a creature that grows (GrowMixin) or
+    ///     is in an alien containment (WaterParkCreature scales it there by its age) does not. Every fish that can hatch from
+    ///     an egg or live in a containment has a WaterParkCreature in the wild too (Peeper, Stalker, Gasopod, ...): those
+    ///     ignored the size they were sent, kept their own roll and were a different size in every game.
+    /// </summary>
+    public static bool TakesSharedSize(bool grows, bool insideWaterPark) => !grows && !insideWaterPark;
+
+    /// <summary>
     ///     Applies the leash and size carried by a creature's metadata.
     /// </summary>
     public void ApplyReceived(GameObject gameObject, CreatureMetadata metadata)
@@ -48,7 +56,8 @@ public sealed class CreatureLeashes(SimulationOwnership simulationOwnership, Ent
         {
             return;
         }
-        if (metadata.HasSize && !creature.GetComponent<GrowMixin>() && !creature.GetComponent<WaterParkCreature>())
+        WaterParkCreature waterParkCreature = creature.GetComponent<WaterParkCreature>();
+        if (metadata.HasSize && TakesSharedSize(creature.GetComponent<GrowMixin>(), waterParkCreature && waterParkCreature.IsInsideWaterPark()))
         {
             knownSizeIds.Add(creatureId);
             // Before Creature.Start this also keeps it from rolling a size of its own

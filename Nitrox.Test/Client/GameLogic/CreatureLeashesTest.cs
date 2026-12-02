@@ -19,4 +19,23 @@ public sealed class CreatureLeashesTest
         Assert.IsTrue(CreatureLeashes.LeashMovedEnough(CreatureLeashes.LEASH_RESEND_DISTANCE));
         Assert.IsTrue(CreatureLeashes.LeashMovedEnough(40f));
     }
+
+    [TestMethod]
+    public void AWildCreatureThatCouldLiveInAContainmentTakesTheSharedSize()
+    {
+        // A wild Peeper, Stalker or Gasopod has a WaterParkCreature but is in no containment
+        Assert.IsTrue(CreatureLeashes.TakesSharedSize(grows: false, insideWaterPark: false));
+    }
+
+    [TestMethod]
+    public void ACreatureInAContainmentKeepsTheSizeOfItsAge()
+    {
+        Assert.IsFalse(CreatureLeashes.TakesSharedSize(grows: false, insideWaterPark: true));
+    }
+
+    [TestMethod]
+    public void AGrowingCreatureKeepsItsGrowth()
+    {
+        Assert.IsFalse(CreatureLeashes.TakesSharedSize(grows: true, insideWaterPark: false));
+    }
 }

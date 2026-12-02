@@ -7,8 +7,8 @@ namespace Nitrox.Model.Subnautica.Packets;
 /// <summary>
 ///     Something a creature of the sender's game did beyond moving and biting, which the other games play on their copy:
 ///     a Gasopod releasing its pods, a Crabsquid's EMP blast, a Mesmer starting or ending its hypnosis of a player, a Bleeder
-///     latching onto a player. Only the
-///     creature's simulating player sends it.
+///     latching onto a player, a Crashfish attacking, swelling up and exploding. Only the creature's simulating player
+///     sends it.
 /// </summary>
 [Serializable]
 public class CreatureEffectPlayed : Packet
@@ -45,6 +45,21 @@ public class CreatureEffectPlayed : Packet
         /// <summary>
         ///     A Bleeder touched the player <see cref="TargetId" />, who takes it on their arm.
         /// </summary>
-        BLEEDER_ATTACHED
+        BLEEDER_ATTACHED,
+
+        /// <summary>
+        ///     A Crashfish darted out of its home to attack (Crash.AttackLastTarget): angry, lunging, its attack sound.
+        /// </summary>
+        CRASH_ATTACKING,
+
+        /// <summary>
+        ///     A Crashfish started to swell up (Crash.Inflate), to explode 2.5 s later.
+        /// </summary>
+        CRASH_INFLATING,
+
+        /// <summary>
+        ///     A Crashfish exploded (Crash.Detonate). Each game shows the explosion and hurts its own player with it.
+        /// </summary>
+        CRASH_DETONATED
     }
 }

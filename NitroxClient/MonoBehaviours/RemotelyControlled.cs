@@ -29,6 +29,11 @@ public class RemotelyControlled : MonoBehaviour
     /// </summary>
     private static readonly HashSet<SwimBehaviour> controlledSwimBehaviours = [];
 
+    /// <summary>
+    ///     Where the simulating game last said the entity is, ahead of where it is shown while it gets there. Null until told.
+    /// </summary>
+    public Vector3? LastReceivedPosition { get; private set; }
+
     /// <summary>Whether the creature with <paramref name="swimBehaviour" /> is moved by the game that simulates it.</summary>
     public static bool Controls(SwimBehaviour swimBehaviour) => controlledSwimBehaviours.Contains(swimBehaviour);
 
@@ -125,6 +130,7 @@ public class RemotelyControlled : MonoBehaviour
             return;
         }
 
+        LastReceivedPosition = position;
         float velocity = rigidbody ? rigidbody.velocity.magnitude : 0f;
         float teleportThreshold = MovementHelper.GetTeleportThreshold(velocity);
         bool teleported = MovementHelper.TeleportIfTooFar(transform, rigidbody, position, rotation, teleportThreshold);
@@ -155,6 +161,7 @@ public class RemotelyControlled : MonoBehaviour
             return;
         }
 
+        LastReceivedPosition = remotePosition;
         float teleportThreshold = MovementHelper.GetTeleportThreshold(velocity);
         bool teleported = MovementHelper.TeleportIfTooFar(transform, rigidbody, remotePosition, remoteRotation, teleportThreshold);
 

@@ -81,6 +81,7 @@ public class PlayerManager
         RemotePlayer remotePlayer = new(playerContext, playerModelManager, playerVitalsManager, fmodWhitelist);
 
         sessionsById.Add(remotePlayer.SessionId, remotePlayer);
+        remotePlayer.BodyRebuilt += BodyCreated;
         OnCreate(remotePlayer.SessionId, remotePlayer);
 
         DiscordClient.UpdatePartySize(GetTotalPlayerCount());
@@ -115,8 +116,17 @@ public class PlayerManager
     {
         if (sessionsById.TryGetValue(sessionId, out RemotePlayer player))
         {
-            player.Destroy();
+            // Forgotten first: a body that cannot be cleaned up must not leave the player behind as a ghost that a
+            // reconnect then doubles
             sessionsById.Remove(sessionId);
+            try
+            {
+                player.Destroy();
+            }
+            catch (System.Exception ex)
+            {
+                Log.Error(ex, $"Could not clean up the body of {player.PlayerName}");
+            }
             OnRemove(sessionId, player);
             DiscordClient.UpdatePartySize(GetTotalPlayerCount());
         }
