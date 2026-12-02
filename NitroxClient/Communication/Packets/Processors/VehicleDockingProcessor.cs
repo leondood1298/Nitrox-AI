@@ -17,6 +17,11 @@ namespace NitroxClient.Communication.Packets.Processors;
 /// </summary>
 internal sealed class VehicleDockingProcessor(Vehicles vehicles) : IClientPacketProcessor<VehicleDocking>
 {
+    /// <summary>
+    ///     Longer than the game's undocking (player cinematic and descent) and than a refusal's way back from the server.
+    /// </summary>
+    private const float MAX_WAIT_FOR_BAY_SECONDS = 10f;
+
     private readonly Vehicles vehicles = vehicles;
 
     public Task Process(ClientProcessorContext context, VehicleDocking packet)
@@ -61,12 +66,30 @@ internal sealed class VehicleDockingProcessor(Vehicles vehicles) : IClientPacket
             yield return Yielders.WaitFor1Second;
         }
 
+        // The server gave this vehicle the bay, so another vehicle the bay holds or draws in here is on its way out: this
+        // game's own docking the server refused (its refusal follows) or an undocking still played here. Docking over it
+        // would leave two vehicles marked docked in one bay, and the game's undocking end would take out the wrong one.
+        float waited = 0f;
+        while (vehicleDockingBay && vehicles.IsRemoteDockingCurrent(vehicle, dockingNumber) && Vehicles.GetOtherVehicleInBay(vehicleDockingBay, vehicle) &&
+               waited < MAX_WAIT_FOR_BAY_SECONDS)
+        {
+            yield return null;
+            waited += Time.deltaTime;
+        }
+
         // Undocked meanwhile (e.g. both were held during loading), or the bay was destroyed
         if (!vehicles.IsRemoteDockingCurrent(vehicle, dockingNumber) || !vehicleDockingBay)
         {
             yield break;
         }
         vehicles.EndRemoteDocking(vehicle);
+
+        Vehicle stillInBay = Vehicles.GetOtherVehicleInBay(vehicleDockingBay, vehicle);
+        if (stillInBay)
+        {
+            Log.Warn($"[{nameof(VehicleDockingProcessor)}] Bay of {vehicleDockingBay.GetSubRoot().name} still held {stillInBay.name} when {vehicleId} docked there; sending it out");
+            Vehicles.SendOutOfBay(vehicleDockingBay, stillInBay);
+        }
 
         // DockVehicle sets the rigid body kinematic of the vehicle to true, we don't want that behaviour
         // Therefore disable kinematic (again) to remove the bouncing behavior
