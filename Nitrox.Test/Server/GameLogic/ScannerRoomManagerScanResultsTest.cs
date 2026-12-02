@@ -8,6 +8,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
+using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Test.Server.Helper;
 using static Nitrox.Server.Subnautica.Models.GameLogic.ScannerRoomManager;
@@ -351,6 +352,21 @@ public sealed class ScannerRoomManagerScanResultsTest
         Assert.AreEqual(0, scenario.Manager.GetSnapshot(scenario.Room.Id)!.ScanResultCount);
         CollectionAssert.AreEqual(new[] { "non_owner", "stale_or_invalid_gen_4_room_gen_5", "result_non_owner" },
             scenario.Diagnostics.GetHistory().Where(entry => entry.EventName == "scan_snapshot").Select(entry => entry.Reason).ToArray());
+    }
+
+    [TestMethod]
+    public async Task RoomThatWasNeverGivenATargetReportsItsEmptyScanWithoutARejection()
+    {
+        // A newly built room has no metadata until a target is chosen; its client reports an empty list for generation 0
+        ScannerRoomScenarioFixture scenario = new();
+        scenario.StartScan(scenario.PlayerA, scenario.Room, quartz);
+        scenario.Room.Metadata = null;
+
+        IReadOnlyList<Packet> sent = await scenario.SentDuringAsync(() => scenario.Manager.ReportScanAsync(scenario.PlayerA,
+            new MapRoomScanReport(scenario.Room.Id, 0, NitroxVector3.Zero, 300f, [])));
+
+        Assert.AreEqual(0, scenario.Diagnostics.GetHistory().Count(entry => entry.Outcome == ScannerRoomDiagnosticOutcome.REJECTED));
+        Assert.AreEqual(0, sent.OfType<MapRoomScanSnapshot>().Single().Results.Count);
     }
 
     [TestMethod]
