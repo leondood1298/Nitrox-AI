@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Helper;
@@ -7,22 +8,29 @@ using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
+using UWE;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
 internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<PlayerHeldItemChanged>
 {
+    /// <summary>
+    ///     The item entity may have just been spawned by another client and not exist here yet: it is waited for this many
+    ///     frames before concluding that it does not exist.
+    /// </summary>
+    private const int MAX_WAIT_FRAMES = 10;
+
     private readonly PlayerManager playerManager;
+    private readonly RemoteHeldItems remoteHeldItems;
+    private readonly FireExtinguishers fireExtinguishers;
     private int defaultLayer;
     private int viewModelLayer;
-    private Optional<NitroxId> previousHeldItemId = Optional.Empty;
 
-    public delegate void HeldItemChanged(Optional<NitroxId> previousId);
-    public static event HeldItemChanged? OnHeldItemChanged;
-
-    public PlayerHeldItemChangedProcessor(PlayerManager playerManager)
+    public PlayerHeldItemChangedProcessor(PlayerManager playerManager, RemoteHeldItems remoteHeldItems, FireExtinguishers fireExtinguishers)
     {
         this.playerManager = playerManager;
+        this.remoteHeldItems = remoteHeldItems;
+        this.fireExtinguishers = fireExtinguishers;
 
         if (NitroxEnvironment.IsNormal)
         {
@@ -32,45 +40,42 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
 
     public Task Process(ClientProcessorContext context, PlayerHeldItemChanged packet)
     {
-        LateProcess(packet, 0);
+        long update = remoteHeldItems.Received(packet.SessionId);
+        // Runs up to its first yield right away, so an item that exists is shown in this frame
+        CoroutineHost.StartCoroutine(ProcessWhenReady(packet, update));
         return Task.CompletedTask;
     }
 
-    private void LateProcess(PlayerHeldItemChanged packet, int count)
+    private IEnumerator ProcessWhenReady(PlayerHeldItemChanged packet, long update)
     {
-        void Reschedule()
+        for (int frame = 0; frame <= MAX_WAIT_FRAMES; frame++)
         {
-            if (count >= 10)
+            if (!remoteHeldItems.IsNewest(packet.SessionId, update))
             {
-                Log.Warn($"[{nameof(PlayerHeldItemChangedProcessor)}] Could not find entity with id: {packet.ItemId}.");
-                return;
+                // A newer update of this player was received (or they left): applying this one would undo it
+                yield break;
             }
 
-            // The item entity may have just been spawned by another client and may not exist for us.
-            // Wait up to 10 frames for it to spawn, and only then conclude that it doesn't exist.
-            InvokeHelper.InvokeNextFrame(() => LateProcess(packet, count + 1));
+            if (NitroxEntity.TryGetObjectFrom(packet.ItemId, out GameObject item) && item.TryGetComponent(out Pickupable pickupable) &&
+                // An item just spawned may not be in the remote inventory yet; one held without an inventory (the Mobile
+                // Vehicle Bay) never will be, so after the wait it is shown all the same
+                (pickupable.inventoryItem != null || frame == MAX_WAIT_FRAMES))
+            {
+                Process(packet, item, pickupable);
+                yield break;
+            }
+
+            if (frame < MAX_WAIT_FRAMES)
+            {
+                yield return null;
+            }
         }
 
-        if (!NitroxEntity.TryGetObjectFrom(packet.ItemId, out GameObject item))
-        {
-            Reschedule();
-            return;
-        }
+        Log.Warn($"[{nameof(PlayerHeldItemChangedProcessor)}] Could not find entity with id: {packet.ItemId}.");
+    }
 
-        Pickupable pickupable = item.GetComponent<Pickupable>();
-        if (!pickupable)
-        {
-            Reschedule();
-            return;
-        }
-        // An item just spawned may not be in the remote inventory yet; one held without an inventory never will be,
-        // so after the retries it is shown all the same
-        if (pickupable.inventoryItem == null && count < 10)
-        {
-            InvokeHelper.InvokeNextFrame(() => LateProcess(packet, count + 1));
-            return;
-        }
-
+    private void Process(PlayerHeldItemChanged packet, GameObject item, Pickupable pickupable)
+    {
         if (!playerManager.TryFind(packet.SessionId, out RemotePlayer player))
         {
             Log.Warn($"[{nameof(PlayerHeldItemChangedProcessor)}] Could not find player with session id: {packet.SessionId}.");
@@ -80,8 +85,13 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
         ItemsContainer inventory = player.Inventory;
         PlayerTool tool = item.GetComponent<PlayerTool>();
 
-        OnHeldItemChanged?.Invoke(previousHeldItemId);
-        previousHeldItemId = Optional.Of(packet.ItemId);
+        // A player who changes what they hold no longer sprays the extinguisher they held before, even if the packet
+        // saying they stopped was lost. Only this player's previous item: another player's extinguisher keeps spraying.
+        Optional<NitroxId> previousItemId = remoteHeldItems.Applied(packet.SessionId, packet.ItemId);
+        if (previousItemId.HasValue)
+        {
+            fireExtinguishers.StopUsing(previousItemId.Value);
+        }
 
         // Copied from QuickSlots
         switch (packet.Type)

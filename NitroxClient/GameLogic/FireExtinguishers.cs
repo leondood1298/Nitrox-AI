@@ -5,7 +5,6 @@ using Nitrox.Model.DataStructures;
 using Nitrox.Model.GameLogic.FMOD;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
-using NitroxClient.Communication.Packets.Processors;
 using NitroxClient.GameLogic.FMOD;
 using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.MonoBehaviours;
@@ -35,17 +34,6 @@ public class FireExtinguishers
 
         whitelist.TryGetSoundData("event:/tools/extinguisher/use_loop", out SoundData soundData);
         loopSoundRadius = soundData.Radius;
-
-        // When a player stops holding a fire extinguisher, we'll stop it.
-        // Even if we didn't receive a packet to notice that he's no longer using it,
-        // we'll make sure that we mark it as not used.
-        PlayerHeldItemChangedProcessor.OnHeldItemChanged += previousId =>
-        {
-            if (previousId.HasValue)
-            {
-                StopUsing(previousId.Value);
-            }
-        };
     }
 
     public void StartUsing(NitroxId id, FireExtinguisher fireExtinguisher)
