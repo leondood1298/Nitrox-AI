@@ -12,6 +12,12 @@ public sealed class BasePowerSourcesTest
 {
     private const float NUCLEAR_CAPACITY = 2500f;
     private const float SOLAR_CAPACITY = 75f;
+    private const float BIOREACTOR_CAPACITY = 500f;
+
+    /// <summary>
+    ///     Any capacity of 50 or less: its one percent is below <see cref="BasePowerSources.MAX_UNSENT_CHANGE" />.
+    /// </summary>
+    private const float ESCAPE_POD_CELL_CAPACITY = 25f;
 
     private readonly BasePowerSources sources;
 
@@ -115,13 +121,40 @@ public sealed class BasePowerSourcesTest
     }
 
     [TestMethod]
-    public void ChargingReactorIsNotSentEverySecond()
+    public void ProducingReactorIsSentEverySecond()
     {
-        // A nuclear reactor makes about 4 power a second. One percent of its capacity is 25.
+        // A nuclear reactor makes about 4 power a second. One percent of its capacity is 25, six seconds of it, which
+        // a base handed to another player would lose.
         BasePowerSources.Broadcast last = new(Time: 100f, Power: 1000f, FuelConsumed: 500f);
 
-        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 102f, power: 1008f, NUCLEAR_CAPACITY, fuelConsumed: 508f));
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 106f, power: 1025f, NUCLEAR_CAPACITY, fuelConsumed: 525f));
+        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 100.9f, power: 1003.8f, NUCLEAR_CAPACITY, fuelConsumed: 503.8f));
+        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power: 1004.2f, NUCLEAR_CAPACITY, fuelConsumed: 504.2f));
+    }
+
+    [TestMethod]
+    public void ProducingBioreactorIsSentEverySecond()
+    {
+        // 0.83 a second; one percent of its capacity is 5, six seconds of it
+        BasePowerSources.Broadcast last = new(Time: 100f, Power: 200f, FuelConsumed: 100f);
+
+        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power: 200.83f, BIOREACTOR_CAPACITY, fuelConsumed: 100.83f));
+    }
+
+    [TestMethod]
+    public void FlickerOfAFullSourceIsNotSentEverySecond()
+    {
+        // A consumer draws a little from a full source and it fills up again: nothing worth a packet a second
+        BasePowerSources.Broadcast last = new(Time: 100f, Power: 499.9f, FuelConsumed: 100f);
+
+        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 105f, power: 499.6f, BIOREACTOR_CAPACITY, fuelConsumed: 100.3f));
+    }
+
+    [TestMethod]
+    public void SmallSourceIsStillSentAtOnePercent()
+    {
+        BasePowerSources.Broadcast last = new(Time: 100f, Power: 10f, FuelConsumed: 0f);
+
+        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power: 10.3f, ESCAPE_POD_CELL_CAPACITY, fuelConsumed: 0f));
     }
 
     [TestMethod]
@@ -137,8 +170,8 @@ public sealed class BasePowerSourcesTest
     {
         BasePowerSources.Broadcast last = new(Time: 100f, Power: 1000f, FuelConsumed: 0f);
 
-        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 129f, power: 1003f, NUCLEAR_CAPACITY, fuelConsumed: 0f));
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 130f, power: 1003f, NUCLEAR_CAPACITY, fuelConsumed: 0f));
+        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 129f, power: 1000.3f, NUCLEAR_CAPACITY, fuelConsumed: 0f));
+        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 130f, power: 1000.3f, NUCLEAR_CAPACITY, fuelConsumed: 0f));
         Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 130f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 0f),
             "Also when nothing changed: it repairs a copy that drifted on another player's side.");
     }
@@ -170,8 +203,8 @@ public sealed class BasePowerSourcesTest
         // A full reactor that is drawn from as fast as it generates keeps its level while its fuel is used up.
         BasePowerSources.Broadcast last = new(Time: 100f, Power: 1000f, FuelConsumed: 500f);
 
-        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 102f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 508f));
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 106f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 525f));
+        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 100.5f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 502f), "Within the second");
+        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 504.2f));
         Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 106f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 0f), "A used up rod resets the progress.");
     }
 
@@ -195,9 +228,9 @@ public sealed class BasePowerSourcesTest
         Assert.IsTrue(sources.TryCreateUpdate(panel, new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR), SOLAR_CAPACITY, now: 100f, out _));
 
         Assert.IsFalse(sources.TryCreateUpdate(panel, new PowerSourceMetadata(40.2f, 0f, BasePowerSourceType.SOLAR), SOLAR_CAPACITY, now: 105f, out _),
-            "Less than one percent since what was sent.");
+            "Less than the step since what was sent.");
         Assert.IsTrue(sources.TryCreateUpdate(panel, new PowerSourceMetadata(41f, 0f, BasePowerSourceType.SOLAR), SOLAR_CAPACITY, now: 106f, out _));
-        Assert.IsFalse(sources.TryCreateUpdate(panel, new PowerSourceMetadata(41.5f, 0f, BasePowerSourceType.SOLAR), SOLAR_CAPACITY, now: 107f, out _),
+        Assert.IsFalse(sources.TryCreateUpdate(panel, new PowerSourceMetadata(41.3f, 0f, BasePowerSourceType.SOLAR), SOLAR_CAPACITY, now: 107f, out _),
             "Measured against the state that was sent last, not the one that was held back.");
         Assert.IsTrue(sources.TryCreateUpdate(reactor, new PowerSourceMetadata(900f, 0f, BasePowerSourceType.NUCLEAR), NUCLEAR_CAPACITY, now: 107f, out _),
             "Each source has its own.");

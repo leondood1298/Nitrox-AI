@@ -42,6 +42,17 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
     /// </summary>
     private const float MIN_CHANGE = 0.001f;
 
+    /// <summary>
+    ///     The most a level or fuel progress may move without being sent, whatever the capacity. The base changes hands
+    ///     whenever its holder walks away, and the new holder goes on from the last state sent (a late one from the old
+    ///     holder is refused by the server, and a leaving game sends nothing): what moved since then is lost. One percent
+    ///     of a bioreactor is 5, about 6 seconds of its production, and of a nuclear reactor 25, about 6 seconds as well.
+    ///     With this, and <see cref="BROADCAST_THROTTLE_SECONDS" />, a producing source is sent once a second at most and
+    ///     a hand-over loses about a second of it. Small enough that the reactors (0.83 and 4.17 a second) are sent each
+    ///     second, large enough that the flicker of a full source a consumer draws from now and then is not.
+    /// </summary>
+    internal const float MAX_UNSENT_CHANGE = 0.5f;
+
     private readonly Dictionary<NitroxId, Broadcast> lastBroadcastBySource = [];
     private readonly HashSet<NitroxId> handedBackSources = [];
 
@@ -139,7 +150,7 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
         {
             return true;
         }
-        float worthSending = Math.Max(maxPower * CHANGE_FRACTION_OF_CAPACITY, MIN_CHANGE);
+        float worthSending = Math.Min(Math.Max(maxPower * CHANGE_FRACTION_OF_CAPACITY, MIN_CHANGE), MAX_UNSENT_CHANGE);
         return Math.Abs(power - previous.Power) >= worthSending || Math.Abs(fuelConsumed - previous.FuelConsumed) >= worthSending;
     }
 
