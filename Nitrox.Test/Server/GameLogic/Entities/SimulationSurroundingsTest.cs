@@ -18,6 +18,7 @@ public sealed class SimulationSurroundingsTest
 {
     private static readonly NitroxId rootId = new("00000000-0000-0000-0000-000000000700");
     private static readonly NitroxVector3 rootPosition = new(100f, -20f, 100f);
+    private static readonly BuildEntity rootBase = CreateBase(rootId, rootPosition);
 
     [TestMethod]
     public void PlayerWithinTheRangeInEveryAxisHasTheSurroundingsLoaded()
@@ -87,8 +88,8 @@ public sealed class SimulationSurroundingsTest
         Player inside = CreatePlayer(3, "Inside", rootPosition + new NitroxVector3(40f, 0f, 0f));
         inside.SubRootId = Optional.Of(rootId);
 
-        Assert.AreEqual(inside, SimulationSurroundings.ChooseCandidate(rootId, rootPosition, [near, nearer, inside]));
-        Assert.AreEqual(nearer, SimulationSurroundings.ChooseCandidate(rootId, rootPosition, [near, nearer]));
+        Assert.AreEqual(inside, SimulationSurroundings.ChooseCandidate(rootBase, rootPosition, [near, nearer, inside]));
+        Assert.AreEqual(nearer, SimulationSurroundings.ChooseCandidate(rootBase, rootPosition, [near, nearer]));
     }
 
     [TestMethod]
@@ -97,7 +98,7 @@ public sealed class SimulationSurroundingsTest
         Player far = CreatePlayer(1, "Far", rootPosition + new NitroxVector3(500f, 0f, 0f));
         Player loadingNextToIt = CreatePlayer(2, "Loading", rootPosition, inTheWorld: false);
 
-        Assert.IsNull(SimulationSurroundings.ChooseCandidate(rootId, rootPosition, [far, loadingNextToIt]));
+        Assert.IsNull(SimulationSurroundings.ChooseCandidate(rootBase, rootPosition, [far, loadingNextToIt]));
     }
 
     [TestMethod]
@@ -111,7 +112,7 @@ public sealed class SimulationSurroundingsTest
         inside.SubRootId = Optional.Of(rootId);
 
         CollectionAssert.AreEqual(new[] { inside, near, far, farthest, loading },
-            SimulationSurroundings.OrderForDisconnect(rootId, rootPosition, [farthest, loading, far, near, inside]));
+            SimulationSurroundings.OrderForDisconnect(rootBase, rootPosition, [farthest, loading, far, near, inside]));
     }
 
     [TestMethod]
@@ -143,10 +144,10 @@ public sealed class SimulationSurroundingsTest
         inside.SubRootId = Optional.Of(rootId);
         Player far = CreatePlayer(4, "Far", rootPosition + new NitroxVector3(300f, 0f, 0f));
 
-        Assert.AreEqual("box", SimulationSurroundings.DescribeLoaded(inBox, rootId, rootPosition));
-        Assert.AreEqual("cell", SimulationSurroundings.DescribeLoaded(byCell, rootId, rootPosition));
-        Assert.AreEqual("inside", SimulationSurroundings.DescribeLoaded(inside, rootId, rootPosition));
-        Assert.AreEqual("none", SimulationSurroundings.DescribeLoaded(far, rootId, rootPosition));
+        Assert.AreEqual("box", SimulationSurroundings.DescribeLoaded(inBox, rootBase, rootPosition));
+        Assert.AreEqual("cell", SimulationSurroundings.DescribeLoaded(byCell, rootBase, rootPosition));
+        Assert.AreEqual("inside", SimulationSurroundings.DescribeLoaded(inside, rootBase, rootPosition));
+        Assert.AreEqual("none", SimulationSurroundings.DescribeLoaded(far, rootBase, rootPosition));
     }
 
     internal static BuildEntity CreateBase(NitroxId id, NitroxVector3 position)

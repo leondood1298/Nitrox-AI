@@ -31,9 +31,6 @@ public class WatchedEntry
     private Vector3 latestLocalPositionSent;
     private Quaternion latestLocalRotationSent;
 
-    /// <summary>The vehicle this entry watches, null for a Cyclops.</summary>
-    public Vehicle Vehicle => vehicle;
-
     public WatchedEntry(NitroxId id, Transform transform)
     {
         this.id = id;

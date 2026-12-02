@@ -120,9 +120,10 @@ namespace Nitrox.Server.Subnautica.Models
         public bool HasReportedPosition { get; set; }
 
         /// <summary>
-        ///     The vehicles this player's game said it cannot simulate now. Cleared when a session starts or ends.
+        ///     What this player's game reported about the world around each Seamoth and Prawn Suit. Cleared when a
+        ///     session starts or ends.
         /// </summary>
-        public GameLogic.Entities.SimulationRefusals SimulationRefusals { get; } = new();
+        public GameLogic.Entities.ReportedVehicleSurroundings ReportedVehicleSurroundings { get; } = new();
 
         /// <summary>
         ///     Where this player died and has not been back since, each shown to them alone as a beacon. Kept so that the

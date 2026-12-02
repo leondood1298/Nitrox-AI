@@ -499,115 +499,6 @@ public sealed class EntitySimulationTest
     }
 
     [TestMethod]
-    public void HolderWhoseGameCannotSimulateTheVehicleHandsItToAPlayerWhoHasItLoaded()
-    {
-        // The server counts the holder as loaded (40 m), but the holder's game holds the vehicle still
-        HandOverScenario scenario = new();
-        Player holder = scenario.Player(1, "Holder", 40f);
-        Player near = scenario.Player(2, "Near", 10f);
-        GlobalRootEntity vehicle = scenario.AddVehicle();
-        scenario.Hold(vehicle, holder);
-
-        List<SimulatedEntity> changes = [];
-        Assert.IsTrue(scenario.Simulation.TryRefuseBackgroundSimulation(holder, vehicle, [near], changes));
-
-        Assert.AreEqual(near, scenario.Ownership.GetPlayerForLock(vehicle.Id));
-        Assert.AreEqual(near.SessionId, changes.Single().SessionId);
-        Assert.IsTrue(EntitySimulation.HasRefused(holder, vehicle.Id));
-    }
-
-    [TestMethod]
-    public void HolderWhoCannotSimulateTheVehicleKeepsItWhenNobodyElseHasItLoaded()
-    {
-        HandOverScenario scenario = new();
-        Player holder = scenario.Player(1, "Holder", 40f);
-        Player far = scenario.Player(2, "Far", 1000f);
-        GlobalRootEntity vehicle = scenario.AddVehicle();
-        scenario.Hold(vehicle, holder);
-
-        List<SimulatedEntity> changes = [];
-        Assert.IsTrue(scenario.Simulation.TryRefuseBackgroundSimulation(holder, vehicle, [far], changes));
-
-        Assert.AreEqual(0, changes.Count);
-        Assert.AreEqual(holder, scenario.Ownership.GetPlayerForLock(vehicle.Id), "Anybody else would hold it still too; every game shows it where the holder has it.");
-        Assert.AreEqual(0, scenario.HandOver(holder, [far]).Count);
-    }
-
-    [TestMethod]
-    public void VehicleDoesNotGoBackAndForthBetweenTwoPlayersWhoBothCannotSimulateIt()
-    {
-        HandOverScenario scenario = new();
-        Player first = scenario.Player(1, "First", 40f);
-        Player second = scenario.Player(2, "Second", 30f);
-        GlobalRootEntity vehicle = scenario.AddVehicle();
-        scenario.Hold(vehicle, first);
-
-        List<SimulatedEntity> changes = [];
-        scenario.Simulation.TryRefuseBackgroundSimulation(first, vehicle, [second], changes);
-        Assert.AreEqual(second, scenario.Ownership.GetPlayerForLock(vehicle.Id));
-        scenario.Simulation.TryRefuseBackgroundSimulation(second, vehicle, [first], changes);
-        Assert.AreEqual(second, scenario.Ownership.GetPlayerForLock(vehicle.Id), "The first one said it cannot either.");
-
-        // Neither player's packets move it while both refusals hold
-        for (int round = 0; round < 5; round++)
-        {
-            scenario.HandOver(first, [second]);
-            scenario.HandOver(second, [first]);
-        }
-        Assert.AreEqual(second, scenario.Ownership.GetPlayerForLock(vehicle.Id));
-        Assert.AreEqual(1, changes.Count);
-    }
-
-    [TestMethod]
-    public void RefusalIsForgottenWhenThePlayerMovedAndThenTheVehicleCanComeBack()
-    {
-        HandOverScenario scenario = new();
-        Player refusing = scenario.Player(1, "Refusing", 40f);
-        Player other = scenario.Player(2, "Other", 1000f);
-        GlobalRootEntity vehicle = scenario.AddVehicle();
-        scenario.Hold(vehicle, other);
-        refusing.SimulationRefusals.Refuse(vehicle.Id, refusing.Position, HandOverScenario.Place);
-
-        Assert.AreEqual(0, scenario.HandOver(refusing, [other]).Count);
-
-        refusing.Position += new NitroxVector3(-EntitySimulation.MOVED_THRESHOLD - 10f, 0f, 0f);
-        Assert.AreEqual(1, scenario.HandOver(refusing, [other], EntitySimulation.HandOverTrigger.MOVED).Count);
-        Assert.IsFalse(EntitySimulation.HasRefused(refusing, vehicle.Id));
-    }
-
-    [TestMethod]
-    public void OnlyTheBackgroundHolderCanRefuseAVehicle()
-    {
-        HandOverScenario scenario = new();
-        Player pilot = scenario.Player(1, "Pilot", 1f);
-        Player other = scenario.Player(2, "Other", 10f);
-        GlobalRootEntity vehicle = scenario.AddVehicle();
-        Assert.IsTrue(scenario.Ownership.TryAcquire(vehicle.Id, pilot, SimulationLockType.EXCLUSIVE));
-
-        Assert.IsFalse(scenario.Simulation.TryRefuseBackgroundSimulation(pilot, vehicle, [other], []));
-        Assert.IsFalse(scenario.Simulation.TryRefuseBackgroundSimulation(other, vehicle, [pilot], []));
-        Assert.AreEqual(pilot, scenario.Ownership.GetPlayerForLock(vehicle.Id));
-        Assert.IsFalse(EntitySimulation.HasRefused(other, vehicle.Id));
-    }
-
-    [TestMethod]
-    public async Task RefusalsEndWithTheSession()
-    {
-        ConnectedPlayers players = new();
-        ScannerRoomScenarioFixture scenario = new(connectedPlayers: players);
-        Player leaving = scenario.PlayerA;
-        GlobalRootEntity vehicle = new VehicleEntity(new NitroxId(), 0f, new NitroxTransform(new NitroxVector3(5000f, 0f, 0f), NitroxQuaternion.Identity, NitroxVector3.One),
-            "exosuit-class-id", false, new NitroxId(), new NitroxTechType("Exosuit"), null);
-        scenario.WorldEntityManager.AddOrUpdateGlobalRootEntity(vehicle);
-        Assert.IsTrue(scenario.Ownership.TryAcquire(vehicle.Id, leaving, SimulationLockType.TRANSIENT));
-        leaving.SimulationRefusals.Refuse(vehicle.Id, leaving.Position, vehicle.Transform.Position);
-
-        await scenario.DisconnectAsync(leaving);
-
-        Assert.IsFalse(EntitySimulation.HasRefused(leaving, vehicle.Id));
-    }
-
-    [TestMethod]
     public void PartsOfAPilotedCyclopsHeldByAFarPlayerGoToThePilot()
     {
         HandOverScenario scenario = new();
@@ -633,6 +524,194 @@ public sealed class EntitySimulationTest
         Assert.IsTrue(scenario.Ownership.TryGetLock(cyclops.Id, out SimulationOwnershipData.PlayerLock pilotLock));
         Assert.AreEqual(SimulationLockType.EXCLUSIVE, pilotLock.LockType);
         Assert.AreEqual(far, scenario.Ownership.GetPlayerForLock(passenger.Id), "Nobody simulates another player.");
+    }
+
+    [TestMethod]
+    public void PrawnComesToAPlayerWhoseGameReportsItSettledWhileTheHoldersDoesNot()
+    {
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 1500f);
+        Player near = scenario.Player(2, "Near", 15f);
+        GlobalRootEntity prawn = scenario.AddPrawn();
+        scenario.Hold(prawn, holder);
+        holder.ReportedVehicleSurroundings.Set(prawn.Id, false);
+
+        List<SimulatedEntity> changes = scenario.Report(near, prawn, true, [holder]);
+
+        Assert.AreEqual(near, scenario.Ownership.GetPlayerForLock(prawn.Id));
+        Assert.AreEqual(near.SessionId, changes.Single().SessionId);
+    }
+
+    [TestMethod]
+    public void NothingMovesWhileTheHoldersGameIsSettled()
+    {
+        // The server's distances do not count for a Prawn Suit: the holder 60 m away says its world is built there
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 60f);
+        Player nearer = scenario.Player(2, "Nearer", 5f);
+        GlobalRootEntity prawn = scenario.AddPrawn();
+        scenario.Hold(prawn, holder);
+        holder.ReportedVehicleSurroundings.Set(prawn.Id, true);
+
+        Assert.AreEqual(0, scenario.Report(nearer, prawn, true, [holder]).Count);
+        Assert.AreEqual(0, scenario.HandOver(nearer, [holder]).Count);
+        Assert.AreEqual(holder, scenario.Ownership.GetPlayerForLock(prawn.Id));
+    }
+
+    [TestMethod]
+    public void HolderWhoseGameIsNoLongerSettledHandsThePrawnToTheNearestSettledPlayer()
+    {
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 40f);
+        Player settledFar = scenario.Player(2, "SettledFar", 30f);
+        Player settledNear = scenario.Player(3, "SettledNear", 10f);
+        Player unsettled = scenario.Player(4, "Unsettled", 2f);
+        GlobalRootEntity prawn = scenario.AddPrawn();
+        scenario.Hold(prawn, holder);
+        settledFar.ReportedVehicleSurroundings.Set(prawn.Id, true);
+        settledNear.ReportedVehicleSurroundings.Set(prawn.Id, true);
+        unsettled.ReportedVehicleSurroundings.Set(prawn.Id, false);
+
+        scenario.Report(holder, prawn, false, [settledFar, settledNear, unsettled]);
+
+        Assert.AreEqual(settledNear, scenario.Ownership.GetPlayerForLock(prawn.Id));
+    }
+
+    [TestMethod]
+    public void HolderKeepsThePrawnWhenNobodyIsSettledAroundIt()
+    {
+        // Also the first player of an empty server, who holds everything by the join: nothing reported counts as no
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 1500f);
+        Player nextToIt = scenario.Player(2, "NextToIt", 5f);
+        GlobalRootEntity prawn = scenario.AddPrawn();
+        scenario.Hold(prawn, holder);
+
+        Assert.AreEqual(0, scenario.Report(holder, prawn, false, [nextToIt]).Count);
+        Assert.AreEqual(0, scenario.HandOver(nextToIt, [holder]).Count, "Not reported yet is not settled, whatever the distance.");
+        Assert.AreEqual(0, scenario.HandOver(holder, [nextToIt]).Count);
+        Assert.AreEqual(holder, scenario.Ownership.GetPlayerForLock(prawn.Id));
+    }
+
+    [TestMethod]
+    public void JoinerNextToAFarHeldPrawnGetsItOnceLoadingIsDoneAndItsGameIsSettled()
+    {
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 1500f);
+        Player joiner = scenario.Player(2, "Joiner", 15f, inTheWorld: false);
+        GlobalRootEntity prawn = scenario.AddPrawn();
+        scenario.Hold(prawn, holder);
+
+        Assert.AreEqual(0, scenario.Report(joiner, prawn, true, [holder]).Count, "Still loading.");
+
+        joiner.HasFinishedInitialSync = true;
+        Assert.AreEqual(1, scenario.HandOver(joiner, [holder], EntitySimulation.HandOverTrigger.SYNC_FINISHED).Count);
+        Assert.AreEqual(joiner, scenario.Ownership.GetPlayerForLock(prawn.Id));
+    }
+
+    [TestMethod]
+    public void JoinerWhoseGameReportsSettledAfterLoadingGetsThePrawnWithoutMoving()
+    {
+        HandOverScenario scenario = new();
+        Player holder = scenario.Player(1, "Holder", 1500f);
+        Player joiner = scenario.Player(2, "Joiner", 15f);
+        GlobalRootEntity prawn = scenario.AddPrawn();
+        scenario.Hold(prawn, holder);
+        Assert.AreEqual(0, scenario.HandOver(joiner, [holder], EntitySimulation.HandOverTrigger.SYNC_FINISHED).Count, "Its game has not said yet.");
+
+        Assert.AreEqual(1, scenario.Report(joiner, prawn, true, [holder]).Count);
+        Assert.AreEqual(joiner, scenario.Ownership.GetPlayerForLock(prawn.Id));
+    }
+
+    [TestMethod]
+    public void AlternatingReportsOfTwoGamesMoveThePrawnOnlyWhenItsHolderIsNotSettled()
+    {
+        HandOverScenario scenario = new();
+        Player a = scenario.Player(1, "A", 20f);
+        Player b = scenario.Player(2, "B", 25f);
+        GlobalRootEntity prawn = scenario.AddPrawn();
+        scenario.Hold(prawn, a);
+        scenario.Report(a, prawn, true, [b]);
+
+        int handOvers = 0;
+        for (int round = 0; round < 10; round++)
+        {
+            handOvers += scenario.Report(b, prawn, true, [a]).Count;
+            handOvers += scenario.Report(a, prawn, true, [b]).Count;
+            handOvers += scenario.HandOver(a, [b]).Count + scenario.HandOver(b, [a]).Count;
+        }
+        Assert.AreEqual(0, handOvers, "Both settled: the holder keeps it.");
+
+        Assert.AreEqual(1, scenario.Report(a, prawn, false, [b]).Count);
+        Assert.AreEqual(0, scenario.Report(a, prawn, true, [b]).Count, "Settled again, but the new holder is settled too: nothing moves back.");
+        Assert.AreEqual(1, scenario.Report(b, prawn, false, [a]).Count);
+        Assert.AreEqual(a, scenario.Ownership.GetPlayerForLock(prawn.Id));
+    }
+
+    [TestMethod]
+    public void ReportsNeverMoveAPilotedOrDockedPrawn()
+    {
+        HandOverScenario scenario = new();
+        Player pilot = scenario.Player(1, "Pilot", 1500f);
+        Player near = scenario.Player(2, "Near", 5f);
+        GlobalRootEntity piloted = scenario.AddPrawn();
+        Assert.IsTrue(scenario.Ownership.TryAcquire(piloted.Id, pilot, SimulationLockType.EXCLUSIVE));
+        BuildEntity builtBase = SimulationSurroundingsTest.CreateBase(new NitroxId(), HandOverScenario.Place);
+        scenario.AddGlobal(builtBase);
+        VehicleEntity docked = new(new NitroxId(), 0f, new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One), "exosuit-class-id", false,
+            new NitroxId(), new NitroxTechType("Exosuit"), null);
+        scenario.AddGlobal(docked, builtBase);
+        scenario.Hold(docked, pilot);
+
+        Assert.AreEqual(0, scenario.Report(near, piloted, true, [pilot]).Count);
+        Assert.AreEqual(0, scenario.Report(near, docked, true, [pilot]).Count, "A docked vehicle goes with its base.");
+        Assert.AreEqual(pilot, scenario.Ownership.GetPlayerForLock(piloted.Id));
+    }
+
+    [TestMethod]
+    public async Task DisconnectPrefersAPlayerWhoseGameIsSettledAroundThePrawn()
+    {
+        ConnectedPlayers players = new();
+        ScannerRoomScenarioFixture scenario = new(connectedPlayers: players);
+        Player leaving = scenario.PlayerA;
+        Player nearButUnsettled = scenario.PlayerB;
+        Player settledFarther = players.Connect("SettledFarther");
+        NitroxVector3 place = new(5000f, -60f, 5000f);
+        foreach (Player player in new[] { leaving, nearButUnsettled, settledFarther })
+        {
+            player.HasFinishedInitialSync = true;
+            player.HasReportedPosition = true;
+        }
+        nearButUnsettled.Position = place + new NitroxVector3(5f, 0f, 0f);
+        settledFarther.Position = place + new NitroxVector3(30f, 0f, 0f);
+        VehicleEntity prawn = new(new NitroxId(), 0f, new NitroxTransform(place, NitroxQuaternion.Identity, NitroxVector3.One), "exosuit-class-id", false, new NitroxId(),
+            new NitroxTechType("Exosuit"), null);
+        scenario.WorldEntityManager.AddOrUpdateGlobalRootEntity(prawn);
+        Assert.IsTrue(scenario.Ownership.TryAcquire(prawn.Id, leaving, SimulationLockType.TRANSIENT));
+        nearButUnsettled.ReportedVehicleSurroundings.Set(prawn.Id, false);
+        settledFarther.ReportedVehicleSurroundings.Set(prawn.Id, true);
+        leaving.ReportedVehicleSurroundings.Set(prawn.Id, true);
+
+        await scenario.DisconnectAsync(leaving);
+
+        Assert.AreEqual(settledFarther, scenario.Ownership.GetPlayerForLock(prawn.Id));
+        Assert.AreEqual(ReportedSurroundingsState.NOT_REPORTED, EntitySimulation.GetReportedSurroundings(leaving, prawn), "Reports end with the session.");
+    }
+
+    [TestMethod]
+    public void ReportedStateIsWhatTheAuditSees()
+    {
+        HandOverScenario scenario = new();
+        Player player = scenario.Player(1, "Player", 10f);
+        GlobalRootEntity prawn = scenario.AddPrawn();
+        GlobalRootEntity cyclops = scenario.AddVehicle();
+
+        Assert.AreEqual(ReportedSurroundingsState.NOT_REPORTED, EntitySimulation.GetReportedSurroundings(player, prawn));
+        player.ReportedVehicleSurroundings.Set(prawn.Id, false);
+        Assert.AreEqual(ReportedSurroundingsState.UNSETTLED, EntitySimulation.GetReportedSurroundings(player, prawn));
+        player.ReportedVehicleSurroundings.Set(prawn.Id, true);
+        Assert.AreEqual(ReportedSurroundingsState.SETTLED, EntitySimulation.GetReportedSurroundings(player, prawn));
+        Assert.AreEqual(ReportedSurroundingsState.NOT_A_REPORTING_VEHICLE, EntitySimulation.GetReportedSurroundings(player, cyclops));
     }
 
     private static WorldEntity Camera() =>
@@ -665,12 +744,34 @@ public sealed class EntitySimulationTest
         internal Player Player(ushort sessionId, string name, float distance, bool inTheWorld = true) =>
             SimulationSurroundingsTest.CreatePlayer(sessionId, name, Place + new NitroxVector3(distance, 0f, 0f), inTheWorld);
 
-        internal GlobalRootEntity AddVehicle()
+        /// <summary>
+        ///     A Cyclops, which no game reports the surroundings of: the distance rule decides who has them loaded.
+        /// </summary>
+        internal GlobalRootEntity AddVehicle() => AddVehicle("Cyclops");
+
+        /// <summary>
+        ///     A Prawn Suit, whose surroundings the games report (see <see cref="Report" />).
+        /// </summary>
+        internal GlobalRootEntity AddPrawn() => AddVehicle("Exosuit");
+
+        private GlobalRootEntity AddVehicle(string techType)
         {
-            VehicleEntity vehicle = new(new NitroxId(), 0f, new NitroxTransform(Place, NitroxQuaternion.Identity, NitroxVector3.One), "exosuit-class-id", false, new NitroxId(),
-                new NitroxTechType("Exosuit"), null);
+            VehicleEntity vehicle = new(new NitroxId(), 0f, new NitroxTransform(Place, NitroxQuaternion.Identity, NitroxVector3.One), $"{techType}-class-id", false, new NitroxId(),
+                new NitroxTechType(techType), null);
             AddGlobal(vehicle);
             return vehicle;
+        }
+
+        /// <summary>
+        ///     What the player's game reports about the world around the vehicle, as the report processor stores it and
+        ///     acts on it.
+        /// </summary>
+        internal List<SimulatedEntity> Report(Player reporter, GlobalRootEntity vehicle, bool settled, List<Player> otherPlayers)
+        {
+            reporter.ReportedVehicleSurroundings.Set(vehicle.Id, settled);
+            List<SimulatedEntity> changes = [];
+            Simulation.HandOverByReport(reporter, vehicle, settled, changes, otherPlayers);
+            return changes;
         }
 
         internal void AddGlobal(GlobalRootEntity entity, Entity? parent = null)

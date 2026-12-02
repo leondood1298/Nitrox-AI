@@ -25,6 +25,13 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 ///         every axis, or when they report the level 0 cell that holds the position (level 0 cells are woken by the same
 ///         clipmap level 0 and are only reported where they exist), or when they are inside the entity.
 ///     </para>
+///     <para>
+///         No distance says exactly where that is: the holder's game was measured to hold a Prawn Suit still from 56 m
+///         below it and from 44 m to the side, and to simulate one 68 m below. So for a Seamoth or a Prawn Suit the
+///         games say it themselves (<see cref="ReportedVehicleSurroundings" />): every game runs the vehicle's
+///         WorldSettledTracker, whoever simulates it, and reports what it says. The distance rule stays for everything
+///         that has no such tracker: bases, the Cyclops, the Lifepod.
+///     </para>
 /// </summary>
 internal static class SimulationSurroundings
 {
@@ -50,14 +57,46 @@ internal static class SimulationSurroundings
     ///     Whether <paramref name="player" /> has the surroundings of the global entity <paramref name="rootId" /> at
     ///     <paramref name="rootPosition" /> loaded. A player still loading the world has nothing loaded yet.
     /// </summary>
+    internal static bool HasLoaded(Player player, GlobalRootEntity root, NitroxVector3 rootPosition)
+    {
+        if (!ReportsSurroundings(root))
+        {
+            return HasLoaded(player, root.Id, rootPosition);
+        }
+        // The player's game says whether the world around the vehicle is built; nothing reported yet counts as no
+        return player.HasFinishedInitialSync && player.ReportedVehicleSurroundings.Get(root.Id) == true;
+    }
+
+    /// <summary>
+    ///     A Seamoth or a Prawn Suit: a vehicle whose games report whether the world around it is built. Known from its
+    ///     tech type, so that a vehicle nobody has reported yet is still one (nobody has it loaded then).
+    /// </summary>
+    internal static bool ReportsSurroundings(Entity entity) => entity is VehicleEntity { TechType.Name: "Seamoth" or "Exosuit" };
+
+    /// <summary>
+    ///     What the server holds of <paramref name="player" />'s report on <paramref name="entity" />. For the
+    ///     diagnostics.
+    /// </summary>
+    internal static ReportedSurroundingsState GetReportedState(Player player, Entity entity)
+    {
+        if (!ReportsSurroundings(entity))
+        {
+            return ReportedSurroundingsState.NOT_A_REPORTING_VEHICLE;
+        }
+        return player.ReportedVehicleSurroundings.Get(entity.Id) switch
+        {
+            true => ReportedSurroundingsState.SETTLED,
+            false => ReportedSurroundingsState.UNSETTLED,
+            null => ReportedSurroundingsState.NOT_REPORTED
+        };
+    }
+
+    /// <summary>
+    ///     The distance rule, for global entities whose games do not report their surroundings.
+    /// </summary>
     internal static bool HasLoaded(Player player, NitroxId rootId, NitroxVector3 rootPosition)
     {
         if (!player.HasFinishedInitialSync)
-        {
-            return false;
-        }
-        // The player's game said it cannot simulate it here, whatever the distance says
-        if (player.SimulationRefusals.HasRefused(rootId, player.Position, rootPosition))
         {
             return false;
         }
@@ -82,13 +121,17 @@ internal static class SimulationSurroundings
     ///     Which clause of <see cref="HasLoaded" /> holds for the player, for the [OWN1] log: inside, box, cell, or
     ///     none (a disconnect hands an entity to somebody also when nobody has it loaded).
     /// </summary>
-    internal static string DescribeLoaded(Player player, NitroxId rootId, NitroxVector3 rootPosition)
+    internal static string DescribeLoaded(Player player, GlobalRootEntity root, NitroxVector3 rootPosition)
     {
-        if (!HasLoaded(player, rootId, rootPosition))
+        if (!HasLoaded(player, root, rootPosition))
         {
             return "none";
         }
-        if (IsInside(player, rootId))
+        if (ReportsSurroundings(root))
+        {
+            return "settled";
+        }
+        if (IsInside(player, root.Id))
         {
             return "inside";
         }
@@ -114,17 +157,17 @@ internal static class SimulationSurroundings
     ///     The player who should simulate the entity instead of its holder: someone inside it, else the nearest player
     ///     who has its surroundings loaded. Null when nobody has: the holder then keeps it, as nobody would do better.
     /// </summary>
-    internal static Player? ChooseCandidate(NitroxId rootId, NitroxVector3 rootPosition, IReadOnlyList<Player> players)
+    internal static Player? ChooseCandidate(GlobalRootEntity root, NitroxVector3 rootPosition, IReadOnlyList<Player> players)
     {
         Player? nearest = null;
         float nearestDistance = float.MaxValue;
         foreach (Player player in players)
         {
-            if (!HasLoaded(player, rootId, rootPosition))
+            if (!HasLoaded(player, root, rootPosition))
             {
                 continue;
             }
-            if (IsInside(player, rootId))
+            if (IsInside(player, root.Id))
             {
                 return player;
             }
@@ -143,15 +186,15 @@ internal static class SimulationSurroundings
     ///     and those with its surroundings loaded come first, then the others, the ones already in the world before the
     ///     ones still loading (see <see cref="EntitySimulation.PreferPlayersInTheWorld" />), each nearest first.
     /// </summary>
-    internal static List<Player> OrderForDisconnect(NitroxId rootId, NitroxVector3 rootPosition, IEnumerable<Player> players)
+    internal static List<Player> OrderForDisconnect(GlobalRootEntity root, NitroxVector3 rootPosition, IEnumerable<Player> players)
     {
         List<(Player Player, int Rank, float Distance)> ranked = [];
         foreach (Player player in players)
         {
             int rank;
-            if (HasLoaded(player, rootId, rootPosition))
+            if (HasLoaded(player, root, rootPosition))
             {
-                rank = IsInside(player, rootId) ? 0 : 1;
+                rank = IsInside(player, root.Id) ? 0 : 1;
             }
             else
             {

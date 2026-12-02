@@ -258,6 +258,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     {
         simulationOwnershipData.RevokeOwnerOfId(id);
         ForgetRootCheck(id);
+        ForgetReportedSurroundings(id);
     }
 
     public async Task OnEventAsync(ISessionCleaner.Args args)
@@ -271,7 +272,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
 
         List<SimulatedEntity> ownershipChanges = [];
         Player? leaver = revokedLocks.Count > 0 ? revokedLocks[0].Lock.Player : null;
-        leaver?.SimulationRefusals.Clear();
+        leaver?.ReportedVehicleSurroundings.Clear();
         revokedEntities = HandOverGlobalEntitiesOfLeaver(args.Session.Id, leaver, revokedEntities, ownershipChanges);
         AssignEntitiesToOtherPlayers(args.Session.Id, revokedEntities, ownershipChanges, false);
         await BroadcastSimulationChanges(ownershipChanges);

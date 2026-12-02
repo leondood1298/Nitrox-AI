@@ -34,51 +34,69 @@ internal sealed partial class EntitySimulation
         DISCONNECT,
         MOVED,
         FIRST_POSITION,
-        REFUSED
+        SETTLED,
+        UNSETTLED
     }
 
     /// <summary>
-    ///     A player's game said it cannot simulate a vehicle it holds in the background: the game holds it still
-    ///     while the world around it is not built. The refusal is remembered (see <see cref="SimulationRefusals" />)
-    ///     and the vehicle goes to the best other player who has its surroundings loaded and has not refused it. If
-    ///     there is none the holder keeps it: it hangs, as it does in the game when nobody is near, and every game shows
-    ///     it at the place the holder sends.
+    ///     A player's game reported whether the world around a Seamoth or Prawn Suit is built there (see
+    ///     <see cref="ReportedVehicleSurroundings" />). Reported settled while the holder's is not: the vehicle comes to
+    ///     this player. Reported not settled by the holder: it goes to the nearest player whose game is settled around
+    ///     it, else the holder keeps it (anybody else would hold it still too). Anything else changes nothing.
     /// </summary>
-    /// <returns>False when <paramref name="player" /> does not hold the vehicle in the background.</returns>
-    public bool TryRefuseBackgroundSimulation(Player player, GlobalRootEntity vehicle, IReadOnlyList<Player> otherPlayers, List<SimulatedEntity> ownershipChanges)
+    /// <param name="otherPlayers">The connected players but <paramref name="reporter" />; looked up when needed if null.</param>
+    public void HandOverByReport(Player reporter, GlobalRootEntity vehicle, bool settled, List<SimulatedEntity> ownershipChanges, IReadOnlyList<Player>? otherPlayers = null)
     {
-        if (!SimulationSurroundings.IsHandOverRoot(vehicle, out NitroxVector3 position))
+        if (vehicle.ParentId != null || !SimulationSurroundings.ReportsSurroundings(vehicle) || !SimulationSurroundings.IsHandOverRoot(vehicle, out NitroxVector3 position))
         {
-            return false;
+            // A docked vehicle is a part of its base or Cyclops and goes with it
+            return;
         }
         lock (surroundingsLock)
         {
-            if (!simulationOwnershipData.TryGetLock(vehicle.Id, out SimulationOwnershipData.PlayerLock heldLock) || heldLock.Player != player ||
-                heldLock.LockType != SimulationLockType.TRANSIENT)
+            Player? holder = null;
+            if (simulationOwnershipData.TryGetLock(vehicle.Id, out SimulationOwnershipData.PlayerLock heldLock))
             {
-                return false;
+                if (heldLock.LockType == SimulationLockType.EXCLUSIVE)
+                {
+                    return;
+                }
+                holder = heldLock.Player;
             }
-            // A game repeats its refusal every few seconds for as long as it lasts: only the first one is logged
-            bool isRepeat = player.SimulationRefusals.Contains(vehicle.Id);
-            player.SimulationRefusals.Refuse(vehicle.Id, player.Position, position);
-            Player? candidate = SimulationSurroundings.ChooseCandidate(vehicle.Id, position, otherPlayers);
-            if (candidate != null && candidate != player)
+            if (settled)
             {
-                MoveGlobalEntity(vehicle, position, player, candidate, HandOverTrigger.REFUSED, ownershipChanges);
+                if (holder != reporter && SimulationSurroundings.HasLoaded(reporter, vehicle, position) &&
+                    (holder == null || !SimulationSurroundings.HasLoaded(holder, vehicle, position)))
+                {
+                    MoveGlobalEntity(vehicle, position, holder, reporter, HandOverTrigger.SETTLED, ownershipChanges);
+                }
+                return;
             }
-            else if (!isRepeat)
+            if (holder == reporter)
             {
-                logger.ZLogInformation($"[OWN1] {vehicle.Id} {vehicle.GetType().Name} {vehicle.TechType?.Name} refused by {player.Name}, nobody else has it loaded: kept");
+                otherPlayers ??= playerManager.GetConnectedPlayersExcept(reporter);
+                Player? candidate = SimulationSurroundings.ChooseCandidate(vehicle, position, otherPlayers);
+                if (candidate != null)
+                {
+                    MoveGlobalEntity(vehicle, position, holder, candidate, HandOverTrigger.UNSETTLED, ownershipChanges);
+                }
             }
-            return true;
         }
     }
 
     /// <summary>
-    ///     Whether <paramref name="player" /> has refused <paramref name="entityId" /> and the refusal is still
-    ///     remembered. For the diagnostics.
+    ///     What the server holds of <paramref name="player" />'s report on <paramref name="entity" />. For the
+    ///     diagnostics (the test bridge's audit).
     /// </summary>
-    internal static bool HasRefused(Player player, NitroxId entityId) => player.SimulationRefusals.Contains(entityId);
+    internal static ReportedSurroundingsState GetReportedSurroundings(Player player, Entity entity) => SimulationSurroundings.GetReportedState(player, entity);
+
+    private void ForgetReportedSurroundings(NitroxId id)
+    {
+        foreach (Player player in playerManager.GetConnectedPlayers())
+        {
+            player.ReportedVehicleSurroundings.Remove(id);
+        }
+    }
 
     /// <summary>
     ///     How far, along any axis, a player or a global entity moves before the server looks again. Games report no
@@ -137,7 +155,7 @@ internal sealed partial class EntitySimulation
         lastRootCheckPositionById[root.Id] = position;
         // A piloted vehicle, or one whose holder is still near, is the common case and needs no list of players
         if (!simulationOwnershipData.TryGetLock(root.Id, out SimulationOwnershipData.PlayerLock rootLock) || rootLock.LockType == SimulationLockType.EXCLUSIVE ||
-            SimulationSurroundings.HasLoaded(rootLock.Player, root.Id, position))
+            SimulationSurroundings.HasLoaded(rootLock.Player, root, position))
         {
             return;
         }
@@ -154,11 +172,11 @@ internal sealed partial class EntitySimulation
         lock (surroundingsLock)
         {
             if (!simulationOwnershipData.TryGetLock(root.Id, out SimulationOwnershipData.PlayerLock rootLock) || rootLock.LockType == SimulationLockType.EXCLUSIVE ||
-                SimulationSurroundings.HasLoaded(rootLock.Player, root.Id, position))
+                SimulationSurroundings.HasLoaded(rootLock.Player, root, position))
             {
                 return;
             }
-            Player? candidate = SimulationSurroundings.ChooseCandidate(root.Id, position, players);
+            Player? candidate = SimulationSurroundings.ChooseCandidate(root, position, players);
             if (candidate != null && candidate != rootLock.Player)
             {
                 MoveGlobalEntity(root, position, rootLock.Player, candidate, HandOverTrigger.MOVED, ownershipChanges);
@@ -220,9 +238,9 @@ internal sealed partial class EntitySimulation
                         holder = rootLock.Player;
                     }
 
-                    if (SimulationSurroundings.HasLoaded(changedPlayer, root.Id, position))
+                    if (SimulationSurroundings.HasLoaded(changedPlayer, root, position))
                     {
-                        if (holder == changedPlayer || (holder != null && SimulationSurroundings.HasLoaded(holder, root.Id, position)))
+                        if (holder == changedPlayer || (holder != null && SimulationSurroundings.HasLoaded(holder, root, position)))
                         {
                             continue;
                         }
@@ -231,7 +249,7 @@ internal sealed partial class EntitySimulation
                     else if (holder == changedPlayer)
                     {
                         otherPlayers ??= playerManager.GetConnectedPlayersExcept(changedPlayer);
-                        Player? candidate = SimulationSurroundings.ChooseCandidate(root.Id, position, otherPlayers);
+                        Player? candidate = SimulationSurroundings.ChooseCandidate(root, position, otherPlayers);
                         if (candidate != null)
                         {
                             MoveGlobalEntity(root, position, holder, candidate, trigger, ownershipChanges);
@@ -257,7 +275,7 @@ internal sealed partial class EntitySimulation
             return;
         }
         ownershipChanges.Add(new SimulatedEntity(root.Id, newHolder.SessionId, SimulationWhitelist.ShouldSimulateEntityMovement(root), SimulationLockType.TRANSIENT));
-        int descendants = MoveDescendants(root, root.Id, position, newHolder, ownershipChanges);
+        int descendants = MoveDescendants(root, root, position, newHolder, ownershipChanges);
         LogHandOver(root, oldHolder?.Name, newHolder, trigger, descendants, position);
     }
 
@@ -267,18 +285,18 @@ internal sealed partial class EntitySimulation
     /// </summary>
     private void MovePartsToPilot(GlobalRootEntity root, NitroxVector3 position, Player pilot, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges)
     {
-        if (!SimulationSurroundings.HasLoaded(pilot, root.Id, position))
+        if (!SimulationSurroundings.HasLoaded(pilot, root, position))
         {
             return;
         }
-        int moved = MoveDescendants(root, root.Id, position, pilot, ownershipChanges);
+        int moved = MoveDescendants(root, root, position, pilot, ownershipChanges);
         if (moved > 0)
         {
             LogHandOver(root, "parts", pilot, trigger, moved, position);
         }
     }
 
-    private int MoveDescendants(Entity parent, NitroxId rootId, NitroxVector3 rootPosition, Player newHolder, List<SimulatedEntity> ownershipChanges)
+    private int MoveDescendants(Entity parent, GlobalRootEntity root, NitroxVector3 rootPosition, Player newHolder, List<SimulatedEntity> ownershipChanges)
     {
         int moved = 0;
         foreach (Entity child in parent.ChildEntities)
@@ -288,14 +306,14 @@ internal sealed partial class EntitySimulation
             {
                 continue;
             }
-            if (ShouldMoveDescendant(parent, child, rootId, rootPosition, newHolder, out Player? childHolder) &&
+            if (ShouldMoveDescendant(parent, child, root, rootPosition, newHolder, out Player? childHolder) &&
                 simulationOwnershipData.TryTransferTransient(child.Id, childHolder, newHolder))
             {
                 bool changesPosition = child is WorldEntity worldChild && SimulationWhitelist.ShouldSimulateEntityMovement(worldChild);
                 ownershipChanges.Add(new SimulatedEntity(child.Id, newHolder.SessionId, changesPosition, SimulationLockType.TRANSIENT));
                 moved++;
             }
-            moved += MoveDescendants(child, rootId, rootPosition, newHolder, ownershipChanges);
+            moved += MoveDescendants(child, root, rootPosition, newHolder, ownershipChanges);
         }
         return moved;
     }
@@ -305,14 +323,14 @@ internal sealed partial class EntitySimulation
     ///     without a lock is taken only if it is something a player is given with the entity today: a global entity
     ///     (at join), or what is simulated together with its parent (the cameras of a Scanner Room).
     /// </summary>
-    private bool ShouldMoveDescendant(Entity parent, Entity child, NitroxId rootId, NitroxVector3 rootPosition, Player newHolder, out Player? childHolder)
+    private bool ShouldMoveDescendant(Entity parent, Entity child, GlobalRootEntity root, NitroxVector3 rootPosition, Player newHolder, out Player? childHolder)
     {
         childHolder = null;
         if (simulationOwnershipData.TryGetLock(child.Id, out SimulationOwnershipData.PlayerLock childLock))
         {
             childHolder = childLock.Player;
             return childLock.LockType == SimulationLockType.TRANSIENT && childHolder != newHolder &&
-                   !SimulationSurroundings.HasLoaded(childHolder, rootId, rootPosition) &&
+                   !SimulationSurroundings.HasLoaded(childHolder, root, rootPosition) &&
                    !scannerRoomManager.IsControlledBy(child.Id, childHolder);
         }
         return child is GlobalRootEntity ||
@@ -352,7 +370,7 @@ internal sealed partial class EntitySimulation
         {
             foreach ((GlobalRootEntity root, NitroxVector3 position, List<Entity> entities) in groups.Values)
             {
-                List<Player> candidates = SimulationSurroundings.OrderForDisconnect(root.Id, position, otherPlayers);
+                List<Player> candidates = SimulationSurroundings.OrderForDisconnect(root, position, otherPlayers);
                 if (candidates.Count == 0)
                 {
                     foreach (Entity entity in entities)
@@ -387,7 +405,7 @@ internal sealed partial class EntitySimulation
         NitroxVector3 holderPosition = newHolder.CurrentPosition;
         float distance = SimulationSurroundings.Distance(holderPosition, position);
         float axis = SimulationSurroundings.AxisDistance(holderPosition, position);
-        string loadedBy = SimulationSurroundings.DescribeLoaded(newHolder, root.Id, position);
+        string loadedBy = SimulationSurroundings.DescribeLoaded(newHolder, root, position);
         logger.ZLogInformation($"[OWN1] {root.Id} {root.GetType().Name} {root.TechType?.Name} from={oldHolderName ?? "-"} to={newHolder.Name} trigger={trigger} descendants={descendants} distance={distance:0.0} axis={axis:0.0} by={loadedBy} holderAt=({holderPosition.X:0.0},{holderPosition.Y:0.0},{holderPosition.Z:0.0}) entityAt=({position.X:0.0},{position.Y:0.0},{position.Z:0.0})");
     }
 }
