@@ -33,10 +33,12 @@ public sealed class EntitySimulationTest
         Player loading = scenario.PlayerA;
         Player inTheWorld = scenario.PlayerB;
         inTheWorld.HasFinishedInitialSync = true;
+        inTheWorld.HasReportedPosition = true;
 
         CollectionAssert.AreEqual(new[] { inTheWorld, loading }, EntitySimulation.PreferPlayersInTheWorld([loading, inTheWorld]));
 
         loading.HasFinishedInitialSync = true;
+        loading.HasReportedPosition = true;
         CollectionAssert.AreEqual(new[] { loading, inTheWorld }, EntitySimulation.PreferPlayersInTheWorld([loading, inTheWorld]), "Order among equals is kept.");
     }
 
@@ -47,6 +49,7 @@ public sealed class EntitySimulationTest
         ModuleEntity source = AddSolarPanel(scenario);
         scenario.PlayerA.HasFinishedInitialSync = false;
         scenario.PlayerB.HasFinishedInitialSync = true;
+        scenario.PlayerB.HasReportedPosition = true;
 
         List<Player> candidates = EntitySimulation.PreferPlayersInTheWorld([scenario.PlayerA, scenario.PlayerB]);
         Assert.IsTrue(scenario.EntitySimulation.TryAssignEntityToPlayers(candidates, source, false, out List<SimulatedEntity> assigned));
@@ -73,6 +76,7 @@ public sealed class EntitySimulationTest
         ScannerRoomScenarioFixture scenario = new();
         ModuleEntity source = AddSolarPanel(scenario);
         scenario.PlayerB.HasFinishedInitialSync = true;
+        scenario.PlayerB.HasReportedPosition = true;
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.TRANSIENT));
 
         Assert.IsTrue(scenario.EntitySimulation.TryReleaseBackgroundSimulation(scenario.PlayerA, source, [scenario.PlayerB], out List<SimulatedEntity> takenOver));
@@ -288,6 +292,7 @@ public sealed class EntitySimulationTest
         Assert.AreEqual(0, scenario.HandOver(far, [loading]).Count);
 
         loading.HasFinishedInitialSync = true;
+        loading.HasReportedPosition = true;
         Assert.AreEqual(1, scenario.HandOver(loading, [far], EntitySimulation.HandOverTrigger.SYNC_FINISHED).Count);
         Assert.AreEqual(loading, scenario.Ownership.GetPlayerForLock(vehicle.Id));
     }
@@ -354,6 +359,7 @@ public sealed class EntitySimulationTest
         foreach (Player player in new[] { leaving, farFirst, atTheBase })
         {
             player.HasFinishedInitialSync = true;
+            player.HasReportedPosition = true;
         }
         NitroxVector3 basePosition = new(5000f, -10f, 5000f);
         farFirst.Position = basePosition + new NitroxVector3(1000f, 0f, 0f);
@@ -383,6 +389,7 @@ public sealed class EntitySimulationTest
         Player farLoading = scenario.PlayerB;
         Player far = players.Connect("Far");
         far.HasFinishedInitialSync = true;
+        far.HasReportedPosition = true;
         NitroxVector3 basePosition = new(5000f, -10f, 5000f);
         farLoading.Position = basePosition + new NitroxVector3(100f, 0f, 0f);
         far.Position = basePosition + new NitroxVector3(1000f, 0f, 0f);
@@ -439,6 +446,24 @@ public sealed class EntitySimulationTest
 
         Assert.AreEqual(swimmer, scenario.Ownership.GetPlayerForLock(vehicle.Id));
         Assert.AreEqual(swimmer.Position, swimmer.LastSurroundingsCheckPosition);
+    }
+
+    [TestMethod]
+    public async Task FirstPositionOfASessionIsLookedAtEvenWhereThePlayerWasLastSeen()
+    {
+        HandOverScenario scenario = new();
+        Player far = scenario.Player(1, "Far", 1000f);
+        Player returning = scenario.Player(2, "Returning", 10f);
+        GlobalRootEntity vehicle = scenario.AddVehicle();
+        scenario.Hold(vehicle, far);
+        // Joined where the server last had them: the game has not said so yet, and nothing was taken at the join
+        returning.HasReportedPosition = false;
+        returning.LastSurroundingsCheckPosition = returning.Position;
+
+        await scenario.Simulation.HandOverIfPlayerMovedAsync(returning);
+
+        Assert.IsTrue(returning.HasReportedPosition);
+        Assert.AreEqual(returning, scenario.Ownership.GetPlayerForLock(vehicle.Id));
     }
 
     [TestMethod]

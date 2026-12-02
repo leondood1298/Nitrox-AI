@@ -37,6 +37,26 @@ public sealed class SimulationSurroundingsTest
     }
 
     [TestMethod]
+    public void PlayerWhoseGameHasNotSaidWhereItIsHasNothingLoadedByDistance()
+    {
+        Player joined = CreatePlayer(1, "Joined", rootPosition);
+        joined.HasReportedPosition = false;
+
+        Assert.IsFalse(SimulationSurroundings.HasLoaded(joined, rootId, rootPosition), "A new player's position is the origin until the game reports one.");
+
+        joined.SubRootId = Optional.Of(rootId);
+        Assert.IsTrue(SimulationSurroundings.HasLoaded(joined, rootId, rootPosition), "Being inside does not depend on the position.");
+    }
+
+    [TestMethod]
+    public void RadiationLeakIsNotHandedOverBecauseTheServerDoesNotKnowWhereItIs()
+    {
+        RadiationLeakEntity leak = new(new NitroxId(), 0, null);
+
+        Assert.IsFalse(SimulationSurroundings.IsHandOverRoot(leak, out _));
+    }
+
+    [TestMethod]
     public void PlayerInsideTheEntityHasItLoadedWhereverItsOriginIs()
     {
         Player inside = CreatePlayer(1, "Inside", rootPosition + new NitroxVector3(200f, 0f, 0f));
@@ -143,6 +163,7 @@ public sealed class SimulationSurroundingsTest
         false,
         false)
     {
-        HasFinishedInitialSync = inTheWorld
+        HasFinishedInitialSync = inTheWorld,
+        HasReportedPosition = true
     };
 }

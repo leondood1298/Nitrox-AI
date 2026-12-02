@@ -179,7 +179,9 @@ public sealed class ScannerRoomManagerScanTypesTest
         ServerPlayer far = scenario.PlayerA;
         ServerPlayer near = scenario.PlayerB;
         far.HasFinishedInitialSync = true;
+        far.HasReportedPosition = true;
         near.HasFinishedInitialSync = true;
+        near.HasReportedPosition = true;
         far.Position = new NitroxVector3(1000f, 0f, 0f);
         near.Position = new NitroxVector3(10f, 0f, 0f);
         scenario.StartScan(near, scenario.Room, quartz);

@@ -60,6 +60,11 @@ internal static class SimulationSurroundings
         {
             return true;
         }
+        // Until the game says where the player is, a new player's position is the origin and means nothing
+        if (!player.HasReportedPosition)
+        {
+            return false;
+        }
         float distance = AxisDistance(player.CurrentPosition, rootPosition);
         if (distance <= LOADED_RANGE)
         {
@@ -170,7 +175,8 @@ internal static class SimulationSurroundings
     internal static bool IsHandOverRoot(GlobalRootEntity root, out NitroxVector3 position)
     {
         position = default;
-        if (root is PlayerEntity || root.Transform == null)
+        // The server does not know where a radiation leak is: its transform is the origin, a place players pass
+        if (root is PlayerEntity or RadiationLeakEntity || root.Transform == null)
         {
             return false;
         }

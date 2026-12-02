@@ -32,7 +32,8 @@ internal sealed partial class EntitySimulation
         SYNC_FINISHED,
         ENTERED,
         DISCONNECT,
-        MOVED
+        MOVED,
+        FIRST_POSITION
     }
 
     /// <summary>
@@ -63,12 +64,16 @@ internal sealed partial class EntitySimulation
     /// </summary>
     public async Task HandOverIfPlayerMovedAsync(Player player)
     {
-        if (!HasMovedSinceCheck(player.LastSurroundingsCheckPosition, player.Position))
+        // The first position of a session always counts: until now the player had nothing loaded by distance (a new
+        // player's position was the origin), and a returning player may stand where the server last had them.
+        bool firstReport = !player.HasReportedPosition;
+        player.HasReportedPosition = true;
+        if (!firstReport && !HasMovedSinceCheck(player.LastSurroundingsCheckPosition, player.Position))
         {
             return;
         }
         List<SimulatedEntity> handOvers = [];
-        HandOverBySurroundings(player, HandOverTrigger.MOVED, handOvers);
+        HandOverBySurroundings(player, firstReport ? HandOverTrigger.FIRST_POSITION : HandOverTrigger.MOVED, handOvers);
         await BroadcastSimulationChanges(handOvers);
     }
 
