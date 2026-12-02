@@ -124,7 +124,8 @@ public sealed class CreatureAttacksOnPlayers(IPacketSender packetSender, Simulat
             return false;
         }
 
-        return ShouldLeaveToSimulatingPlayer(true, simulationOwnership.HasAnyLockType(creatureId), creature.GetComponent<RemotelyControlled>(),
+        return ShouldLeaveToSimulatingPlayer(true, simulationOwnership.HasAnyLockType(creatureId),
+                                             creature.GetComponent<RemotelyControlled>() || simulationOwnership.IsSimulatedByAnotherPlayer(creatureId),
                                              reportedAttacksBeingApplied > 0);
     }
 

@@ -1,5 +1,6 @@
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
@@ -7,9 +8,12 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager, EntitySimulation entitySimulation,
-    WorldEntityManager worldEntityManager, ScannerRoomManager scannerRoomManager, EntityRegistry entityRegistry, ItemClaims itemClaims)
+    WorldEntityManager worldEntityManager, ScannerRoomManager scannerRoomManager, EntityRegistry entityRegistry, ItemClaims itemClaims,
+    SimulationOwnershipData simulationOwnershipData, ILogger<EntityDestroyedPacketProcessor> logger)
     : IAuthPacketProcessor<EntityDestroyed>
 {
+    private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
+    private readonly ILogger<EntityDestroyedPacketProcessor> logger = logger;
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
@@ -23,6 +27,13 @@ internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager
         {
             await ItemClaimCorrections.PutBackAsync(context, held, holderName);
             return;
+        }
+
+        // A vehicle leaves the world only through here: say who removed it, before its lock is released below.
+        // The reason (the last damage, the depth) is in the sender's game log ([VDK1]).
+        if (held is VehicleEntity destroyedVehicle)
+        {
+            logger.ZLogInformation($"[VDK1] {DescribeVehicleDestruction(destroyedVehicle, context.Sender.Name, simulationOwnershipData.GetPlayerForLock(destroyedVehicle.Id)?.Name)}");
         }
 
         // First, so players hear that a camera lost its controller and dock before they hear that it is gone.
@@ -45,5 +56,12 @@ internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager
                 }
             }
         }
+    }
+
+    internal static string DescribeVehicleDestruction(VehicleEntity vehicle, string senderName, string? holderName)
+    {
+        string health = vehicle.Metadata is VehicleMetadata vehicleMetadata ? vehicleMetadata.Health.ToString("0.#") : "-";
+        string holder = holderName == null ? "nobody" : holderName == senderName ? "the sender" : holderName;
+        return $"Vehicle {vehicle.Id} {vehicle.TechType.Name} destroyed by {senderName} (simulated by {holder}) at {vehicle.Transform.Position} with last shared health {health}";
     }
 }

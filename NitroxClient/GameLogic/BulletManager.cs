@@ -53,7 +53,7 @@ public class BulletManager
         seamothTorpedo.Shoot(position, rotation, speed, lifeTime);
     }
 
-    public void TorpedoHit(NitroxId bulletId, Vector3 position, Quaternion rotation)
+    public void TorpedoHit(NitroxId bulletId, Vector3 position, Quaternion rotation, bool collided)
     {
         // On the local player, the torpedo might have already exploded while the packet is received with latency.
         // Therefore we don't need to log a failed query of bulletId
@@ -63,6 +63,12 @@ public class BulletManager
             torpedo.tr.rotation = rotation;
             torpedo.OnHit(default);
             torpedo.Deactivate();
+            // What Bullet.Update does in the shooter's game after a strike: Deactivate emptied the energy, so it explodes again.
+            // Each explosion deals its own damage (two gas clouds), which the game simulating the target counts.
+            if (collided)
+            {
+                torpedo.OnEnergyDepleted();
+            }
         }
     }
 

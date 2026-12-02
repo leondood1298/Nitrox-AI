@@ -1,0 +1,81 @@
+using NitroxClient.GameLogic;
+using static NitroxClient.GameLogic.CreatureHealthManager;
+
+namespace Nitrox.Test.Client.GameLogic;
+
+/// <summary>
+///     A hit is applied once, by the game that simulates its target, whichever game dealt it.
+/// </summary>
+[TestClass]
+public sealed class CreatureHealthManagerTest
+{
+    [TestMethod]
+    public void BiteOfACreatureThisGameSimulatesOnAVehicleAnotherGameSimulatesIsSentToThatGame()
+    {
+        HitSource bite = GetCreatureAttackSource(creatureSimulatedHere: true, creatureSimulatedElsewhere: false);
+
+        Route(bite, targetSimulatedHere: false, targetSimulatedElsewhere: true, changesWithoutSimulator: false).Should().Be(HitOutcome.Forward);
+    }
+
+    [TestMethod]
+    public void BiteOfACreatureThisGameSimulatesOnAVehicleThisGameSimulatesIsApplied()
+    {
+        HitSource bite = GetCreatureAttackSource(creatureSimulatedHere: true, creatureSimulatedElsewhere: false);
+
+        Route(bite, targetSimulatedHere: true, targetSimulatedElsewhere: false, changesWithoutSimulator: false).Should().Be(HitOutcome.Apply);
+    }
+
+    [TestMethod]
+    public void HitOfACopyOfAnotherGamesCreatureIsLeftToThatGame()
+    {
+        // That game deals the same attack on its side and sends it here: applying the copy's hit as well would count it twice
+        HitSource copyAttack = GetCreatureAttackSource(creatureSimulatedHere: false, creatureSimulatedElsewhere: true);
+
+        copyAttack.Should().Be(HitSource.RemoteCopy);
+        Route(copyAttack, targetSimulatedHere: true, targetSimulatedElsewhere: false, changesWithoutSimulator: false).Should().Be(HitOutcome.Ignore);
+        Route(copyAttack, targetSimulatedHere: true, targetSimulatedElsewhere: false, changesWithoutSimulator: true).Should().Be(HitOutcome.Ignore);
+        Route(copyAttack, targetSimulatedHere: false, targetSimulatedElsewhere: true, changesWithoutSimulator: true).Should().Be(HitOutcome.Ignore);
+    }
+
+    [TestMethod]
+    public void CreatureNobodySimulatesAttacksInEveryGameAndOnlyTheTargetsSimulatorCountsIt()
+    {
+        HitSource attack = GetCreatureAttackSource(creatureSimulatedHere: false, creatureSimulatedElsewhere: false);
+
+        attack.Should().Be(HitSource.World);
+        Route(attack, targetSimulatedHere: true, targetSimulatedElsewhere: false, changesWithoutSimulator: false).Should().Be(HitOutcome.Apply);
+        Route(attack, targetSimulatedHere: false, targetSimulatedElsewhere: true, changesWithoutSimulator: false).Should().Be(HitOutcome.Ignore);
+    }
+
+    [TestMethod]
+    public void DamageEveryGameDealsOnItsOwnCopyOfAVehicleCountsOnlyWhereTheVehicleIsSimulated()
+    {
+        // Crush depth, lava, fire in a Cyclops, a torpedo's explosion
+        Route(HitSource.World, targetSimulatedHere: true, targetSimulatedElsewhere: false, changesWithoutSimulator: false).Should().Be(HitOutcome.Apply);
+        Route(HitSource.World, targetSimulatedHere: false, targetSimulatedElsewhere: true, changesWithoutSimulator: false).Should().Be(HitOutcome.Ignore);
+        Route(HitSource.World, targetSimulatedHere: false, targetSimulatedElsewhere: false, changesWithoutSimulator: false)
+            .Should().Be(HitOutcome.Ignore, "a vehicle's health only changes where it is simulated, which shares it");
+    }
+
+    [TestMethod]
+    public void CreatureNobodySimulatesKeepsTheDamageItTakesInEachGame()
+    {
+        Route(HitSource.World, targetSimulatedHere: false, targetSimulatedElsewhere: false, changesWithoutSimulator: true).Should().Be(HitOutcome.Apply);
+    }
+
+    [TestMethod]
+    public void DamageEveryGameDealsOnACreatureAnotherGameSimulatesCountsOnlyThere()
+    {
+        Route(HitSource.World, targetSimulatedHere: false, targetSimulatedElsewhere: true, changesWithoutSimulator: true).Should().Be(HitOutcome.Ignore);
+    }
+
+    [TestMethod]
+    public void LocalPlayersAttackOnSomethingAnotherGameSimulatesIsSentToThatGame()
+    {
+        // Knife, Prawn Suit claw and drill, this game's vehicle ramming another player's vehicle
+        Route(HitSource.Local, targetSimulatedHere: false, targetSimulatedElsewhere: true, changesWithoutSimulator: false).Should().Be(HitOutcome.Forward);
+        Route(HitSource.Local, targetSimulatedHere: false, targetSimulatedElsewhere: true, changesWithoutSimulator: true).Should().Be(HitOutcome.Forward);
+        Route(HitSource.Local, targetSimulatedHere: false, targetSimulatedElsewhere: false, changesWithoutSimulator: true)
+            .Should().Be(HitOutcome.Forward, "the server sends it back when nobody simulates the creature");
+    }
+}

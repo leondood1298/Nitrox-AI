@@ -19,6 +19,11 @@ public class LiveMixinManager
     public bool IsRemoteHealthChanging { get; private set; }
 
     /// <summary>
+    ///     The last hit this game applied to a vehicle or Cyclops it simulates, for the log line of a destruction ([VDK1]).
+    /// </summary>
+    public string LastAppliedVehicleHit { get; set; } = "none";
+
+    /// <summary>
     ///     True while <see cref="ReplayRemoteKill"/> notifies an object's components of a death which happened for another player.
     /// </summary>
     public bool IsReplayingRemoteKill { get; private set; }
@@ -42,7 +47,9 @@ public class LiveMixinManager
 
     // Currently, we only apply live mixin updates to vehicles as there is more work to implement
     // damage for regular entities like fish.
-    public bool IsWhitelistedUpdateType(LiveMixin entity)
+    public bool IsWhitelistedUpdateType(LiveMixin entity) => IsVehicleOrCyclops(entity);
+
+    public static bool IsVehicleOrCyclops(LiveMixin entity)
     {
         Vehicle vehicle = entity.GetComponent<Vehicle>();
         SubRoot subRoot = entity.GetComponent<SubRoot>();
@@ -138,10 +145,17 @@ public class LiveMixinManager
         }
 
 
-        // Check to see if this health change is caused by docked vehicle collisions.  If so, we don't want to apply it.
+        return !IsDockedVehicleCollision(receiver, dealer);
+    }
+
+    /// <summary>
+    ///     Whether this health change is caused by the collision of a vehicle docked in (or docking into) the receiver, which must not harm it.
+    /// </summary>
+    public static bool IsDockedVehicleCollision(LiveMixin receiver, GameObject dealer)
+    {
         if (!dealer)
         {
-            return true;
+            return false;
         }
 
         Vehicle dealerVehicle = dealer.GetComponent<Vehicle>();
@@ -154,11 +168,11 @@ public class LiveMixinManager
                 vehicleDockingBay.nearbyVehicle == dealerVehicle)
             {
                 Log.Debug($"Dealer {dealer} is vehicle and currently docked or nearby {receiver}, do not harm it!");
-                return false;
+                return true;
             }
         }
 
-        return true;
+        return false;
     }
 
     public void SyncRemoteHealth(LiveMixin liveMixin, float remoteHealth, Vector3 position = default, DamageType damageType = DamageType.Normal)
