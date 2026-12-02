@@ -88,7 +88,24 @@ public class BulkheadDoorManager : MonoBehaviour
     public void RegisterDoor(BulkheadDoorEntity entity)
     {
         doorsByFace[entity.Face] = entity;
-        AssignIds(true);
+        // Only this door's state is new. The others kept the state they were registered with, and applying it would
+        // shut or open again, in this game only, every door toggled since.
+        AssignId(entity, true);
+    }
+
+    /// <summary>
+    ///     Forgets the door of a bulkhead that is deconstructed, so that a bulkhead built again on its face is a new door.
+    /// </summary>
+    /// <param name="face">Anchor-relative face of the deconstructed bulkhead</param>
+    /// <returns>The id of the forgotten door, or null if it was never registered</returns>
+    public NitroxId? DeregisterDoor(NitroxBaseFace face)
+    {
+        if (!doorsByFace.TryGetValue(face, out BulkheadDoorEntity entity))
+        {
+            return null;
+        }
+        doorsByFace.Remove(face);
+        return entity.Id;
     }
 
     public void LoadDoors(IEnumerable<BulkheadDoorEntity> doorEntities)
@@ -101,30 +118,50 @@ public class BulkheadDoorManager : MonoBehaviour
         AssignIds(true);
     }
 
-    /// <returns>The registered doors still having a bulkhead on their face</returns>
+    /// <returns>The registered doors still having a bulkhead on their face, with the state they have now</returns>
     public List<BulkheadDoorEntity> GetSavedDoors()
     {
-        return doorsByFace.Values.Where(door => IsBulkhead(door.Face)).ToList();
+        // The cached entities keep the state they were registered with, toggles since then only go out as metadata updates
+        List<BulkheadDoorEntity> savedDoors = doorsByFace.Values.Where(door => IsBulkhead(door.Face)).ToList();
+        foreach (BulkheadDoorEntity entity in savedDoors)
+        {
+            if (TryFindDoor(entity.Face, out BulkheadDoor door))
+            {
+                entity.Metadata = new BulkheadDoorMetadata(door.opened);
+            }
+        }
+        return savedDoors;
     }
 
     private void AssignIds(bool applyState)
     {
         foreach (BulkheadDoorEntity entity in doorsByFace.Values)
         {
-            Transform faceObject = @base.FindFaceObject(ToBaseFace(entity.Face));
-            if (!faceObject || !faceObject.TryGetComponentInChildren(out BulkheadDoor door, true))
-            {
-                continue;
-            }
+            AssignId(entity, applyState);
+        }
+    }
 
-            NitroxEntity.SetNewId(door.gameObject, entity.Id);
-            if (applyState && entity.Metadata is BulkheadDoorMetadata metadata && door.opened != metadata.Opened)
+    private bool TryFindDoor(NitroxBaseFace face, out BulkheadDoor door)
+    {
+        door = null;
+        Transform faceObject = @base.FindFaceObject(ToBaseFace(face));
+        return faceObject && faceObject.TryGetComponentInChildren(out door, true);
+    }
+
+    private void AssignId(BulkheadDoorEntity entity, bool applyState)
+    {
+        if (!TryFindDoor(entity.Face, out BulkheadDoor door))
+        {
+            return;
+        }
+
+        NitroxEntity.SetNewId(door.gameObject, entity.Id);
+        if (applyState && entity.Metadata is BulkheadDoorMetadata metadata && door.opened != metadata.Opened)
+        {
+            using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
+            using (PacketSuppressor<BulkheadDoorRegistered>.Suppress())
             {
-                using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
-                using (PacketSuppressor<BulkheadDoorRegistered>.Suppress())
-                {
-                    door.SetState(metadata.Opened);
-                }
+                door.SetState(metadata.Opened);
             }
         }
     }
@@ -164,7 +201,6 @@ public class BulkheadDoorManager : MonoBehaviour
     }
 
     private bool IsBulkhead(NitroxBaseFace face) => Base.IsBulkhead(@base.GetFace(ToBaseFace(face)));
-
     private Base.Face ToBaseFace(NitroxBaseFace face)
     {
         Base.Face baseFace = face.ToUnity();
