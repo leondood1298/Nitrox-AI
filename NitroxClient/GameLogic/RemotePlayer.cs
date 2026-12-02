@@ -144,6 +144,11 @@ public class RemotePlayer : INitroxPlayer
         RigidBody = Body.AddComponent<Rigidbody>();
         RigidBody.useGravity = false;
         RigidBody.interpolation = RigidbodyInterpolation.Interpolate;
+        // Fish only fear bodies heavy enough (Scareable.minMass): this body weighs what the player does
+        if (Player.main && Player.main.TryGetComponent(out Rigidbody playerRigidbody))
+        {
+            RigidBody.mass = playerRigidbody.mass;
+        }
 
         NitroxEntity.SetNewId(Body, PlayerContext.PlayerNitroxId);
 

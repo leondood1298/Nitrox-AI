@@ -85,6 +85,7 @@ public class PatchesTranspilerTest
         [typeof(PrecursorMoonPoolTrigger_Update_Patch), 3],
         [typeof(Respawn_Start_Patch), 3],
         [typeof(RocketConstructor_StartRocketConstruction_Patch), 3],
+        [typeof(Scareable_ScheduledUpdate_Patch), -1],
         [typeof(SpawnConsoleCommand_SpawnAsync_Patch), 2],
         [typeof(SpawnOnKill_OnKill_Patch), 3],
         [typeof(SubConsoleCommand_OnConsoleCommand_sub_Patch), 0],
