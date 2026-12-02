@@ -98,6 +98,94 @@ public sealed class FiltrationMachinesTest
     }
 
     [TestMethod]
+    public void TimersThatStopMovingAreSentAtOnce()
+    {
+        // The base ran out of power two seconds after the last report: the others, who count along, hear where it stopped
+        FiltrationMachines.Broadcast last = new(0f, 600f, 300f);
+        FiltrationMachines.Timers previousUpdate = new(598f, 298f);
+
+        Assert.IsTrue(FiltrationMachines.ShouldBroadcast(last, 3f, 598f, 298f, previousUpdate));
+    }
+
+    [TestMethod]
+    public void TimersThatKeepStandingStillAreSentOnlyOnce()
+    {
+        FiltrationMachines.Broadcast last = new(3f, 598f, 298f);
+        FiltrationMachines.Timers previousUpdate = new(598f, 298f);
+
+        Assert.IsFalse(FiltrationMachines.ShouldBroadcast(last, 60f, 598f, 298f, previousUpdate));
+    }
+
+    [TestMethod]
+    public void HolderSendsWhereTheTimersStoppedAndThenNothing()
+    {
+        NitroxId machineId = new();
+
+        Assert.IsTrue(machines.TryCreateUpdate(machineId, new FiltrationMachineMetadata(600f, IDLE), 0f, out _));
+        Assert.IsFalse(machines.TryCreateUpdate(machineId, new FiltrationMachineMetadata(599f, IDLE), 1f, out _));
+        Assert.IsFalse(machines.TryCreateUpdate(machineId, new FiltrationMachineMetadata(598f, IDLE), 2f, out _));
+        Assert.IsTrue(machines.TryCreateUpdate(machineId, new FiltrationMachineMetadata(598f, IDLE), 3f, out EntityMetadataUpdate stopped), "Power ran out.");
+        Assert.AreEqual(598f, ((FiltrationMachineMetadata)stopped.NewValue).TimeRemainingWater);
+        Assert.IsFalse(machines.TryCreateUpdate(machineId, new FiltrationMachineMetadata(598f, IDLE), 30f, out _));
+    }
+
+    [TestMethod]
+    public void FollowingGameCountsTheTimerDownAsTheGameDoes()
+    {
+        Assert.AreEqual(599f, FiltrationMachines.FollowTimer(600f, 1f));
+        Assert.AreEqual(520f, FiltrationMachines.FollowTimer(600f, 80f), "filterfast");
+    }
+
+    [TestMethod]
+    public void FollowingGameNeverFinishesATimer()
+    {
+        // At zero the game makes the item; that is for the simulating player, or for this game once it takes over
+        Assert.AreEqual(FiltrationMachines.FOLLOW_FLOOR, FiltrationMachines.FollowTimer(0.5f, 1f));
+        Assert.AreEqual(FiltrationMachines.FOLLOW_FLOOR, FiltrationMachines.FollowTimer(FiltrationMachines.FOLLOW_FLOOR, 1f));
+    }
+
+    [TestMethod]
+    public void FollowingGameLeavesAStoppedOrUnpoweredTimerAlone()
+    {
+        Assert.AreEqual(IDLE, FiltrationMachines.FollowTimer(IDLE, 1f));
+        Assert.AreEqual(600f, FiltrationMachines.FollowTimer(600f, 0f));
+    }
+
+    [TestMethod]
+    public void OnlyAGameThatDoesNotSimulateTheMachineFollowsIt()
+    {
+        Assert.IsTrue(FiltrationMachines.FollowsHere(hasId: true, simulatedLocally: false, rebuildingBases: false, finishedLoading: true));
+        Assert.IsFalse(FiltrationMachines.FollowsHere(hasId: true, simulatedLocally: true, rebuildingBases: false, finishedLoading: true));
+        Assert.IsFalse(FiltrationMachines.FollowsHere(hasId: false, simulatedLocally: false, rebuildingBases: false, finishedLoading: true));
+        Assert.IsFalse(FiltrationMachines.FollowsHere(hasId: true, simulatedLocally: false, rebuildingBases: true, finishedLoading: true));
+        Assert.IsFalse(FiltrationMachines.FollowsHere(hasId: true, simulatedLocally: false, rebuildingBases: false, finishedLoading: false));
+    }
+
+    [TestMethod]
+    public void FollowingGameStopsCountingWhenReportsStayAway()
+    {
+        // A running machine is reported every five or six updates; one that is not has stopped somewhere this game
+        // cannot see, and counting on would give progress the machine never made
+        NitroxId machineId = new();
+        for (int update = 0; update < FiltrationMachines.FOLLOW_UPDATES_WITHOUT_REPORT; update++)
+        {
+            Assert.IsTrue(machines.TryCountFollowedUpdate(machineId), $"Update {update}");
+        }
+        Assert.IsFalse(machines.TryCountFollowedUpdate(machineId));
+
+        machines.ReportReceived(machineId);
+
+        Assert.IsTrue(machines.TryCountFollowedUpdate(machineId));
+    }
+
+    [TestMethod]
+    public void FollowingCountsEnoughUpdatesToReachTheNextReport()
+    {
+        Assert.IsTrue(FiltrationMachines.MayFollow(5));
+        Assert.IsTrue(FiltrationMachines.MayFollow(6));
+    }
+
+    [TestMethod]
     public void UpdateCarriesTheTimersAndIsRememberedAsSent()
     {
         NitroxId machineId = new();
