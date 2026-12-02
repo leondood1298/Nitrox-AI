@@ -30,6 +30,12 @@ namespace Nitrox.Model.Subnautica.Packets
     {
         START_USE_TOOL,
         END_USE_TOOL,
-        ALT_HIT
+        ALT_HIT,
+
+        /// <summary>The drill arm began to bite into something: the rock-hit sound and the sparks start.</summary>
+        DRILL_HIT_START,
+
+        /// <summary>The drill arm hits nothing any more: the game stops its effects (sounds and sparks).</summary>
+        DRILL_HIT_END
     }
 }

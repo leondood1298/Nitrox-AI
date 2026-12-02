@@ -210,6 +210,75 @@ public class Vehicles
         return false;
     }
 
+    /// <returns>
+    ///     A vehicle other than <paramref name="vehicle" /> that the bay holds or is drawing in in this game, else null.
+    /// </returns>
+    public static Vehicle GetOtherVehicleInBay(VehicleDockingBay bay, Vehicle vehicle)
+    {
+        Vehicle docked = bay.GetDockedVehicle();
+        if (docked && docked != vehicle)
+        {
+            return docked;
+        }
+        Vehicle drawnIn = bay.interpolatingVehicle;
+        if (drawnIn && drawnIn != vehicle)
+        {
+            return drawnIn;
+        }
+        return null;
+    }
+
+    /// <summary>
+    ///     Puts a vehicle the bay holds or is drawing in back outside it, undocked, without seating or moving any player: for
+    ///     a docking the server refused (another vehicle got the bay first). A vehicle still being drawn in goes back to
+    ///     where its docking began, its pilot still aboard; a docked one is let down below the bay as the game's own undocking
+    ///     does.
+    /// </summary>
+    public static void SendOutOfBay(VehicleDockingBay bay, Vehicle vehicle)
+    {
+        if (bay.interpolatingVehicle == vehicle)
+        {
+            bay.interpolatingVehicle = null;
+            vehicle.transform.SetPositionAndRotation(bay.startPosition, bay.startRotation);
+            return;
+        }
+        if (bay.GetDockedVehicle() != vehicle)
+        {
+            // Marked docked without being in this bay (e.g. by an earlier race): free it
+            if (vehicle.docked)
+            {
+                vehicle.docked = false;
+            }
+            return;
+        }
+
+        if (bay.GetSubRoot().isCyclops)
+        {
+            // Moves the vehicle to the Cyclops bay's exit and undocks it
+            bay.SetVehicleUndocked();
+        }
+        else
+        {
+            // The end of Vehicle.Undock: undocked at the bay's own height, pushed down out of the moonpool
+            vehicle.docked = false;
+            Vector3 position = vehicle.transform.position;
+            vehicle.transform.position = new Vector3(position.x, bay.transform.position.y, position.z);
+            vehicle.useRigidbody.AddForce(Vector3.down * 5f, ForceMode.VelocityChange);
+        }
+        bay.dockedVehicle = null;
+        bay.CancelInvoke(nameof(VehicleDockingBay.RepairVehicle));
+        SkyEnvironmentChanged.Broadcast(vehicle.gameObject, (GameObject)null);
+    }
+
+    /// <summary>
+    ///     An undocking the server sends a player about that player's own vehicle is its refusal of that player's docking:
+    ///     every other undocking reaches only the other players.
+    /// </summary>
+    public static bool IsRefusedDocking(SessionId undockingSession, SessionId ownSession, bool undockingStart)
+    {
+        return !undockingStart && undockingSession == ownSession;
+    }
+
     /// <summary>
     ///     <see cref="VehicleDockingBay.DockVehicle" /> without what concerns the local player (seating, goals such as
     ///     "Dock_Seamoth"), for a vehicle docked by another player or loaded docked.

@@ -1,6 +1,7 @@
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
+using NitroxClient.MonoBehaviours.Vehicles;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
@@ -59,6 +60,19 @@ public class ExosuitModuleEvent
                 drillArm.animator.SetBool(UseToolAnimation, false);
                 drillArm.StopEffects();
                 break;
+            case ExosuitArmAction.DRILL_HIT_START:
+                // What ExosuitDrillArm.OnHit shows while the pilot's drill bites (it runs for the pilot only). The rock-hit
+                // loop is not in the sound whitelist, so this is the only time the others hear it.
+                drillArm.loopHit.Play();
+                if (drillArm.fxControl && drillArm.fxControl.emitters.Length > 0 && drillArm.fxControl.emitters[0].fxPS &&
+                    !drillArm.fxControl.emitters[0].fxPS.emission.enabled)
+                {
+                    drillArm.fxControl.Play(0);
+                }
+                break;
+            case ExosuitArmAction.DRILL_HIT_END:
+                drillArm.StopEffects();
+                break;
             default:
                 Log.Error($"Drill arm got an arm action it should not get: {armAction}");
                 break;
@@ -81,13 +95,14 @@ public class ExosuitModuleEvent
                 }
 
                 GrapplingHook hook = grapplingArm.hook;
+                GrapplingHookOwner.Mark(grapplingArm);
 
                 hook.transform.parent = null;
                 hook.transform.position = grapplingArm.front.transform.position;
                 hook.SetFlying(true);
                 Exosuit componentInParent = grapplingArm.GetComponentInParent<Exosuit>();
 
-                Utils.PlayFMODAsset(grapplingArm.shootSound, grapplingArm.front, 15f);
+                // No shot sound here: the pilot's game sends its own (hook_shoot is in the sound whitelist)
                 grapplingArm.grapplingStartPos = componentInParent.transform.position;
                 break;
             default:

@@ -6,7 +6,7 @@ using Nitrox.Model.Packets;
 namespace Nitrox.Model.Subnautica.Packets;
 
 /// <summary>
-///     A player's handheld propulsion cannon took hold of an object, or let go of it (<see cref="GrabbedId" /> null). Only
+///     A player's handheld propulsion cannon, or the propulsion arm of the Prawn Suit they pilot, took hold of an object, or let go of it (<see cref="GrabbedId" /> null). Only
 ///     the beam and the glow around the object follow from it: the object itself is moved by the player's game.
 /// </summary>
 [Serializable]

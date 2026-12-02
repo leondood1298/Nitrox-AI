@@ -8,9 +8,9 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Tells other players what the propulsion cannon in the local player's hand holds, for its beam and the glow around
-///     the object (<see cref="NitroxClient.MonoBehaviours.RemotePlayerToolLook" />). The Prawn Suit's propulsion arm is
-///     not a cannon in the hand and is not told here.
+///     Tells other players what the propulsion cannon in the local player's hand, or the propulsion arm of the Prawn Suit
+///     the local player pilots, holds, for its beam and the glow around the object
+///     (<see cref="NitroxClient.MonoBehaviours.RemotePlayerToolLook" />).
 /// </summary>
 public sealed partial class PropulsionCannon_grabbedObject_set_Patch : NitroxPatch, IDynamicPatch
 {
@@ -24,7 +24,7 @@ public sealed partial class PropulsionCannon_grabbedObject_set_Patch : NitroxPat
     public static void Postfix(PropulsionCannon __instance, GameObject __state)
     {
         GameObject grabbed = __instance._grabbedObject;
-        if (grabbed == __state || !Inventory.main || Inventory.main.GetHeldTool() is not PropulsionCannonWeapon weapon || weapon.propulsionCannon != __instance)
+        if (grabbed == __state || (!IsInLocalPlayersHand(__instance) && !IsOnLocallyPilotedPrawn(__instance)))
         {
             return;
         }
@@ -35,5 +35,16 @@ public sealed partial class PropulsionCannon_grabbedObject_set_Patch : NitroxPat
         }
         NitroxId? grabbedId = grabbed && grabbed.TryGetNitroxId(out NitroxId id) ? id : null;
         Resolve<IPacketSender>().Send(new PlayerPropulsionGrab(localPlayer.SessionId.Value, grabbedId));
+    }
+
+    private static bool IsInLocalPlayersHand(PropulsionCannon cannon)
+    {
+        return Inventory.main && Inventory.main.GetHeldTool() is PropulsionCannonWeapon weapon && weapon.propulsionCannon == cannon;
+    }
+
+    private static bool IsOnLocallyPilotedPrawn(PropulsionCannon cannon)
+    {
+        ExosuitPropulsionArm arm = cannon.GetComponentInParent<ExosuitPropulsionArm>();
+        return arm && arm.exosuit && arm.exosuit.GetPilotingMode();
     }
 }

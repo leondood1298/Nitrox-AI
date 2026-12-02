@@ -13,7 +13,11 @@ public class TorpedoShot : Packet
     public NitroxTechType TechType { get; }
     public NitroxVector3 Position { get; }
     public NitroxQuaternion Rotation { get; }
+    /// <summary>
+    ///     The launcher's forward velocity at the shot (not the torpedo's own speed, which the game adds to it).
+    /// </summary>
     public float Speed { get; }
+
     public float LifeTime { get; }
 
     public TorpedoShot(NitroxId bulletId, NitroxTechType techType, NitroxVector3 position, NitroxQuaternion rotation, float speed, float lifeTime)

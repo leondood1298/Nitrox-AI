@@ -1,5 +1,6 @@
 using System.Collections;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication.Abstract;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
@@ -8,10 +9,11 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager remotePlayerManager) : IClientPacketProcessor<VehicleUndocking>
+internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager remotePlayerManager, IMultiplayerSession multiplayerSession) : IClientPacketProcessor<VehicleUndocking>
 {
     private readonly PlayerManager remotePlayerManager = remotePlayerManager;
     private readonly Vehicles vehicles = vehicles;
+    private readonly IMultiplayerSession multiplayerSession = multiplayerSession;
 
     public Task Process(ClientProcessorContext context, VehicleUndocking packet)
     {
@@ -22,6 +24,16 @@ internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager
             return Task.CompletedTask;
         }
         GameObject vehicleGo = vehicle.gameObject;
+
+        if (Vehicles.IsRefusedDocking(packet.SessionId, multiplayerSession.Reservation.SessionId, packet.UndockingStart))
+        {
+            // Another vehicle got the bay first. This game's docking may still be drawing the vehicle in (the refusal comes
+            // back quicker than the game's docking takes) or may have finished: either way it must end outside the bay.
+            Log.Info($"[{nameof(VehicleUndockingProcessor)}] The server gave bay {packet.DockId} to another vehicle; {packet.VehicleId} leaves it");
+            vehicles.EndRemoteDocking(vehicle);
+            Vehicles.SendOutOfBay(vehicleDockingBay, vehicle);
+            return Task.CompletedTask;
+        }
 
         using (PacketSuppressor<VehicleUndocking>.Suppress())
         {
@@ -72,8 +84,7 @@ internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager
     private void FinishVehicleUndocking(VehicleUndocking packet, Vehicle vehicle, VehicleDockingBay vehicleDockingBay)
     {
         vehicles.EndRemoteDocking(vehicle);
-        // The bay may hold another vehicle here: when two vehicles docked into one bay at once, the server sends the
-        // later one out (also to its own player) while the first one keeps the bay
+        // The bay may already hold the next vehicle here (docked while this undocking was still played)
         if (vehicleDockingBay.GetDockedVehicle() == vehicle)
         {
             if (vehicleDockingBay.GetSubRoot().isCyclops)
