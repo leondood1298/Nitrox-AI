@@ -68,15 +68,10 @@ public class PlayerEntitySpawner(PlayerManager playerManager, ILocalNitroxPlayer
 
         bool hasParent = parent.HasValue && parent.Value;
         Transform parentTransform = hasParent ? parent.Value.transform : null;
-        bool parentIsBase = hasParent && parentTransform.TryGetComponent(out SubRoot subRoot) && subRoot.isBase;
-        (Vector3 position, Quaternion? rotation) = RemoteBodyPlacement.Place(entity.Transform.LocalPosition.ToUnity(), entity.Transform.LocalRotation.ToUnity(), hasParent,
-                                                                             hasParent ? parentTransform.position : Vector3.zero,
-                                                                             hasParent ? parentTransform.rotation : Quaternion.identity, parentIsBase);
-        body.position = position;
-        if (rotation.HasValue)
-        {
-            body.rotation = rotation.Value;
-        }
+        (Vector3 position, Quaternion rotation) = RemoteBodyPlacement.Place(entity.Transform.LocalPosition.ToUnity(), entity.Transform.LocalRotation.ToUnity(), hasParent,
+                                                                            hasParent ? parentTransform.position : Vector3.zero,
+                                                                            hasParent ? parentTransform.rotation : Quaternion.identity);
+        body.SetPositionAndRotation(position, rotation);
     }
 
     private void AttachToParent(RemotePlayer remotePlayer, GameObject parent)
