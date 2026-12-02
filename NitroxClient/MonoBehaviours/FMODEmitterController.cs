@@ -26,7 +26,8 @@ public class FMODEmitterController : MonoBehaviour
     /// <summary>
     /// When <see cref="GameObject"/>s are copied their Start()/Awake() functions don't get called again.
     /// So the FMOD Start patch that tried to locate a <see cref="NitroxEntity"/> won't find one and will error later.
-    /// This function can late register missed FMOD MonoBehaviours
+    /// This function can late register missed FMOD MonoBehaviours, as well as those that started before their entity was
+    /// given its id (a vehicle while it loads, the Lifepod).
     /// </summary>
     public void LateRegisterEmitter()
     {
@@ -45,17 +46,19 @@ public class FMODEmitterController : MonoBehaviour
         }
     }
 
+    public bool HasEmitter(string path) => emitters.TryGetValue(path, out Registered registered) && registered.Alive;
+
     public void AddEmitter(string path, FMOD_CustomEmitter customEmitter, float radius) => Register(path, new Registered(customEmitter, null, radius));
 
     public void AddEmitter(string path, FMOD_StudioEventEmitter studioEmitter, float radius) => Register(path, new Registered(null, studioEmitter, radius));
 
     private void Register(string path, Registered registered)
     {
-        if (emitters.ContainsKey(path))
+        if (emitters.TryGetValue(path, out Registered existing) && existing.Alive)
         {
             return;
         }
-        emitters.Add(path, registered);
+        emitters[path] = registered;
 
         // The entity loaded while another player's loop on it plays: it is heard from now on, as everyone else hears it
         if (gameObject.TryGetNitroxId(out NitroxId id) && this.Resolve<RemoteSoundLoops>().TryGetVolume(id, path, out float volume))

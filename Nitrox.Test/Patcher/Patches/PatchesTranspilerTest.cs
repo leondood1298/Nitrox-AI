@@ -104,6 +104,7 @@ public class PatchesTranspilerTest
         [typeof(SeaDragonMeleeAttack_SwatAttack_Patch), 4],
         [typeof(SeaTreaderSounds_SpawnChunks_Patch), 3],
         [typeof(Vehicle_TorpedoShot_Patch), 3],
+        [typeof(VFXController_Stop_Patch), 0],
         [typeof(SeamothTorpedo_Update_Patch), 0],
         [typeof(SeaTreader_UpdatePath_Patch), 0],
         [typeof(SeaTreader_UpdateTurning_Patch), 0],
