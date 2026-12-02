@@ -17,6 +17,9 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
     {
         this.timeManager = timeManager;
 
+        // The locked blueprints of completed goals are added on top of the scanner's restored entries
+        AddDependency<PdaInitialSyncProcessor>();
+
         AddStep(SetTimeData);
         AddStep(SetupStoryGoalManager);
         AddStep(SetupTrackers);
@@ -112,11 +115,24 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
                 {
                     unlockSignalData.Trigger(onGoalUnlockTracker);
                 }
+                RestoreLockedBlueprints(onGoalUnlock);
             }
         }
         
         // recover the notification sound
         prefabSignalPing.vo = pdaNotification;
+    }
+
+    // A "Locked" blueprint unlock gives a fragment entry at 0 (PDAScanner.AddByUnlockable), which the server does not keep
+    private static void RestoreLockedBlueprints(OnGoalUnlock onGoalUnlock)
+    {
+        foreach (UnlockBlueprintData blueprint in onGoalUnlock.blueprints)
+        {
+            if (blueprint.unlockType == UnlockBlueprintData.UnlockType.Locked)
+            {
+                PDAScanner.AddByUnlockable(blueprint.techType, 0);
+            }
+        }
     }
 
     // Must happen after CompletedGoals
