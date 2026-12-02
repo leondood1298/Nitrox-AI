@@ -59,6 +59,10 @@ internal static class SimulationSurroundings
     /// </summary>
     internal static bool HasLoaded(Player player, GlobalRootEntity root, NitroxVector3 rootPosition)
     {
+        if (IsCyclops(root))
+        {
+            return HasCyclopsAwake(player, root.Id, rootPosition);
+        }
         if (!ReportsSurroundings(root))
         {
             return HasLoaded(player, root.Id, rootPosition);
@@ -89,6 +93,43 @@ internal static class SimulationSurroundings
             false => ReportedSurroundingsState.UNSETTLED,
             null => ReportedSurroundingsState.NOT_REPORTED
         };
+    }
+
+    /// <summary>
+    ///     The Cyclops carries a FreezeRigidbodyWhenFar with freezeDist 48 (the Cyclops scene bundle): a game makes it
+    ///     kinematic while its camera is farther than that from it and it is not above half that height. Measured: held
+    ///     still by its holder's game from 50 m, not at 30 m. The condition is the game's own and known exactly, so the
+    ///     Cyclops needs no report; the cell clause (out to 80 m) does not apply to it.
+    /// </summary>
+    internal const float CYCLOPS_FREEZE_DISTANCE = 48f;
+
+    /// <summary>
+    ///     <see cref="CYCLOPS_FREEZE_DISTANCE" /> less a margin for the camera, which is not where the server has the
+    ///     player (the head, and a moment of movement).
+    /// </summary>
+    internal const float CYCLOPS_AWAKE_DISTANCE = 45f;
+
+    internal static bool IsCyclops(Entity entity) => entity is VehicleEntity { TechType.Name: "Cyclops" };
+
+    /// <summary>
+    ///     Whether the player's game simulates the Cyclops rather than holding it still: inside it, or near enough, or
+    ///     the Cyclops is above the height below which the game freezes it.
+    /// </summary>
+    internal static bool HasCyclopsAwake(Player player, NitroxId cyclopsId, NitroxVector3 cyclopsPosition)
+    {
+        if (!player.HasFinishedInitialSync)
+        {
+            return false;
+        }
+        if (IsInside(player, cyclopsId))
+        {
+            return true;
+        }
+        if (!player.HasReportedPosition)
+        {
+            return false;
+        }
+        return cyclopsPosition.Y > CYCLOPS_FREEZE_DISTANCE / 2f || Distance(player.CurrentPosition, cyclopsPosition) <= CYCLOPS_AWAKE_DISTANCE;
     }
 
     /// <summary>
@@ -134,6 +175,10 @@ internal static class SimulationSurroundings
         if (IsInside(player, root.Id))
         {
             return "inside";
+        }
+        if (IsCyclops(root))
+        {
+            return "near";
         }
         return AxisDistance(player.CurrentPosition, rootPosition) <= LOADED_RANGE ? "box" : "cell";
     }

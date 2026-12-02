@@ -150,6 +150,36 @@ public sealed class SimulationSurroundingsTest
         Assert.AreEqual("none", SimulationSurroundings.DescribeLoaded(far, rootBase, rootPosition));
     }
 
+    [TestMethod]
+    public void CyclopsIsAwakeOnlyWithinTheGamesFreezeDistance()
+    {
+        // The game holds the Cyclops still from 48 m of the camera; the reported cell no longer counts for it
+        VehicleEntity cyclops = new(new NitroxId(), 0f, new NitroxTransform(rootPosition, NitroxQuaternion.Identity, NitroxVector3.One), "cyclops-class-id", false, rootId,
+            new NitroxTechType("Cyclops"), null);
+        Player near = CreatePlayer(1, "Near", rootPosition + new NitroxVector3(30f, 0f, 0f));
+        Player atFifty = CreatePlayer(2, "AtFifty", rootPosition + new NitroxVector3(50f, 0f, 0f));
+        atFifty.AddCells([new AbsoluteEntityCell(rootPosition, SimulationSurroundings.CELL_LEVEL)]);
+        Player diagonal = CreatePlayer(3, "Diagonal", rootPosition + new NitroxVector3(40f, 0f, 40f));
+        Player inside = CreatePlayer(4, "Inside", rootPosition + new NitroxVector3(500f, 0f, 0f));
+        inside.SubRootId = Optional.Of(rootId);
+
+        Assert.IsTrue(SimulationSurroundings.HasLoaded(near, cyclops, rootPosition));
+        Assert.IsFalse(SimulationSurroundings.HasLoaded(atFifty, cyclops, rootPosition), "Measured: held still by its holder's game from 50 m.");
+        Assert.IsFalse(SimulationSurroundings.HasLoaded(diagonal, cyclops, rootPosition), "The game measures the straight distance, 57 m here.");
+        Assert.IsTrue(SimulationSurroundings.HasLoaded(inside, cyclops, rootPosition));
+        Assert.AreEqual("near", SimulationSurroundings.DescribeLoaded(near, cyclops, rootPosition));
+    }
+
+    [TestMethod]
+    public void CyclopsHighAboveTheWaterIsNeverFrozen()
+    {
+        NitroxVector3 high = new(0f, SimulationSurroundings.CYCLOPS_FREEZE_DISTANCE / 2f + 1f, 0f);
+        VehicleEntity cyclops = new(new NitroxId(), 0f, new NitroxTransform(high, NitroxQuaternion.Identity, NitroxVector3.One), "cyclops-class-id", false, new NitroxId(),
+            new NitroxTechType("Cyclops"), null);
+
+        Assert.IsTrue(SimulationSurroundings.HasLoaded(CreatePlayer(1, "Far", high + new NitroxVector3(500f, 0f, 0f)), cyclops, high));
+    }
+
     internal static BuildEntity CreateBase(NitroxId id, NitroxVector3 position)
     {
         BuildEntity builtBase = BuildEntity.MakeEmpty();
