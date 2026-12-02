@@ -7,7 +7,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// Syncs metadata when a fish changes its breeding state if the local player is simulating the said fish.
+///     Syncs a fish's breeding time from the client simulating its containment, which makes the newborn, or the fish itself.
 /// </summary>
 public sealed partial class WaterParkCreature_ResetBreedTime_Patch : NitroxPatch, IDynamicPatch
 {
@@ -15,8 +15,16 @@ public sealed partial class WaterParkCreature_ResetBreedTime_Patch : NitroxPatch
 
     public static void Postfix(WaterParkCreature __instance)
     {
-        if (!__instance.TryGetNitroxId(out NitroxId creatureId) ||
-            !Resolve<SimulationOwnership>().HasAnyLockType(creatureId))
+        if (!__instance.TryGetNitroxId(out NitroxId creatureId))
+        {
+            return;
+        }
+
+        SimulationOwnership simulationOwnership = Resolve<SimulationOwnership>();
+        bool decidesHere = __instance.currentWaterPark.TryGetNitroxId(out NitroxId waterParkId) ?
+                               ContainmentRules.DecidesHere(true, simulationOwnership.HasAnyLockType(waterParkId)) :
+                               simulationOwnership.HasAnyLockType(creatureId);
+        if (!decidesHere)
         {
             return;
         }

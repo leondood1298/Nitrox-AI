@@ -63,6 +63,7 @@ internal static class PacketRelayPolicy
         typeof(PermsChanged),
         typeof(PictureFrameImage),
         typeof(PictureFrameRefused),
+        typeof(PlanterSlotTaken),
         typeof(PlayerJoinedMultiplayerSession),
         typeof(PlayerKicked),
         typeof(PlayerTeleported),

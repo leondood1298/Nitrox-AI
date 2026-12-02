@@ -24,27 +24,45 @@ internal sealed class ItemClaims
     /// </summary>
     public static readonly TimeSpan CRAFT_RESERVATION = TimeSpan.FromSeconds(10);
 
+    /// <summary>
+    ///     How long, in game time, a picked fruit cannot be reported grown back. Game time, so a time skip (bed, time command) ends it.
+    /// </summary>
+    public static readonly TimeSpan RECENT_PICK = TimeSpan.FromSeconds(10);
+
     private const string SOMEONE = "Someone";
 
     private readonly EntityRegistry entityRegistry;
     private readonly PlayerManager playerManager;
+
     // Real time: claims race packets of one moment, and a time skip must not make them older
     private readonly Func<TimeSpan> clock;
+    private readonly Func<TimeSpan> gameClock;
+
     private readonly Lock locker = new();
     private readonly Dictionary<(NitroxId SourceId, string Token), SourceClaim> sourceClaims = [];
     private readonly Dictionary<(NitroxId SourceId, string PlayerName), TimeSpan> lostClaims = [];
     private readonly Dictionary<NitroxId, Craft> crafts = [];
     private readonly Dictionary<(NitroxId ParentId, string Slot), string> slotInstallers = [];
+    private readonly Dictionary<(NitroxId PlantId, int FruitIndex), TimeSpan> recentPicks = [];
 
-    public ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager) : this(entityRegistry, playerManager, CreateClock())
+    public ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, TimeService timeService) : this(entityRegistry, playerManager, CreateClock(), () => timeService.GameTime)
     {
     }
 
-    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, Func<TimeSpan> clock)
+    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager) : this(entityRegistry, playerManager, CreateClock())
+    {
+    }
+
+    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, Func<TimeSpan> clock) : this(entityRegistry, playerManager, clock, clock)
+    {
+    }
+
+    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, Func<TimeSpan> clock, Func<TimeSpan> gameClock)
     {
         this.entityRegistry = entityRegistry;
         this.playerManager = playerManager;
         this.clock = clock;
+        this.gameClock = gameClock;
     }
 
     public bool TryGetOtherHolder(Entity entity, Player sender, [NotNullWhen(true)] out string? holderName)
@@ -75,6 +93,28 @@ internal sealed class ItemClaims
             parentId = parent.ParentId;
         }
         return null;
+    }
+
+    /// <summary>
+    ///     For a moment after a pick, a report that the fruit grew back comes from a client that has not heard of the pick yet.
+    /// </summary>
+    public void NotePicked(NitroxId plantId, int fruitIndex)
+    {
+        lock (locker)
+        {
+            Forget(clock());
+            TimeSpan gameNow = gameClock();
+            ForgetPicks(gameNow);
+            recentPicks[(plantId, fruitIndex)] = gameNow;
+        }
+    }
+
+    public bool PickedLately(NitroxId plantId, int fruitIndex)
+    {
+        lock (locker)
+        {
+            return recentPicks.TryGetValue((plantId, fruitIndex), out TimeSpan pickedAt) && gameClock() - pickedAt < RECENT_PICK;
+        }
     }
 
     /// <summary>
@@ -209,6 +249,14 @@ internal sealed class ItemClaims
         foreach (NitroxId key in crafts.Where(pair => now > pair.Value.ReadyAt + CRAFT_RESERVATION).Select(pair => pair.Key).ToList())
         {
             crafts.Remove(key);
+        }
+    }
+
+    private void ForgetPicks(TimeSpan gameNow)
+    {
+        foreach ((NitroxId, int) key in recentPicks.Where(pair => gameNow - pair.Value >= RECENT_PICK).Select(pair => pair.Key).ToList())
+        {
+            recentPicks.Remove(key);
         }
     }
 

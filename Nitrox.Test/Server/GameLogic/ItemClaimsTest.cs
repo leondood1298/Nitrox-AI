@@ -158,4 +158,48 @@ public sealed class ItemClaimsTest
         scenario.ItemClaims.TryTakeBatterySlot(new InstalledBatteryEntity(1, new NitroxId(), new NitroxTechType("PowerCell"), null, scenario.Locker.Id, []), out _).Should().BeTrue();
         scenario.ItemClaims.TryTakeBatterySlot(first, out _).Should().BeTrue();
     }
+
+    [TestMethod]
+    public void APickedFruitCountsAsPickedLatelyForAMoment()
+    {
+        TimeSpan now = TimeSpan.Zero;
+        ItemClaims claims = new(scenario.EntityRegistry, scenario.Players.PlayerManager, () => now);
+        NitroxId plant = new();
+
+        claims.NotePicked(plant, 2);
+
+        claims.PickedLately(plant, 2).Should().BeTrue();
+        claims.PickedLately(plant, 1).Should().BeFalse();
+        now = ItemClaims.RECENT_PICK;
+        claims.PickedLately(plant, 2).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void ATimeSkipRightAfterAPickEndsTheMomentAFruitCountsAsPickedLately()
+    {
+        TimeSpan realNow = TimeSpan.Zero;
+        TimeSpan gameNow = TimeSpan.FromSeconds(27865);
+        ItemClaims claims = new(scenario.EntityRegistry, scenario.Players.PlayerManager, () => realNow, () => gameNow);
+        NitroxId plant = new();
+
+        claims.NotePicked(plant, 2);
+        realNow += TimeSpan.FromSeconds(0.4);
+        gameNow += TimeSpan.FromSeconds(934);
+
+        claims.PickedLately(plant, 2).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void AFruitPickedLatelyStaysSoWhileGameTimeStandsStill()
+    {
+        TimeSpan realNow = TimeSpan.Zero;
+        TimeSpan gameNow = TimeSpan.FromSeconds(100);
+        ItemClaims claims = new(scenario.EntityRegistry, scenario.Players.PlayerManager, () => realNow, () => gameNow);
+        NitroxId plant = new();
+
+        claims.NotePicked(plant, 2);
+        realNow += TimeSpan.FromMinutes(5);
+
+        claims.PickedLately(plant, 2).Should().BeTrue();
+    }
 }

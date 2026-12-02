@@ -1,10 +1,33 @@
 using System.Diagnostics.CodeAnalysis;
 using Nitrox.Model.DataStructures;
+using UnityEngine;
 
 namespace NitroxClient.Extensions;
 
 public static class PlanterExtensions
 {
+    // A planter's storage is its child, except in a small alien containment where it is a child of the WaterPark
+    public static bool TryGetPlanter(this ItemsContainer container, [NotNullWhen(true)] out Planter? planter)
+    {
+        Transform parent = container.tr ? container.tr.parent : null;
+        if (!parent)
+        {
+            planter = null;
+            return false;
+        }
+        if (parent.TryGetComponent(out planter))
+        {
+            return true;
+        }
+        if (parent.TryGetComponent(out WaterPark waterPark) && waterPark.planter)
+        {
+            planter = waterPark.planter;
+            return true;
+        }
+        planter = null;
+        return false;
+    }
+
     /// <summary>
     /// Returns <c>true</c> with <paramref name="ownerNitroxId"/> being the NitroxId of the entity responsible for the planter if it can be found.
     /// Else returns <c>false</c>.

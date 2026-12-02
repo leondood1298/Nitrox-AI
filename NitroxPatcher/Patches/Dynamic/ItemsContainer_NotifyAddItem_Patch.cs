@@ -19,9 +19,9 @@ public sealed partial class ItemsContainer_NotifyAddItem_Patch : NitroxPatch, ID
             return;
         }
 
-        // If the container is a planter (we can tell thanks to containerType) we only broadcast if the Planter has subscribed to onAddItem
-        // otherwise it means that there is an "unofficial" operation which doesn't need broadcasting
-        if (__instance.tr.parent && __instance.tr.parent.TryGetComponent(out Planter planter) && !planter.subscribed)
+        // A planter's container is broadcast only while the Planter has subscribed to onAddItem: otherwise every client
+        // does it itself (Planter.ReplaceItem puts a grown plant in place of its seed so)
+        if (__instance.TryGetPlanter(out Planter planter) && !planter.subscribed)
         {
             return;
         }

@@ -124,6 +124,7 @@ namespace NitroxClient
             containerBuilder.RegisterType<Items>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<ItemSources>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<ItemClaims>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<Planters>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Fabricators>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Beacons>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<BaseSpotLights>().InstancePerLifetimeScope();

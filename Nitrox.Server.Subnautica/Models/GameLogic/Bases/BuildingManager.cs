@@ -284,10 +284,17 @@ internal sealed class BuildingManager
 
         foreach (NitroxId removedChildId in removedChildIds)
         {
-            if (entityRegistry.GetEntityById(removedChildId).HasValue)
+            if (!entityRegistry.TryGetEntityById(removedChildId, out InteriorPieceEntity removedWaterPark))
             {
-                worldEntityManager.RemoveGlobalRootEntity(removedChildId);
+                continue;
             }
+            // The merged one gave its fish away above. Another may only be missing on the builder's client: keep it with what lives in it.
+            if (removedChildId != transferFromId && !IsEmptyWaterPark(removedWaterPark))
+            {
+                logger.ZLogWarning($"[{player.Name}] did not list water park {removedChildId} of base {updateBase.BaseId}, which still holds {removedWaterPark.ChildEntities.Count} entities; keeping it");
+                continue;
+            }
+            worldEntityManager.RemoveGlobalRootEntity(removedChildId);
         }
         buildEntity.OperationId++;
         operationId = buildEntity.OperationId;
@@ -332,6 +339,9 @@ internal sealed class BuildingManager
 
     private static bool IsComplete([NotNullWhen(true)] BaseData? baseData) =>
         baseData is { Faces: not null, Cells: not null, Links: not null, IsGlass: not null };
+
+    private static bool IsEmptyWaterPark(InteriorPieceEntity waterPark) =>
+        waterPark.ChildEntities.All(child => child is PlanterEntity && child.ChildEntities.Count == 0);
 
     private bool IsChildOf(NitroxId entityId, NitroxId parentId) => entityRegistry.TryGetEntityById(entityId, out Entity entity) && entity.ParentId == parentId;
 

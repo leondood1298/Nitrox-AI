@@ -127,7 +127,6 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
                     Plantable plantable = pickupable.GetComponent<Plantable>();
                     pickupable.SetTechTypeOverride(plantable.plantTechType, false);
                     inventoryItem.isEnabled = false;
-                    planter.AddItem(plantable, metadata.SlotID);
 
                     // Apply the plantable metadata after the GrowingPlant (or the GrownPlant) is spawned
                     // this will allow the GrowingPlant to know about its progress

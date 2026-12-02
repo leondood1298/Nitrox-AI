@@ -19,23 +19,25 @@ public sealed partial class WaterParkCreature_ManagedUpdate_Patch : NitroxPatch,
     /*
      * MODIFIED:
      * WaterParkCreature.Born(adultPrefab, this.currentWaterPark, base.transform.position);
-     * base.SetWaterPark(null);
      * WaterParkCreature_ManagedUpdate_Patch.CreatureDestroyedCallback(this); <--- INSERTED
+     * base.SetWaterPark(null);
      * UnityEngine.Object.Destroy(base.gameObject);
+     *
+     * Before SetWaterPark(null), which forgets the containment that decides the growth
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
-        return new CodeMatcher(instructions).MatchEndForward([
-                                                new CodeMatch(OpCodes.Ldarg_0),
-                                                new CodeMatch(OpCodes.Ldnull),
-                                                new CodeMatch(OpCodes.Call, Reflect.Method((WaterParkItem t) => t.SetWaterPark(default))),
-                                            ])
-                                            .Advance(1)
-                                            .InsertAndAdvance([
-                                                new CodeInstruction(OpCodes.Ldarg_0),
-                                                new CodeInstruction(OpCodes.Call, Reflect.Method(() => CreatureDestroyedCallback(default)))
-                                            ])
-                                            .InstructionEnumeration();
+        CodeMatcher matcher = new CodeMatcher(instructions).MatchStartForward([
+            new CodeMatch(OpCodes.Ldarg_0),
+            new CodeMatch(OpCodes.Ldnull),
+            new CodeMatch(OpCodes.Call, Reflect.Method((WaterParkItem t) => t.SetWaterPark(default))),
+        ]);
+        List<Label> labels = matcher.Instruction.ExtractLabels();
+        return matcher.Insert([
+                          new CodeInstruction(OpCodes.Ldarg_0).WithLabels(labels),
+                          new CodeInstruction(OpCodes.Call, Reflect.Method(() => CreatureDestroyedCallback(default)))
+                      ])
+                      .InstructionEnumeration();
     }
 
     public static void CreatureDestroyedCallback(WaterParkCreature waterParkCreature)

@@ -52,6 +52,22 @@ public class LiveMixinManager
         return (vehicle || (subRoot && subRoot.isCyclops));
     }
     
+    /// <summary>
+    ///     A wild plant cut to death with a knife gives nothing more, but its health is not synced: it is removed for everyone.
+    /// </summary>
+    public static bool IsHarvestedToDeath(LiveMixin liveMixin)
+    {
+        GameObject gameObject = liveMixin.gameObject;
+        bool isCreature = gameObject.GetComponent<Creature>() || gameObject.GetComponent<CreatureDeath>();
+        bool comesBack = gameObject.GetComponent<CoralBlendWhite>() || gameObject.GetComponent<RespawnOnKill>();
+        return RemovesHarvestableForEveryone(isCreature, comesBack, TechData.GetHarvestType(CraftData.GetTechType(gameObject)));
+    }
+
+    public static bool RemovesHarvestableForEveryone(bool isCreature, bool comesBack, HarvestType harvestType)
+    {
+        return !isCreature && !comesBack && harvestType == HarvestType.DamageAlive;
+    }
+
     public bool ShouldBroadcastDeath(LiveMixin liveMixin)
     {
         if (liveMixin.TryGetComponent(out UniqueIdentifier uniqueIdentifier) && !string.IsNullOrEmpty(uniqueIdentifier.classId))
