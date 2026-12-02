@@ -121,15 +121,17 @@ public class Items
             waterParkCreature.ManagedUpdate();
         }
 
-        bool isNewItem = IsNewItem(gameObject);
-        NitroxId id = NitroxEntity.GetIdOrGenerateNew(gameObject);
-        Optional<EntityMetadata> metadata = entityMetadataManager.Extract(gameObject);
+        // Before it is given an id: an object with an id is taken for one that is shared, whose own code only its
+        // simulating game runs, and this one never gets a simulating game
         PrefabIdentifier prefabIdentifier = gameObject.GetComponent<PrefabIdentifier>();
         if (!prefabIdentifier)
         {
             Log.Error($"[{nameof(Items)}] Cannot sync dropped object '{gameObject.name}': missing PrefabIdentifier");
             return;
         }
+        bool isNewItem = IsNewItem(gameObject);
+        NitroxId id = NitroxEntity.GetIdOrGenerateNew(gameObject);
+        Optional<EntityMetadata> metadata = entityMetadataManager.Extract(gameObject);
         ItemSource? source = isNewItem ? itemSources.Take(techType.Value, ItemSourceUse.DROP) : null;
         string classId = prefabIdentifier.ClassId;
         int level = gameObject.TryGetComponent(out LargeWorldEntity largeWorldEntity) ? (int)largeWorldEntity.cellLevel : 0;

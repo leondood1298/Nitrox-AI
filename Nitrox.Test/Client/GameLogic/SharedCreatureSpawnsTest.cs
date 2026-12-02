@@ -1,3 +1,8 @@
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.DataStructures.Unity;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.Helper;
 using NitroxClient.GameLogic;
 
 namespace Nitrox.Test.Client.GameLogic;
@@ -39,6 +44,23 @@ public sealed class SharedCreatureSpawnsTest
     {
         // Loaded again after a restart, long after its end
         Assert.IsTrue(SharedCreatureSpawns.GetWarpOutLocalTime(5030d, 9000d, 3f) < 3f);
+    }
+
+    [TestMethod]
+    public void AVoidGhostIsAnnouncedWithAClassIdEveryGameMakesItFromAndReachesEveryGame()
+    {
+        // Its template has no PrefabIdentifier: it was announced with none, which failed, and stayed in one game
+        NitroxId id = new();
+        NitroxTransform transform = new(new NitroxVector3(1800f, -250f, -1500f), NitroxQuaternion.Identity, NitroxVector3.One);
+
+        GlobalRootEntity entity = SharedCreatureSpawns.CreateVoidGhostEntity(id, transform, null);
+
+        entity.ClassId.Should().Be(NitroxClassIds.VOID_GHOST_LEVIATHAN);
+        entity.Id.Should().Be(id);
+        entity.TechType.Should().Be(new NitroxTechType("GhostLeviathan"));
+        entity.Level.Should().Be(GlobalRootEntity.GLOBAL_ROOT_LEVEL);
+        entity.ParentId.Should().BeNull();
+        NitroxClassIds.IsSaved(entity).Should().BeFalse();
     }
 
     [TestMethod]

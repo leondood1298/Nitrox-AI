@@ -113,6 +113,11 @@ internal sealed class WorldEntityManager
         // TODO: refactor if there are more entities that should not be persisted
         return GetGlobalRootEntities(true).Where(entity =>
         {
+            if (!NitroxClassIds.IsSaved(entity))
+            {
+                return false;
+            }
+
             if (entity.Metadata is CyclopsMetadata cyclopsMetadata)
             {
                 // Do not save cyclops wrecks

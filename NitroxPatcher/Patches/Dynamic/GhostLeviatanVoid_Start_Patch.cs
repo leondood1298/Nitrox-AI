@@ -10,5 +10,5 @@ public sealed partial class GhostLeviatanVoid_Start_Patch : NitroxPatch, IDynami
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((GhostLeviatanVoid t) => t.Start());
 
-    public static void Postfix(GhostLeviatanVoid __instance) => Resolve<SharedCreatureSpawns>().Announce(__instance.gameObject);
+    public static void Postfix(GhostLeviatanVoid __instance) => Resolve<SharedCreatureSpawns>().AnnounceVoidGhost(__instance);
 }
