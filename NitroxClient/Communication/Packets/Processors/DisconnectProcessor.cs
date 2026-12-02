@@ -29,7 +29,16 @@ internal sealed class DisconnectProcessor(PlayerManager remotePlayerManager, Pla
         Optional<RemotePlayer> remotePlayer = remotePlayerManager.Find(disconnect.SessionId);
         if (remotePlayer.HasValue)
         {
-            remotePlayer.Value.PlayerDisconnectEvent.Trigger(remotePlayer.Value);
+            // The player is removed whatever their leaving does to what they were in: a failure here once left them as a
+            // ghost entry, and their next session as a frozen second body
+            try
+            {
+                remotePlayer.Value.PlayerDisconnectEvent.Trigger(remotePlayer.Value);
+            }
+            catch (System.Exception ex)
+            {
+                Log.Error(ex, $"Error while {remotePlayer.Value.PlayerName} was leaving what they were in");
+            }
             remotePlayerManager.RemovePlayer(disconnect.SessionId);
             Log.Info($"{remotePlayer.Value.PlayerName} disconnected");
             Log.InGame(Language.main.Get("Nitrox_PlayerDisconnected").Replace("{PLAYER}", remotePlayer.Value.PlayerName));
