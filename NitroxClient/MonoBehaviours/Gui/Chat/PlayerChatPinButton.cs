@@ -9,7 +9,6 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
     {
         private static PlayerChatManager playerChatManager;
 
-        private readonly Camera mainCamera = Camera.main;
         private Vector2 chatSize;
         private Vector4 screenBorder;
         private Vector2 offset;
@@ -66,12 +65,14 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
             }
         }
 
-        private Vector2 GetMouseWorldPosition(Vector2 canvasSize)
+        /// <summary>
+        ///     The mouse position relative to the centre of the chat's canvas, which covers the whole screen. No camera is
+        ///     needed for that: the one that was Camera.main when the chat was made is gone once the game scene is loaded.
+        /// </summary>
+        private static Vector2 GetMouseWorldPosition(Vector2 canvasSize)
         {
-            Vector3 position = mainCamera.ScreenToViewportPoint(UnityEngine.Input.mousePosition);
-            position.x = (position.x - 0.5f) * canvasSize.x;
-            position.y = (position.y - 0.5f) * canvasSize.y;
-            return position;
+            Vector3 mouse = UnityEngine.Input.mousePosition;
+            return new Vector2((mouse.x / Screen.width - 0.5f) * canvasSize.x, (mouse.y / Screen.height - 0.5f) * canvasSize.y);
         }
 
         private Vector2 GetChatPosition(Vector2 canvasSize)

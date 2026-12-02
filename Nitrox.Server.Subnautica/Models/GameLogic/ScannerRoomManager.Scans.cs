@@ -133,7 +133,7 @@ internal sealed partial class ScannerRoomManager
         RoomScan scan = GetScan(room);
         if (!TryApplyScanReport(room, scan, packet, worldEntities, scanAnchor, out bool changed))
         {
-            diagnostics.RecordRejected("scan_snapshot", room, sessionId: sender.SessionId, reason: $"stale_or_invalid_gen_{packet.Generation}_room_gen_{scan.Generation}");
+            diagnostics.RecordRejected("scan_snapshot", room, sessionId: sender.SessionId, reason: $"stale_or_invalid_gen_{packet.Generation}_room_gen_{GetScanMetadata(room).Generation}");
             return;
         }
         diagnostics.RecordAccepted("scan_snapshot", room, sessionId: sender.SessionId, reason: $"results_{scan.Results.Count}");
@@ -171,7 +171,7 @@ internal sealed partial class ScannerRoomManager
                 await ReplyAsync(sender, CreateSnapshot(room, scan));
                 break;
             case ScanResultOutcome.REFUSED:
-                diagnostics.RecordRejected("scan_snapshot", room, sessionId: sender.SessionId, reason: $"result_stale_or_invalid_gen_{packet.Generation}_room_gen_{scan.Generation}");
+                diagnostics.RecordRejected("scan_snapshot", room, sessionId: sender.SessionId, reason: $"result_stale_or_invalid_gen_{packet.Generation}_room_gen_{GetScanMetadata(room).Generation}");
                 break;
         }
     }
@@ -235,6 +235,14 @@ internal sealed partial class ScannerRoomManager
         await ReplyAsync(player, CreateSnapshot(room, GetScan(room)));
     }
 
+    /// <summary>
+    ///     What a room scans for. A room that has never been given a target has no metadata yet: it scans for nothing,
+    ///     at the first generation, and its client reports exactly that.
+    /// </summary>
+    internal static MapRoomMetadata GetScanMetadata(MapRoomEntity room) => room.Metadata as MapRoomMetadata ?? NotScanning();
+
+    private static MapRoomMetadata NotScanning() => new(NitroxTechType.None, 0);
+
     internal static bool IsScanProgress(MapRoomMetadata? current, MapRoomMetadata requested) =>
         current != null && requested.TypeToScan.Equals(current.TypeToScan) && requested.NumNodesScanned > current.NumNodesScanned;
 
@@ -258,7 +266,7 @@ internal sealed partial class ScannerRoomManager
     /// </summary>
     internal static bool TryAcceptScanMetadata(MapRoomMetadata? current, MapRoomMetadata requested, out MapRoomMetadata accepted)
     {
-        current ??= new MapRoomMetadata(NitroxTechType.None, 0);
+        current ??= NotScanning();
         accepted = current;
 
         if (requested.Generation != current.Generation)
@@ -290,7 +298,8 @@ internal sealed partial class ScannerRoomManager
         out bool changed)
     {
         changed = false;
-        if (requested.MapRoomId != room.Id || room.Metadata is not MapRoomMetadata metadata || requested.Generation != metadata.Generation ||
+        MapRoomMetadata metadata = GetScanMetadata(room);
+        if (requested.MapRoomId != room.Id || requested.Generation != metadata.Generation ||
             requested.Results == null || requested.Results.Count > MAX_SNAPSHOT_RESULTS || worldEntities == null ||
             !TryNormalizeScanQuery(requested.ScanOrigin, requested.ScanRange, scanAnchor, out NitroxVector3 scanOrigin, out float scanRange))
         {
@@ -329,8 +338,9 @@ internal sealed partial class ScannerRoomManager
     {
         accepted = null;
         MapRoomScanResultRecord? reported = requested.Result;
+        MapRoomMetadata metadata = GetScanMetadata(room);
         if (requested.MapRoomId != room.Id || reported == null || !IsValidResourceId(reported.ResourceId) || reported.TechType == null ||
-            room.Metadata is not MapRoomMetadata metadata || requested.Generation != metadata.Generation || (!requested.Removed && !IsFinite(reported.Position)) ||
+            requested.Generation != metadata.Generation || (!requested.Removed && !IsFinite(reported.Position)) ||
             requested.IsRangeExit && !requested.Removed || entityRegistry == null ||
             metadata.TypeToScan.Equals(NitroxTechType.None) || !reported.TechType.Equals(metadata.TypeToScan))
         {

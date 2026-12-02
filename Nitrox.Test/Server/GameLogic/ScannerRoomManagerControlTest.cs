@@ -209,6 +209,25 @@ public sealed class ScannerRoomManagerControlTest
     }
 
     [TestMethod]
+    public async Task ReleaseOfTheCameraAPlayerSwitchedAwayFromIsExpectedAndNoRejection()
+    {
+        // The game releases the old camera only once the lock on the next one is granted, after the server ended its control
+        ScannerRoomScenarioFixture scenario = new();
+        Assert.IsTrue((await scenario.ControlAsync(scenario.PlayerA, cameraId, true)).Granted);
+        Assert.IsTrue((await scenario.ControlAsync(scenario.PlayerA, otherCameraId, true)).Granted);
+
+        IReadOnlyList<Packet> sent = await scenario.ControlChangedAsync(scenario.PlayerA, cameraId, false);
+
+        Assert.AreEqual(0, sent.Count);
+        Assert.IsFalse(scenario.Diagnostics.GetHistory().Any(entry => entry.Outcome == ScannerRoomDiagnosticOutcome.REJECTED), "Nothing went wrong.");
+        Assert.IsTrue(scenario.IsController(otherCameraId, scenario.PlayerA.SessionId));
+
+        // Only that one release is expected: a second copy of it is still worth a warning
+        await scenario.ControlChangedAsync(scenario.PlayerA, cameraId, false);
+        Assert.AreEqual(ScannerRoomDiagnosticOutcome.REJECTED, scenario.Diagnostics.GetHistory()[^1].Outcome);
+    }
+
+    [TestMethod]
     public async Task ControlEndsForEveryoneWhenItsPlayerLeaves()
     {
         ScannerRoomScenarioFixture scenario = new();
