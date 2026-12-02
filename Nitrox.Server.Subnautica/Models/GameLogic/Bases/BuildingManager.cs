@@ -20,6 +20,13 @@ internal sealed class BuildingManager
     private readonly ScannerRoomManager scannerRoomManager;
     private readonly ILogger<BuildingManager> logger;
 
+    /// <summary>
+    ///     The ghost each base's last finish turned into a piece, and the operation it made.
+    /// </summary>
+    private readonly Dictionary<NitroxId, FinishedGhost> lastFinishByBase = [];
+
+    private sealed record FinishedGhost(NitroxId GhostId, int OperationId);
+
     public BuildingManager(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, IOptions<SubnauticaServerOptions> options,
         ScannerRoomManager scannerRoomManager, ILogger<BuildingManager> logger)
     {
@@ -195,6 +202,13 @@ internal sealed class BuildingManager
     {
         if (!entityRegistry.TryGetEntityById(updateBase.FormerGhostId, out GhostEntity formerGhost))
         {
+            if (IsSameFinishAsLast(updateBase))
+            {
+                // Two players finished this ghost at the same moment and made the same piece: the later one has it already
+                logger.ZLogInformation($"[{player.Name}] also finished ghost {updateBase.FormerGhostId} of base {updateBase.BaseId}, which is built already");
+                operationId = -1;
+                return false;
+            }
             logger.ZLogError($"Trying to place a base from a non-registered ghost (GhostId: {updateBase.FormerGhostId})");
             NotifyPlayerDesync(player, updateBase.BaseId);
             operationId = -1;
@@ -292,8 +306,49 @@ internal sealed class BuildingManager
         }
         buildEntity.OperationId++;
         operationId = buildEntity.OperationId;
+        lock (lastFinishByBase)
+        {
+            lastFinishByBase[updateBase.BaseId] = new FinishedGhost(updateBase.FormerGhostId, operationId);
+        }
         return true;
     }
+
+    /// <summary>
+    ///     Whether an update for a ghost that is gone is a second player's finish of the ghost the base's last operation
+    ///     finished, which left that player's game exactly as the server has the base: same operation, same base shape, and
+    ///     a piece both games make alike (none, or an interior piece keeping the ghost's id). A Scanner Room (whose cameras
+    ///     each game makes) and a moonpool or water park (whose ids and contents move) are left to the resync.
+    /// </summary>
+    internal bool IsSameFinishAsLast(UpdateBase updateBase)
+    {
+        FinishedGhost? last;
+        lock (lastFinishByBase)
+        {
+            lastFinishByBase.TryGetValue(updateBase.BaseId, out last);
+        }
+        if (last == null || last.GhostId != updateBase.FormerGhostId || last.OperationId != updateBase.OperationId)
+        {
+            return false;
+        }
+        if (!entityRegistry.TryGetEntityById(updateBase.BaseId, out BuildEntity buildEntity) || buildEntity.OperationId != last.OperationId ||
+            !IsComplete(buildEntity.BaseData) || !IsComplete(updateBase.BaseData) || !buildEntity.BaseData.Equals(updateBase.BaseData))
+        {
+            return false;
+        }
+        if (updateBase.ChildrenTransfer.Item1 != null || updateBase.ChildrenTransfer.Item2 != null)
+        {
+            return false;
+        }
+        return updateBase.BuiltPieceEntity switch
+        {
+            null => true,
+            InteriorPieceEntity piece => piece.Id == updateBase.FormerGhostId && !piece.IsWaterPark,
+            _ => false
+        };
+    }
+
+    private static bool IsComplete([NotNullWhen(true)] BaseData? baseData) =>
+        baseData is { Faces: not null, Cells: not null, Links: not null, IsGlass: not null };
 
     private static bool IsEmptyWaterPark(InteriorPieceEntity waterPark) =>
         waterPark.ChildEntities.All(child => child is PlanterEntity && child.ChildEntities.Count == 0);

@@ -39,6 +39,12 @@ public partial class BuildingHandler : MonoBehaviour
     public TemporaryBuildData Temp;
 
     /// <summary>
+    ///     The ghost this player last finished on each base, with the operation it sent for it (see
+    ///     <see cref="IsOwnFinishOfTheSameGhost" />).
+    /// </summary>
+    private readonly Dictionary<NitroxId, (NitroxId GhostId, int OperationId)> lastFinishHereByBase = [];
+
+    /// <summary>
     /// TimeSpan before which local player can build on a base that was modified by another player
     /// </summary>
     private static readonly TimeSpan MultiplayerBuildCooldown = TimeSpan.FromSeconds(2);
@@ -269,6 +275,13 @@ public partial class BuildingHandler : MonoBehaviour
 
         if (!NitroxEntity.TryGetComponentFrom(updateBase.FormerGhostId, out ConstructableBase constructableBase))
         {
+            if (IsOwnFinishOfTheSameGhost(updateBase.BaseId, updateBase.FormerGhostId, updateBase.OperationId))
+            {
+                // Both players finished this ghost at the same moment: this game made the same piece itself. If the
+                // server finds the two differ, it says so and this base is fetched again.
+                Log.Info($"Ghost {updateBase.FormerGhostId} of base {updateBase.BaseId} was finished here as well");
+                yield break;
+            }
             tracker.FailedOperations++;
             Log.Error($"Couldn't find ghost with id: {updateBase.FormerGhostId} when processing packet: {updateBase}");
             yield break;
@@ -431,6 +444,28 @@ public partial class BuildingHandler
             Operations[baseId] = tracker = new();
         }
         return tracker;
+    }
+
+    /// <summary>
+    ///     Called when this player finished a ghost of a base and sent the operation for it.
+    /// </summary>
+    public void NoteFinishedHere(NitroxId baseId, NitroxId ghostId, int operationId)
+    {
+        lastFinishHereByBase[baseId] = (ghostId, operationId);
+    }
+
+    /// <summary>
+    ///     Whether another player's finish of a ghost that is gone here is the very finish this player made: the same ghost
+    ///     of the same base, as the same operation.
+    /// </summary>
+    public bool IsOwnFinishOfTheSameGhost(NitroxId baseId, NitroxId ghostId, int operationId)
+    {
+        return lastFinishHereByBase.TryGetValue(baseId, out (NitroxId GhostId, int OperationId) last) && IsSameFinish(last, ghostId, operationId);
+    }
+
+    internal static bool IsSameFinish((NitroxId GhostId, int OperationId) ownFinish, NitroxId ghostId, int operationId)
+    {
+        return ownFinish.GhostId == ghostId && ownFinish.OperationId == operationId;
     }
 
     public int GetCurrentOperationIdOrDefault(NitroxId baseId)

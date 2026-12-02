@@ -214,6 +214,7 @@ public sealed partial class Constructable_Construct_Patch : NitroxPatch, IDynami
 
         BuildingHandler.Main.EnsureTracker(baseId).LocalOperations++;
         int operationId = BuildingHandler.Main.GetCurrentOperationIdOrDefault(baseId);
+        BuildingHandler.Main.NoteFinishedHere(baseId, pieceId, operationId);
 
         UpdateBase updateBase = new(baseId, pieceId, BuildEntitySpawner.GetBaseData(@base), builtPieceEntity, updatedChildren, moonpoolManager.GetMoonpoolsUpdate(), updatedMapRooms, childrenTransfer, operationId);
 
