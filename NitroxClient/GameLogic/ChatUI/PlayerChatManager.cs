@@ -104,6 +104,15 @@ public sealed class PlayerChatManager
         }
     }
 
+    // On deselect the game locks the cursor again; while the debuggers are open the cursor is theirs
+    public void LeaveCursorFreeOnDeselect()
+    {
+        if (IsChatSelected)
+        {
+            playerChat.cursorLockCached = false;
+        }
+    }
+
     public void AddMessage(string playerName, string message, Color color)
     {
         CoroutineHost.StartCoroutine(AddMessageAsync(playerName, message, color));
