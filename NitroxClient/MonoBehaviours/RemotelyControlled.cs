@@ -17,6 +17,13 @@ public class RemotelyControlled : MonoBehaviour
     private bool disabledWorldForces;
 
     /// <summary>
+    ///     The interpolation the body had before it was moved for another player. Interpolation only suits a body that
+    ///     physics moves: a kinematic body moved through its transform, as an item a Stalker carries in its mouth, is put
+    ///     back where physics last had it every frame, and so stays behind its parent.
+    /// </summary>
+    private RigidbodyInterpolation originalInterpolation;
+
+    /// <summary>
     ///     The swim behaviours of remotely controlled creatures. Asked every frame for every creature around
     ///     (SwimBehaviour.ManagedUpdate), where a set is far cheaper than looking for this component each time.
     /// </summary>
@@ -38,6 +45,7 @@ public class RemotelyControlled : MonoBehaviour
         bool followsSpline = swimBehaviour && swimBehaviour.enabled;
         if (rigidbody)
         {
+            originalInterpolation = rigidbody.interpolation;
             rigidbody.interpolation = RigidbodyInterpolation.Interpolate;
             if (followsSpline)
             {
@@ -99,6 +107,13 @@ public class RemotelyControlled : MonoBehaviour
         if (worldForces && disabledWorldForces)
         {
             worldForces.enabled = true;
+        }
+        // This runs at the end of the frame in which this game took the entity over, after a Stalker of this game may
+        // already have put it in its mouth (kinematic): as the game's own UWE.Utils.SetIsKinematicAndUpdateInterpolation
+        // does, a kinematic body gets no interpolation.
+        if (rigidbody)
+        {
+            rigidbody.interpolation = rigidbody.isKinematic ? RigidbodyInterpolation.None : originalInterpolation;
         }
     }
 

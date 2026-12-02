@@ -70,6 +70,31 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
     }
 
     /// <summary>
+    ///     Called after the game let a Stalker try to pick up what it went for (items and Scanner Room cameras alike).
+    ///     <para>
+    ///     The game parents the item to the Stalker's attach point and makes its body kinematic with UWE.Utils.SetIsKinematic,
+    ///     which leaves the interpolation as it was. An item that lay loose (dropped by a Stalker or a player) has the
+    ///     interpolation WorldForces gives every moving body. Until the next physics step turns it off, Unity puts an
+    ///     interpolated body back where physics last had it each frame: the item is moved back to where it lay, and keeps
+    ///     that offset from the mouth for the whole carry (seen 1 to 2 m, in the Stalker's body). This covers every
+    ///     pickup this game makes, granted after a lock request or not; the positions sent to other players are then the
+    ///     mouth's.
+    ///     </para>
+    /// </summary>
+    public void PickedUp(CollectShiny collectShiny)
+    {
+        GameObject target = collectShiny.shinyTarget;
+        if (!collectShiny.targetPickedUp || !target || target.transform.parent != collectShiny.shinyTargetAttach ||
+            !target.TryGetComponent(out Rigidbody rigidbody) || !rigidbody.isKinematic || rigidbody.interpolation == RigidbodyInterpolation.None)
+        {
+            return;
+        }
+        target.TryGetNitroxId(out NitroxId itemId);
+        Log.Info($"[SSG1] ev=interpolationOff item={itemId} was={rigidbody.interpolation}");
+        rigidbody.interpolation = RigidbodyInterpolation.None;
+    }
+
+    /// <summary>
     ///     Called before the game makes a Stalker drop what it carries.
     /// </summary>
     public void Dropped(CollectShiny collectShiny, GameObject target)
