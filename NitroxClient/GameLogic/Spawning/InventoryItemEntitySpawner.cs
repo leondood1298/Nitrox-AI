@@ -169,6 +169,7 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
         {
             plantable.growingPlant.AddReference(metadata);
         }
+        PlantFruitDiagnostics.ReportPlanted(plantable, metadata);
 
         // NB: Entities.SpawnBatchAsync (which is the function calling the current spawner)
         // will still apply the metadata another time but we don't care as it's not destructive
