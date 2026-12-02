@@ -21,6 +21,8 @@ public class PatchesTranspilerTest
         [typeof(BaseDeconstructable_Deconstruct_Patch), BaseDeconstructable_Deconstruct_Patch.InstructionsToAdd(true).Count() * 2],
         [typeof(BasePartitionDoor_OnUpdate_Patch), 0],
         [typeof(BaseSpotLight_UpdatePower_Patch), 1],
+        [typeof(BlueprintHandTarget_DisableGameObjectAsync_Patch), 1],
+        [typeof(BlueprintHandTarget_UnlockBlueprint_Patch), 1],
         [typeof(BreakableResource_SpawnResourceFromPrefab_Patch), 2],
         [typeof(Builder_TryPlace_Patch), Builder_TryPlace_Patch.InstructionsToAdd1.Count + Builder_TryPlace_Patch.InstructionsToAdd2.Count],
         [typeof(BurryInSand_Update_Patch), 2],
