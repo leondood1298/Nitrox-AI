@@ -21,13 +21,13 @@ public sealed class StalkerCameraGrabsTest
     private readonly IPacketSender packetSender = Substitute.For<IPacketSender>();
     private readonly NitroxId cameraId = new();
     private readonly FakeStalker stalker = new();
+    private readonly IMultiplayerSession multiplayerSession = Substitute.For<IMultiplayerSession>();
     private readonly SimulationOwnership simulationOwnership;
     private readonly MapRoomCameras cameras;
     private readonly StalkerCameraGrabs grabs;
 
     public StalkerCameraGrabsTest()
     {
-        IMultiplayerSession multiplayerSession = Substitute.For<IMultiplayerSession>();
         multiplayerSession.Reservation.Returns(new MultiplayerSessionReservation(localSession));
         simulationOwnership = new SimulationOwnership(multiplayerSession, packetSender);
         cameras = new MapRoomCameras(packetSender, multiplayerSession, simulationOwnership, new ScannerRoomClientDiagnostics());
@@ -110,6 +110,32 @@ public sealed class StalkerCameraGrabsTest
         Assert.AreEqual(0, stalker.Dropped);
     }
 
+    [TestMethod]
+    public void LockIsGivenBackWhenTheGameRefusesTheGrantedPickup()
+    {
+        stalker.RefusesPickUp = true;
+        grabs.MayPickUp(stalker, cameraId);
+
+        simulationOwnership.ReceivedSimulationLockResponse(cameraId, true, SimulationLockType.EXCLUSIVE);
+
+        Assert.IsFalse(simulationOwnership.HasExclusiveLock(cameraId));
+        Assert.IsFalse(simulationOwnership.IsCarriedByCreature(cameraId));
+        CollectionAssert.AreEqual(new[] { SimulationLockType.EXCLUSIVE, SimulationLockType.TRANSIENT }, LockRequests());
+    }
+
+    [TestMethod]
+    public void StalkerUnloadedAfterTheSessionEndedDropsTheCameraWithoutAskingTheServer()
+    {
+        grabs.MayPickUp(stalker, cameraId);
+        simulationOwnership.ReceivedSimulationLockResponse(cameraId, true, SimulationLockType.EXCLUSIVE);
+        // Quitting to the main menu: the session is cleared before the game unloads its creatures
+        multiplayerSession.Reservation.Returns((MultiplayerSessionReservation)null!);
+
+        grabs.Dropped(cameraId);
+
+        CollectionAssert.AreEqual(new[] { SimulationLockType.EXCLUSIVE }, LockRequests());
+    }
+
     private SimulationLockType[] LockRequests() =>
         packetSender.ReceivedCalls().Select(call => call.GetArguments()[0]).OfType<SimulationOwnershipRequest>().Select(request => request.LockType).ToArray();
 
@@ -119,8 +145,13 @@ public sealed class StalkerCameraGrabsTest
         public int Dropped { get; private set; }
         public int Forgotten { get; private set; }
         public bool StillWantsTarget { get; set; } = true;
+        public bool RefusesPickUp { get; set; }
 
-        public void PickUp() => PickedUp++;
+        public bool PickUp()
+        {
+            PickedUp++;
+            return !RefusesPickUp;
+        }
 
         public void Drop() => Dropped++;
 

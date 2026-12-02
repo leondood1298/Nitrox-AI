@@ -32,6 +32,26 @@ public class SimulationOwnership
 
     private bool initialListApplied;
 
+    /// <summary>
+    ///     Entities this client holds an exclusive lock on for a creature of its game that carries them (a Stalker with
+    ///     an item or a Scanner Room camera in its mouth).
+    /// </summary>
+    private readonly HashSet<NitroxId> carriedByCreatureIds = [];
+
+    public void SetCarriedByCreature(NitroxId id, bool carried)
+    {
+        if (carried)
+        {
+            carriedByCreatureIds.Add(id);
+        }
+        else
+        {
+            carriedByCreatureIds.Remove(id);
+        }
+    }
+
+    public bool IsCarriedByCreature(NitroxId id) => carriedByCreatureIds.Contains(id);
+
     public SimulationOwnership(IMultiplayerSession multiplayerSession, IPacketSender packetSender)
     {
         this.multiplayerSession = multiplayerSession;
@@ -71,14 +91,32 @@ public class SimulationOwnership
         return item.GetComponent<MapRoomCamera>() || !item.TryGetNitroxId(out NitroxId id) || !IsHeldExclusivelyByAnotherPlayer(id);
     }
 
+    /// <summary>
+    ///     False once the session has ended (its reservation is cleared on disconnect) while the game is still being torn
+    ///     down: a Stalker unloaded on the way to the main menu drops what it carries and gives the lock back.
+    /// </summary>
+    private bool HasSession => multiplayerSession.Reservation != null;
+
     public void RequestSimulationLock(NitroxId id, SimulationLockType lockType)
     {
+        if (!HasSession)
+        {
+            // Nobody to ask: the server already released this player's locks with the session
+            Log.Debug($"No simulation lock asked for {id} ({lockType}): the session has ended");
+            return;
+        }
         SimulationOwnershipRequest ownershipRequest = new SimulationOwnershipRequest(multiplayerSession.Reservation.SessionId, id, lockType);
         packetSender.Send(ownershipRequest);
     }
 
     public void RequestSimulationLock(LockRequestBase lockRequest)
     {
+        if (!HasSession)
+        {
+            // Never answered: no request is kept
+            RequestSimulationLock(lockRequest.Id, lockRequest.LockType);
+            return;
+        }
         lockRequestsById[lockRequest.Id] = lockRequest;
         RequestSimulationLock(lockRequest.Id, lockRequest.LockType);
     }
@@ -109,6 +147,7 @@ public class SimulationOwnership
     public void StopSimulatingEntity(NitroxId id)
     {
         simulatedIdsByLockType.Remove(id);
+        carriedByCreatureIds.Remove(id);
     }
 
     public bool IsLocalPlayer(SessionId sessionId) => multiplayerSession.Reservation.SessionId == sessionId;
@@ -185,7 +224,17 @@ public class SimulationOwnership
 
             if (HasExclusiveLock(simulatedEntity.Id))
             {
-                Log.Warn($"The server has forcibly revoked an exclusive lock - this may cause undefined behaviour.  GUID: {simulatedEntity.Id}");
+                if (IsCarriedByCreature(simulatedEntity.Id))
+                {
+                    // Expected: the server takes simulation of whatever is in a cell this player stops seeing, and a carried
+                    // item is in the cell of the place last sent. A player may also take a camera a Stalker carries.
+                    // The creature lets go of it (StalkerShinyGrabs.LockLost, StalkerCameraGrabs.LockLost).
+                    Log.Info($"The server gave the exclusive lock on {simulatedEntity.Id}, held for a creature of this game that carries it, to {simulatedEntity.SessionId}; the creature drops it");
+                }
+                else
+                {
+                    Log.Warn($"The server has forcibly revoked an exclusive lock - this may cause undefined behaviour.  GUID: {simulatedEntity.Id}");
+                }
             }
 
             StopSimulatingEntity(simulatedEntity.Id);
