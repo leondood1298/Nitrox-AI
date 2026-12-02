@@ -38,4 +38,21 @@ public static class PlantFruitDiagnostics
         string where = $"linked={linked} grownOfSeed={grownOfSeed} inactive={fruitPlant.inactiveFruits.Count} shownApart=[{shownApart}] object={fruitPlant.GetInstanceID()} active={fruitPlant.gameObject.activeInHierarchy}";
         Log.Info($"[PLD1] side=C ev={ev} plant={plantId} index={index} present=[{present}]/{pickedStates.Length} next={fruitPlant.timeNextFruit.ToString(CultureInfo.InvariantCulture)} time={time.ToString(CultureInfo.InvariantCulture)} {where}");
     }
+
+    /// <summary>
+    ///     A plant received from the server was put in its planter. The server's fruit and health reach the grown plant only
+    ///     through the reference (or a grown plant already there); a plant that is not grown yet here gets them once it grows.
+    /// </summary>
+    public static void ReportPlanted(Plantable plantable, PlantableMetadata metadata)
+    {
+        if (!plantable || !plantable.growingPlant || metadata.FruitPlantMetadata == null && metadata.Health <= 0f)
+        {
+            return;
+        }
+        plantable.TryGetNitroxId(out NitroxId plantId);
+        bool referenced = plantable.growingPlant.TryGetReference(out PlantableMetadata _);
+        string stored = metadata.FruitPlantMetadata?.PickedStates == null ? "-" : string.Join(",", FruitPlantMetadata.PresentIndices(metadata.FruitPlantMetadata.PickedStates));
+        float time = DayNightCycle.main ? DayNightCycle.main.timePassedAsFloat : -1f;
+        Log.Info($"[PLD1] side=C ev=planted plant={plantId} stored=[{stored}] health={metadata.Health.ToString(CultureInfo.InvariantCulture)} start={metadata.TimeStartGrowth.ToString(CultureInfo.InvariantCulture)} startHere={plantable.growingPlant.timeStartGrowth.ToString(CultureInfo.InvariantCulture)} progress={plantable.growingPlant.GetProgress().ToString(CultureInfo.InvariantCulture)} duration={plantable.growingPlant.GetGrowthDuration().ToString(CultureInfo.InvariantCulture)} time={time.ToString(CultureInfo.InvariantCulture)} referenced={referenced} linked={(bool)plantable.linkedGrownPlant}");
+    }
 }

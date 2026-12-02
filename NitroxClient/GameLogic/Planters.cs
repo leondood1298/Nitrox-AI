@@ -1,4 +1,6 @@
+using System;
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication;
 using NitroxClient.GameLogic.Helper;
@@ -14,6 +16,9 @@ namespace NitroxClient.GameLogic;
 /// </summary>
 public class Planters(Items items)
 {
+    private const float NO_GROWTH = -1f;
+    private const float GROWN_MARGIN_SECONDS = 1f;
+
     private readonly Items items = items;
 
     public void SlotTaken(NitroxId plantableId, int slotId)
@@ -56,4 +61,27 @@ public class Planters(Items items)
     ///     game's own seed still holds it: the server kept the other seed there, and this game's seed is about to move.
     /// </summary>
     public static bool CanTakeSlot(bool slotOccupied, bool heldBySameSeed) => !slotOccupied || heldBySameSeed;
+
+    /// <summary>
+    ///     Whether the server knows the plant as grown: only a grown plant has fruit or a health to report.
+    /// </summary>
+    public static bool HasGrown(PlantableMetadata metadata) => metadata.FruitPlantMetadata != null || metadata.Health > 0f;
+
+    /// <summary>
+    ///     The growth start this game uses for a plant. A plant grows by the game time passed since it was planted, at the
+    ///     speed of this game's fast grow cheat, so a plant that grew under the cheat counts as not grown once the cheat is
+    ///     off (the server does not keep it over a restart). It then grew anew in front of the player, with new fruit and
+    ///     full health that replaced the server's (the first join of the second live test). In single player a grown plant
+    ///     stays grown, so one the server knows as grown starts early enough to be grown now.
+    /// </summary>
+    public static float TimeStartGrowth(PlantableMetadata metadata, float now, float growthDuration)
+    {
+        if (!HasGrown(metadata))
+        {
+            return metadata.TimeStartGrowth;
+        }
+        // The game spawns the grown plant only at a progress of exactly 1, which rounding must not miss
+        float grownBy = now - growthDuration - GROWN_MARGIN_SECONDS;
+        return metadata.TimeStartGrowth == NO_GROWTH ? grownBy : Math.Min(metadata.TimeStartGrowth, grownBy);
+    }
 }
