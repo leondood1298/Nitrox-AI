@@ -61,7 +61,8 @@ namespace NitroxClient.GameLogic
                 decoyManager.decoyLaunchButton.UpdateText();
                 decoyManager.subRoot.voiceNotificationManager.PlayVoiceNotification(decoyManager.subRoot.decoyNotification, false, true);
                 decoyManager.subRoot.BroadcastMessage(nameof(CyclopsDecoyManager.UpdateTotalDecoys), decoyManager.decoyCount, SendMessageOptions.DontRequireReceiver);
-                CyclopsDecoyLaunchButton decoyLaunchButton = cyclops.RequireComponentInChildren<CyclopsDecoyLaunchButton>();
+                // The helm's buttons are inactive in the game of every player who is not at the helm
+                CyclopsDecoyLaunchButton decoyLaunchButton = cyclops.RequireComponentInChildren<CyclopsDecoyLaunchButton>(true);
                 decoyLaunchButton.StartCooldown();
             }
         }
@@ -69,7 +70,8 @@ namespace NitroxClient.GameLogic
         public void StartFireSuppression(NitroxId id)
         {
             GameObject cyclops = NitroxEntity.RequireObjectFrom(id);
-            CyclopsFireSuppressionSystemButton fireSuppButton = cyclops.RequireComponentInChildren<CyclopsFireSuppressionSystemButton>();
+            // The helm's buttons are inactive in the game of every player who is not at the helm
+            CyclopsFireSuppressionSystemButton fireSuppButton = cyclops.RequireComponentInChildren<CyclopsFireSuppressionSystemButton>(true);
             using (PacketSuppressor<CyclopsFireSuppression>.Suppress())
             {
                 // Infos from SubFire.StartSystem
