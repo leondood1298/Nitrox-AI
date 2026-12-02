@@ -51,7 +51,7 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
             engineState.Invoke(nameof(CyclopsEngineChangeState.ResetInvalidButton), 2.5f);
         }
         // When inside of the cyclops, we play the cinematics
-        else
+        else if (engineState.isActiveAndEnabled)
         {
             // To invoke the whole OnClick method we need to set the right parameters first
             engineState.invalidButton = false;
@@ -60,6 +60,36 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
                 engineState.OnClick();
             }
         }
+        else
+        {
+            PlayEngineChangeForPassenger(engineState);
+        }
+    }
+
+    /// <summary>
+    ///     <see cref="CyclopsEngineChangeState.OnClick" /> for a player aboard who is not at the helm: the helm's engine
+    ///     button is inactive in that player's game and cannot run the camera shakes of an engine start, which Unity
+    ///     refused with an error ("Coroutine couldn't be started because the game object 'EngineOff_Button' is
+    ///     inactive"). They run on the Cyclops itself.
+    /// </summary>
+    private static void PlayEngineChangeForPassenger(CyclopsEngineChangeState engineState)
+    {
+        SubRoot subRoot = engineState.subRoot;
+        engineState.mouseHover = false;
+        if (!engineState.motorMode.engineOn)
+        {
+            subRoot.voiceNotificationManager.PlayVoiceNotification(subRoot.enginePowerUpNotification, true, false);
+            engineState.startEngine = true;
+            subRoot.StartCoroutine(engineState.EngineStartCameraShake(0.15f, 4.5f, 0f));
+            subRoot.StartCoroutine(engineState.EngineStartCameraShake(1f, -1f, 4.6f));
+        }
+        else
+        {
+            subRoot.voiceNotificationManager.PlayVoiceNotification(subRoot.enginePowerDownNotification, true, false);
+        }
+        subRoot.BroadcastMessage(nameof(CyclopsMotorMode.InvokeChangeEngineState), !engineState.motorMode.engineOn, SendMessageOptions.RequireReceiver);
+        engineState.invalidButton = true;
+        engineState.Invoke(nameof(CyclopsEngineChangeState.ResetInvalidButton), 2.5f);
     }
 
     private void SetEngineMode(GameObject cyclops, CyclopsMotorMode.CyclopsMotorModes mode)
