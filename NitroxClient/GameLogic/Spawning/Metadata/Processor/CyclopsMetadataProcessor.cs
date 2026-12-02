@@ -154,20 +154,18 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
     {
         SubRoot subRoot = gameObject.RequireComponent<SubRoot>();
         LiveMixin liveMixin = gameObject.RequireComponent<LiveMixin>();
-        float oldHealthPercent = liveMixin.GetHealthFraction();
-        float healthPercent = health / liveMixin.maxHealth;
+
+        if (health < liveMixin.health)
+        {
+            // A loss only moves the health: what the hit does (hull voices, creature-attack warning, abandon-ship countdown)
+            // is replayed from the simulating player's CyclopsDamaged, which knows the kind of hit (Cyclops.ReplayHit).
+            // Replaying it from here as well would warn twice, and of a creature attack for every kind of hit.
+            // SubRoot.oldHPPercent is left to the replayed hits, as the game leaves it to SubRoot.OnTakeDamage.
+            liveMixin.health = health;
+            return;
+        }
 
         liveMixinManager.SyncRemoteHealth(liveMixin, health);
-
-        if (healthPercent < 0.5f && oldHealthPercent >= 0.5f)
-        {
-            subRoot.voiceNotificationManager.PlayVoiceNotification(subRoot.hullLowNotification);
-        }
-        else if (healthPercent < 0.25f && oldHealthPercent >= 0.25f)
-        {
-            subRoot.voiceNotificationManager.PlayVoiceNotification(subRoot.hullCriticalNotification);
-        }
-
         subRoot.oldHPPercent = liveMixin.GetHealthFraction();
     }
 

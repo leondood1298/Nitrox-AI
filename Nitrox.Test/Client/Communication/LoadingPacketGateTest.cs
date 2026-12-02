@@ -102,6 +102,12 @@ public sealed class LoadingPacketGateTest
     }
 
     [TestMethod]
+    public void ALoadingPlayerGetsNoWarningsOfAHitOnACyclopsItIsNotAboard()
+    {
+        PolicyOf(typeof(CyclopsDamaged)).Should().Be(Policy.DROP);
+    }
+
+    [TestMethod]
     public void BuildingAndWorldChangesAreHeldByDefault()
     {
         PolicyOf(typeof(UpdateBase)).Should().Be(Policy.HOLD);
