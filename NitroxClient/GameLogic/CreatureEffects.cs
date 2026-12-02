@@ -91,6 +91,38 @@ public sealed class CreatureEffects
     }
 
     /// <summary>
+    ///     Called around Crash.AttackLastTarget and Crash.Inflate: the simulating game tells the others when its Crashfish
+    ///     starts attacking or swelling up (both do nothing if already so). Only the simulating game decides them
+    ///     (ProtectCrashHome and Crash.Update need the fish's target), so another game's copy stayed resting and silent.
+    /// </summary>
+    public void CrashStateChanged(Crash crash, bool changed, CreatureEffect effect)
+    {
+        if (changed && !applyingReceived && IsDecidedHere(crash.gameObject, out NitroxId crashId) && crashId != null)
+        {
+            packetSender.Send(new CreatureEffectPlayed(crashId, effect, 0, Optional.Empty));
+        }
+    }
+
+    /// <summary>
+    ///     Called before Crash.Detonate. The simulating game explodes as the game does, hurting its own player and what it
+    ///     holds, and tells the others; a copy waits to be told (its own Inflate also asks for a Detonate), then shows the
+    ///     explosion and hurts its own player only (see <see cref="CrashExplosion" />).
+    /// </summary>
+    /// <returns>Whether the game's Detonate runs.</returns>
+    public bool MayDetonate(Crash crash)
+    {
+        if (applyingReceived || !IsDecidedHere(crash.gameObject, out NitroxId crashId))
+        {
+            return false;
+        }
+        if (crashId != null)
+        {
+            packetSender.Send(new CreatureEffectPlayed(crashId, CreatureEffect.CRASH_DETONATED, 0, Optional.Empty));
+        }
+        return true;
+    }
+
+    /// <summary>
     ///     Called after PullCreatures.IsValidTarget, which only lets the game's own player be hypnotized: another player's
     ///     body passes the same checks.
     /// </summary>
@@ -254,6 +286,24 @@ public sealed class CreatureEffects
                     if (IsLocalPlayer(packet.TargetId))
                     {
                         bleeders.LatchedOntoLocalPlayer(creatureObject, packet.CreatureId);
+                    }
+                    break;
+                case CreatureEffect.CRASH_ATTACKING:
+                    if (creatureObject.TryGetComponent(out Crash attackingCrash))
+                    {
+                        attackingCrash.AttackLastTarget();
+                    }
+                    break;
+                case CreatureEffect.CRASH_INFLATING:
+                    if (creatureObject.TryGetComponent(out Crash inflatingCrash))
+                    {
+                        inflatingCrash.Inflate();
+                    }
+                    break;
+                case CreatureEffect.CRASH_DETONATED:
+                    if (creatureObject.TryGetComponent(out Crash detonatedCrash))
+                    {
+                        CrashExplosion.ShowOnCopy(detonatedCrash);
                     }
                     break;
             }
