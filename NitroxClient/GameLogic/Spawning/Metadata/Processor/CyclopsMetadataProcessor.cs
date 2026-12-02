@@ -51,7 +51,7 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
             engineState.Invoke(nameof(CyclopsEngineChangeState.ResetInvalidButton), 2.5f);
         }
         // When inside of the cyclops, we play the cinematics
-        else
+        else if (engineState.isActiveAndEnabled)
         {
             // To invoke the whole OnClick method we need to set the right parameters first
             engineState.invalidButton = false;
@@ -60,6 +60,36 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
                 engineState.OnClick();
             }
         }
+        else
+        {
+            PlayEngineChangeForPassenger(engineState);
+        }
+    }
+
+    /// <summary>
+    ///     <see cref="CyclopsEngineChangeState.OnClick" /> for a player aboard who is not at the helm: the helm's engine
+    ///     button is inactive in that player's game and cannot run the camera shakes of an engine start, which Unity
+    ///     refused with an error ("Coroutine couldn't be started because the game object 'EngineOff_Button' is
+    ///     inactive"). They run on the Cyclops itself.
+    /// </summary>
+    private static void PlayEngineChangeForPassenger(CyclopsEngineChangeState engineState)
+    {
+        SubRoot subRoot = engineState.subRoot;
+        engineState.mouseHover = false;
+        if (!engineState.motorMode.engineOn)
+        {
+            subRoot.voiceNotificationManager.PlayVoiceNotification(subRoot.enginePowerUpNotification, true, false);
+            engineState.startEngine = true;
+            subRoot.StartCoroutine(engineState.EngineStartCameraShake(0.15f, 4.5f, 0f));
+            subRoot.StartCoroutine(engineState.EngineStartCameraShake(1f, -1f, 4.6f));
+        }
+        else
+        {
+            subRoot.voiceNotificationManager.PlayVoiceNotification(subRoot.enginePowerDownNotification, true, false);
+        }
+        subRoot.BroadcastMessage(nameof(CyclopsMotorMode.InvokeChangeEngineState), !engineState.motorMode.engineOn, SendMessageOptions.RequireReceiver);
+        engineState.invalidButton = true;
+        engineState.Invoke(nameof(CyclopsEngineChangeState.ResetInvalidButton), 2.5f);
     }
 
     private void SetEngineMode(GameObject cyclops, CyclopsMotorMode.CyclopsMotorModes mode)
@@ -154,41 +184,42 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
     {
         SubRoot subRoot = gameObject.RequireComponent<SubRoot>();
         LiveMixin liveMixin = gameObject.RequireComponent<LiveMixin>();
-        float oldHealthPercent = liveMixin.GetHealthFraction();
-        float healthPercent = health / liveMixin.maxHealth;
+
+        if (health < liveMixin.health)
+        {
+            // A loss only moves the health: what the hit does (hull voices, creature-attack warning, abandon-ship countdown)
+            // is replayed from the simulating player's CyclopsDamaged, which knows the kind of hit (Cyclops.ReplayHit).
+            // Replaying it from here as well would warn twice, and of a creature attack for every kind of hit.
+            // SubRoot.oldHPPercent is left to the replayed hits, as the game leaves it to SubRoot.OnTakeDamage.
+            liveMixin.health = health;
+            return;
+        }
 
         liveMixinManager.SyncRemoteHealth(liveMixin, health);
-
-        if (healthPercent < 0.5f && oldHealthPercent >= 0.5f)
-        {
-            subRoot.voiceNotificationManager.PlayVoiceNotification(subRoot.hullLowNotification);
-        }
-        else if (healthPercent < 0.25f && oldHealthPercent >= 0.25f)
-        {
-            subRoot.voiceNotificationManager.PlayVoiceNotification(subRoot.hullCriticalNotification);
-        }
-
         subRoot.oldHPPercent = liveMixin.GetHealthFraction();
     }
 
     private void SetDestroyed(GameObject gameObject, bool isDestroyed)
     {
         CyclopsDestructionEvent destructionEvent = gameObject.RequireComponentInChildren<CyclopsDestructionEvent>(true);
+        SubRoot subRoot = destructionEvent.subRoot;
 
-        // Don't play VFX and SFX if the Cyclops is already destroyed or was spawned in as destroyed
-        if (destructionEvent.subRoot.subDestroyed == isDestroyed) return;
-
-        if (isDestroyed)
+        // A destroyed Cyclops is never restored: "restorecyclops" is refused and the server keeps it destroyed. An update
+        // that says otherwise was sent before the explosion; this game may already have exploded it at the end of the
+        // same countdown (Cyclops.ReplayHit), a moment before the simulating player's game did.
+        if (!isDestroyed || Cyclops.IsDestroyedOrExploding(subRoot))
         {
-            // Use packet suppressor as sentinel so the patch callback knows not to spawn loot
-            using (PacketSuppressor<EntitySpawnedByClient>.Suppress())
-            {
-                destructionEvent.DestroyCyclops();
-            }
+            return;
         }
-        else
+
+        // The simulating player's explosion came first: this game's own countdown must not explode it a second time
+        subRoot.CancelInvoke(nameof(SubRoot.PowerDownCyclops));
+        subRoot.CancelInvoke(nameof(SubRoot.DestroyCyclopsSubRoot));
+
+        // Use packet suppressor as sentinel so the patch callback knows not to spawn loot
+        using (PacketSuppressor<EntitySpawnedByClient>.Suppress())
         {
-            destructionEvent.RestoreCyclops();
+            destructionEvent.DestroyCyclops();
         }
     }
 }

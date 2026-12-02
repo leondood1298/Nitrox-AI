@@ -22,13 +22,17 @@ internal static class CyclopsMetadataAuthority
     /// <param name="senderControlsHelm">The sender pilots the Cyclops, or nobody does and the sender simulates it.</param>
     public static CyclopsMetadata Merge(CyclopsMetadata? stored, CyclopsMetadata requested, bool senderSimulatesCyclops, bool senderControlsHelm)
     {
-        if (stored == null || (senderSimulatesCyclops && senderControlsHelm))
+        // A wreck stays a wreck (the mod refuses "restorecyclops"): an update the simulating player's game sent before
+        // the explosion and that arrives after it must not bring the Cyclops back in the other games
+        bool keepsWreck = stored != null && stored.IsDestroyed && !requested.IsDestroyed;
+        if (stored == null || (senderSimulatesCyclops && senderControlsHelm && !keepsWreck))
         {
             return requested;
         }
         CyclopsMetadata helm = senderControlsHelm ? requested : stored;
         CyclopsMetadata hull = senderSimulatesCyclops ? requested : stored;
-        return new CyclopsMetadata(helm.SilentRunningOn, helm.ShieldOn, helm.SonarOn, helm.EngineOn, helm.EngineMode, hull.Health, hull.IsDestroyed);
+        bool isDestroyed = hull.IsDestroyed || stored.IsDestroyed;
+        return new CyclopsMetadata(helm.SilentRunningOn, helm.ShieldOn, helm.SonarOn, helm.EngineOn, helm.EngineMode, hull.Health, isDestroyed);
     }
 
     /// <returns>True when the sender's copy of the helm controls was not taken, so the sender must be given the kept ones.</returns>

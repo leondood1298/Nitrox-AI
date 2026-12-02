@@ -86,8 +86,9 @@ public class WatchedEntry
             sbyte steeringWheelYaw = (sbyte)Mathf.Clamp(subControl.steeringWheelYaw, -90, 90);
             sbyte steeringWheelPitch = (sbyte)Mathf.Clamp(subControl.steeringWheelPitch, -90, 90);
 
-            // See SubControl.Update
-            bool throttleApplied = subControl.throttle.magnitude > 0.0001f;
+            // The game's own flag (SubControl.Update): only a throttle that got power drives the Cyclops, makes its full
+            // noise and heats its engine
+            bool throttleApplied = subControl.appliedThrottle;
 
             return new DrivenVehicleMovementData(id, transform.position.ToDto(), transform.rotation.ToDto(), steeringWheelYaw, steeringWheelPitch, throttleApplied);
         }
