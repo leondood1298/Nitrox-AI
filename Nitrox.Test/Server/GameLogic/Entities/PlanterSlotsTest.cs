@@ -112,6 +112,46 @@ public sealed class PlanterSlotsTest
         repair.Removed.Should().ContainSingle().Which.Plant.Should().BeSameAs(small);
     }
 
+    [TestMethod]
+    public void SavedCopiesOfAGrownMushroomAreRemovedAndItsSeedStays()
+    {
+        // The containment planter of campaign ffarm1 after the first growth: spore 47d020b5 (replaced by its mushroom) in
+        // SlotID 8, the copy one game sent with its slot (4b337322) and the copy the other sent without one (377814b4)
+        PlanterEntity containment = new(new NitroxId(), new NitroxId());
+        InventoryItemEntity copyWithSlot = Child(containment, "AcidMushroom", new PlantableMetadata(-1f, 8, null, 15f));
+        InventoryItemEntity seed = Child(containment, "AcidMushroom", new PlantableMetadata(24510.629f, 8));
+        InventoryItemEntity copyWithoutSlot = Child(containment, "AcidMushroom", null);
+        InventoryItemEntity creepvine = Child(containment, "Creepvine", new PlantableMetadata(24510.344f, 0));
+
+        PlanterRepair repair = PlanterSlots.RepairAfterLoad([containment]);
+
+        repair.Removed.Select(removal => removal.Plant).Should().BeEquivalentTo([copyWithSlot, copyWithoutSlot]);
+        repair.Moved.Should().BeEmpty();
+        SlotOf(seed).Should().Be(8);
+        SlotOf(creepvine).Should().Be(0);
+    }
+
+    [TestMethod]
+    public void PlantPlantedGrownBesideAnotherStays()
+    {
+        // A wild Acid Mushroom planted grown has no growth start either, but a slot of its own
+        PlanterEntity containment = new(new NitroxId(), new NitroxId());
+        Child(containment, "AcidMushroom", new PlantableMetadata(100f, 8));
+        Child(containment, "AcidMushroom", new PlantableMetadata(-1f, 9, null, 15f));
+
+        PlanterRepair repair = PlanterSlots.RepairAfterLoad([containment]);
+
+        repair.Removed.Should().BeEmpty();
+        repair.Moved.Should().BeEmpty();
+    }
+
+    private static InventoryItemEntity Child(Entity planter, string techType, PlantableMetadata? metadata)
+    {
+        InventoryItemEntity child = new(new NitroxId(), "plant", new NitroxTechType(techType), metadata, planter.Id, [], false);
+        planter.ChildEntities.Add(child);
+        return child;
+    }
+
     private static int SlotOf(Entity plant) => ((PlantableMetadata)plant.Metadata).SlotID;
 
     private static WorldEntity Planter(string techType) => new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType(techType), 0, "planter", false, new NitroxId(), null);

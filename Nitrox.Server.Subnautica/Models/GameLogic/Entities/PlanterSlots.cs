@@ -17,6 +17,11 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 /// </summary>
 internal static class PlanterSlots
 {
+    /// <summary>
+    ///     The growth start of a plant that grew at once (planted grown, or a copy of a grown plant).
+    /// </summary>
+    private const float NO_GROWTH = -1f;
+
     /// <param name="planter">The planter on the server, with what it holds.</param>
     /// <param name="planted">A seed that a game reports planted in the planter.</param>
     /// <param name="slotToTake">
@@ -50,6 +55,13 @@ internal static class PlanterSlots
     ///     moment by builds that compared slot numbers only), the first keeps its slot and the others move to a free slot
     ///     of their size, or are removed when the planter has none left. Without this every game would place them its own
     ///     way and each join could move them again.
+    ///     <para>
+    ///         Builds before this one also copied a seed that grows into a pickable plant (an Acid Mushroom spore, a Gel
+    ///         Sack seed) in an alien containment: each game that saw it grow sent the grown plant as a new item. Such a
+    ///         copy is removed: one without a slot (never planted in any game, yet taking a place in the planter's
+    ///         storage), and one in its seed's very slot, of its seed's kind, without a growth start of its own. A copy
+    ///         that a joining game planted in another slot cannot be told from a plant a player planted, and stays.
+    ///     </para>
     /// </summary>
     /// <param name="entities">Every entity of the world; the planters among them are repaired in place.</param>
     public static PlanterRepair RepairAfterLoad(IEnumerable<Entity> entities)
@@ -61,13 +73,25 @@ internal static class PlanterSlots
             {
                 continue;
             }
-            List<int> heldSlots = [];
-            foreach (Entity child in planter.ChildEntities)
+            List<Entity> kept = [];
+            // A seed before the copies of its grown plant, which have no growth start
+            foreach (Entity child in planter.ChildEntities.OrderBy(child => child.Metadata is PlantableMetadata { TimeStartGrowth: NO_GROWTH }))
             {
-                if (child is not InventoryItemEntity || child.Metadata is not PlantableMetadata { SlotID: >= 0 } metadata)
+                if (child is not InventoryItemEntity)
                 {
                     continue;
                 }
+                if (child.Metadata is not PlantableMetadata { SlotID: >= 0 } metadata)
+                {
+                    repair.Removed.Add(new PlanterRepair.Removal(child, "was in no slot (a copy of a grown plant)"));
+                    continue;
+                }
+                if (metadata.TimeStartGrowth == NO_GROWTH && kept.Any(other => IsSeedOf(other, child)))
+                {
+                    repair.Removed.Add(new PlanterRepair.Removal(child, "was a copy of the grown plant of the seed in its slot"));
+                    continue;
+                }
+                List<int> heldSlots = HeldSlots(kept);
                 if (heldSlots.Any(heldSlot => layout.Overlap(heldSlot, metadata.SlotID)))
                 {
                     int freeSlot = layout.FreeSlot(heldSlots, layout.IsBig(metadata.SlotID));
@@ -79,11 +103,18 @@ internal static class PlanterSlots
                     repair.Moved.Add(new PlanterRepair.Move(child, metadata.SlotID, freeSlot));
                     metadata.SlotID = freeSlot;
                 }
-                heldSlots.Add(metadata.SlotID);
+                kept.Add(child);
             }
         }
         return repair;
     }
+
+    /// <summary>
+    ///     Whether <paramref name="seed" /> is the planted seed whose grown plant <paramref name="copy" /> copies: the same
+    ///     kind (a planted seed takes its plant's TechType) in the same slot.
+    /// </summary>
+    private static bool IsSeedOf(Entity seed, Entity copy) =>
+        seed.Metadata is PlantableMetadata seedMetadata && copy.Metadata is PlantableMetadata copyMetadata && seedMetadata.SlotID == copyMetadata.SlotID && Equals(seed.TechType, copy.TechType);
 
     private static List<int> HeldSlots(IEnumerable<Entity> planterChildren) =>
         [.. planterChildren.Select(child => child.Metadata).OfType<PlantableMetadata>().Where(metadata => metadata.SlotID >= 0).Select(metadata => metadata.SlotID)];
