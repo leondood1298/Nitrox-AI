@@ -201,7 +201,9 @@ public class CreatureHealthManager
 
         if (simulationOwnership.HasAnyLockType(creatureId))
         {
-            throttledPacketSender.SendThrottled(new CreatureHealthChanged(creatureId, liveMixin.health), _ => dedupeKey, HEALTH_BROADCAST_INTERVAL);
+            // A fresh LiveMixin holds -1 (LiveMixin.defaultTempDamage)
+            float tempDamage = Mathf.Max(0f, liveMixin.tempDamage);
+            throttledPacketSender.SendThrottled(new CreatureHealthChanged(creatureId, liveMixin.health, tempDamage), _ => dedupeKey, HEALTH_BROADCAST_INTERVAL);
         }
     }
 
@@ -219,12 +221,20 @@ public class CreatureHealthManager
             return;
         }
 
-        // Written directly so that no damage receiver, effect or death runs. Never 0, otherwise RemoveCreatureCorpseProcessor would skip the death replay
-        liveMixin.health = Mathf.Min(packet.Health, liveMixin.maxHealth);
-        // Cold and poison damage heal back over time on the simulating player's side, whose health is what we just received
-        if (liveMixin.tempDamage > 0f)
+        WriteHealth(liveMixin, packet.Health, packet.TempDamage);
+    }
+
+    private static void WriteHealth(LiveMixin liveMixin, float health, float tempDamage)
+    {
+        // Written directly so that no damage receiver, effect or death runs. Never 0, otherwise RemoveCreatureCorpseProcessor would skip the death replay.
+        // Above 0, LiveMixin.Start keeps it.
+        liveMixin.health = Mathf.Min(health, liveMixin.maxHealth);
+        // LiveMixin.HealTempDamage gives it back here at the simulating player's rate, so the copy heals in step without more reports
+        liveMixin.tempDamage = tempDamage;
+        // Registers LiveMixin.ManagedUpdate while tempDamage > 0; LiveMixin.OnEnable does it for an inactive creature
+        if (liveMixin.isActiveAndEnabled)
         {
-            liveMixin.tempDamage = 0f;
+            liveMixin.SyncUpdatingState();
         }
     }
 

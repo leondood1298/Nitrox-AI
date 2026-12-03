@@ -30,7 +30,7 @@ internal sealed class CreatureHealthChangedProcessor(SimulationOwnershipData sim
     internal static bool IsReportFromSimulatingPlayer(CreatureHealthChanged packet, Player? simulatingPlayer, Player sender)
     {
         // Receivers write the value directly, deaths are replicated by RemoveCreatureCorpse and EntityDestroyed
-        if (!(packet.Health > 0f) || float.IsInfinity(packet.Health))
+        if (!(packet.Health > 0f) || float.IsInfinity(packet.Health) || !(packet.TempDamage >= 0f) || float.IsInfinity(packet.TempDamage))
         {
             return false;
         }

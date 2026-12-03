@@ -15,38 +15,41 @@ public class CreatureHealthChangedProcessorTest
     {
         Player sender = CreatePlayer(1, 1);
 
-        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f), sender, sender).Should().BeTrue();
+        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f, 0f), sender, sender).Should().BeTrue();
     }
 
     [TestMethod]
     public void IsReportFromSimulatingPlayer_OtherPlayerHoldsLock_ReturnsFalse()
     {
-        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f), CreatePlayer(2, 2), CreatePlayer(1, 1)).Should().BeFalse();
+        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f, 0f), CreatePlayer(2, 2), CreatePlayer(1, 1)).Should().BeFalse();
     }
 
     [TestMethod]
     public void IsReportFromSimulatingPlayer_NobodyHoldsLock_ReturnsFalse()
     {
-        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f), null, CreatePlayer(1, 1)).Should().BeFalse();
+        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f, 0f), null, CreatePlayer(1, 1)).Should().BeFalse();
     }
 
     [TestMethod]
     public void IsReportFromSimulatingPlayer_SamePeerInAnotherSession_ReturnsFalse()
     {
         // Player == compares PeerId: a reconnected player must not pass for its previous session
-        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f), CreatePlayer(1, 1), CreatePlayer(1, 2)).Should().BeFalse();
+        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f, 0f), CreatePlayer(1, 1), CreatePlayer(1, 2)).Should().BeFalse();
     }
 
     [TestMethod]
-    [DataRow(0f)]
-    [DataRow(-1f)]
-    [DataRow(float.NaN)]
-    [DataRow(float.PositiveInfinity)]
-    public void IsReportFromSimulatingPlayer_InvalidHealth_ReturnsFalse(float health)
+    [DataRow(0f, 0f)]
+    [DataRow(-1f, 0f)]
+    [DataRow(float.NaN, 0f)]
+    [DataRow(float.PositiveInfinity, 0f)]
+    [DataRow(100f, -1f)]
+    [DataRow(100f, float.NaN)]
+    [DataRow(100f, float.PositiveInfinity)]
+    public void IsReportFromSimulatingPlayer_InvalidHealth_ReturnsFalse(float health, float tempDamage)
     {
         Player sender = CreatePlayer(1, 1);
 
-        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), health), sender, sender).Should().BeFalse();
+        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), health, tempDamage), sender, sender).Should().BeFalse();
     }
 
     private static Player CreatePlayer(ushort peerId, ushort sessionId)
