@@ -181,21 +181,20 @@ public sealed class CreatureEffects
     }
 
     /// <summary>
-    ///     Who simulates a creature changed (told to every game). On the hypnotized player's game, a Mesmer copy no longer
-    ///     simulated by the game that started the hypnosis lets go: a game that left or lost the Mesmer can no longer end
-    ///     it. The game that keeps or takes the Mesmer tells again whom it holds, so a change to the same game changes
-    ///     nothing for the player.
+    ///     Who simulates a creature changed (told to every game). On the hypnotized player's game, the Mesmer's copy lets go
+    ///     at once, whichever game simulates it now: a game that left or lost the Mesmer can no longer end it, and when this
+    ///     game takes it over, the hypnosis its copy plays was started by a message and not by the game's own choice of
+    ///     action, so the game would never stop it (Creature.UpdateBehaviour only stops the action it chose itself; the
+    ///     screen effect stayed on for good). Should the Mesmer still want this player, the game's own choice starts it
+    ///     again. The game that loses the Mesmer lets go of the other player on its copy too; the game that keeps it tells
+    ///     again whom it holds.
     /// </summary>
     public void SimulationChanged(NitroxId entityId, bool simulatedHere)
     {
         if (localHypnosisByMesmer.TryGetValue(entityId, out PullCreatures? localCopy))
         {
-            // Taken over by this game, the game's own Evaluate decides from here on with this player as its target
             localHypnosisByMesmer.Remove(entityId);
-            if (!simulatedHere)
-            {
-                EndLocalHypnosis(localCopy);
-            }
+            LetGo(localCopy);
         }
 
         foreach (KeyValuePair<PullCreatures, NitroxId> hypnosis in hypnotizedByMesmer.ToList())
@@ -210,8 +209,9 @@ public sealed class CreatureEffects
             }
             else
             {
-                // The new simulating game decides; the player's game let go above
+                // The new simulating game decides; the player's game let go by itself
                 hypnotizedByMesmer.Remove(hypnosis.Key);
+                LetGo(hypnosis.Key);
             }
         }
     }
@@ -224,26 +224,34 @@ public sealed class CreatureEffects
     {
         foreach (PullCreatures localCopy in localHypnosisByMesmer.Values.ToList())
         {
-            EndLocalHypnosis(localCopy);
+            LetGo(localCopy);
         }
         localHypnosisByMesmer.Clear();
     }
 
-    private void EndLocalHypnosis(PullCreatures? localCopy)
+    /// <summary>
+    ///     Ends a Mesmer copy's hypnosis without telling anyone: the target's pull and slowing (the currentTarget setter)
+    ///     and the screen effect and sound (StopPerform). A target set without the action running (isActive false) is
+    ///     cleared too.
+    /// </summary>
+    private void LetGo(PullCreatures? copy)
     {
-        if (!localCopy || !localCopy.isActive)
+        if (!copy)
         {
             return;
         }
-        Creature creature = localCopy.creature ? localCopy.creature : localCopy.GetComponentInParent<Creature>();
-        if (!creature)
-        {
-            return;
-        }
+        Creature creature = copy.creature ? copy.creature : copy.GetComponentInParent<Creature>();
         applyingReceived = true;
         try
         {
-            localCopy.StopPerform(creature, Time.time);
+            if (copy.isActive && creature)
+            {
+                copy.StopPerform(creature, Time.time);
+            }
+            else if (copy.currentTarget)
+            {
+                copy.currentTarget = null;
+            }
         }
         finally
         {
