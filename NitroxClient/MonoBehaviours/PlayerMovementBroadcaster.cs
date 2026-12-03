@@ -30,7 +30,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
     {
         // TODO: Replace this temporary fix. Mostly prevents server console being spammed with warnings when a client is in the queue.
         // There should be a way to block all packets from being sent when in the join queue or during initial sync.
-        if (!Multiplayer.Main.InitialSyncCompleted)
+        if (!IsInSession(Multiplayer.Main.InitialSyncCompleted, localPlayer.SessionId.HasValue))
         {
             return;
         }
@@ -88,6 +88,12 @@ public class PlayerMovementBroadcaster : MonoBehaviour
         }
         localPlayer.BroadcastLocation(currentPosition, playerVelocity, bodyRotation, aimingRotation);
     }
+
+    /// <summary>
+    ///     A kicked game, or one that lost the server, stays in the world behind its message with no session: there is
+    ///     no one to tell where the player is, and the packet inside a Cyclops threw every two seconds for its session id.
+    /// </summary>
+    internal static bool IsInSession(bool initialSyncCompleted, bool hasSessionId) => initialSyncCompleted && hasSessionId;
 
     internal static PlayerMovementBroadcastMode GetBroadcastMode(bool mainCameraControlEnabled,
         bool cyclopsCameraActive, bool scannerCameraActive)
@@ -161,7 +167,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             // speed, so a still player is one that stopped moving, turning and looking around.
             if (inCyclopsThrottle.ShouldSend(pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation, 0f, Time.unscaledTime))
             {
-                PlayerInCyclopsMovement packet = new(this.Resolve<LocalPlayer>().SessionId.Value, pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation);
+                PlayerInCyclopsMovement packet = new(localPlayer.SessionId.Value,pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation);
                 this.Resolve<IPacketSender>().Send(packet);
             }
             return true;
