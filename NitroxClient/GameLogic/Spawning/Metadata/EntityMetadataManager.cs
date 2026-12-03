@@ -18,7 +18,8 @@ public class EntityMetadataManager
     /// As it takes some time spawning lots of entities, it can happen that we receive metadata updates for those which are still in the queue.
     /// Therefore we list the updates which happened while we didn't have the said objects loaded
     /// </summary>
-    private readonly Dictionary<NitroxId, EntityMetadata> newerMetadataById = new();
+    // Kept per kind, as an entity can get more than one (a Scanner Room gets its own and its fabricator's)
+    private readonly Dictionary<NitroxId, Dictionary<Type, EntityMetadata>> newerMetadataById = new();
 
     public EntityMetadataManager(IEnumerable<IEntityMetadataExtractor> extractors, IEnumerable<IEntityMetadataProcessor> processors)
     {
@@ -70,14 +71,18 @@ public class EntityMetadataManager
         return Optional.Empty;
     }
 
-    public void ApplyMetadata(GameObject gameObject, EntityMetadata metadata)
+    /// <param name="spawnContinues">
+    ///     True when metadata will be applied once more at the end of the spawn; what is applied now is kept so that application cannot put the older state back.
+    /// </param>
+    public void ApplyMetadata(GameObject gameObject, EntityMetadata metadata, bool spawnContinues = false)
     {
         // In case a metadata update was received while this entity was in the spawn queue
-        if (gameObject.TryGetNitroxId(out NitroxId objectId) &&
-            newerMetadataById.TryGetValue(objectId, out EntityMetadata newMetadata))
+        if (gameObject.TryGetNitroxId(out NitroxId objectId))
         {
-            metadata = newMetadata;
-            newerMetadataById.Remove(objectId);
+            if (metadata != null)
+            {
+                metadata = TakeNewest(objectId, metadata, spawnContinues);
+            }
         }
         Optional<IEntityMetadataProcessor> metadataProcessor = FromMetaData(metadata);
 
@@ -87,9 +92,45 @@ public class EntityMetadataManager
         }
     }
 
+    internal EntityMetadata TakeNewest(NitroxId entityId, EntityMetadata metadata, bool spawnContinues)
+    {
+        Type kind = metadata.GetType();
+        if (newerMetadataById.TryGetValue(entityId, out Dictionary<Type, EntityMetadata> newerByType))
+        {
+            if (newerByType.TryGetValue(kind, out EntityMetadata newMetadata))
+            {
+                metadata = newMetadata;
+                newerByType.Remove(kind);
+            }
+            if (newerByType.Count == 0)
+            {
+                newerMetadataById.Remove(entityId);
+            }
+        }
+        if (spawnContinues)
+        {
+            RegisterNewerMetadata(entityId, metadata);
+        }
+        return metadata;
+    }
+
+
+    /// <summary>
+    ///     True between a spawner's own application of metadata and the final one (see <see cref="ApplyMetadata" />).
+    /// </summary>
+    public bool IsAwaitingSpawnEnd(NitroxId entityId, EntityMetadata metadata)
+    {
+        return newerMetadataById.TryGetValue(entityId, out Dictionary<Type, EntityMetadata> newerByType) && newerByType.ContainsKey(metadata.GetType());
+    }
+
     public void RegisterNewerMetadata(NitroxId entityId, EntityMetadata metadata)
     {
-        newerMetadataById[entityId] = metadata;
+        if (!newerMetadataById.TryGetValue(entityId, out Dictionary<Type, EntityMetadata> newerByType))
+        {
+            newerMetadataById[entityId] = newerByType = [];
+        }
+        // Each creature update decides only some fields: a later one (a leash) must not drop what an earlier one decided (a size)
+        newerByType[metadata.GetType()] = metadata;
     }
 
     public void ClearNewerMetadata()
