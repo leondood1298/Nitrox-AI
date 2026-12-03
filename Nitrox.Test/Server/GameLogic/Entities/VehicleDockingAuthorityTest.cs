@@ -54,6 +54,47 @@ public sealed class VehicleDockingAuthorityTest
         Assert.IsFalse(VehicleDockingAuthority.MayUndock(NewVehicle(null), bay, true));
     }
 
+    [TestMethod]
+    public void ADockedVehicleThatIsDrivenOrPilotedAfterItsDrawInHasLeftItsBay()
+    {
+        VehicleEntity docked = NewVehicle(new NitroxId());
+        TimeSpan afterDrawIn = VehicleDockingAuthority.DOCKING_DRAW_IN_TIME + TimeSpan.FromSeconds(1);
+
+        Assert.IsTrue(VehicleDockingAuthority.HasLeftBay(docked, true, false, afterDrawIn));
+        Assert.IsTrue(VehicleDockingAuthority.HasLeftBay(docked, false, true, afterDrawIn));
+        Assert.IsTrue(VehicleDockingAuthority.HasLeftBay(docked, true, false, null), "A vehicle loaded docked cannot be driven either.");
+        Assert.IsFalse(VehicleDockingAuthority.HasLeftBay(docked, false, false, afterDrawIn), "A docked vehicle's resting position updates prove nothing.");
+    }
+
+    [TestMethod]
+    public void AVehicleBeingDrawnInStillHasItsPilotAndHasNotLeftItsBay()
+    {
+        VehicleEntity docked = NewVehicle(new NitroxId());
+
+        Assert.IsFalse(VehicleDockingAuthority.HasLeftBay(docked, true, true, TimeSpan.FromSeconds(0.5)));
+    }
+
+    [TestMethod]
+    public void AVehicleThatIsNotDockedHasNoBayToLeave()
+    {
+        Assert.IsFalse(VehicleDockingAuthority.HasLeftBay(NewVehicle(null), true, true, null));
+    }
+
+    [TestMethod]
+    public void OnlyOccupantsThatHaveLeftAreFoundElsewhere()
+    {
+        MoonpoolEntity bay = NewBay();
+        VehicleEntity left = NewVehicle(bay.Id);
+        VehicleEntity stays = NewVehicle(bay.Id);
+        VehicleEntity docking = NewVehicle(null);
+        bay.ChildEntities.Add(left);
+        bay.ChildEntities.Add(stays);
+
+        List<Entity> elsewhere = VehicleDockingAuthority.OccupantsElsewhere(bay, docking, id => id.Equals(left.Id), _ => null);
+
+        CollectionAssert.AreEqual(new Entity[] { left }, elsewhere);
+    }
+
     private static MoonpoolEntity NewBay() => new(new NitroxId(), new NitroxId(), new NitroxInt3(0, 0, 0));
 
     private static VehicleEntity NewVehicle(NitroxId parentId) =>

@@ -198,6 +198,7 @@ internal static partial class ServiceCollectionExtensions
                     .AddSingleton<SpawnedBatches>()
                     .AddSingleton<CrashHomeRespawns>()
                     .AddSingleton<EntityRegistry>()
+                    .AddSingleton<VehicleDockingTimes>()
                     .AddSingleton<SessionSettings>()
                     .AddSingleton<PictureFrameFiles>()
                     .AddSingleton<PictureFrameStore>()

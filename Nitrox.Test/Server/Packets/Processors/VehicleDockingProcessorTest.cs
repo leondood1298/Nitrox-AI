@@ -22,6 +22,8 @@ public sealed class VehicleDockingProcessorTest
     private EntityRegistry entityRegistry;
     private SimulationOwnershipData simulationOwnershipData;
     private IPacketSender packetSender;
+    private FakeTimeProvider time;
+    private VehicleDockingTimes dockingTimes;
     private VehicleDockingProcessor processor;
     private Player playerA;
     private Player playerB;
@@ -33,7 +35,9 @@ public sealed class VehicleDockingProcessorTest
         entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
         simulationOwnershipData = new SimulationOwnershipData();
         packetSender = Substitute.For<IPacketSender>();
-        processor = new VehicleDockingProcessor(entityRegistry, simulationOwnershipData, NullLogger<VehicleDockingProcessor>.Instance);
+        time = new FakeTimeProvider();
+        dockingTimes = new VehicleDockingTimes(time);
+        processor = new VehicleDockingProcessor(entityRegistry, simulationOwnershipData, players.PlayerManager, dockingTimes, NullLogger<VehicleDockingProcessor>.Instance);
         playerA = players.Connect("PlayerA");
         playerB = players.Connect("PlayerB");
     }
@@ -74,6 +78,56 @@ public sealed class VehicleDockingProcessorTest
     }
 
     [TestMethod]
+    public async Task AVehicleStillDrawnInWithItsPilotAboardKeepsTheBayInADockingRace()
+    {
+        MoonpoolEntity bay = AddBay();
+        VehicleEntity seamoth = AddVehicle(playerA);
+        VehicleEntity prawn = AddVehicle(playerB);
+        playerA.PlayerContext.DrivingVehicle = seamoth.Id;
+        await Send(playerA, new VehicleDocking(seamoth.Id, bay.Id, playerA.SessionId));
+        time.Advance(TimeSpan.FromSeconds(0.1));
+
+        await Send(playerB, new VehicleDocking(prawn.Id, bay.Id, playerB.SessionId));
+
+        Assert.AreEqual(bay.Id, seamoth.ParentId);
+        Assert.IsNull(prawn.ParentId);
+    }
+
+    [TestMethod]
+    public async Task AVehiclePilotedLongAfterItsDockingNoLongerTakesTheBay()
+    {
+        MoonpoolEntity bay = AddBay();
+        VehicleEntity seamoth = AddVehicle(playerA);
+        VehicleEntity prawn = AddVehicle(playerB);
+        await Send(playerA, new VehicleDocking(seamoth.Id, bay.Id, playerA.SessionId));
+        time.Advance(TimeSpan.FromSeconds(30));
+        // Its undocking never reached the server
+        playerA.PlayerContext.DrivingVehicle = seamoth.Id;
+
+        await Send(playerB, new VehicleDocking(prawn.Id, bay.Id, playerB.SessionId));
+
+        Assert.IsNull(seamoth.ParentId);
+        Assert.AreEqual(bay.Id, prawn.ParentId);
+        Assert.AreEqual(0, ConnectedPlayers.SentTo<VehicleUndocking>(packetSender, playerB).Count());
+    }
+
+    [TestMethod]
+    public async Task DockingIntoAnotherBayFreesTheFirstBay()
+    {
+        MoonpoolEntity firstBay = AddBay();
+        MoonpoolEntity secondBay = AddBay();
+        VehicleEntity seamoth = AddVehicle(playerA);
+        VehicleEntity prawn = AddVehicle(playerB);
+        await Send(playerA, new VehicleDocking(seamoth.Id, firstBay.Id, playerA.SessionId));
+
+        await Send(playerA, new VehicleDocking(seamoth.Id, secondBay.Id, playerA.SessionId));
+        await Send(playerB, new VehicleDocking(prawn.Id, firstBay.Id, playerB.SessionId));
+
+        Assert.AreEqual(secondBay.Id, seamoth.ParentId);
+        Assert.AreEqual(firstBay.Id, prawn.ParentId);
+    }
+
+    [TestMethod]
     public async Task DockingOfAVehicleTheSenderDoesNotSimulateIsIgnored()
     {
         MoonpoolEntity bay = AddBay();
@@ -103,5 +157,14 @@ public sealed class VehicleDockingProcessorTest
     private Task Send(Player sender, VehicleDocking packet)
     {
         return processor.Process(new AuthProcessorContext(sender, packetSender), packet);
+    }
+
+    private sealed class FakeTimeProvider : TimeProvider
+    {
+        private DateTimeOffset now = DateTimeOffset.UnixEpoch;
+
+        public override DateTimeOffset GetUtcNow() => now;
+
+        public void Advance(TimeSpan duration) => now += duration;
     }
 }

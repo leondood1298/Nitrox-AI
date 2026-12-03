@@ -36,6 +36,18 @@ public class Vehicles
 
     private int lastRemoteDockingNumber;
 
+    /// <summary>
+    ///     How long a refused docking keeps the vehicle out of that bay should the game not tell that it left the bay's area.
+    /// </summary>
+    public const float REFUSED_DOCKING_HOLD_SECONDS = 30f;
+
+    /// <summary>
+    ///     This game's vehicles whose docking the server refused (another vehicle holds the bay), with the bay and when. Such
+    ///     a vehicle is sent back outside, where it may still touch the bay's trigger: it does not try that bay again until it
+    ///     has left the bay's area, so that one refusal is one attempt and not a docking every frame.
+    /// </summary>
+    private readonly Dictionary<Vehicle, (VehicleDockingBay Bay, float Time)> refusedDockings = [];
+
     public Vehicles(IPacketSender packetSender, IMultiplayerSession multiplayerSession, PlayerManager playerManager, EntityMetadataManager entityMetadataManager, Entities entities,
                     SimulationOwnership simulationOwnership)
     {
@@ -208,6 +220,40 @@ public class Vehicles
             }
         }
         return false;
+    }
+
+    public void DockingRefused(Vehicle vehicle, VehicleDockingBay bay)
+    {
+        refusedDockings[vehicle] = (bay, Time.time);
+    }
+
+    /// <summary>The vehicle left the bay's area: it may dock there again.</summary>
+    public void LeftBayArea(Vehicle vehicle, VehicleDockingBay bay)
+    {
+        if (refusedDockings.TryGetValue(vehicle, out (VehicleDockingBay Bay, float Time) refusal) && refusal.Bay == bay)
+        {
+            refusedDockings.Remove(vehicle);
+        }
+    }
+
+    /// <returns>True if the server refused this vehicle's docking into this bay and the vehicle has not left the bay since.</returns>
+    public bool IsDockingRefused(Vehicle vehicle, VehicleDockingBay bay)
+    {
+        if (!refusedDockings.TryGetValue(vehicle, out (VehicleDockingBay Bay, float Time) refusal) || refusal.Bay != bay)
+        {
+            return false;
+        }
+        if (IsRefusalStanding(refusal.Time, Time.time))
+        {
+            return true;
+        }
+        refusedDockings.Remove(vehicle);
+        return false;
+    }
+
+    public static bool IsRefusalStanding(float refusedAt, float now)
+    {
+        return now - refusedAt < REFUSED_DOCKING_HOLD_SECONDS;
     }
 
     /// <returns>

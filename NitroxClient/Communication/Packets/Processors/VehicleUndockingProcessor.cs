@@ -32,6 +32,7 @@ internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager
             Log.Info($"[{nameof(VehicleUndockingProcessor)}] The server gave bay {packet.DockId} to another vehicle; {packet.VehicleId} leaves it");
             vehicles.EndRemoteDocking(vehicle);
             Vehicles.SendOutOfBay(vehicleDockingBay, vehicle);
+            vehicles.DockingRefused(vehicle, vehicleDockingBay);
             return Task.CompletedTask;
         }
 
