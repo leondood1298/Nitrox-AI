@@ -51,9 +51,9 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         }
         if (target.GetComponentInParent<Player>())
         {
-            // The game lets go of what its own player holds and looks again later. Asking first got the exclusive lock
-            // of an inventory item (a knife in the hand), which was then never given back and whose place was sent
-            // to a server that has no place for it.
+            // The game lets go of what its own player holds and looks again later. Asking first would get the exclusive
+            // lock of an inventory item (a knife in the hand), which would then never be given back and whose place
+            // would be sent to a server that has no place for it.
             return true;
         }
         if (target.GetComponent<MapRoomCamera>())
@@ -126,9 +126,8 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
     }
 
     /// <summary>
-    ///     Stalker carry diagnostics ([SSG1]). In the first live test a Stalker of the simulating player carried an item in
-    ///     the middle of its body: the item is put on the Stalker's attach point, which rests there, and the game's late
-    ///     update (CollectShiny.ManagedLateUpdate) moves that point to the mouth each frame while it carries. At the drop,
+    ///     Stalker carry diagnostics ([SSG1]), for an item carried in the middle of the Stalker's body: the item is put on
+    ///     the Stalker's attach point, which rests there, and the game's late update (CollectShiny.ManagedLateUpdate) moves that point to the mouth each frame while it carries. At the drop,
     ///     made in the creature's update, the point is still where the last late update put it: far from the mouth means the
     ///     late update did not run (lateUpdate=-1: not registered) or something moved the point or the item afterwards.
     /// </summary>

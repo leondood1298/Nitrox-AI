@@ -5,8 +5,8 @@ namespace NitroxClient.GameLogic;
 /// <summary>
 ///     Items this game just sent to the server again as inventory items of an owner, before the game put them into that
 ///     owner's container (a battery or power cell taken out of a slot is sent when it leaves the slot). Their arrival in the
-///     container is that same move: told again as a move, it reached the other games while they still respawned the item,
-///     which had them fail on an item they no longer knew.
+///     container is that same move: told again as a move, it would reach the other games while they still respawn the item,
+///     and have them fail on an item they no longer know.
 /// </summary>
 public sealed class RecreatedInventoryItems
 {

@@ -48,8 +48,7 @@ internal partial class CrashWindowViewModel : ViewModelBase
     }
 
     /// <summary>
-    ///     This fork's own issue tracker. The report used to open a pre-filled issue on upstream Nitrox, which has neither
-    ///     this fork's code nor any business with its bugs.
+    ///     The issue tracker of these builds, not of official Nitrox, which has neither their code nor their bugs.
     /// </summary>
     internal const string ISSUE_FORM_URL = "https://github.com/leondood1298/Nitrox-AI/issues/new";
 

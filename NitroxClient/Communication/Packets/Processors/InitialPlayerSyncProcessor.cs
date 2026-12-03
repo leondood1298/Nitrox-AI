@@ -61,7 +61,7 @@ internal sealed class InitialPlayerSyncProcessor(IEnumerable<IInitialSyncProcess
 
         // What changed in the world while the snapshot was applied comes on top of it, before the others are told this
         // player is in. Replayed before InitialSyncCompleted is set, so that processors with their own loading-screen
-        // handling take the same branch as when these packets used to be applied during loading.
+        // handling take the same branch as for packets applied during loading.
         yield return Multiplayer.Main.StartCoroutine(Multiplayer.Main.ReplayHeldPackets());
         Multiplayer.Main.InitialSyncCompleted = true;
 

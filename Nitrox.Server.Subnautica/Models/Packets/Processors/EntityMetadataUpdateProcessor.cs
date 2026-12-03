@@ -19,6 +19,9 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
+    private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
+    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
+    private readonly BasePowerManager basePowerManager = basePowerManager;
     private readonly ItemClaims itemClaims = itemClaims;
     private readonly ILogger<EntityMetadataUpdateProcessor> logger = logger;
 

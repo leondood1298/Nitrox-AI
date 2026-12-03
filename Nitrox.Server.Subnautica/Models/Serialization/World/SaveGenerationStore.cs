@@ -13,8 +13,8 @@ namespace Nitrox.Server.Subnautica.Models.Serialization.World;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         Each file used to be replaced on its own. A save cut short (an exception, a killed process, a console window
-///         closed while saving) left new player data next to old entity data, which loads as duplicated or lost items.
+///         With each file replaced on its own, a save cut short (an exception, a killed process, a console window closed
+///         while saving) leaves new player data next to old entity data, which loads as duplicated or lost items.
 ///     </para>
 ///     <para>
 ///         A generation is first written whole to <see cref="STAGING_FOLDER_NAME" />, each file flushed to disk, with a
@@ -189,7 +189,7 @@ internal sealed class SaveGenerationStore
             }
         }
 
-        return [..latest.OrderByDescending(generation => generation.Manifest.Generation), ..older.OrderByDescending(generation => generation.Manifest.Generation)];
+        return [.. latest.OrderByDescending(generation => generation.Manifest.Generation), .. older.OrderByDescending(generation => generation.Manifest.Generation)];
     }
 
     /// <summary>

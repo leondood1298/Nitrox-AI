@@ -128,7 +128,7 @@ internal partial class MainWindowViewModel : ViewModelBase, IRoutingScreen
                     }
                 });
             }
-            // This fork never asks upstream for updates: an "update" from there would replace it with upstream Nitrox
+            // No update check: an "update" from the official Nitrox releases would replace this build with official Nitrox
             Task.Run(() =>
             {
                 if (!NetHelper.HasInternetConnectivity())

@@ -20,14 +20,14 @@ public class RemotePlayerVitals : MonoBehaviour
     private static readonly Color WATER_BAR_COLOR = new(0.212f, 0.663f, 0.855f, 1.0f);
     private static readonly Color WATER_BAR_BORDER_COLOR = new(0.227f, 0.949f, 0.969f, 1.0f);
     /// <summary>
-    ///     The canvas turns to the camera about the middle of the bars. Turning about the feet, as before, swung the bars
-    ///     around as the camera moved (upstream issue 2158).
+    ///     The canvas turns to the camera about the middle of the bars. Turning about the feet swings the bars around as
+    ///     the camera moves.
     /// </summary>
     private const float CANVAS_HEIGHT = 0.29f;
 
     /// <summary>
-    ///     Drawn after the game's transparent effects, so that clouds and particles behind the bars do not hide them
-    ///     (upstream issue 2158); walls still do.
+    ///     Drawn after the game's transparent effects, so that clouds and particles behind the bars do not hide them;
+    ///     walls still do.
     /// </summary>
     private const int OVERLAY_RENDER_QUEUE = 4000;
 

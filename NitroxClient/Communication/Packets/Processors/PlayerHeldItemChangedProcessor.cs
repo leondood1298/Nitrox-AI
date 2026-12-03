@@ -85,7 +85,7 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
         ItemsContainer inventory = player.Inventory;
         PlayerTool tool = item.GetComponent<PlayerTool>();
 
-        // A player who changes what they hold no longer sprays the extinguisher they held before, even if the packet
+        // A player who changes what they hold stops spraying the extinguisher they held before, even if the packet
         // saying they stopped was lost. Only this player's previous item: another player's extinguisher keeps spraying.
         Optional<NitroxId> previousItemId = remoteHeldItems.Applied(packet.SessionId, packet.ItemId);
         if (previousItemId.HasValue)
@@ -151,7 +151,7 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
                 break;
 
             // inventoryItem.item is the pickupable itself; an item held without being in an inventory (the Mobile
-            // Vehicle Bay) has no inventoryItem (upstream pull request 2891)
+            // Vehicle Bay) has no inventoryItem
             case PlayerHeldItemChanged.ChangeType.DRAW_AS_ITEM:
                 pickupable.Reparent(player.ItemAttachPoint);
                 pickupable.SetVisible(true);

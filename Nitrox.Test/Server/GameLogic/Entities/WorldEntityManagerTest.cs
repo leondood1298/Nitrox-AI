@@ -106,7 +106,7 @@ public sealed class WorldEntityManagerTest
     [TestMethod]
     public void CameraLoadedInItsDockTakesThePositionsItsPlayerReportsAfterLeavingTheDock()
     {
-        // The hierarchy of the test world after a restart: base, Scanner Room with an empty transform, docked camera
+        // The hierarchy of a saved world after a restart: base, Scanner Room with an empty transform, docked camera
         // holding a place in the world, each transform linked to its parent's as the world loader does.
         GlobalRootEntity baseEntity = new(new NitroxTransform(new NitroxVector3(-152.28033f, -15.6695175f, 99.544716f), new NitroxQuaternion(0f, -0.8469493f, 0f, 0.53167367f), NitroxVector3.One),
             GlobalRootEntity.GLOBAL_ROOT_LEVEL, null, true, new NitroxId(), null, null, null, []);

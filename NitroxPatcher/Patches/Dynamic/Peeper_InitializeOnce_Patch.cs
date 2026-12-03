@@ -8,7 +8,7 @@ namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
 ///     The game makes 5% of the peepers that appear outside the Safe Shallows heroes from birth with Random.value, so every
-///     player and every load got its own hero peepers. The roll is now fixed per peeper and only made by its simulating player.
+///     player and every load would get its own hero peepers. The roll is fixed per peeper and only made by its simulating player.
 /// </summary>
 public sealed partial class Peeper_InitializeOnce_Patch : NitroxPatch, IDynamicPatch
 {

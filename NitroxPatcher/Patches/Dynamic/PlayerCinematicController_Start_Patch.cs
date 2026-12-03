@@ -13,7 +13,7 @@ public sealed partial class PlayerCinematicController_Start_Patch : NitroxPatch,
 
     public static void Postfix(PlayerCinematicController __instance)
     {
-        if (!__instance.TryGetComponentInParent<NitroxEntity>(out var component, includeInactive: true))
+        if (!__instance.TryGetComponentInParent(out NitroxEntity component, includeInactive: true))
         {
             // A vehicle being spawned has its controllers registered on its root already (VehicleEntitySpawner) and
             // gets its id there a few frames after this Start; registering again is a no-op
@@ -27,7 +27,7 @@ public sealed partial class PlayerCinematicController_Start_Patch : NitroxPatch,
             }
         }
         // Beds and benches are synced by their own packets (bed animations, BenchChanged). Registering them here as
-        // well would play the same animation twice on other players, which is how benches broke upstream.
+        // well would play the same animation twice on other players.
         else if (!component.gameObject.GetComponent<Bed>() && !__instance.GetComponentInParent<Bench>())
         {
             component.gameObject.EnsureComponent<MultiplayerCinematicReference>().AddController(__instance);

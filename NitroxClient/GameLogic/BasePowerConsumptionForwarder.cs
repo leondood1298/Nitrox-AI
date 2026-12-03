@@ -11,8 +11,8 @@ namespace NitroxClient.GameLogic;
 ///     <para>
 ///     A power source's level is owned by the player simulating it: that player generates, and broadcasts the level to
 ///     everyone else. Things that draw power (docked vehicles, chargers, Scanner Rooms, fabricators) run on the player
-///     simulating the consumer instead. When those are different players the draw only changed the consumer's local
-///     copy and was overwritten by the owner's next broadcast, so the base never lost power.
+///     simulating the consumer instead. When those are different players the draw alone would only change the consumer's
+///     local copy and be overwritten by the owner's next broadcast, so the base would never lose power.
 ///     </para>
 ///     <para>
 ///     Only consumers that run on exactly one client report here, by wrapping their update in

@@ -22,8 +22,8 @@ namespace Nitrox.Launcher.ViewModels;
 ///     Shows this build's version and the launcher's installation backups.
 /// </summary>
 /// <remarks>
-///     Upstream's update check, download and changelog are gone: this fork's builds do not come from there, and the offered
-///     "update" deleted the fork's files and installed upstream Nitrox, whose code then opened the fork's worlds.
+///     No update check, download or changelog: these builds do not come from the official Nitrox releases, and an
+///     "update" from there replaces their files with official Nitrox, whose code cannot open their worlds.
 /// </remarks>
 internal partial class UpdatesViewModel(DialogService dialogService, Func<Window> mainWindowProvider, BackupService backupService) : RoutableViewModelBase
 {

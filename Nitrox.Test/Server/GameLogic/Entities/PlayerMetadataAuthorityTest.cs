@@ -16,7 +16,7 @@ public sealed class PlayerMetadataAuthorityTest
     [TestMethod]
     public void EquipmentSentWhileThePlayerIsStillJoiningIsRefused()
     {
-        // Rejoin 1 of the live test: the game emptied the list while it put the joining player's tank on
+        // On a rejoin the game empties the list while it puts the joining player's tank on
         PlayerMetadataAuthority.Judge(true, true, true, false).Should().Be(PlayerMetadataVerdict.NOT_JOINED_YET);
     }
 
@@ -29,7 +29,7 @@ public sealed class PlayerMetadataAuthorityTest
     [TestMethod]
     public void OtherMetadataCannotTakeThePlaceOfABodysEquipmentList()
     {
-        // The lungs' oxygen of a damage report used to be stored on the body
+        // The lungs' oxygen of a damage report is not stored on the body
         PlayerMetadataAuthority.Judge(true, false, true, true).Should().Be(PlayerMetadataVerdict.NOT_EQUIPMENT);
         PlayerMetadataAuthority.Judge(true, false, false, true).Should().Be(PlayerMetadataVerdict.NOT_EQUIPMENT);
     }
@@ -49,7 +49,7 @@ public sealed class PlayerMetadataAuthorityTest
     [TestMethod]
     public void TheBodysListIsMadeFromThePlayersEquippedItems()
     {
-        // Trial fplay1: an old save held the lungs' oxygen on the body while the player wore a tank
+        // An old save held the lungs' oxygen on the body while the player wore a tank
         NitroxId tank = new();
         NitroxId fins = new();
         Dictionary<NitroxId, NitroxTechType> world = new() { [tank] = new NitroxTechType("Tank"), [fins] = new NitroxTechType("Fins") };

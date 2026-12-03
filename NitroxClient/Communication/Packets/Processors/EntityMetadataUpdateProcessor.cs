@@ -20,10 +20,10 @@ internal sealed class EntityMetadataUpdateProcessor(Entities entities, EntityMet
     ///     Whether an update has to be kept so that the entity gets it when it (re)spawns.
     ///     <para>
     ///     An entity spawns some time after its spawn packet arrived, with the state that packet carried. Updates are
-    ///     sent in order, so one that arrives before the entity has finished spawning is newer than that state. Upstream
-    ///     only keeps it while the spawn queue runs. The initial sync and a building resync spawn without the queue, and
-    ///     an update that arrived then was dropped, or applied and overwritten by the final application of the older
-    ///     state. For a player who then becomes the entity's simulating player that older state would become everyone's.
+    ///     sent in order, so one that arrives before the entity has finished spawning is newer than that state. Keeping
+    ///     it only while the spawn queue runs is not enough: the initial sync and a building resync spawn without the
+    ///     queue, and an update that arrives then would be dropped, or applied and overwritten by the final application of
+    ///     the older state. For a player who then becomes the entity's simulating player that older state would become everyone's.
     ///     </para>
     /// </summary>
     internal static bool MustKeepForSpawn(bool spawningEntities, bool rebuildingBases, bool objectExists, bool awaitingSpawnEnd)

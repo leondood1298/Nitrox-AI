@@ -146,8 +146,8 @@ namespace NitroxClient.MonoBehaviours
         }
 
         /// <summary>
-        ///     How long packets may be handled in one frame. A burst (many players busy, a big base resynced) used to be
-        ///     handled in a single frame however long it took; what is left over now waits for the next frame, in order.
+        ///     How long packets may be handled in one frame. What is left over of a burst (many players busy, a big
+        ///     base resynced) waits for the next frame, in order, instead of holding up a single frame however long it takes.
         /// </summary>
         private const double PACKET_TIME_PER_FRAME_SECONDS = 0.008;
 

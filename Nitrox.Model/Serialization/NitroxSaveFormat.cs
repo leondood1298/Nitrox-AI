@@ -1,10 +1,10 @@
 namespace Nitrox.Model.Serialization;
 
 /// <summary>
-///     The fork's own number for the layout of a saved world, kept in Version.json next to the Nitrox version.
+///     The number for the layout of a saved world, kept in Version.json next to the Nitrox version.
 /// </summary>
 /// <remarks>
-///     The Nitrox version stays the same across builds of this fork, so it cannot tell two builds' worlds apart. A world
+///     The Nitrox version can stay the same across builds, so it cannot tell two builds' worlds apart. A world
 ///     of another format is refused rather than converted: a half-understood world loads with silently missing or
 ///     defaulted data.
 /// </remarks>

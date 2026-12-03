@@ -440,8 +440,8 @@ internal sealed partial class ServerEntry : ObservableObject
     private static readonly TimeSpan FORCED_STOP_AFTER = TimeSpan.FromMinutes(2);
 
     /// <summary>
-    ///     Lines of server output kept. Every line used to be kept for the whole session, which grew the launcher's memory
-    ///     and slowed its console in long sessions.
+    ///     Lines of server output kept. Keeping every line for the whole session grows the launcher's memory and slows its
+    ///     console in long sessions.
     /// </summary>
     internal const int MAX_OUTPUT_LINES = 5000;
 
@@ -467,9 +467,9 @@ internal sealed partial class ServerEntry : ObservableObject
     internal void OnManagementConnected() => isManagementConnected = true;
 
     /// <summary>
-    ///     The server's link to the launcher dropped. It used to be treated as a stop: "quit" was queued, and a server that
-    ///     only reconnected received it and shut down. Now the server is only marked stopped once its process is gone;
-    ///     while it lives, it reconnects by itself.
+    ///     The server's link to the launcher dropped. This is not a stop: a server that only reconnects must not receive a
+    ///     queued "quit". The server is only marked stopped once its process is gone; while it lives, it reconnects by
+    ///     itself.
     /// </summary>
     internal async Task OnManagementConnectionLostAsync(int processId)
     {

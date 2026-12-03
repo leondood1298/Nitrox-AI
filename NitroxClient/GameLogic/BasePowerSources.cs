@@ -147,7 +147,7 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
         float worthSending = Math.Min(Math.Max(maxPower * CHANGE_FRACTION_OF_CAPACITY, MIN_CHANGE), MAX_UNSENT_CHANGE);
         // Running empty and filling up decide whether the base has power and whether the source still generates, so
         // those are never held back. Full is taken with a margin: a full solar panel that a lamp draws a little from
-        // and that fills up again was sent every second and a half for nothing (measured: 81 reports in two minutes).
+        // and that fills up again would otherwise be sent every second and a half for nothing.
         float full = maxPower - worthSending;
         if ((previous.Power <= 0f) != (power <= 0f) || (previous.Power >= full) != (power >= full))
         {

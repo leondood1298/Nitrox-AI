@@ -28,7 +28,7 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [ProtoInclude(69, typeof(FireExtinguisherHolderMetadata))]
 [ProtoInclude(70, typeof(PlayerMetadata))]
 [ProtoInclude(71, typeof(GhostMetadata))]
-// 72 (WaterParkCreatureMetadata), 79 (SeaTreaderMetadata) and 80 (StayAtLeashPositionMetadata) are now included by CreatureMetadata
+// 72 (WaterParkCreatureMetadata), 79 (SeaTreaderMetadata) and 80 (StayAtLeashPositionMetadata) are included by CreatureMetadata
 [ProtoInclude(73, typeof(NamedColoredMetadata))]
 [ProtoInclude(74, typeof(BeaconMetadata))]
 [ProtoInclude(75, typeof(FlareMetadata))]
@@ -46,11 +46,11 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [ProtoInclude(89, typeof(OxygenMetadata))]
 [ProtoInclude(90, typeof(BulkheadDoorMetadata))]
 [ProtoInclude(91, typeof(ThermalPlantMetadata))]
-// Numbers from 200 are this fork's, so that they cannot collide with the ones upstream hands out next.
+// Numbers from 200 on are kept apart from the ones official Nitrox hands out next, so that they cannot collide.
 [ProtoInclude(200, typeof(PowerSourceMetadata))]
 [ProtoInclude(201, typeof(MapRoomMetadata))]
 [ProtoInclude(202, typeof(MapRoomCameraMetadata))]
-// Upstream's Cyclops damage sync has not registered this type yet; remove this line once it does.
+// Remove this line once the official Cyclops damage sync registers this type itself.
 [ProtoInclude(203, typeof(CyclopsDamagePointMetadata))]
 [ProtoInclude(204, typeof(MedicalCabinetMetadata))]
 [ProtoInclude(205, typeof(SupplyCrateMetadata))]

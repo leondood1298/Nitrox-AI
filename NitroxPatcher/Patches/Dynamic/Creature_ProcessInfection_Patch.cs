@@ -8,7 +8,7 @@ namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
 ///     The game infects 5% of the creatures that appear outside the Safe Shallows with Random.value, so every player and
-///     every load got its own answer. The roll is now fixed per creature and only made by its simulating player for a
+///     every load would get its own answer. The roll is fixed per creature and only made by its simulating player for a
 ///     creature whose infection nobody has decided yet.
 /// </summary>
 public sealed partial class Creature_ProcessInfection_Patch : NitroxPatch, IDynamicPatch

@@ -175,8 +175,7 @@ public static class WorldBackups
 
     /// <summary>
     ///     Whether a save made at <paramref name="now" /> is to be backed up: once <paramref name="interval" /> has passed
-    ///     since the newest backup. A save every two minutes used to zip the whole world every two minutes, about 32 MB
-    ///     for a well explored one, and kept up to some forty of them.
+    ///     since the newest backup, so that a save every two minutes does not zip the whole world every two minutes.
     /// </summary>
     public static bool IsBackupDue(string saveDir, DateTime now, TimeSpan interval) => IsBackupDue(NewestTime(saveDir), now, interval);
 

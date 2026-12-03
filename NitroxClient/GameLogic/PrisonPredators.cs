@@ -8,7 +8,7 @@ namespace NitroxClient.GameLogic;
 ///     (PrisonPredatorSwimToPlayer). The game only looks at its own player, so on the game of the player simulating them they
 ///     ignored every other player. They now go for the nearest player who can be attacked, the way the game picks the
 ///     player; the target is kept in the creature's <see cref="LastTarget" />, which is sent to the others with the rest of
-///     its aim. Taken from upstream pull request 2255. Unity-bound.
+///     its aim. Unity-bound.
 /// </summary>
 public sealed class PrisonPredators
 {

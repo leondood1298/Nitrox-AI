@@ -408,8 +408,8 @@ public sealed class WindowsProcessEx : ProcessExBase
             using WindowsIdentity identity = WindowsIdentity.GetCurrent();
 
             // Under UAC an administrator's normal token lists the Administrators group only as deny-only, which IsInRole
-            // does not count; it is true only for an elevated process. The group's mere presence among the claims, which
-            // this used to accept, is true for every administrator account, elevated or not.
+            // does not count; it is true only for an elevated process. The group's mere presence among the claims is true
+            // for every administrator account, elevated or not.
             return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
         }
         catch (Exception)

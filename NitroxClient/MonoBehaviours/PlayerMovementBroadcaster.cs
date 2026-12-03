@@ -80,8 +80,8 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             : Player.main.camRoot.GetAimingTransform().rotation;
 
         // Position and rotations go out as the world's, inside a base too. The server stores the body rotation as the
-        // player entity's world rotation and gives it back on joining; a rotation relative to the base, as was sent
-        // before, made a player who joined in a turned base face the wrong way.
+        // player entity's world rotation and gives it back on joining; a rotation relative to the base would make a
+        // player who joins in a turned base face the wrong way.
         if (!movementThrottle.ShouldSend(currentPosition.ToDto(), bodyRotation.ToDto(), aimingRotation.ToDto(), playerVelocity.magnitude, Time.unscaledTime))
         {
             return;
@@ -163,11 +163,11 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             Transform pawnTransform = cyclopsMotor.Pawn.Handle.transform;
             movementThrottle.Reset();
             NitroxQuaternion localAimingRotation = (Player.main.transform.parent.rotation.GetInverse() * Player.main.camRoot.GetAimingTransform().rotation).ToDto();
-            // Throttled like walking outside: it used to go out every frame, standing still included. The packet has no
+            // Throttled like walking outside, not sent every frame while standing still. The packet has no
             // speed, so a still player is one that stopped moving, turning and looking around.
             if (inCyclopsThrottle.ShouldSend(pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation, 0f, Time.unscaledTime))
             {
-                PlayerInCyclopsMovement packet = new(localPlayer.SessionId.Value,pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation);
+                PlayerInCyclopsMovement packet = new(localPlayer.SessionId.Value, pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation);
                 this.Resolve<IPacketSender>().Send(packet);
             }
             return true;

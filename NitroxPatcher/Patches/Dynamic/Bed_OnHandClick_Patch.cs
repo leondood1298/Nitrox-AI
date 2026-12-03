@@ -30,8 +30,8 @@ public sealed partial class Bed_OnHandClick_Patch : NitroxPatch, IDynamicPatch
         {
             return true;
         }
-        HandInteraction<Bed> context = new HandInteraction<Bed>(__instance, hand);
-        LockRequest<HandInteraction<Bed>> lockRequest = new LockRequest<HandInteraction<Bed>>(nitroxId, SimulationLockType.EXCLUSIVE, ReceivedSimulationLockResponse, context);
+        HandInteraction<Bed> context = new(__instance, hand);
+        LockRequest<HandInteraction<Bed>> lockRequest = new(nitroxId, SimulationLockType.EXCLUSIVE, ReceivedSimulationLockResponse, context);
         Resolve<SimulationOwnership>().RequestSimulationLock(lockRequest);
         return false;
     }
@@ -58,7 +58,7 @@ public sealed partial class Bed_OnHandClick_Patch : NitroxPatch, IDynamicPatch
                 Resolve<SimulationOwnership>().RequestSimulationLock(bedId, SimulationLockType.TRANSIENT);
                 return;
             }
-            string animationKey = ((target.cinematicController == target.leftLieDownCinematicController) ? "bed_down_left" : "bed_down_right");
+            string animationKey = target.cinematicController == target.leftLieDownCinematicController ? "bed_down_left" : "bed_down_right";
             Resolve<IPacketSender>().Send(new BedEnterAnimation(Resolve<LocalPlayer>().SessionId.Value, bedId, animationKey));
         }
         else

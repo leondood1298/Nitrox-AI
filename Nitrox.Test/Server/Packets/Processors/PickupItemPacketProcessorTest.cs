@@ -99,7 +99,7 @@ public sealed class PickupItemPacketProcessorTest
     [TestMethod]
     public async Task TwoPlayersPickingOneMelonPlantAtTheSameMomentGetOneMelon()
     {
-        // Campaign ffarm1: each game made its own Melon from one plant; the games name the planted seed as the source
+        // Each game makes its own Melon from one plant; the games name the planted seed as the source
         ItemClaimScenario scenario = new();
         PickupItemPacketProcessor processor = CreateProcessor(scenario);
         ItemSource melonPlant = new(new NitroxId(), "pick");

@@ -6,7 +6,7 @@ namespace NitroxClient.GameLogic;
 
 /// <summary>
 ///     A deployed gravity trap pulls fish and resources toward itself. Every game that has it loaded runs one, and each
-///     pulled on its own, so the things it held were in different places for each player. Now only the game that
+///     would pull on its own, so the things it holds would be in different places for each player. Only the game that
 ///     simulates the trap pulls; it takes over what it pulls, so the positions it gives them are sent to everybody.
 /// </summary>
 public class GravityTraps

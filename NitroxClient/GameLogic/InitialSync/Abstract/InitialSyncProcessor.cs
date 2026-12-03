@@ -14,7 +14,7 @@ public abstract class InitialSyncProcessor : IInitialSyncProcessor
     /// <remarks>
     ///     A step that throws ends this processor with an <see cref="InitialSyncStepException" />, which
     ///     <see cref="NitroxClient.Communication.Packets.Processors.InitialPlayerSyncProcessor" /> turns into a failed
-    ///     join. Before, the coroutine just stopped and the game waited on the loading screen forever.
+    ///     join, instead of a coroutine that just stops and a game that waits on the loading screen forever.
     /// </remarks>
     public virtual IEnumerator Process(InitialPlayerSync packet, WaitScreen.ManualWaitItem waitScreenItem)
     {

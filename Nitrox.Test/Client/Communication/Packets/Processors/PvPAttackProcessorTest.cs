@@ -8,7 +8,7 @@ public sealed class PvPAttackProcessorTest
     [TestMethod]
     public void AThermobladeHitIsTakenAsHeat()
     {
-        // Trial fplay1, S12: taken as plain damage a thermoblade did 20 to a player, half of what the game makes of heat
+        // Taken as plain damage, a thermoblade hit does half of what the game makes of heat
         PvPAttackProcessor.GetDamageType(PvPAttack.AttackType.HeatbladeHit).Should().Be(DamageType.Heat);
     }
 

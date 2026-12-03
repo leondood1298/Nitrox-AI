@@ -24,7 +24,7 @@ public sealed class PlanterLayoutTest
     [TestMethod]
     public void BigSlotStandsOverItsFourSmallSlots()
     {
-        // The exterior grow bed of campaign ffarm1: big slot 0 is over small ids 6 to 9
+        // An exterior grow bed: big slot 0 is over small ids 6 to 9
         PlanterLayout bed = new(6, 24);
 
         bed.Overlap(0, 6).Should().BeTrue();

@@ -10,9 +10,8 @@ namespace NitroxClient.GameLogic;
 ///     frame. Used for walking in the world and for walking inside a Cyclops alike.
 /// </summary>
 /// <remarks>
-///     Adapted from upstream pull request 2804, with a 60 Hz cap instead of its 30 Hz (remote players move as smoothly
-///     as on a 60 Hz screen) and without its change to base-relative positions, which this fork's receiver and server do
-///     not expect. Unity-free, so that it can be tested.
+///     Capped at 60 Hz, so that remote players move as smoothly as on a 60 Hz screen. Positions stay in the world frame,
+///     which the receiver and the server expect. Unity-free, so that it can be tested.
 /// </remarks>
 public sealed class PlayerMovementThrottle
 {

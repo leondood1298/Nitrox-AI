@@ -37,7 +37,7 @@ internal sealed partial class PlayerManager(SessionManager sessionManager, BanSe
     /// <summary>
     ///     The names in use, with the session holding each, from the reservation until that session ends. Keyed by
     ///     session so that a session which ends before it became a connected player (in the queue, or while loading the
-    ///     scene) frees its name again (taken from upstream pull request 2894).
+    ///     scene) frees its name again.
     /// </summary>
     private readonly ThreadSafeDictionary<string, SessionId> reservedPlayerNames = new()
     {

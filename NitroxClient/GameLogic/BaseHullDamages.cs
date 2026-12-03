@@ -16,8 +16,8 @@ namespace NitroxClient.GameLogic;
 ///     <see cref="BaseLeakEntity" /> (kept by the server, applied by every game through <see cref="BaseLeakManager" />):
 ///     a hit only one game deals (its player's or its own vehicle's, a creature or object it simulates) counts in that
 ///     game; a hit every game deals on its own copy (crush depth, an explosion of something nobody simulates) counts in
-///     the game that holds the base. Before, only crush depth, which only the holder runs, was shared: an explosion or a
-///     creature's hit on a cell stayed in the game where it happened.
+///     the game that holds the base. Sharing only crush depth, which only the holder runs, would leave an explosion or a
+///     creature's hit on a cell in the game where it happened.
 ///     </para>
 /// </summary>
 public sealed class BaseHullDamages(SimulationOwnership simulationOwnership, LiveMixinManager liveMixinManager, Entities entities, CreatureHealthManager creatureHealthManager)

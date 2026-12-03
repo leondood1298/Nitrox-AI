@@ -21,7 +21,7 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic
     [ProtoInclude(57, typeof(BaseLeakEntity))]
     [ProtoInclude(58, typeof(CyclopsFireEntity))]
     [ProtoInclude(59, typeof(CyclopsDamagePointEntity))]
-    // Numbers from 200 are this fork's, so that they cannot collide with the ones upstream hands out next.
+    // Numbers from 200 on are kept apart from the ones official Nitrox hands out next, so that they cannot collide.
     [ProtoInclude(200, typeof(PlayerTimeCapsuleEntity))]
     public abstract class Entity
     {

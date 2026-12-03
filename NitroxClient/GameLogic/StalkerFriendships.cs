@@ -12,10 +12,10 @@ namespace NitroxClient.GameLogic;
 /// <summary>
 ///     Lets a Stalker befriend any player, not only the one simulating it. The game befriends a player who feeds the
 ///     Stalker by hand (Stalker.OnFishEat) or whose dropped item it picks up (Stalker.OnShinyPickUp reads the item's
-///     Smell, which Pickupable.Drop gives it). Both only worked for the simulating player:<br />
-///     - another player's dropped item had no Smell on the simulating game; the dropping game now sends it
+///     Smell, which Pickupable.Drop gives it). Left alone, both only work for the simulating player:<br />
+///     - another player's dropped item has no Smell on the simulating game; the dropping game sends it
 ///     (<see cref="DroppedItemSmell" />) and the Stalker finds it when it picks the item up<br />
-///     - another player's hand-feeding only reached their own copy of the Stalker; it is now sent to the simulating game
+///     - another player's hand-feeding only reaches their own copy of the Stalker; it is sent to the simulating game
 ///     (<see cref="StalkerFedByPlayer" />), which feeds its Stalker like the game does, a hero peeper's healing included<br />
 ///     The friendship itself (CreatureFriend), which the game keeps in its save, is the Stalker's metadata
 ///     (<see cref="StalkerMetadata" />): it survives a change of simulating player and a server restart. A friend whose

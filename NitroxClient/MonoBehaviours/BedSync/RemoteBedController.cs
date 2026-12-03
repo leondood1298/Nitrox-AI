@@ -11,41 +11,32 @@ public class RemoteBedController : MonoBehaviour
     private class PlayerAnimationState
     {
         public RemotePlayer Player;
-
         public string AnimationKey;
-
         public PlayerCinematicController CinematicController;
-
         public AnimationClip AnimationClip;
-
         public float AnimationStartTime;
-
         public float AnimationDuration;
-
         public Vector3 StartPosition;
-
         public Quaternion StartRotation;
-
         public int FrameCount;
     }
 
     private Bed bed;
-
-    private Dictionary<RemotePlayer, PlayerAnimationState> playerStates = new Dictionary<RemotePlayer, PlayerAnimationState>();
+    private readonly Dictionary<RemotePlayer, PlayerAnimationState> playerStates = new();
 
     private void Start()
     {
         bed = GetComponent<Bed>();
         if (!bed)
         {
-            Log.Error($"[BedSync] No Bed component found on {base.gameObject.name}");
-            Object.Destroy(this);
+            Log.Error($"[{nameof(RemoteBedController)}] No Bed component found on {gameObject.name}");
+            Destroy(this);
         }
     }
 
     public void StartBedAnimation(RemotePlayer player, string animationKey)
     {
-        if (!bed || player == null || !player.Body || player.AnimationController == null)
+        if (!bed || player == null || !player.Body || !player.AnimationController)
         {
             return;
         }
@@ -53,16 +44,15 @@ public class RemoteBedController : MonoBehaviour
         {
             CleanupPlayerAnimation(player);
         }
-        Vector3 animPosition;
-        PlayerCinematicController cinematicController = GetCinematicController(animationKey, out animPosition);
-        if (cinematicController == null)
+        PlayerCinematicController cinematicController = GetCinematicController(animationKey, out Vector3 animPosition);
+        if (!cinematicController)
         {
             return;
         }
         AnimationClip animationClip = FindAnimationClip(cinematicController.animParam);
-        if (!(animationClip == null))
+        if (animationClip)
         {
-            PlayerAnimationState value = new PlayerAnimationState
+            PlayerAnimationState value = new()
             {
                 Player = player,
                 AnimationKey = animationKey,
@@ -96,12 +86,12 @@ public class RemoteBedController : MonoBehaviour
 
     private void LateUpdate()
     {
-        List<RemotePlayer> list = new List<RemotePlayer>();
+        List<RemotePlayer> list = [];
         foreach (KeyValuePair<RemotePlayer, PlayerAnimationState> playerState in playerStates)
         {
             RemotePlayer key = playerState.Key;
             PlayerAnimationState value = playerState.Value;
-            if (key == null || !key.Body || value.AnimationClip == null)
+            if (key == null || !key.Body || !value.AnimationClip)
             {
                 list.Add(key);
                 continue;
@@ -141,7 +131,7 @@ public class RemoteBedController : MonoBehaviour
     private AnimationClip FindAnimationClip(string animParam)
     {
         RuntimeAnimatorController runtimeAnimatorController = bed.animator.runtimeAnimatorController;
-        if (runtimeAnimatorController == null)
+        if (!runtimeAnimatorController)
         {
             return null;
         }
@@ -161,20 +151,20 @@ public class RemoteBedController : MonoBehaviour
         animPosition = Vector3.zero;
         switch (animationKey)
         {
-        case "bed_down_left":
-            animPosition = bed.leftAnimPosition;
-            return bed.leftLieDownCinematicController;
-        case "bed_down_right":
-            animPosition = bed.rightAnimPosition;
-            return bed.rightLieDownCinematicController;
-        case "bed_up_left":
-            animPosition = bed.leftAnimPosition;
-            return bed.leftStandUpCinematicController;
-        case "bed_up_right":
-            animPosition = bed.rightAnimPosition;
-            return bed.rightStandUpCinematicController;
-        default:
-            return null;
+            case "bed_down_left":
+                animPosition = bed.leftAnimPosition;
+                return bed.leftLieDownCinematicController;
+            case "bed_down_right":
+                animPosition = bed.rightAnimPosition;
+                return bed.rightLieDownCinematicController;
+            case "bed_up_left":
+                animPosition = bed.leftAnimPosition;
+                return bed.leftStandUpCinematicController;
+            case "bed_up_right":
+                animPosition = bed.rightAnimPosition;
+                return bed.rightStandUpCinematicController;
+            default:
+                return null;
         }
     }
 
@@ -182,7 +172,7 @@ public class RemoteBedController : MonoBehaviour
     {
         if (playerStates.TryGetValue(player, out PlayerAnimationState value))
         {
-            if (player.AnimationController != null && value.CinematicController != null)
+            if (player.AnimationController && value.CinematicController)
             {
                 player.AnimationController[value.CinematicController.playerViewAnimationName] = false;
                 player.AnimationController.UpdatePlayerAnimations = true;
@@ -203,7 +193,7 @@ public class RemoteBedController : MonoBehaviour
             if (value.Player != null)
             {
                 value.Player.InCinematic = false;
-                if (value.Player.AnimationController != null)
+                if (value.Player.AnimationController)
                 {
                     value.Player.AnimationController.UpdatePlayerAnimations = true;
                 }

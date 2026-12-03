@@ -42,9 +42,9 @@ internal static class PlayerMetadataAuthority
 
     /// <summary>
     ///     The body's equipment list as the player's own list of equipped items says it is. The body's list is what the
-    ///     other games show; the player's own is what their game puts on at a join. A world saved before the body's list
-    ///     was protected from damage reports holds the lungs' oxygen there instead, and the other players saw nothing
-    ///     worn until that player swapped an item. Rebuilding it at each join keeps the two from ever telling apart.
+    ///     other games show; the player's own is what their game puts on at a join. A world saved by an older build can
+    ///     hold the lungs' oxygen there instead, and the other players then see nothing worn until that player swaps an
+    ///     item. Rebuilding it at each join keeps the two from ever telling apart.
     /// </summary>
     /// <param name="equippedItems">Slot to item, as the server keeps it for the player.</param>
     /// <param name="techTypeOf">The kind of a held item, or null when the server does not know the item.</param>

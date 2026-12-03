@@ -15,6 +15,12 @@ internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, Joinin
     private readonly SessionManager sessionManager = sessionManager;
     private readonly JoiningManager joiningManager = joiningManager;
     private readonly HibernateService hibernateService = hibernateService;
+    private readonly BedOccupancy bedOccupancy = bedOccupancy;
+    private readonly PlayerAnimationStates animationStates = animationStates;
+    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
+    private readonly PlayerHandAndSeatStates handAndSeatStates = handAndSeatStates;
+    private readonly SoundLoops soundLoops = soundLoops;
+    private readonly EntitySimulation entitySimulation = entitySimulation;
 
     public async Task Process(AuthProcessorContext context, PlayerSyncFinished packet)
     {
