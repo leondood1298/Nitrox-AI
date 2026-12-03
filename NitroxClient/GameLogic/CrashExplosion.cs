@@ -4,27 +4,19 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     A Crashfish's explosion on the copy of a game that does not simulate the fish (<see cref="CreatureEffects" />). The
-///     simulating game's Crash.Detonate hurts its own player and whatever it holds (DamageSystem.RadiusDamage), but another
-///     player's body cannot be hurt there; every other game therefore shows the explosion and hurts its own player with it,
-///     the way the game would. Nothing else is hurt here, so that a creature or vehicle is hurt once, by the game that
-///     holds it. The fish itself dies in the simulating game, which removes it everywhere.
+///     A Crashfish's explosion. Only the simulating game explodes as the game does (Crash.Detonate): its
+///     DamageSystem.RadiusDamage hurts its own player and whatever it holds, and its hit on another player's body is reported
+///     to that player (<see cref="CreatureAttacksOnPlayers.BeginExplosion" />), on a vehicle, Cyclops or creature another
+///     game simulates to that game (<see cref="CreatureHealthManager" />). Every other game only shows it on its copy, which
+///     hurts nothing: each player in reach is hurt once, from where the explosion really was. The fish itself dies in the
+///     simulating game, which removes it everywhere.
 /// </summary>
-/// <remarks>Unity-bound but for <see cref="DamageAt" />.</remarks>
+/// <remarks>
+///     Before, each other game's copy hurt its own player from where its copy was, a moment behind the simulating game's fish
+///     and only if the explosion's message found the copy alive: a player 3 to 4 m away lost nothing.
+/// </remarks>
 public static class CrashExplosion
 {
-    /// <summary>
-    ///     DamageSystem.RadiusDamage: full damage at the centre, none at the edge of the radius.
-    /// </summary>
-    public static float DamageAt(float maxDamage, float radius, float distance)
-    {
-        if (radius <= 0f)
-        {
-            return 0f;
-        }
-        return maxDamage * Mathf.Max(0f, (radius - distance) / radius);
-    }
-
     /// <summary>
     ///     Whether the game's own explosion (Crash.Detonate) is an attack only this game deals: it runs only in the simulating game
     ///     (<see cref="CreatureEffects.MayDetonate" />). A fish without an id explodes in every game and keeps its hits local.
@@ -45,7 +37,6 @@ public static class CrashExplosion
         {
             Utils.PlayOneShotPS(crash.detonateParticlePrefab, position, crashTransform.rotation, null);
         }
-        HurtLocalPlayer(crash, position);
         if (DayNightCycle.main)
         {
             // As RadiusDamage does: pushes what this game's physics moves
@@ -56,27 +47,6 @@ public static class CrashExplosion
         foreach (Renderer renderer in crash.GetComponentsInChildren<Renderer>())
         {
             renderer.enabled = false;
-        }
-    }
-
-    private static void HurtLocalPlayer(Crash crash, Vector3 position)
-    {
-        Player player = Player.main;
-        if (!player || !player.liveMixin)
-        {
-            return;
-        }
-        // The same search as DamageSystem.RadiusDamage, which only reaches the player when one of their colliders is in range
-        // (not inside a vehicle, whose own colliders are what it finds)
-        foreach (Collider collider in Physics.OverlapSphere(position, crash.detonateRadius))
-        {
-            if (!collider || collider.gameObject == crash.gameObject || Utils.FindAncestorWithComponent<LiveMixin>(collider.gameObject) != player.liveMixin)
-            {
-                continue;
-            }
-            float distance = Vector3.Distance(position, player.liveMixin.transform.position);
-            player.liveMixin.TakeDamage(DamageAt(crash.maxDamage, crash.detonateRadius, distance), position, DamageType.Explosive);
-            return;
         }
     }
 }
