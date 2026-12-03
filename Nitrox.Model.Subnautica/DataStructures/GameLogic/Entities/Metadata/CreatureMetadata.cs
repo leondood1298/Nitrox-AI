@@ -120,6 +120,29 @@ public abstract class CreatureMetadata : EntityMetadata
     }
 
     /// <summary>
+    ///     Takes in what an update sent as <see cref="CreatureInfectionMetadata" /> decided (each such update leaves the rest
+    ///     undecided): the infection if decided, the later enzyme end, the leash if known, and the size if this metadata
+    ///     knows none yet. A creature's size is decided once, by the game that first simulated it after Creature.Start rolled
+    ///     it; a game that missed it and rolled its own must not change it for everybody later.
+    /// </summary>
+    public void TakeDecidedFrom(CreatureInfectionMetadata update)
+    {
+        if (IsDecided(update.InfectedAmount))
+        {
+            InfectedAmount = update.InfectedAmount;
+        }
+        EnzymeEndTime = Math.Max(EnzymeEndTime, update.EnzymeEndTime);
+        if (update.HasLeash)
+        {
+            WithLeash(update.LeashPosition);
+        }
+        if (update.HasSize && !HasSize)
+        {
+            WithSize(update.Size);
+        }
+    }
+
+    /// <summary>
     ///     Keeps what <paramref name="stored" /> knows of the leash and size where this update knows nothing.
     /// </summary>
     public void KeepKnownBodyFrom(CreatureMetadata stored)
