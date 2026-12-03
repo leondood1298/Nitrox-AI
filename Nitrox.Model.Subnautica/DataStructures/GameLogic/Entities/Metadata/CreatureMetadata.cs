@@ -79,6 +79,24 @@ public abstract class CreatureMetadata : EntityMetadata
     [DataMember(Order = 6)]
     public float Size { get; set; }
 
+    /// <summary>
+    ///     <see cref="Health" /> of a creature whose simulating player has not reported any: it keeps the game's own.
+    /// </summary>
+    public const float UNKNOWN_HEALTH = 0f;
+
+    /// <summary>
+    ///     LiveMixin.health as last reported by the creature's simulating player, or <see cref="UNKNOWN_HEALTH" />. Only the
+    ///     server writes it: an update a client sends carries none.
+    /// </summary>
+    [DataMember(Order = 7)]
+    public float Health { get; set; }
+
+    /// <summary>
+    ///     LiveMixin.tempDamage (poison and cold damage that LiveMixin.HealTempDamage gives back) with <see cref="Health" />.
+    /// </summary>
+    [DataMember(Order = 8)]
+    public float TempDamage { get; set; }
+
     [IgnoreConstructor]
     protected CreatureMetadata()
     {
@@ -86,11 +104,11 @@ public abstract class CreatureMetadata : EntityMetadata
     }
 
     /// <remarks>
-    ///     BinaryPack needs a constructor with a parameter for every member, hence the leash and size parameters of every
+    ///     BinaryPack needs a constructor with a parameter for every member, hence the leash, size and health parameters of every
     ///     creature metadata's constructor.
     /// </remarks>
     protected CreatureMetadata(float infectedAmount, float enzymeEndTime = NO_ENZYME, bool hasLeash = false, NitroxVector3 leashPosition = default, bool hasSize = false,
-                               float size = 0f)
+                               float size = 0f, float health = UNKNOWN_HEALTH, float tempDamage = 0f)
     {
         InfectedAmount = infectedAmount;
         EnzymeEndTime = enzymeEndTime;
@@ -98,6 +116,13 @@ public abstract class CreatureMetadata : EntityMetadata
         LeashPosition = leashPosition;
         HasSize = hasSize;
         Size = size;
+        Health = health;
+        TempDamage = tempDamage;
+    }
+
+    public static bool IsKnownHealth(float health)
+    {
+        return health > 0f;
     }
 
     public static bool IsDecided(float infectedAmount)
@@ -157,8 +182,18 @@ public abstract class CreatureMetadata : EntityMetadata
         }
     }
 
+    /// <summary>
+    ///     Takes the health the server holds for the creature, or none: a client's update must not change it.
+    /// </summary>
+    public void KeepHealthFrom(CreatureMetadata? stored)
+    {
+        Health = stored?.Health ?? UNKNOWN_HEALTH;
+        TempDamage = stored?.TempDamage ?? 0f;
+    }
+
     public override string ToString()
     {
-        return $"InfectedAmount: {InfectedAmount}, EnzymeEndTime: {EnzymeEndTime}, Leash: {(HasLeash ? LeashPosition.ToString() : "unknown")}, Size: {(HasSize ? Size.ToString() : "unknown")}";
+        string health = IsKnownHealth(Health) ? $"{Health} (temp {TempDamage})" : "unknown";
+        return $"InfectedAmount: {InfectedAmount}, EnzymeEndTime: {EnzymeEndTime}, Leash: {(HasLeash ? LeashPosition.ToString() : "unknown")}, Size: {(HasSize ? Size.ToString() : "unknown")}, Health: {health}";
     }
 }

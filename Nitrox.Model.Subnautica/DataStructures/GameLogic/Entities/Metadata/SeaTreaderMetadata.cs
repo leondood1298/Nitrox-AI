@@ -23,7 +23,8 @@ public class SeaTreaderMetadata : CreatureMetadata
 
     /// <param name="leashPosition">The point of its path it walks to, kept on the base like every creature's leash.</param>
     public SeaTreaderMetadata(bool reverseDirection, float grazingEndTime, NitroxVector3 leashPosition, float infectedAmount, float enzymeEndTime = NO_ENZYME, bool hasLeash = true,
-                              bool hasSize = false, float size = 0f) : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size)
+                              bool hasSize = false, float size = 0f, float health = UNKNOWN_HEALTH, float tempDamage = 0f)
+        : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size, health, tempDamage)
     {
         ReverseDirection = reverseDirection;
         GrazingEndTime = grazingEndTime;

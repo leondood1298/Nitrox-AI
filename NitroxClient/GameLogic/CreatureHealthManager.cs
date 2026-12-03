@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic.FMOD;
@@ -14,7 +15,8 @@ namespace NitroxClient.GameLogic;
 ///     Makes the simulating player the only one to change a creature's health so that the damage of every player adds up:<br/>
 ///     - a player who doesn't simulate a creature doesn't change its health, the hits they cause are sent to the simulating player
 ///     (<see cref="DamageAction" />) who applies them like its own<br/>
-///     - the simulating player shares the resulting health (<see cref="CreatureHealthChanged" />) so that the next simulating player continues from it
+///     - the simulating player shares the resulting health (<see cref="CreatureHealthChanged" />) so that the next simulating player continues from it;
+///     the server keeps it in the creature's metadata for whoever spawns the creature later (<see cref="ApplyStoredHealth" />)
 /// </summary>
 /// <remarks>
 ///     The same routing holds for a vehicle or a Cyclops (<see cref="ShouldApplyVehicleDamage" />): a hit only one game deals (a
@@ -222,6 +224,19 @@ public class CreatureHealthManager
         }
 
         WriteHealth(liveMixin, packet.Health, packet.TempDamage);
+    }
+
+    /// <summary>
+    ///     Called when a creature spawns here: it starts from the health the server keeps for it, not the prefab's.
+    /// </summary>
+    public void ApplyStoredHealth(GameObject gameObject, EntityMetadata metadata)
+    {
+        // Also when we already hold the lock: we have no value of our own yet
+        if (metadata is CreatureMetadata creatureMetadata && CreatureMetadata.IsKnownHealth(creatureMetadata.Health) &&
+            gameObject.TryGetComponent(out LiveMixin liveMixin) && IsHealthSynced(liveMixin, out _))
+        {
+            WriteHealth(liveMixin, creatureMetadata.Health, creatureMetadata.TempDamage);
+        }
     }
 
     private static void WriteHealth(LiveMixin liveMixin, float health, float tempDamage)

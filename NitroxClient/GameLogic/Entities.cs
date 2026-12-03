@@ -27,6 +27,7 @@ namespace NitroxClient.GameLogic
         private readonly EntityMetadataManager entityMetadataManager;
         private readonly SimulationOwnership simulationOwnership;
         private readonly Terrain terrain;
+        private readonly CreatureHealthManager creatureHealthManager;
 
         private readonly Dictionary<NitroxId, Type> spawnedAsType = [];
 
@@ -46,13 +47,14 @@ namespace NitroxClient.GameLogic
         public bool ShouldSkipFrame => Time.realtimeSinceStartup >= timeUntilNextYieldSeconds;
 
         public Entities(IPacketSender packetSender, ThrottledPacketSender throttledPacketSender, EntityMetadataManager entityMetadataManager, PlayerManager playerManager, LocalPlayer localPlayer, LiveMixinManager liveMixinManager, TimeManager timeManager, SimulationOwnership simulationOwnership, Terrain terrain,
-                        MobileVehicleBay mobileVehicleBay, LavaLarvae lavaLarvae)
+                        MobileVehicleBay mobileVehicleBay, LavaLarvae lavaLarvae, CreatureHealthManager creatureHealthManager)
         {
             this.packetSender = packetSender;
             this.throttledPacketSender = throttledPacketSender;
             this.entityMetadataManager = entityMetadataManager;
             this.simulationOwnership = simulationOwnership;
             this.terrain = terrain;
+            this.creatureHealthManager = creatureHealthManager;
 
             EntitiesToSpawn = [];
             CellsToSpawn = [];
@@ -278,6 +280,8 @@ namespace NitroxClient.GameLogic
         public void OnEntitySpawned(Entity entity, GameObject gameObject)
         {
             entityMetadataManager.ApplyMetadata(gameObject, entity.Metadata);
+            // From the spawn packet only: afterwards CreatureHealthChanged is newer than the health in a creature's metadata update
+            creatureHealthManager.ApplyStoredHealth(gameObject, entity.Metadata);
             simulationOwnership.ApplyNewerSimulation(entity.Id);
             simulationOwnership.FollowHolderIfNotSimulatedHere(entity.Id, gameObject);
             MarkAsSpawned(entity);

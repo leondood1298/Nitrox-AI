@@ -28,6 +28,28 @@ internal static class CreatureMetadataAuthority
                storedCreature.Size != infection.Size;
     }
 
+    /// <summary>
+    ///     Keeps a health report of the creature's simulating player with the creature, so that a game that spawns it later
+    ///     (also after a restart) starts from it, as a single-player save keeps LiveMixin.health and tempDamage.
+    /// </summary>
+    /// <returns>What to store, or null when the creature holds another kind of state.</returns>
+    public static CreatureMetadata? WithReportedHealth(EntityMetadata? stored, float health, float tempDamage)
+    {
+        CreatureMetadata? creature = stored switch
+        {
+            CreatureMetadata storedCreature => storedCreature,
+            // Nothing decided but the health: the creature's own metadata merges into it later (see Merge)
+            null => new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED),
+            _ => null
+        };
+        if (creature != null)
+        {
+            creature.Health = health;
+            creature.TempDamage = tempDamage;
+        }
+        return creature;
+    }
+
     /// <returns>What to store, or null when the update must be refused.</returns>
     public static CreatureMetadata? Merge(EntityMetadata? stored, CreatureMetadata requested)
     {
@@ -41,6 +63,7 @@ internal static class CreatureMetadataAuthority
                     storedCreature.TakeDecidedFrom(infection);
                     return storedCreature;
                 case null:
+                    infection.KeepHealthFrom(null);
                     return infection;
                 default:
                     // Another kind of state (a corpse's decay) would be lost
@@ -54,6 +77,8 @@ internal static class CreatureMetadataAuthority
             requested = new SeaEmperorBabyMetadata(baby.Scale, storedBaby.DropCount, baby.DropLimit, baby.InfectedAmount, baby.EnzymeEndTime);
         }
 
+        // Health only changes through the simulating player's CreatureHealthChanged (see WithReportedHealth)
+        requested.KeepHealthFrom(stored as CreatureMetadata);
         // Infection only changes through CreatureInfectionMetadata, which keeps the stored value up to date. The value in
         // other creature metadata comes from the sender's copy and only counts when nothing has been decided yet.
         if (stored is CreatureMetadata storedMetadata)
