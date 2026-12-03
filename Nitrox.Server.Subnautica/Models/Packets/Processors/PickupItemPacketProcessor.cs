@@ -15,6 +15,7 @@ internal sealed class PickupItemPacketProcessor(EntityRegistry entityRegistry, W
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
+    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly ItemClaims itemClaims = itemClaims;
 
     public async Task Process(AuthProcessorContext context, PickupItem packet)

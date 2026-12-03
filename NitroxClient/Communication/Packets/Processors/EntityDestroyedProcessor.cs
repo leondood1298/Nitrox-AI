@@ -14,6 +14,8 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
 
     private readonly Entities entities = entities;
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
+    private readonly BasePowerSources basePowerSources = basePowerSources;
+    private readonly MapRoomCameraStates mapRoomCameraStates = mapRoomCameraStates;
 
     public Task Process(ClientProcessorContext context, EntityDestroyed packet)
     {

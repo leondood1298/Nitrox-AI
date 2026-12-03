@@ -19,6 +19,7 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
+    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly ItemClaims itemClaims = itemClaims;
 
     public async Task Process(AuthProcessorContext context, EntitySpawnedByClient packet)

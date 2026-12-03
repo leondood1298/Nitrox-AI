@@ -48,6 +48,7 @@ internal sealed class JoiningManager(
     private readonly StoryManager storyManager = storyManager;
     private readonly StoryScheduler storyScheduler = storyScheduler;
     private readonly EntitySimulation entitySimulation = entitySimulation;
+    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly IOptions<SubnauticaServerOptions> options = options;
     private readonly ILogger<JoiningManager> logger = logger;
     private readonly EscapePodManager escapePodManager = escapePodManager;

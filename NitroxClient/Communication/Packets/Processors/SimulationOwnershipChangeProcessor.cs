@@ -17,7 +17,10 @@ internal sealed class SimulationOwnershipChangeProcessor(
 {
     private readonly SimulationOwnership simulationOwnershipManager = simulationOwnershipManager;
     private readonly MapRoomCameras mapRoomCameras = mapRoomCameras;
+    private readonly StalkerCameraGrabs stalkerCameraGrabs = stalkerCameraGrabs;
     private readonly CreatureInfections creatureInfections = creatureInfections;
+    private readonly StalkerShinyGrabs? stalkerShinyGrabs = stalkerShinyGrabs;
+    private readonly CreatureLeashes? creatureLeashes = creatureLeashes;
 
     public Task Process(ClientProcessorContext context, SimulationOwnershipChange simulationOwnershipChange)
     {

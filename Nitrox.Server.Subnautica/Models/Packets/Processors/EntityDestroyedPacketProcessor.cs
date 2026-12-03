@@ -17,6 +17,7 @@ internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
+    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly ItemClaims itemClaims = itemClaims;
 

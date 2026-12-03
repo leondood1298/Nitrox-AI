@@ -23,6 +23,7 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
 
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
+    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly ILogger<VehicleMovementsPacketProcessor> logger = logger;
 
     public async Task Process(AuthProcessorContext context, VehicleMovements packet)

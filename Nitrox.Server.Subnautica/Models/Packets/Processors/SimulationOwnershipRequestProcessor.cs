@@ -13,6 +13,7 @@ internal sealed class SimulationOwnershipRequestProcessor(SimulationOwnershipDat
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly EntityRegistry entityRegistry = entityRegistry;
+    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
 
     public async Task Process(AuthProcessorContext context, SimulationOwnershipRequest ownershipRequest)
     {

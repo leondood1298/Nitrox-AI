@@ -16,6 +16,7 @@ internal sealed class LastEntityTransformUpdateProcessor(WorldEntityManager worl
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
+    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
 
     public async Task Process(AuthProcessorContext context, LastEntityTransformUpdate packet)
     {
