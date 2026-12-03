@@ -8,25 +8,31 @@ public sealed class BeaconsTest
     [TestMethod]
     public void ARenameByThePlayerIsSent()
     {
-        Beacons.ShouldBroadcastLabel("Beacon", "Base entrance", false, true).Should().BeTrue();
+        Beacons.ShouldBroadcastLabel("Beacon", "Base entrance", false, true, false).Should().BeTrue();
     }
 
     [TestMethod]
     public void SettingTheSameLabelAgainIsNotSent()
     {
-        Beacons.ShouldBroadcastLabel("Base entrance", "Base entrance", false, true).Should().BeFalse();
+        Beacons.ShouldBroadcastLabel("Base entrance", "Base entrance", false, true, false).Should().BeFalse();
     }
 
     [TestMethod]
     public void TheLabelSetWhenTheBeaconStartsIsNotSent()
     {
-        Beacons.ShouldBroadcastLabel("", "Beacon", true, true).Should().BeFalse();
+        Beacons.ShouldBroadcastLabel("", "Beacon", true, true, false).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void ALabelAppliedFromTheServerIsNotSentBack()
+    {
+        Beacons.ShouldBroadcastLabel("Bravo", "Charlie", false, true, true).Should().BeFalse();
     }
 
     [TestMethod]
     public void NothingIsSentWhileJoining()
     {
-        Beacons.ShouldBroadcastLabel("Beacon", "Base entrance", false, false).Should().BeFalse();
+        Beacons.ShouldBroadcastLabel("Beacon", "Base entrance", false, false, false).Should().BeFalse();
     }
 
     [TestMethod]

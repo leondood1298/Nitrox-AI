@@ -199,6 +199,7 @@ internal static partial class ServiceCollectionExtensions
                     .AddSingleton<CrashHomeRespawns>()
                     .AddSingleton<EntityRegistry>()
                     .AddSingleton<VehicleDockingTimes>()
+                    .AddSingleton<MetadataWriteCrossings>()
                     .AddSingleton<SessionSettings>()
                     .AddSingleton<PictureFrameFiles>()
                     .AddSingleton<PictureFrameStore>()

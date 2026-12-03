@@ -728,6 +728,45 @@ public sealed class EntityMetadataUpdateProcessorTest
         Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
     }
 
+    [TestMethod]
+    public async Task OfTwoRenamesThatCrossedEveryGameEndsWithTheOneTheServerKept()
+    {
+        WorldEntity beacon = AddVisibleWorldEntity(new BeaconMetadata("Bravo"));
+
+        // Each game shows its own name at once; the server gets the other player's first
+        await Send(otherPlayer, beacon, new BeaconMetadata("Delta"));
+        await Send(simulator, beacon, new BeaconMetadata("Charlie"));
+
+        Assert.AreEqual("Charlie", ((BeaconMetadata)beacon.Metadata).Label);
+        Assert.AreEqual("Charlie", ((BeaconMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Last().NewValue).Label);
+        Assert.AreEqual("Charlie", ((BeaconMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Last().NewValue).Label,
+            "Delta reaches this game after its own Charlie: it must hear that Charlie is kept.");
+    }
+
+    [TestMethod]
+    public async Task AChangeNoOtherPlayerCrossedIsNotSentBack()
+    {
+        WorldEntity beacon = AddVisibleWorldEntity(new BeaconMetadata("Bravo"));
+
+        await Send(simulator, beacon, new BeaconMetadata("Charlie"));
+        await Send(simulator, beacon, new BeaconMetadata("Delta"));
+
+        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Count);
+        Assert.AreEqual(2, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
+    }
+
+    private WorldEntity AddVisibleWorldEntity(EntityMetadata metadata)
+    {
+        WorldEntity entity = new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, NitroxTechType.None, 0, "entity", true, new NitroxId(), null);
+        entity.Metadata = metadata;
+        entityRegistry.AddEntity(entity);
+        foreach (Player player in new[] { simulator, otherPlayer, thirdPlayer })
+        {
+            player.OutOfCellVisibleEntities.Add(entity.Id);
+        }
+        return entity;
+    }
+
     private WorldEntity AddWorldTimeCapsule()
     {
         WorldEntity capsule = new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, NitroxTechType.None, 0, "time-capsule", true, new NitroxId(), null);
