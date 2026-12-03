@@ -26,6 +26,36 @@ public sealed class PendingRadioMessagesTest
     }
 
     [TestMethod]
+    public void TryReadyClickedMessage_ClickedMessageStillPending_IsTheOneToPlay()
+    {
+        List<string> pending = ["RadioA", "RadioB"];
+
+        PendingRadioMessages.TryReadyClickedMessage(pending, "RadioA").Should().BeTrue();
+
+        pending[0].Should().Be("RadioA");
+    }
+
+    [TestMethod]
+    public void TryReadyClickedMessage_AnotherPlayersClickPlayedItMeanwhile_PlaysNotTheNextMessage()
+    {
+        // Two clicks for RadioA: the other player's packet played it here before this game's delayed play
+        List<string> pending = ["RadioB", "RadioC"];
+
+        PendingRadioMessages.TryReadyClickedMessage(pending, "RadioA").Should().BeFalse();
+
+        pending.Should().Equal("RadioB", "RadioC");
+    }
+
+    [TestMethod]
+    public void TryReadyClickedMessage_NoKnownClick_PlaysTheHead()
+    {
+        List<string> pending = ["RadioB"];
+
+        PendingRadioMessages.TryReadyClickedMessage(pending, null).Should().BeTrue();
+        PendingRadioMessages.TryReadyClickedMessage([], null).Should().BeFalse();
+    }
+
+    [TestMethod]
     public void Merge_MessageReceivedWhileLoading_IsKeptOnce()
     {
         List<string> pending = ["RadioB", "RadioC"];

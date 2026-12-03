@@ -226,10 +226,14 @@ internal sealed class StoryManager : ISummarize
         {
             return false;
         }
-        // Just like StoryGoalManager.ExecutePendingRadioMessage
-        StoryGoalData.CompletedGoals.Add($"OnPlay{messageKey}");
+        StoryGoalData.CompletedGoals.Add(GetPlayedRadioMessageGoal(messageKey));
         return true;
     }
+
+    /// <summary>
+    ///     The goal StoryGoalManager.ExecutePendingRadioMessage completes when it plays a radio message.
+    /// </summary>
+    public static string GetPlayedRadioMessageGoal(string messageKey) => $"OnPlay{messageKey}";
 
     /// <summary>
     ///     Updates the story for a goal a player completed.
