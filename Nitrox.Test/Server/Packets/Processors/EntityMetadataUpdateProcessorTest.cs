@@ -755,6 +755,18 @@ public sealed class EntityMetadataUpdateProcessorTest
         Assert.AreEqual(2, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
     }
 
+    [TestMethod]
+    public async Task AKeypadsUnlockIsKeptOnItsEntityForPlayersWhoJoinLaterAndSentToTheOthers()
+    {
+        WorldEntity keypadGroup = AddVisibleWorldEntity(null);
+
+        await Send(simulator, keypadGroup, new KeypadMetadata(true));
+
+        Assert.IsTrue(((KeypadMetadata)keypadGroup.Metadata).Unlocked);
+        Assert.IsTrue(((KeypadMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Single().NewValue).Unlocked);
+        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Count);
+    }
+
     private WorldEntity AddVisibleWorldEntity(EntityMetadata metadata)
     {
         WorldEntity entity = new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, NitroxTechType.None, 0, "entity", true, new NitroxId(), null);
