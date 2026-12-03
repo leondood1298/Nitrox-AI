@@ -1,3 +1,4 @@
+using System;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.Communication.Packets.Processors.Core;
@@ -24,7 +25,7 @@ internal sealed class StoryGoalExecutedClientProcessor(IPacketSender packetSende
             return Task.CompletedTask;
         }
 
-        StoryGoalScheduler.main.schedule.RemoveAllFast(packet.Key, static (goal, packetGoalKey) => goal.goalKey == packetGoalKey);
+        StoryGoalScheduler.main.schedule.RemoveAllFast(packet.Key, static (goal, packetGoalKey) => string.Equals(goal.goalKey, packetGoalKey, StringComparison.OrdinalIgnoreCase));
 
         using (PacketSuppressor<StoryGoalExecuted>.Suppress())
         using (PacketSuppressor<PDALogEntryAdd>.Suppress())

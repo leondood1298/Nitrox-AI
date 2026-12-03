@@ -106,6 +106,23 @@ public class RemotePlayer : INitroxPlayer
 
     public readonly Event<RemotePlayer> PlayerDisconnectEvent = new();
 
+    /// <summary>
+    ///     A body made again after the last one was destroyed by something other than this player's leaving (see
+    ///     <see cref="EnsureBody" />).
+    /// </summary>
+    public event System.Action<RemotePlayer>? BodyRebuilt;
+
+    /// <summary>
+    ///     Set once this player left: their body is gone for good then.
+    /// </summary>
+    private bool removed;
+
+    /// <summary>
+    ///     Where the body last was in the world, to put a body made again there.
+    /// </summary>
+    private Vector3 lastWorldPosition;
+    private Quaternion lastWorldRotation = Quaternion.identity;
+
     public CyclopsPawn Pawn { get; set; }
 
     public RemotePlayer(PlayerContext playerContext, PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist)
@@ -127,6 +144,11 @@ public class RemotePlayer : INitroxPlayer
         RigidBody = Body.AddComponent<Rigidbody>();
         RigidBody.useGravity = false;
         RigidBody.interpolation = RigidbodyInterpolation.Interpolate;
+        // Fish only fear bodies heavy enough (Scareable.minMass): this body weighs what the player does
+        if (Player.main && Player.main.TryGetComponent(out Rigidbody playerRigidbody))
+        {
+            RigidBody.mass = playerRigidbody.mass;
+        }
 
         NitroxEntity.SetNewId(Body, PlayerContext.PlayerNitroxId);
 
@@ -176,10 +198,72 @@ public class RemotePlayer : INitroxPlayer
         {
             ResetStates();
         });
+
+        Body.AddComponent<RemoteBodyWatch>().Init(this);
+    }
+
+    /// <summary>
+    ///     Whether this player is still to be shown: true once their body is gone for good (they left).
+    /// </summary>
+    public bool IsRemoved => removed;
+
+    /// <summary>
+    ///     Makes the body again if something other than this player's leaving destroyed it. Every packet about this player
+    ///     acted on a body that was gone, and threw, until they reconnected (and on reconnecting a second, frozen copy was
+    ///     left): their body is rebuilt instead, where it last was, and the next packets place it.
+    /// </summary>
+    /// <returns>Whether there is a body.</returns>
+    private bool EnsureBody()
+    {
+        if (Body)
+        {
+            return true;
+        }
+        if (!RemoteBodyRules.ShouldRebuild(bodyPrototype, removed))
+        {
+            return false;
+        }
+        RebuildBody();
+        return Body;
+    }
+
+    private void RebuildBody()
+    {
+        Log.Warn($"[RPB1] {PlayerName}'s body was destroyed while they are still in the game; making it again at {lastWorldPosition}");
+        try
+        {
+            Pawn?.Unregister();
+        }
+        catch (System.Exception ex)
+        {
+            Log.Warn($"[RPB1] Could not leave the Cyclops of {PlayerName}'s lost body: {ex.Message}");
+        }
+        Pawn = null;
+        cyclopsWalk.Reset();
+        Vehicle = null;
+        SubRoot = null;
+        EscapePod = null;
+        PilotingChair = null;
+        HeldTool = null;
+        InCinematic = false;
+        pdaModel = null;
+        toolLook = null;
+        equipment = null;
+
+        GameObject prototype = bodyPrototype!;
+        GameObject body = Object.Instantiate(prototype, null, false);
+        body.transform.SetPositionAndRotation(lastWorldPosition, lastWorldRotation);
+        body.SetActive(true);
+        InitializeGameObject(body, prototype);
+        BodyRebuilt?.Invoke(this);
     }
 
     public void Attach(Transform transform, bool keepWorldTransform = false)
     {
+        if (!EnsureBody())
+        {
+            return;
+        }
         Body.transform.SetParent(transform);
 
         if (!keepWorldTransform)
@@ -192,14 +276,22 @@ public class RemotePlayer : INitroxPlayer
 
     public void Detach()
     {
+        if (!EnsureBody())
+        {
+            return;
+        }
         Body.transform.SetParent(null);
         SkyEnvironmentChanged.Broadcast(Body, (GameObject)null);
     }
 
     public void UpdatePosition(Vector3 position, Vector3 velocity, Quaternion bodyRotation, Quaternion aimingRotation)
     {
+        // Where a body made again would go (EnsureBody), also before the first one is made
+        lastWorldPosition = position;
+        lastWorldRotation = bodyRotation;
+
         // It might happen that we get movement packets before the body is actually initialized which is not too bad
-        if (!Body)
+        if (!EnsureBody())
         {
             return;
         }
@@ -247,7 +339,7 @@ public class RemotePlayer : INitroxPlayer
 
     public void UpdatePositionInCyclops(Vector3 localPosition, Quaternion localRotation, Quaternion localAimingRotation)
     {
-        if (Pawn == null || PilotingChair)
+        if (!EnsureBody() || Pawn == null || PilotingChair)
         {
             return;
         }
@@ -289,6 +381,10 @@ public class RemotePlayer : INitroxPlayer
 
     public void SetPilotingChair(PilotingChair newPilotingChair)
     {
+        if (!EnsureBody())
+        {
+            return;
+        }
         if (PilotingChair != newPilotingChair)
         {
             PilotingChair = newPilotingChair;
@@ -341,6 +437,10 @@ public class RemotePlayer : INitroxPlayer
 
     public void SetSubRoot(SubRoot newSubRoot, bool force = false)
     {
+        if (!EnsureBody())
+        {
+            return;
+        }
         if (SubRoot != newSubRoot || force)
         {
             // Unregister from previous cyclops
@@ -369,6 +469,10 @@ public class RemotePlayer : INitroxPlayer
 
     public void SetEscapePod(EscapePod? newEscapePod)
     {
+        if (!EnsureBody())
+        {
+            return;
+        }
         if (EscapePod != newEscapePod)
         {
             if (newEscapePod)
@@ -386,6 +490,10 @@ public class RemotePlayer : INitroxPlayer
 
     public void SetVehicle(Vehicle newVehicle)
     {
+        if (!EnsureBody())
+        {
+            return;
+        }
         if (Vehicle != newVehicle)
         {
             if (Vehicle)
@@ -447,6 +555,10 @@ public class RemotePlayer : INitroxPlayer
     /// </summary>
     public void ResetStates()
     {
+        if (!EnsureBody())
+        {
+            return;
+        }
         SetPilotingChair(null);
         SetVehicle(null);
         SetSubRoot(null);
@@ -489,6 +601,12 @@ public class RemotePlayer : INitroxPlayer
     {
         Log.Info($"{PlayerName} left the game");
         Log.InGame(Language.main.Get("Nitrox_PlayerLeft").Replace("{PLAYER}", PlayerName));
+        removed = true;
+        if (!Body)
+        {
+            // Destroyed by something else before (see EnsureBody): nothing of it is left to clean
+            return;
+        }
         ResetStates();
         NitroxEntity.RemoveFrom(Body);
         BodyRenderResources.Release(Body, bodyPrototype);
@@ -497,6 +615,10 @@ public class RemotePlayer : INitroxPlayer
 
     public void UpdateAnimationAndCollider(AnimChangeType type, AnimChangeState state)
     {
+        if (!EnsureBody())
+        {
+            return;
+        }
         switch (type)
         {
             case AnimChangeType.UNDERWATER:

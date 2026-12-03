@@ -1,6 +1,8 @@
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
+using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
+using NitroxClient.MonoBehaviours.Vehicles;
 using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
@@ -18,9 +20,12 @@ internal sealed class GrapplingHookMovementProcessor : IClientPacketProcessor<Gr
             return Task.CompletedTask;
         }
 
-        if (grapplingArm.hook.resting)
+        GrapplingHookOwner.Mark(grapplingArm);
+        // Only while the pilot uses the arm (its shot was replayed here): a late movement after the hook came back must
+        // not send it out again
+        if (grapplingArm.animator.GetBool(ExosuitModuleEvent.UseToolAnimation))
         {
-            grapplingArm.rope.LaunchHook(35);
+            ExosuitModuleEvent.LaunchHookCopy(grapplingArm);
         }
 
         Rigidbody rb = grapplingArm.hook.RequireComponent<Rigidbody>();

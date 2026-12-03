@@ -7,6 +7,7 @@ using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.MultiplayerSession;
 using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.Communication;
@@ -280,6 +281,7 @@ internal sealed class JoiningManager(
         List<SimulatedEntity> simulations = entitySimulation.AssignGlobalRootEntitiesAndGetData(player);
 
         player.Entity = wasBrandNewPlayer ? SetupNewPlayerEntity(player) : RespawnExistingEntity(player);
+        RebuildBodyEquipment(player);
 
         // With every Scanner Room, and the cameras in its docks, as a copy from one moment: the packet is serialized on
         // this thread while packet processors keep changing the live rooms on theirs.
@@ -290,6 +292,12 @@ internal sealed class JoiningManager(
             logger.ZLogWarning($"The world kept changing while it was copied for {player.Name}; a few items may show only after a resync");
         }
         bool isFirstPlayer = playerManager.GetConnectedPlayers().Count == 1;
+
+        // The infection is the world's, not the player's: stages and the cure that happened while they were away count.
+        // A save without stats gets the starting ones, which the game would otherwise keep from its fresh player.
+        SubnauticaServerOptions serverOptions = options.Value;
+        player.Stats = storyManager.WithSharedInfection(player.Stats ?? new PlayerStatsData(serverOptions.DefaultOxygenValue, serverOptions.DefaultMaxOxygenValue, serverOptions.DefaultHealthValue,
+                                                                                            serverOptions.DefaultHungerValue, serverOptions.DefaultThirstValue, serverOptions.DefaultInfectionValue));
 
         // Beacons and vehicles that were removed since the player last joined; other players' pings are keyed by their entity
         PingPreferenceAuthority.RemoveGone(player.PingInstancePreferences,
@@ -355,6 +363,29 @@ internal sealed class JoiningManager(
             logger.ZLogError($"Unable to find player entity for {player.Name}. Re-creating one");
             return SetupNewPlayerEntity(player);
         }
+    }
+
+    /// <summary>
+    ///     The body's equipment list, which the other games show, made again from the items the server holds as the
+    ///     player's equipped ones, which the joining game puts on (see <see cref="PlayerMetadataAuthority.FromEquippedItems" />).
+    /// </summary>
+    private void RebuildBodyEquipment(Player player)
+    {
+        PlayerMetadata equipment = PlayerMetadataAuthority.FromEquippedItems(player.EquippedItems.ToList(),
+                                                                             id => entityRegistry.TryGetEntityById(id, out Entity? item) ? item.TechType : null,
+                                                                             out List<string> unknownSlots);
+        if (unknownSlots.Count > 0)
+        {
+            logger.ZLogWarning($"The equipped items of {player.Name} in slots [{string.Join(", ", unknownSlots)}] are not in the world; their body shows them as empty");
+        }
+        if (player.Entity.Metadata is not PlayerMetadata stored || !SameEquipment(stored, equipment))
+        {
+            logger.ZLogInformation($"Rebuilt the body equipment of {player.Name} from their equipped items: {player.Entity.Metadata?.ToString() ?? "none"} -> {equipment}");
+        }
+        player.Entity.Metadata = equipment;
+
+        static bool SameEquipment(PlayerMetadata a, PlayerMetadata b) =>
+            (a.EquippedItems ?? []).Select(item => (item.Slot, item.Id)).OrderBy(pair => pair.Slot).SequenceEqual(b.EquippedItems.Select(item => (item.Slot, item.Id)).OrderBy(pair => pair.Slot));
     }
 
     private async Task BroadcastPlayerJoinedAsync(Player player)

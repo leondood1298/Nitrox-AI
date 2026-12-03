@@ -136,5 +136,33 @@ public sealed class SimulationOwnershipTest
         Assert.IsFalse(SimulationOwnership.ShouldFollowHolder(simulatedHere: false, isVehicle: false, hasReplicator: false));
     }
 
+    [TestMethod]
+    public void EntityAnotherPlayerSimulatesIsKnownAsSuchUntilItIsDropped()
+    {
+        simulationOwnership.TreatSimulatedEntity(Simulated(otherSession));
+        Assert.IsTrue(simulationOwnership.IsSimulatedByAnotherPlayer(sourceId),
+            "A creature that stays still sends no position: its copy only knows from the ownership change that another game decides its hits.");
+
+        simulationOwnership.DropSimulationFrom(sourceId);
+        Assert.IsFalse(simulationOwnership.IsSimulatedByAnotherPlayer(sourceId), "Nobody simulates it after a drop.");
+    }
+
+    [TestMethod]
+    public void EntityThisClientSimulatesIsNotSimulatedByAnotherPlayer()
+    {
+        simulationOwnership.TreatSimulatedEntity(Simulated(otherSession));
+        simulationOwnership.TreatSimulatedEntity(Simulated(localSession));
+
+        Assert.IsFalse(simulationOwnership.IsSimulatedByAnotherPlayer(sourceId));
+    }
+
+    [TestMethod]
+    public void EntityTheServerHoldsIsNotSimulatedByAnotherPlayer()
+    {
+        Assert.IsFalse(SimulationOwnership.IsAnotherPlayersSimulation(false, (SessionId)SessionId.SERVER_ID));
+        Assert.IsTrue(SimulationOwnership.IsAnotherPlayersSimulation(false, otherSession));
+        Assert.IsFalse(SimulationOwnership.IsAnotherPlayersSimulation(true, localSession));
+    }
+
     private SimulatedEntity Simulated(SessionId by, SimulationLockType lockType = SimulationLockType.TRANSIENT) => new(sourceId, by, false, lockType);
 }

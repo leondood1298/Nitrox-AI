@@ -1,10 +1,38 @@
 using System.Diagnostics.CodeAnalysis;
 using Nitrox.Model.DataStructures;
+using UnityEngine;
 
 namespace NitroxClient.Extensions;
 
 public static class PlanterExtensions
 {
+    /// <summary>
+    ///     The planter whose plants <paramref name="container" /> holds. A planter's storage is a child of the planter,
+    ///     except in a small alien containment: there it is a child of the <see cref="WaterPark" />, beside the planter
+    ///     (prefab WaterPark: StorageRoot and planter under WaterPark). A large room's containment has its storage under each
+    ///     of its two planters.
+    /// </summary>
+    public static bool TryGetPlanter(this ItemsContainer container, [NotNullWhen(true)] out Planter? planter)
+    {
+        Transform parent = container.tr ? container.tr.parent : null;
+        if (!parent)
+        {
+            planter = null;
+            return false;
+        }
+        if (parent.TryGetComponent(out planter))
+        {
+            return true;
+        }
+        if (parent.TryGetComponent(out WaterPark waterPark) && waterPark.planter)
+        {
+            planter = waterPark.planter;
+            return true;
+        }
+        planter = null;
+        return false;
+    }
+
     /// <summary>
     /// Returns <c>true</c> with <paramref name="ownerNitroxId"/> being the NitroxId of the entity responsible for the planter if it can be found.
     /// Else returns <c>false</c>.

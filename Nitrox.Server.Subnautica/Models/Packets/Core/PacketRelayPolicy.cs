@@ -21,6 +21,7 @@ internal static class PacketRelayPolicy
     public static readonly FrozenSet<Type> RELAYED = new HashSet<Type>
     {
         typeof(CoffeeMachineUse),
+        typeof(CyclopsDamaged),
         typeof(CyclopsDecoyLaunch),
         typeof(CyclopsDecoyUpdate),
         typeof(CyclopsFireSuppression),

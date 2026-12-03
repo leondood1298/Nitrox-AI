@@ -6,17 +6,25 @@ using Nitrox.Model.DataStructures;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// Hook onto <see cref="SubRoot.OnTakeDamage(DamageInfo)"/>. It'd be nice if this were the only hook needed, but both damage points and fires are created in a separate
-/// class that doesn't necessarily finish running after OnTakeDamage finishes. Since that's the case, this is used only to stop phantom damage alerts that the owner didn't register
+///     Hook onto <see cref="SubRoot.OnTakeDamage(DamageInfo)" />: hull voices, the abandon-ship countdown at zero, camera
+///     shake, breaches and the shield's shock. It runs in the game simulating the Cyclops, which tells the others of the
+///     hit (<see cref="Cyclops.BroadcastHit" />); they run it when they replay that hit (<see cref="Cyclops.ReplayHit" />),
+///     never for their own copy's phantom damage.
 /// </summary>
 internal sealed partial class SubRoot_OnTakeDamage_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((SubRoot t) => t.OnTakeDamage(default));
 
-    public static bool Prefix(SubRoot __instance, DamageInfo damageInfo)
+    public static bool Prefix(SubRoot __instance, DamageInfo damageInfo, out bool __state)
     {
+        __state = false;
         // This is a whitelisted type of damage from CyclopsDestroyedProcessor
-        if (damageInfo.type == EntityDestroyedProcessor.DAMAGE_TYPE_RUN_ORIGINAL)
+        if (damageInfo != null && damageInfo.type == EntityDestroyedProcessor.DAMAGE_TYPE_RUN_ORIGINAL)
+        {
+            return true;
+        }
+
+        if (Resolve<Cyclops>().IsReplayingHit)
         {
             return true;
         }
@@ -27,6 +35,30 @@ internal sealed partial class SubRoot_OnTakeDamage_Patch : NitroxPatch, IDynamic
             return true;
         }
 
-        return Resolve<SimulationOwnership>().HasAnyLockType(id);
+        if (!Resolve<SimulationOwnership>().HasAnyLockType(id))
+        {
+            return false;
+        }
+
+        if (__instance.isCyclops && damageInfo != null)
+        {
+            Resolve<Cyclops>().BroadcastHit(id, __instance, damageInfo);
+        }
+        // The shield's shock on the attacker (LiveMixin.TakeDamage with no dealer) only happens here: marked as an attack of this
+        // game, it reaches the attacker's simulating game (see CreatureHealthManager)
+        __state = Cyclops.IsShieldShockDealtOnlyHere(true, Resolve<Cyclops>().IsReplayingHit);
+        if (__state)
+        {
+            Resolve<CreatureHealthManager>().LocalAttackCount++;
+        }
+        return true;
+    }
+
+    public static void Finalizer(bool __state)
+    {
+        if (__state)
+        {
+            Resolve<CreatureHealthManager>().LocalAttackCount--;
+        }
     }
 }

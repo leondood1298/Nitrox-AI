@@ -1,9 +1,12 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.Helper;
 using NitroxClient.GameLogic.InitialSync.Abstract;
 using Nitrox.Model.DataStructures.Unity;
 using NitroxClient.MonoBehaviours;
@@ -21,11 +24,6 @@ namespace NitroxClient.GameLogic.InitialSync;
 /// </remarks>
 public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
 {
-    /// <summary>
-    ///     The goal for which StoryGoalCustomEventHandler.NotifyGoalComplete calls InfectedMixin.RemoveInfection.
-    /// </summary>
-    private const string PLAYER_CURED_GOAL = "Infection_Progress5";
-
     private readonly Items item;
     private readonly ItemContainers itemContainers;
     private readonly LocalPlayer localPlayer;
@@ -44,8 +42,7 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
         AddStep(sync => SetPlayerIntroCinematicMode(sync.IntroCinematicMode));
         AddStep(sync => SetPlayerGameObjectId(sync.PlayerGameObjectId));
         AddStep(sync => AddStartingItemsToPlayer(sync.FirstTimeConnecting));
-        AddStep(sync => SetPlayerStats(sync.PlayerStatsData));
-        AddStep(sync => CureIfCuredWhileOffline(sync.StoryGoalData.CompletedGoals));
+        AddStep(sync => SetPlayerStats(sync.PlayerStatsData, sync.StoryGoalData.CompletedGoals));
         AddStep(sync => SetUsedItems(sync.UsedItems));
         AddStep(sync => SetPlayerGameMode(sync.GameMode));
         AddStep(sync => ApplySettings(sync.KeepInventoryOnDeath, sync.SessionSettings.FastHatch, sync.SessionSettings.FastGrow, sync.MarkDeathPointsWithBeacon));
@@ -128,7 +125,7 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
         }
     }
 
-    private static void SetPlayerStats(PlayerStatsData statsData)
+    private static void SetPlayerStats(PlayerStatsData statsData, List<string> completedGoals)
     {
         if (statsData != null)
         {
@@ -142,14 +139,12 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
             Survival survivalComponent = Player.main.GetComponent<Survival>();
             survivalComponent.food = statsData.Food;
             survivalComponent.water = statsData.Water;
+            // The infection is the world's (SharedInfection): the server sends the story's current amount, also to a
+            // player who was away for a stage or the cure. The hand is revealed as on loading a save, without the
+            // cinematic that the others saw when it happened.
             Player.main.infectedMixin.SetInfectedAmount(statsData.InfectionAmount);
-
-            //If InfectionAmount is at least 1f then the infection reveal should have happened already.
-            //If InfectionAmount is below 1f then the reveal has not.
-            if (statsData.InfectionAmount >= 1f)
-            {
-                Player.main.infectionRevealed = true;
-            }
+            Player.main.infectionRevealed = SharedInfection.IsRevealed(goal => completedGoals.Contains(goal, StringComparer.OrdinalIgnoreCase));
+            Log.Info($"Received the world's infection: {statsData.InfectionAmount}, revealed: {Player.main.infectionRevealed}");
 
             // We need to make the player invincible before he finishes loading because in some cases he will eventually die before loading
             Player.main.liveMixin.invincible = true;
@@ -159,24 +154,6 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
         // We need to start it at least once for everything that's in the PDA to load
         Player.main.GetPDA().Open(PDATab.Inventory);
         Player.main.GetPDA().Close();
-    }
-
-    /// <summary>
-    ///     When the cure goal completes, StoryGoalCustomEventHandler.NotifyGoalComplete removes the infection of the players
-    ///     who are online. A player who was offline comes back with the stored infection, and EnzymeBall.Start then ignores
-    ///     them because the shared goal is complete, so they would stay infected for good.
-    /// </summary>
-    /// <remarks>
-    ///     Reads the goals from the packet so it does not depend on the order of <see cref="StoryGoalInitialSyncProcessor" />;
-    ///     it must run after <see cref="SetPlayerStats" />. PlayerStatsBroadcaster sends the new value to the server.
-    /// </remarks>
-    private static void CureIfCuredWhileOffline(List<string> completedGoals)
-    {
-        if (completedGoals.Contains(PLAYER_CURED_GOAL) && Player.main.infectedMixin.GetInfectedAmount() > 0f)
-        {
-            Log.Info("The player was cured while offline, removing the infection");
-            Player.main.infectedMixin.RemoveInfection();
-        }
     }
 
     private static void SetUsedItems(List<NitroxTechType> usedItems)

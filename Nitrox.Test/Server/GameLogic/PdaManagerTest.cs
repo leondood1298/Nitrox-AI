@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
@@ -18,7 +19,7 @@ public sealed class PdaManagerTest
     }
 
     [TestMethod]
-    public void AddScannedFragment_TwoScansAtOnce_BothCount()
+    public void AddScannedFragment_TwoScansOfDifferentFragmentsAtOnce_BothCount()
     {
         pdaManager.AddScannedFragment(fragment, 3, out bool firstResearched).Should().Be(1);
         pdaManager.AddScannedFragment(fragment, 3, out bool secondResearched).Should().Be(2);
@@ -26,6 +27,55 @@ public sealed class PdaManagerTest
         firstResearched.Should().BeFalse();
         secondResearched.Should().BeFalse();
         pdaManager.GetInitialPDAData().ScannerPartial.Should().ContainSingle().Which.Unlocked.Should().Be(2);
+    }
+
+    [TestMethod]
+    public void TryAddScannedFragment_TheSameFragmentTwice_CountsOnce()
+    {
+        NitroxId fragmentId = new();
+
+        pdaManager.TryAddScannedFragment(fragmentId, true, fragment, 2, out int first, out bool firstResearched).Should().BeTrue();
+        pdaManager.TryAddScannedFragment(fragmentId, true, fragment, 2, out int second, out bool secondResearched).Should().BeFalse();
+
+        first.Should().Be(1);
+        second.Should().Be(1);
+        firstResearched.Should().BeFalse();
+        secondResearched.Should().BeFalse();
+        pdaManager.ContainsCompletelyScannedTech(fragment).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void TryAddScannedFragment_TheSameLastFragmentTwice_TellsTheLaterScanItIsResearched()
+    {
+        NitroxId fragmentId = new();
+        pdaManager.TryAddScannedFragment(new NitroxId(), true, fragment, 2, out _, out _);
+        pdaManager.TryAddScannedFragment(fragmentId, true, fragment, 2, out _, out _);
+
+        pdaManager.TryAddScannedFragment(fragmentId, true, fragment, 2, out int unlocked, out bool fullyResearched).Should().BeFalse();
+
+        unlocked.Should().Be(2);
+        fullyResearched.Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void TryAddScannedFragment_AFragmentThatStays_IsKeptAsScanned()
+    {
+        NitroxId fragmentId = new();
+
+        pdaManager.TryAddScannedFragment(fragmentId, false, fragment, 3, out _, out _).Should().BeTrue();
+
+        pdaManager.GetInitialPDAData().ScannerFragments.Should().Equal(fragmentId);
+        pdaManager.TryAddScannedFragment(fragmentId, false, fragment, 3, out int unlocked, out _).Should().BeFalse();
+        unlocked.Should().Be(1);
+    }
+
+    [TestMethod]
+    public void TryAddScannedFragment_WithoutAnId_AlwaysCounts()
+    {
+        pdaManager.TryAddScannedFragment(null, true, fragment, 3, out _, out _).Should().BeTrue();
+        pdaManager.TryAddScannedFragment(null, true, fragment, 3, out int unlocked, out _).Should().BeTrue();
+
+        unlocked.Should().Be(2);
     }
 
     [TestMethod]

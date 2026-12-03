@@ -26,6 +26,21 @@ public sealed class CreatureAttacksOnPlayers(IPacketSender packetSender, Simulat
     private int reportedAttacksBeingApplied;
 
     /// <summary>
+    ///     A creature of this game exploding now (a Crashfish's Crash.Detonate). Its DamageSystem.RadiusDamage names no
+    ///     dealer, so its hits are put down to it here.
+    /// </summary>
+    private GameObject explodingCreature;
+
+    /// <summary>
+    ///     Called around the game's explosion of a creature this game simulates: what the explosion reaches is hurt as the
+    ///     game hurts it, and another player's body it reaches is reported to that player like a bite, with the damage the
+    ///     game gave it for its distance. Each player in reach is thus hurt once, from where the explosion really was.
+    /// </summary>
+    public void BeginExplosion(GameObject creature) => explodingCreature = creature;
+
+    public void EndExplosion() => explodingCreature = null;
+
+    /// <summary>
     ///     Whether a hit seen by this game has to be reported to the player who was hit.
     /// </summary>
     public static bool ShouldReport(bool victimIsRemotePlayer, bool localPlayerSimulatesCreature)
@@ -71,6 +86,10 @@ public sealed class CreatureAttacksOnPlayers(IPacketSender packetSender, Simulat
     /// </summary>
     public void ReportIfHitOnRemotePlayer(LiveMixin victim, GameObject dealer, float originalDamage, DamageType type)
     {
+        if (!dealer)
+        {
+            dealer = explodingCreature;
+        }
         if (!victim.TryGetComponent(out RemotePlayerIdentifier remotePlayerIdentifier) || !TryGetCreature(dealer, out Creature creature, out NitroxId creatureId))
         {
             return;
@@ -124,7 +143,8 @@ public sealed class CreatureAttacksOnPlayers(IPacketSender packetSender, Simulat
             return false;
         }
 
-        return ShouldLeaveToSimulatingPlayer(true, simulationOwnership.HasAnyLockType(creatureId), creature.GetComponent<RemotelyControlled>(),
+        return ShouldLeaveToSimulatingPlayer(true, simulationOwnership.HasAnyLockType(creatureId),
+                                             creature.GetComponent<RemotelyControlled>() || simulationOwnership.IsSimulatedByAnotherPlayer(creatureId),
                                              reportedAttacksBeingApplied > 0);
     }
 

@@ -1,6 +1,8 @@
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication;
 using NitroxClient.Communication.Abstract;
+using NitroxClient.MonoBehaviours.Vehicles;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
@@ -59,6 +61,19 @@ public class ExosuitModuleEvent
                 drillArm.animator.SetBool(UseToolAnimation, false);
                 drillArm.StopEffects();
                 break;
+            case ExosuitArmAction.DRILL_HIT_START:
+                // What ExosuitDrillArm.OnHit shows while the pilot's drill bites (it runs for the pilot only). The rock-hit
+                // loop is not in the sound whitelist, so this is the only time the others hear it.
+                drillArm.loopHit.Play();
+                if (drillArm.fxControl && drillArm.fxControl.emitters.Length > 0 && drillArm.fxControl.emitters[0].fxPS &&
+                    !drillArm.fxControl.emitters[0].fxPS.emission.enabled)
+                {
+                    drillArm.fxControl.Play(0);
+                }
+                break;
+            case ExosuitArmAction.DRILL_HIT_END:
+                drillArm.StopEffects();
+                break;
             default:
                 Log.Error($"Drill arm got an arm action it should not get: {armAction}");
                 break;
@@ -75,25 +90,44 @@ public class ExosuitModuleEvent
                 break;
             case ExosuitArmAction.START_USE_TOOL:
                 grapplingArm.animator.SetBool(UseToolAnimation, true);
-                if (!grapplingArm.rope.isLaunching)
+                LaunchHookCopy(grapplingArm);
+                // The shot is heard from this replay, as the game plays it in the pilot's game (ExosuitGrapplingArm.OnHit),
+                // and not sent on: the pilot's game does not send its own either (ExosuitGrapplingArm_OnHit_Patch). Sent
+                // by the pilot it only reached players within the sound list's 20 m of the pilot, so a watcher a little
+                // farther away heard the hook fly but not its shot.
+                using (PacketSuppressor<FMODAssetPacket>.Suppress())
                 {
-                    grapplingArm.rope.LaunchHook(35f);
+                    Utils.PlayFMODAsset(grapplingArm.shootSound, grapplingArm.front, 15f);
                 }
-
-                GrapplingHook hook = grapplingArm.hook;
-
-                hook.transform.parent = null;
-                hook.transform.position = grapplingArm.front.transform.position;
-                hook.SetFlying(true);
-                Exosuit componentInParent = grapplingArm.GetComponentInParent<Exosuit>();
-
-                Utils.PlayFMODAsset(grapplingArm.shootSound, grapplingArm.front, 15f);
-                grapplingArm.grapplingStartPos = componentInParent.transform.position;
                 break;
             default:
                 Log.Error($"Grappling arm got an arm action it should not get: {armAction}");
                 break;
         }
+    }
+
+    /// <summary>
+    ///     Sends a copy of another player's hook out of its arm as ExosuitGrapplingArm.OnHit does; its flight then follows
+    ///     the pilot's (GrapplingHookMovement). Also for a movement that comes before the shot, or after this game's copy
+    ///     of the arm put the hook back by itself (it measures its 35 m from its own copy of the Prawn Suit): a hook still
+    ///     in its arm would ignore the movement and stay there while the pilot's flies on.
+    /// </summary>
+    public static void LaunchHookCopy(ExosuitGrapplingArm grapplingArm)
+    {
+        GrapplingHookOwner.Mark(grapplingArm);
+        if (grapplingArm.hook.flying)
+        {
+            return;
+        }
+        if (!grapplingArm.rope.isLaunching)
+        {
+            grapplingArm.rope.LaunchHook(35f);
+        }
+        GrapplingHook hook = grapplingArm.hook;
+        hook.transform.parent = null;
+        hook.transform.position = grapplingArm.front.transform.position;
+        hook.SetFlying(true);
+        grapplingArm.grapplingStartPos = grapplingArm.GetComponentInParent<Exosuit>().transform.position;
     }
 
     public static void UsePropulsion(ExosuitPropulsionArm propulsionArm, ExosuitArmAction armAction)

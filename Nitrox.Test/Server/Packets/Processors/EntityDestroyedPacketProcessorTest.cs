@@ -1,5 +1,8 @@
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.GameLogic;
@@ -42,6 +45,21 @@ public sealed class EntityDestroyedPacketProcessorTest
         EntitySimulation entitySimulation = new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager,
             scenario.ScannerRoomManager, NullLogger<EntitySimulation>.Instance);
         return new EntityDestroyedPacketProcessor(scenario.Players.PlayerManager, entitySimulation, scenario.WorldEntityManager, scenario.ScannerRoomManager, scenario.EntityRegistry,
-            scenario.ItemClaims);
+            scenario.ItemClaims, scenario.Ownership, NullLogger<EntityDestroyedPacketProcessor>.Instance);
+    }
+
+    [TestMethod]
+    public void VehicleDestructionLineNamesTheSenderAndWhetherItSimulatedTheVehicle()
+    {
+        VehicleEntity seamoth = new(null, 0f, new NitroxTransform(new NitroxVector3(-274, -188, 11), NitroxQuaternion.Identity, NitroxVector3.One), "classId", false,
+                                    new NitroxId(), new NitroxTechType("Seamoth"), null);
+
+        string byHolder = EntityDestroyedPacketProcessor.DescribeVehicleDestruction(seamoth, "botA", "botA");
+        string byOther = EntityDestroyedPacketProcessor.DescribeVehicleDestruction(seamoth, "botA", "botB");
+        string byNobody = EntityDestroyedPacketProcessor.DescribeVehicleDestruction(seamoth, "botA", null);
+
+        byHolder.Should().Contain("destroyed by botA (simulated by the sender)").And.Contain("Seamoth");
+        byOther.Should().Contain("destroyed by botA (simulated by botB)");
+        byNobody.Should().Contain("(simulated by nobody)");
     }
 }

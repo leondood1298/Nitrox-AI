@@ -154,6 +154,78 @@ public sealed class EntitySpawnedByClientProcessorTest
         scenario.Locker.ChildEntities.Count(child => child.Metadata is PlantableMetadata).Should().Be(2);
     }
 
+    [TestMethod]
+    public async Task ASmallSeedPlantedUnderALargeOneAtTheSameMomentGoesToTheSlotTheServerGivesItInEveryGame()
+    {
+        ItemClaimScenario scenario = new();
+        EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
+        WorldEntity bed = new(new NitroxVector3(-140, -23, 107), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("FarmingTray"), 0, "bed", false, new NitroxId(), null);
+        scenario.EntityRegistry.AddOrUpdate(bed);
+        InventoryItemEntity alicesKelp = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
+        InventoryItemEntity bobsSpore = scenario.AddItemIn(scenario.PlayerB.GameObjectId);
+
+        await processor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(Planted(alicesKelp, bed.Id, 0), true));
+        await processor.Process(scenario.Context(scenario.PlayerB), new EntitySpawnedByClient(Planted(bobsSpore, bed.Id, 6), true));
+
+        PlanterSlotTaken taken = scenario.SentTo<PlanterSlotTaken>(scenario.PlayerB).Single();
+        taken.SlotId.Should().Be(6);
+        taken.NewSlotId.Should().Be(10);
+        ((PlantableMetadata)scenario.EntityRegistry.GetEntityById(bobsSpore.Id).Value.Metadata).SlotID.Should().Be(10);
+        scenario.EntityRegistry.GetEntityById(bobsSpore.Id).Value.ParentId.Should().Be(bed.Id);
+        scenario.SentTo<SpawnEntities>(scenario.PlayerA).SelectMany(spawn => spawn.Entities).Where(entity => entity.Id == bobsSpore.Id)
+                .Should().ContainSingle().Which.Metadata.Should().BeOfType<PlantableMetadata>().Which.SlotID.Should().Be(10);
+    }
+
+    [TestMethod]
+    public async Task AWatcherWhoDoesNotSeeWhereAnItemWasDroppedIsToldToTakeItOutOfTheDroppersInventory()
+    {
+        // Trial fplay1: a Titanium dropped at a death on the far side of a cell border stayed in the watcher's copy of
+        // the dead player's inventory until a rejoin
+        ItemClaimScenario scenario = new();
+        EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
+        InventoryItemEntity carried = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
+        WorldEntity dropped = new(new NitroxVector3(-224.3f, -15, 101), NitroxQuaternion.Identity, NitroxVector3.One, carried.TechType, 0, carried.ClassId, false, carried.Id, null);
+
+        await processor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(dropped));
+
+        scenario.SentTo<SpawnEntities>(scenario.PlayerB).Should().ContainSingle().Which.ForceRespawn.Should().BeTrue("their game removes its old copy only on a forced respawn");
+    }
+
+    [TestMethod]
+    public async Task AWatcherWhoSeesWhereAnItemWasDroppedGetsItAsSent()
+    {
+        ItemClaimScenario scenario = new();
+        EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
+        InventoryItemEntity carried = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
+        WorldEntity dropped = new(new NitroxVector3(-223.3f, -15, 101), NitroxQuaternion.Identity, NitroxVector3.One, carried.TechType, 0, carried.ClassId, false, carried.Id, null);
+        scenario.PlayerB.AddCells([dropped.AbsoluteEntityCell]);
+
+        await processor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(dropped));
+
+        scenario.SentTo<SpawnEntities>(scenario.PlayerB).Should().ContainSingle().Which.ForceRespawn.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public async Task ANewItemInACellTheWatcherDoesNotSeeIsNotSentToThem()
+    {
+        ItemClaimScenario scenario = new();
+        EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
+
+        await processor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(NewResource(), true, true));
+
+        scenario.SentTo<SpawnEntities>(scenario.PlayerB).Should().BeEmpty();
+    }
+
+    [TestMethod]
+    [DataRow(true, true, (int)EntitySpawnedByClientProcessor.SpawnView.SEES_IT)]
+    [DataRow(true, false, (int)EntitySpawnedByClientProcessor.SpawnView.SEES_IT)]
+    [DataRow(false, true, (int)EntitySpawnedByClientProcessor.SpawnView.SAW_IT_LEAVE)]
+    [DataRow(false, false, (int)EntitySpawnedByClientProcessor.SpawnView.NONE)]
+    public void APlayerHearsOfASpawnWhenTheySeeItOrSawItLeave(bool seesItNow, bool sawItBefore, int expected)
+    {
+        EntitySpawnedByClientProcessor.GetSpawnView(seesItNow, sawItBefore).Should().Be((EntitySpawnedByClientProcessor.SpawnView)expected);
+    }
+
     private static InventoryItemEntity Planted(InventoryItemEntity seed, NitroxId planterId, int slot) =>
         new(seed.Id, seed.ClassId, seed.TechType, new PlantableMetadata(5f, slot), planterId, [], false);
 
@@ -165,6 +237,6 @@ public sealed class EntitySpawnedByClientProcessorTest
         EntitySimulation entitySimulation = new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager,
             scenario.ScannerRoomManager, NullLogger<EntitySimulation>.Instance);
         return new EntitySpawnedByClientProcessor(scenario.Players.PlayerManager, scenario.EntityRegistry, scenario.WorldEntityManager, entitySimulation, scenario.ScannerRoomManager,
-            scenario.ItemClaims);
+            scenario.ItemClaims, NullLogger<EntitySpawnedByClientProcessor>.Instance);
     }
 }

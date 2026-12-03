@@ -33,6 +33,9 @@ public class PlaySunbeamEvent(string eventKey) : Packet
         "PDASunbeamDestroyEventInRange"
     ];
 
+    /// <returns>The place of a goal in <see cref="SunbeamGoals" />, whatever its case (goal keys ignore case in the game), or -1.</returns>
+    public static int GetSunbeamGoalIndex(string goalKey) => Array.FindIndex(SunbeamGoals, key => string.Equals(key, goalKey, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     ///     Associates an understandable event name and the associated goal from <see cref="SunbeamGoals" />.
     /// </summary>

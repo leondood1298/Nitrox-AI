@@ -2,6 +2,10 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
+/// <remarks>
+///     Piloting does not take a vehicle out of its bay on the server: a player can sit in a vehicle the games keep docked. See
+///     <see cref="GameLogic.Entities.VehicleDockingAuthority" />.
+/// </remarks>
 internal sealed class VehicleOnPilotModeChangedProcessor : IAuthPacketProcessor<VehicleOnPilotModeChanged>
 {
     public async Task Process(AuthProcessorContext context, VehicleOnPilotModeChanged packet)

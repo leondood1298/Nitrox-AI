@@ -261,6 +261,28 @@ public sealed class CreatureMetadataAuthorityTest
     }
 
     [TestMethod]
+    public void ASizeOnceDecidedIsKeptWhenAnotherGameSendsItsOwnRoll()
+    {
+        CreatureMetadata stored = new StalkerMetadata(Optional.Empty, 0d, CreatureMetadata.UNDECIDED).WithSize(0.1035f);
+        CreatureInfectionMetadata laterRoll = (CreatureInfectionMetadata)new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED).WithSize(0.3551f);
+
+        CreatureMetadataAuthority.BringsOtherSize(stored, laterRoll).Should().BeTrue();
+        CreatureMetadata? accepted = CreatureMetadataAuthority.Merge(stored, laterRoll);
+
+        accepted!.Size.Should().Be(0.1035f);
+    }
+
+    [TestMethod]
+    public void TheFirstSizeOrTheSameSizeAgainBringsNoOtherSize()
+    {
+        CreatureInfectionMetadata roll = (CreatureInfectionMetadata)new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED).WithSize(0.5f);
+
+        CreatureMetadataAuthority.BringsOtherSize(new StalkerMetadata(Optional.Empty, 0d, CreatureMetadata.UNDECIDED), roll).Should().BeFalse();
+        CreatureMetadataAuthority.BringsOtherSize(new StalkerMetadata(Optional.Empty, 0d, CreatureMetadata.UNDECIDED).WithSize(0.5f), roll).Should().BeFalse();
+        CreatureMetadataAuthority.BringsOtherSize(null, roll).Should().BeFalse();
+    }
+
+    [TestMethod]
     public void InfectionUpdateKeepsTheLeashAndSize()
     {
         CreatureMetadata stored = new StayAtLeashPositionMetadata(leashPosition, 0.2f).WithSize(0.3f);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using NitroxClient.MonoBehaviours;
@@ -44,7 +45,17 @@ public class ItemSources
     /// </summary>
     public void Expect(TechType techType, NitroxId sourceId, string token, int count = 1)
     {
-        Add(new Expectation(techType, ItemSourceUse.PICKUP, sourceId, token, count, clock()));
+        Add(new Expectation(techType, ItemSourceUse.PICKUP, sourceId, token, count, clock(), false));
+    }
+
+    /// <summary>
+    ///     The next <paramref name="count" /> new items of <paramref name="techType" /> are one reward from
+    ///     <paramref name="sourceId" /> (the titanium a fragment or a data box of a known blueprint gives). They all carry
+    ///     <paramref name="token" />: the first game to claim the source gets the whole reward, the others none of it.
+    /// </summary>
+    public void ExpectReward(TechType techType, NitroxId sourceId, string token, int count)
+    {
+        Add(new Expectation(techType, ItemSourceUse.PICKUP, sourceId, token, count, clock(), true));
     }
 
     /// <summary>
@@ -54,7 +65,7 @@ public class ItemSources
     /// </summary>
     public void ExpectAny(ItemSourceUse use, NitroxId sourceId, string token, int count)
     {
-        Add(new Expectation(TechType.None, use, sourceId, token, count, clock()));
+        Add(new Expectation(TechType.None, use, sourceId, token, count, clock(), false));
     }
 
     /// <summary>
@@ -75,7 +86,7 @@ public class ItemSources
 
         // Items of any kind differ between games (an outcrop drops what each game's dice chose): they all share the token,
         // so the first game to claim the source gets all of its own and none of the others'.
-        bool shared = match.Count == 1 || match.TechType == TechType.None;
+        bool shared = match.WholeReward || match.Count == 1 || match.TechType == TechType.None;
         string token = shared ? match.Token : $"{match.Token}:{match.Count - match.Remaining}";
         match.Remaining--;
         return new ItemSource(match.SourceId, token);
@@ -101,10 +112,27 @@ public class ItemSources
             }
             return;
         }
-        if (pickPrefab.TryGetNitroxId(out NitroxId pickId))
+        // A part picked off on its own (a wild plant's seeds), or a planted plant picked whole: a Marblemelon, a small
+        // melon and a Chinese potato plant's root are picks on the grown plant itself, which has no id, and the plant goes
+        // with the pick. Its seed stands for the plant, so that one plant gives one harvest.
+        if (pickPrefab.TryGetNitroxId(out NitroxId pickId) || TryGetPlantedSeedId(pickPrefab, out pickId))
         {
             Expect(pickPrefab.pickTech, pickId, "pick");
         }
+    }
+
+    /// <summary>
+    ///     The id of the planted seed whose grown plant <paramref name="pickPrefab" /> is on: the grown plant of a planted
+    ///     seed has no id of its own, the seed is the plant's entity.
+    /// </summary>
+    public static bool TryGetPlantedSeedId(PickPrefab pickPrefab, [NotNullWhen(true)] out NitroxId? seedId)
+    {
+        if (pickPrefab.TryGetComponent(out GrownPlant grownPlant) && grownPlant.seed && grownPlant.seed.TryGetNitroxId(out seedId))
+        {
+            return true;
+        }
+        seedId = null;
+        return false;
     }
 
     /// <summary>
@@ -156,8 +184,9 @@ public class ItemSources
         expectations.Add(expectation);
     }
 
-    private sealed class Expectation(TechType techType, ItemSourceUse use, NitroxId sourceId, string token, int count, float time)
+    private sealed class Expectation(TechType techType, ItemSourceUse use, NitroxId sourceId, string token, int count, float time, bool wholeReward)
     {
+        public bool WholeReward { get; } = wholeReward;
         public TechType TechType { get; } = techType;
         public ItemSourceUse Use { get; } = use;
         public NitroxId SourceId { get; } = sourceId;

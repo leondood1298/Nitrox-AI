@@ -58,6 +58,13 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
             }
         }
 
+        if (!entities.IsKnownEntity(packet.Id))
+        {
+            // Usually being spawned again (its old object is not destroyed yet): the new one is spawned where the server has it
+            Log.Warn($"[{nameof(EntityReparentedProcessor)}] {packet.Id} is not known as spawned here (respawning?); its move to {packet.NewParentId} is left to the spawn");
+            return Task.CompletedTask;
+        }
+
         using (PacketSuppressor<EntityReparented>.Suppress())
         {
             Type entityType = entities.RequireEntityType(packet.Id);

@@ -8,8 +8,8 @@ namespace NitroxClient.MonoBehaviours;
 ///     The look of the tool in another player's hand while they use it: the scanner's beam, the builder's beams, the
 ///     stasis rifle's charge, the propulsion cannon's beam and the seaglide's propeller. The game shows these from the
 ///     local player's input in each tool's own update, which does nothing for a tool in another player's hand; here they
-///     follow that player's arm animation (using_tool and using_tool_alt) and what they told about their tool. Sounds are
-///     left to the sound sync.
+///     follow that player's arm animation (using_tool and using_tool_alt) and what they told about their tool. The beam of
+///     the propulsion arm of a Prawn Suit they pilot is shown the same way. Sounds are left to the sound sync.
 /// </summary>
 public sealed class RemotePlayerToolLook : MonoBehaviour
 {
@@ -32,6 +32,7 @@ public sealed class RemotePlayerToolLook : MonoBehaviour
     private PlayerTool? lookedAfterTool;
     private bool wasUsingTool;
     private PropulsionCannon? beamingCannon;
+    private bool beamingArm;
     private GameObject? detachedEffect;
     private NitroxId? grabbedId;
     private GameObject? grabbed;
@@ -54,6 +55,19 @@ public sealed class RemotePlayerToolLook : MonoBehaviour
         if (player == null || !player.AnimationController)
         {
             return;
+        }
+
+        // The propulsion arm of the Prawn Suit the player pilots: the same cannon as in the hand, on the arm
+        PropulsionCannon? armCannon = FindPilotedPropulsionArm();
+        if (armCannon)
+        {
+            UpdatePropulsionBeam(armCannon);
+            beamingArm = beamingCannon == armCannon;
+            return;
+        }
+        if (beamingArm)
+        {
+            StopPropulsionBeam();
         }
 
         PlayerTool? tool = player.HeldTool;
@@ -213,8 +227,39 @@ public sealed class RemotePlayerToolLook : MonoBehaviour
         }
     }
 
+    /// <summary>
+    ///     The cannon of a propulsion arm on the Prawn Suit the player pilots, the one in use if both arms are (its use is told
+    ///     by the arm action and shows in the cannon's animator).
+    /// </summary>
+    private PropulsionCannon? FindPilotedPropulsionArm()
+    {
+        if (player.Vehicle is not Exosuit exosuit || !exosuit)
+        {
+            return null;
+        }
+        PropulsionCannon? found = null;
+        foreach (IExosuitArm arm in new[] { exosuit.leftArm, exosuit.rightArm })
+        {
+            if (arm is not ExosuitPropulsionArm propulsionArm || !propulsionArm || !propulsionArm.propulsionCannon)
+            {
+                continue;
+            }
+            PropulsionCannon cannon = propulsionArm.propulsionCannon;
+            if (cannon.animator && cannon.animator.GetBool(ExosuitModuleEvent.UseToolAnimation))
+            {
+                return cannon;
+            }
+            if (!found)
+            {
+                found = cannon;
+            }
+        }
+        return found;
+    }
+
     private void StopPropulsionBeam()
     {
+        beamingArm = false;
         if (!beamingCannon)
         {
             // The glow was taken off the cannon while it showed; with the cannon gone it would stay in the world

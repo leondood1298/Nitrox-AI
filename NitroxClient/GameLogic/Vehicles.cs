@@ -36,6 +36,18 @@ public class Vehicles
 
     private int lastRemoteDockingNumber;
 
+    /// <summary>
+    ///     How long a refused docking keeps the vehicle out of that bay should the game not tell that it left the bay's area.
+    /// </summary>
+    public const float REFUSED_DOCKING_HOLD_SECONDS = 30f;
+
+    /// <summary>
+    ///     This game's vehicles whose docking the server refused (another vehicle holds the bay), with the bay and when. Such
+    ///     a vehicle is sent back outside, where it may still touch the bay's trigger: it does not try that bay again until it
+    ///     has left the bay's area, so that one refusal is one attempt and not a docking every frame.
+    /// </summary>
+    private readonly Dictionary<Vehicle, (VehicleDockingBay Bay, float Time)> refusedDockings = [];
+
     public Vehicles(IPacketSender packetSender, IMultiplayerSession multiplayerSession, PlayerManager playerManager, EntityMetadataManager entityMetadataManager, Entities entities,
                     SimulationOwnership simulationOwnership)
     {
@@ -208,6 +220,109 @@ public class Vehicles
             }
         }
         return false;
+    }
+
+    public void DockingRefused(Vehicle vehicle, VehicleDockingBay bay)
+    {
+        refusedDockings[vehicle] = (bay, Time.time);
+    }
+
+    /// <summary>The vehicle left the bay's area: it may dock there again.</summary>
+    public void LeftBayArea(Vehicle vehicle, VehicleDockingBay bay)
+    {
+        if (refusedDockings.TryGetValue(vehicle, out (VehicleDockingBay Bay, float Time) refusal) && refusal.Bay == bay)
+        {
+            refusedDockings.Remove(vehicle);
+        }
+    }
+
+    /// <returns>True if the server refused this vehicle's docking into this bay and the vehicle has not left the bay since.</returns>
+    public bool IsDockingRefused(Vehicle vehicle, VehicleDockingBay bay)
+    {
+        if (!refusedDockings.TryGetValue(vehicle, out (VehicleDockingBay Bay, float Time) refusal) || refusal.Bay != bay)
+        {
+            return false;
+        }
+        if (IsRefusalStanding(refusal.Time, Time.time))
+        {
+            return true;
+        }
+        refusedDockings.Remove(vehicle);
+        return false;
+    }
+
+    public static bool IsRefusalStanding(float refusedAt, float now)
+    {
+        return now - refusedAt < REFUSED_DOCKING_HOLD_SECONDS;
+    }
+
+    /// <returns>
+    ///     A vehicle other than <paramref name="vehicle" /> that the bay holds or is drawing in in this game, else null.
+    /// </returns>
+    public static Vehicle GetOtherVehicleInBay(VehicleDockingBay bay, Vehicle vehicle)
+    {
+        Vehicle docked = bay.GetDockedVehicle();
+        if (docked && docked != vehicle)
+        {
+            return docked;
+        }
+        Vehicle drawnIn = bay.interpolatingVehicle;
+        if (drawnIn && drawnIn != vehicle)
+        {
+            return drawnIn;
+        }
+        return null;
+    }
+
+    /// <summary>
+    ///     Puts a vehicle the bay holds or is drawing in back outside it, undocked, without seating or moving any player: for
+    ///     a docking the server refused (another vehicle got the bay first). A vehicle still being drawn in goes back to
+    ///     where its docking began, its pilot still aboard; a docked one is let down below the bay as the game's own undocking
+    ///     does.
+    /// </summary>
+    public static void SendOutOfBay(VehicleDockingBay bay, Vehicle vehicle)
+    {
+        if (bay.interpolatingVehicle == vehicle)
+        {
+            bay.interpolatingVehicle = null;
+            vehicle.transform.SetPositionAndRotation(bay.startPosition, bay.startRotation);
+            return;
+        }
+        if (bay.GetDockedVehicle() != vehicle)
+        {
+            // Marked docked without being in this bay (e.g. by an earlier race): free it
+            if (vehicle.docked)
+            {
+                vehicle.docked = false;
+            }
+            return;
+        }
+
+        if (bay.GetSubRoot().isCyclops)
+        {
+            // Moves the vehicle to the Cyclops bay's exit and undocks it
+            bay.SetVehicleUndocked();
+        }
+        else
+        {
+            // The end of Vehicle.Undock: undocked at the bay's own height, pushed down out of the moonpool
+            vehicle.docked = false;
+            Vector3 position = vehicle.transform.position;
+            vehicle.transform.position = new Vector3(position.x, bay.transform.position.y, position.z);
+            vehicle.useRigidbody.AddForce(Vector3.down * 5f, ForceMode.VelocityChange);
+        }
+        bay.dockedVehicle = null;
+        bay.CancelInvoke(nameof(VehicleDockingBay.RepairVehicle));
+        SkyEnvironmentChanged.Broadcast(vehicle.gameObject, (GameObject)null);
+    }
+
+    /// <summary>
+    ///     An undocking the server sends a player about that player's own vehicle is its refusal of that player's docking:
+    ///     every other undocking reaches only the other players.
+    /// </summary>
+    public static bool IsRefusedDocking(SessionId undockingSession, SessionId ownSession, bool undockingStart)
+    {
+        return !undockingStart && undockingSession == ownSession;
     }
 
     /// <summary>

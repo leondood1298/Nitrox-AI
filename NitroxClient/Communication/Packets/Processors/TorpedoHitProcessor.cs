@@ -10,7 +10,7 @@ internal sealed class TorpedoHitProcessor(BulletManager bulletManager) : IClient
 
     public Task Process(ClientProcessorContext context, TorpedoHit packet)
     {
-        bulletManager.TorpedoHit(packet.BulletId, packet.Position.ToUnity(), packet.Rotation.ToUnity());
+        bulletManager.TorpedoHit(packet.BulletId, packet.Position.ToUnity(), packet.Rotation.ToUnity(), packet.Collided);
         return Task.CompletedTask;
     }
 }

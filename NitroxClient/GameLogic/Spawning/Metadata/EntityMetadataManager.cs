@@ -83,9 +83,14 @@ public class EntityMetadataManager
     public void ApplyMetadata(GameObject gameObject, EntityMetadata metadata, bool spawnContinues = false)
     {
         // In case a metadata update was received while this entity was in the spawn queue
-        if (metadata != null && gameObject.TryGetNitroxId(out NitroxId objectId))
+        if (gameObject.TryGetNitroxId(out NitroxId objectId))
         {
-            metadata = TakeNewest(objectId, metadata, spawnContinues);
+            // A creature spawned without metadata may have been sent its infection, leash or size meanwhile
+            metadata ??= WaitingCreatureUpdate(objectId);
+            if (metadata != null)
+            {
+                metadata = TakeNewest(objectId, metadata, spawnContinues);
+            }
         }
         Optional<IEntityMetadataProcessor> metadataProcessor = FromMetaData(metadata);
 
@@ -102,10 +107,23 @@ public class EntityMetadataManager
     internal EntityMetadata TakeNewest(NitroxId entityId, EntityMetadata metadata, bool spawnContinues)
     {
         Type kind = metadata.GetType();
-        if (newerMetadataById.TryGetValue(entityId, out Dictionary<Type, EntityMetadata> newerByType) && newerByType.TryGetValue(kind, out EntityMetadata newMetadata))
+        if (newerMetadataById.TryGetValue(entityId, out Dictionary<Type, EntityMetadata> newerByType))
         {
-            metadata = newMetadata;
-            newerByType.Remove(kind);
+            if (newerByType.TryGetValue(kind, out EntityMetadata newMetadata))
+            {
+                metadata = newMetadata;
+                newerByType.Remove(kind);
+            }
+            // A creature's infection, leash and size come as CreatureInfectionMetadata whatever creature metadata it has (a
+            // Stalker's own, say). Kept apart by kind, such an update that came before the creature had spawned here was
+            // never applied: a creature another player's game had just made (console, egg, spawner) kept the size this
+            // game rolled, and this game later sent that size to everybody when it came to simulate the creature.
+            if (metadata is CreatureMetadata creatureMetadata and not CreatureInfectionMetadata &&
+                newerByType.TryGetValue(typeof(CreatureInfectionMetadata), out EntityMetadata creatureUpdate))
+            {
+                creatureMetadata.TakeDecidedFrom((CreatureInfectionMetadata)creatureUpdate);
+                newerByType.Remove(typeof(CreatureInfectionMetadata));
+            }
             if (newerByType.Count == 0)
             {
                 newerMetadataById.Remove(entityId);
@@ -116,6 +134,14 @@ public class EntityMetadataManager
             RegisterNewerMetadata(entityId, metadata);
         }
         return metadata;
+    }
+
+    internal EntityMetadata WaitingCreatureUpdate(NitroxId entityId)
+    {
+        return newerMetadataById.TryGetValue(entityId, out Dictionary<Type, EntityMetadata> newerByType) &&
+               newerByType.TryGetValue(typeof(CreatureInfectionMetadata), out EntityMetadata waiting)
+            ? waiting
+            : null;
     }
 
     /// <summary>
@@ -132,6 +158,11 @@ public class EntityMetadataManager
         if (!newerMetadataById.TryGetValue(entityId, out Dictionary<Type, EntityMetadata> newerByType))
         {
             newerMetadataById[entityId] = newerByType = [];
+        }
+        // Each creature update decides only some fields: a later one (a leash) must not drop what an earlier one decided (a size)
+        if (metadata is CreatureInfectionMetadata newer && newerByType.TryGetValue(typeof(CreatureInfectionMetadata), out EntityMetadata waiting))
+        {
+            metadata = CreatureMetadataUpdates.Merge((CreatureInfectionMetadata)waiting, newer);
         }
         newerByType[metadata.GetType()] = metadata;
     }

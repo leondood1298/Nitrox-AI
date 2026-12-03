@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Nitrox.Model.Core;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.AppEvents.Core;
 using Nitrox.Server.Subnautica.Models.GameLogic.Unlockables;
@@ -188,7 +189,7 @@ internal sealed class StoryManager : ISummarize
     /// <param name="storyScheduler">Passed in because the scheduler depends on this class.</param>
     public async Task StartSunbeamEvent(string sunbeamEventKey, StoryScheduler storyScheduler)
     {
-        int beginIndex = PlaySunbeamEvent.SunbeamGoals.GetIndex(sunbeamEventKey);
+        int beginIndex = PlaySunbeamEvent.GetSunbeamGoalIndex(sunbeamEventKey);
         if (beginIndex == -1)
         {
             logger.ZLogError($"Couldn't find the corresponding sunbeam event in {nameof(PlaySunbeamEvent.SunbeamGoals)} for key {sunbeamEventKey}");
@@ -225,10 +226,14 @@ internal sealed class StoryManager : ISummarize
         {
             return false;
         }
-        // Just like StoryGoalManager.ExecutePendingRadioMessage
-        StoryGoalData.CompletedGoals.Add($"OnPlay{messageKey}");
+        StoryGoalData.CompletedGoals.Add(GetPlayedRadioMessageGoal(messageKey));
         return true;
     }
+
+    /// <summary>
+    ///     The goal StoryGoalManager.ExecutePendingRadioMessage completes when it plays a radio message.
+    /// </summary>
+    public static string GetPlayedRadioMessageGoal(string messageKey) => $"OnPlay{messageKey}";
 
     /// <summary>
     ///     Updates the story for a goal a player completed.
@@ -263,6 +268,20 @@ internal sealed class StoryManager : ISummarize
         return new InitialStoryGoalData([..StoryGoalData.CompletedGoals], [..StoryGoalData.RadioQueue], storyScheduler.GetScheduledStories(), new(player.PersonalCompletedGoalsWithTimestamp));
     }
 
+    /// <summary>
+    ///     The world's infection, which every player has (see <see cref="SharedInfection" />).
+    /// </summary>
+    public float GetSharedInfectionAmount() => SharedInfection.GetAmount(StoryGoalData.CompletedGoals.Contains, options.Value.DefaultInfectionValue);
+
+    /// <summary>
+    ///     A player's stats with the world's infection in place of what was stored for them: a player who was offline
+    ///     when a stage or the cure happened, or who joins for the first time, comes in at the story's current stage.
+    /// </summary>
+    public PlayerStatsData WithSharedInfection(PlayerStatsData stats)
+    {
+        return new PlayerStatsData(stats.Oxygen, stats.MaxOxygen, stats.Health, stats.Food, stats.Water, GetSharedInfectionAmount());
+    }
+
     public bool ContainsCompletedStory(string storyGoalKey) => StoryGoalData.CompletedGoals.Contains(storyGoalKey);
 
     /// <summary>
@@ -278,9 +297,9 @@ internal sealed class StoryManager : ISummarize
     Task IEvent<ISummarize.Args>.OnEventAsync(ISummarize.Args args)
     {
         logger.ZLogInformation($"Aurora's state: {GetAuroraStateSummary()}");
-        logger.ZLogInformation($"Scheduled goals stored: {StoryGoalData.ScheduledGoals.Count}");
         logger.ZLogInformation($"Story goals completed: {StoryGoalData.CompletedGoals.Count}");
         logger.ZLogInformation($"Unplayed radio messages: {StoryGoalData.RadioQueue.Count}");
+        logger.ZLogInformation($"Players' infection: {GetSharedInfectionAmount()}, revealed: {SharedInfection.IsRevealed(StoryGoalData.CompletedGoals.Contains)}, cured: {StoryGoalData.CompletedGoals.Contains(SharedInfection.CURED_GOAL)}");
 
         return Task.CompletedTask;
 

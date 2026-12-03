@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxPatcher.Helper;
@@ -26,10 +27,19 @@ public sealed partial class PDAScanner_Scan_Patch : NitroxPatch, IDynamicPatch
     internal static readonly OpCode INJECTION_OPCODE = OpCodes.Callvirt;
     internal static readonly object INJECTION_OPERAND = Reflect.Method((GameObject t) => t.SendMessage(default, default, default));
 
+    internal static readonly MethodInfo REWARD_METHOD = Reflect.Method(() => CraftData.AddToInventory(default, default, default, default));
+
     public static IEnumerable<CodeInstruction> Transpiler(MethodBase original, IEnumerable<CodeInstruction> instructions)
     {
         foreach (CodeInstruction instruction in instructions)
         {
+            // The 2 titanium for a fragment of a known blueprint: given once, whoever's scan of the fragment the server
+            // heard of first (see ItemSources.ExpectReward)
+            if (instruction.opcode == OpCodes.Call && Equals(instruction.operand, REWARD_METHOD))
+            {
+                instruction.operand = ((Action<TechType, int, bool, bool>)AddRedundantScanReward).Method;
+            }
+
             yield return instruction;
 
             if (instruction.opcode.Equals(INJECTION_OPCODE) && instruction.operand.Equals(INJECTION_OPERAND))
@@ -39,6 +49,15 @@ public sealed partial class PDAScanner_Scan_Patch : NitroxPatch, IDynamicPatch
                 yield return new(OpCodes.Call, ((Action<PDAScanner.Result, bool>)Callback).Method);
             }
         }
+    }
+
+    public static void AddRedundantScanReward(TechType techType, int num, bool noMessage, bool spawnIfCantAdd)
+    {
+        if (PDAScanner.scanTarget.hasUID)
+        {
+            Resolve<ItemSources>().ExpectReward(techType, new NitroxId(PDAScanner.scanTarget.uid), "reward", num);
+        }
+        CraftData.AddToInventory(techType, num, noMessage, spawnIfCantAdd);
     }
 
     // To determine which exact path the code took, we just need those two parameters
@@ -67,7 +86,8 @@ public sealed partial class PDAScanner_Scan_Patch : NitroxPatch, IDynamicPatch
         }
 
         // Done (progress incremented) and Researched (last fragment) are both one more scan: the server counts the scans
-        // of all players and sends the result back, so two scans finishing at the same time are both counted
+        // of all players and sends the result back, so two scans of different fragments finishing at the same time are
+        // both counted, and two scans of the same fragment count once
         NitroxId targetId = scanTarget.hasUID ? new(scanTarget.uid) : null;
         Resolve<IPacketSender>().Send(new PDAScanFinished(targetId, techType.ToDto(), 0, entryData.totalFragments, false, entryData.destroyAfterScan));
     }

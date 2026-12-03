@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours.Cyclops;
 using Nitrox.Model.DataStructures;
@@ -16,8 +18,16 @@ public sealed partial class CyclopsDestructionEvent_DestroyCyclops_Patch : Nitro
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((CyclopsDestructionEvent t) => t.DestroyCyclops());
 
-    public static void Prefix(CyclopsDestructionEvent __instance)
+    public static void Prefix(CyclopsDestructionEvent __instance, out PacketSuppressor<EntitySpawnedByClient>? __state)
     {
+        __state = null;
+        // Every game counts down to the explosion of a hull it saw reach zero (Cyclops.ReplayHit), but only the simulating
+        // player's game spawns the wreck's loot for everyone (CyclopsDestructionEvent_SpawnLootAsync_Patch stops on this)
+        if (!__instance.TryGetNitroxId(out NitroxId cyclopsId) || !Resolve<SimulationOwnership>().HasAnyLockType(cyclopsId))
+        {
+            __state = PacketSuppressor<EntitySpawnedByClient>.Suppress();
+        }
+
         bool wasInCyclops = Player.main.currentSub == __instance.subRoot;
 
         // Before the cyclops destruction, we move out the remote players so that they aren't stuck in its hierarchy
@@ -33,6 +43,11 @@ public sealed partial class CyclopsDestructionEvent_DestroyCyclops_Patch : Nitro
         }
 
         __instance.subLiveMixin.Kill();
+    }
+
+    public static void Finalizer(PacketSuppressor<EntitySpawnedByClient>? __state)
+    {
+        __state?.Dispose();
     }
 
     public static void Postfix(CyclopsDestructionEvent __instance)

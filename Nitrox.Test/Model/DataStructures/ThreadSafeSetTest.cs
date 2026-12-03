@@ -30,6 +30,15 @@
         }
 
         [TestMethod]
+        public void ASetThatIgnoresCase_KeepsDoingSoInItsCopies()
+        {
+            ThreadSafeSet<string> keys = new(["Goal_A"], StringComparer.OrdinalIgnoreCase);
+
+            keys.Contains("goal_a").Should().BeTrue();
+            new ThreadSafeSet<string>((HashSet<string>)keys.Clone()).Contains("GOAL_A").Should().BeTrue();
+        }
+
+        [TestMethod]
         public void Except()
         {
             string[] exclude = { "test 0", "test 5", "test 9" };

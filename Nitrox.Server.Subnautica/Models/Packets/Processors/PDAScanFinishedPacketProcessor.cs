@@ -15,24 +15,23 @@ internal sealed class PDAScanFinishedPacketProcessor(PdaManager pdaManager, Worl
         {
             await context.SendToOthersAsync(packet);
         }
-        else
+        else if (pdaManager.TryAddScannedFragment(packet.Id, packet.Destroy, packet.TechType, packet.TotalFragments, out int unlocked, out bool fullyResearched))
         {
-            int unlocked = pdaManager.AddScannedFragment(packet.TechType, packet.TotalFragments, out bool fullyResearched);
             // The scanning player gets the count too: its game counted only its own scan
             await context.SendToAllAsync(new PDAScanFinished(packet.Id, packet.TechType, unlocked, packet.TotalFragments, fullyResearched, packet.Destroy));
         }
-
-        if (packet.Id != null)
+        else
         {
-            if (packet.Destroy)
-            {
-                await scannerRoomManager.EntityRemovedAsync(context.Sender, packet.Id);
-                worldEntityManager.TryDestroyEntity(packet.Id, out _);
-            }
-            else
-            {
-                pdaManager.AddScannerFragment(packet.Id);
-            }
+            // Another player finished the scan of this fragment first: as in the game, one fragment counts once. The
+            // sender's game counted its own scan as well, and gets the count as it is.
+            await context.ReplyAsync(new PDAScanFinished(packet.Id, packet.TechType, unlocked, packet.TotalFragments, fullyResearched, packet.Destroy));
+            return;
+        }
+
+        if (packet.Id != null && packet.Destroy)
+        {
+            await scannerRoomManager.EntityRemovedAsync(context.Sender, packet.Id);
+            worldEntityManager.TryDestroyEntity(packet.Id, out _);
         }
     }
 }

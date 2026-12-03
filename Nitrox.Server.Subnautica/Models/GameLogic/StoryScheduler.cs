@@ -2,16 +2,21 @@ using System.Collections.Generic;
 using System.Linq;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Server.Subnautica.Models.AppEvents;
+using Nitrox.Server.Subnautica.Models.AppEvents.Core;
+using Nitrox.Server.Subnautica.Models.GameLogic.Unlockables;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Services;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic
 {
-    internal class StoryScheduler(IPacketSender packetSender, PdaManager pdaManager, StoryManager storyManager, TimeService timeService)
+    internal class StoryScheduler(IPacketSender packetSender, PdaManager pdaManager, StoryManager storyManager, TimeService timeService, ILogger<StoryScheduler> logger) : ISummarize
     {
+        private readonly ILogger<StoryScheduler> logger = logger;
         private readonly IPacketSender packetSender = packetSender;
         private readonly PdaManager pdaManager = pdaManager;
-        private readonly ThreadSafeDictionary<string, NitroxScheduledGoal> scheduledStories = [];
+        // Keyed as StoryGoalData.CompletedGoals: goal keys ignore case in the game
+        private readonly ThreadSafeDictionary<string, NitroxScheduledGoal> scheduledStories = new(new Dictionary<string, NitroxScheduledGoal>(StoryGoalData.GoalKeyComparer), false);
         private readonly StoryManager storyManager = storyManager;
         private readonly TimeService timeService = timeService;
 
@@ -83,5 +88,12 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
         }
 
         private bool IsTrackedStory(string storyGoalKey) => pdaManager.ContainsLog(storyGoalKey) || storyManager.ContainsCompletedStory(storyGoalKey);
+
+        Task IEvent<ISummarize.Args>.OnEventAsync(ISummarize.Args args)
+        {
+            // The schedule as it is now: StoryGoalData.ScheduledGoals is the copy that was loaded and is refreshed only on save
+            logger.ZLogInformation($"Scheduled goals: {scheduledStories.Count}");
+            return Task.CompletedTask;
+        }
     }
 }

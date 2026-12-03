@@ -12,10 +12,11 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegistry,
     SimulationOwnershipData simulationOwnershipData, ScannerRoomManager scannerRoomManager,
-    ILogger<VehicleMovementsPacketProcessor> logger, EntitySimulation? entitySimulation = null)
+    ILogger<VehicleMovementsPacketProcessor> logger, EntitySimulation? entitySimulation = null, VehicleDockingTimes? dockingTimes = null)
     : IAuthPacketProcessor<VehicleMovements>
 {
     private readonly EntitySimulation? entitySimulation = entitySimulation;
+    private readonly VehicleDockingTimes? dockingTimes = dockingTimes;
     internal const int MAX_MOVEMENTS_PER_PACKET = VehicleMovements.MAX_MOVEMENTS_PER_PACKET;
 
     private static readonly NitroxVector3 CyclopsSteeringWheelRelativePosition = new(-0.05f, 0.97f, -23.54f);
@@ -72,6 +73,16 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
                     {
                         nonExclusiveScannerCount++;
                         continue;
+                    }
+
+                    // No game sends driven movement for a vehicle it holds docked: this one left its bay without the server
+                    // hearing of it
+                    if (dockingTimes != null &&
+                        VehicleDockingAuthority.HasLeftBay(worldEntity, movementData is DrivenVehicleMovementData, dockingTimes.SinceDocked(movementData.Id)))
+                    {
+                        logger.ZLogInformation($"Vehicle {movementData.Id} is driven by {context.Sender.Name} while the server had it docked in {worldEntity.ParentId}; it left the bay");
+                        entityRegistry.RemoveFromParent(worldEntity);
+                        dockingTimes.Left(movementData.Id);
                     }
 
                     worldEntity.Transform.Position = movementData.Position;

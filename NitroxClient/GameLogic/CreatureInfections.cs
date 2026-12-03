@@ -19,7 +19,7 @@ namespace NitroxClient.GameLogic;
 ///     out is sent with its infection and applied by everybody.
 /// </summary>
 /// <remarks>
-///     The player's own infection is synced per player (PlayerStats). The fish shown in an Aquarium are local copies without an
+///     The player's own infection is the world's (SharedInfection), mirrored in each player's stats. The fish shown in an Aquarium are local copies without an
 ///     id and stay local, like any creature that is not an entity.
 /// </remarks>
 public class CreatureInfections

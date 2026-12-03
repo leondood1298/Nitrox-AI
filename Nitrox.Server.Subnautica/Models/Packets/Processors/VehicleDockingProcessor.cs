@@ -8,11 +8,16 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 /// <summary>
 ///     A vehicle docked in its simulating player's game. See <see cref="VehicleDockingAuthority" />.
 /// </summary>
-internal sealed class VehicleDockingProcessor(EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, ILogger<VehicleDockingProcessor> logger)
+internal sealed class VehicleDockingProcessor(
+    EntityRegistry entityRegistry,
+    SimulationOwnershipData simulationOwnershipData,
+    VehicleDockingTimes dockingTimes,
+    ILogger<VehicleDockingProcessor> logger)
     : IAuthPacketProcessor<VehicleDocking>
 {
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
+    private readonly VehicleDockingTimes dockingTimes = dockingTimes;
     private readonly ILogger<VehicleDockingProcessor> logger = logger;
 
     public async Task Process(AuthProcessorContext context, VehicleDocking packet)
@@ -42,6 +47,7 @@ internal sealed class VehicleDockingProcessor(EntityRegistry entityRegistry, Sim
         }
 
         entityRegistry.ReparentEntity(vehicleEntity, dockEntity);
+        dockingTimes.Docked(packet.VehicleId);
         // The session is the sender's, whatever the packet said
         await context.SendToOthersAsync(new VehicleDocking(packet.VehicleId, packet.DockId, context.Sender.SessionId));
     }

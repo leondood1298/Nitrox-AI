@@ -25,12 +25,24 @@ public class SimulationOwnership
     private readonly HashSet<NitroxId> exclusivelyHeldElsewhereIds = [];
 
     /// <summary>
+    ///     Entities the server last said another player simulates, whatever the lock. A copy of such an entity is not
+    ///     always moved by a <see cref="RemotelyControlled" />: that is only added once a position arrives, and a
+    ///     creature that stays still sends none.
+    /// </summary>
+    private readonly HashSet<NitroxId> simulatedElsewhereIds = [];
+
+    /// <summary>
     ///     The entities whose simulation the server changed while this client was still loading, kept until the list
     ///     from the initial sync has been applied. That list was made before those changes.
     /// </summary>
     private readonly HashSet<NitroxId> changedBeforeInitialList = [];
 
     private bool initialListApplied;
+
+    /// <summary>
+    ///     The server told who simulates an entity now: its id, and whether it is this game.
+    /// </summary>
+    public event System.Action<NitroxId, bool>? SimulationChanged;
 
     /// <summary>
     ///     Entities this client holds an exclusive lock on for a creature of its game that carries them (a Stalker with
@@ -82,6 +94,16 @@ public class SimulationOwnership
     }
 
     /// <summary>
+    ///     Whether the server last said that another player simulates this entity (see <see cref="simulatedElsewhereIds" />).
+    /// </summary>
+    public bool IsSimulatedByAnotherPlayer(NitroxId id)
+    {
+        return id != null && simulatedElsewhereIds.Contains(id);
+    }
+
+    internal static bool IsAnotherPlayersSimulation(bool isLocalPlayer, SessionId sessionId) => !isLocalPlayer && sessionId.IsPlayer;
+
+    /// <summary>
     ///     Called after Pickupable.AllowedToPickUp, which decides whether the player may take an item by hand. An item another
     ///     player holds exclusively cannot be taken from them, as their lock already keeps a propulsion cannon from grabbing it.
     /// </summary>
@@ -127,9 +149,15 @@ public class SimulationOwnership
 
         if (lockAquired)
         {
+            bool simulatedBefore = HasAnyLockType(id);
             exclusivelyHeldElsewhereIds.Remove(id);
             SimulateEntity(id, lockType);
             TreatVehicleEntity(id, true, lockType);
+            // Taken by asking: the others hear of it from the server, this game only from this answer
+            if (!simulatedBefore)
+            {
+                SimulationChanged?.Invoke(id, true);
+            }
         }
 
         if (lockRequestsById.TryGetValue(id, out LockRequestBase lockRequest))
@@ -142,6 +170,7 @@ public class SimulationOwnership
     public void SimulateEntity(NitroxId id, SimulationLockType lockType)
     {
         simulatedIdsByLockType[id] = lockType;
+        simulatedElsewhereIds.Remove(id);
     }
 
     public void StopSimulatingEntity(NitroxId id)
@@ -182,6 +211,7 @@ public class SimulationOwnership
     {
         RememberChangeBeforeInitialList(simulatedEntity.Id);
         Apply(simulatedEntity);
+        SimulationChanged?.Invoke(simulatedEntity.Id, multiplayerSession.Reservation.SessionId == simulatedEntity.SessionId);
     }
 
     private void RememberChangeBeforeInitialList(NitroxId entityId)
@@ -202,6 +232,14 @@ public class SimulationOwnership
         else
         {
             exclusivelyHeldElsewhereIds.Remove(simulatedEntity.Id);
+        }
+        if (IsAnotherPlayersSimulation(isLocalPlayerNewOwner, simulatedEntity.SessionId))
+        {
+            simulatedElsewhereIds.Add(simulatedEntity.Id);
+        }
+        else
+        {
+            simulatedElsewhereIds.Remove(simulatedEntity.Id);
         }
 
         if (TreatVehicleEntity(simulatedEntity.Id, isLocalPlayerNewOwner, simulatedEntity.LockType) ||
@@ -270,6 +308,7 @@ public class SimulationOwnership
     {
         RememberChangeBeforeInitialList(entityId);
         StopSimulatingEntity(entityId);
+        simulatedElsewhereIds.Remove(entityId);
         // A drop can arrive before the broadcaster exists (while joining); there is nothing to stop watching then
         if (EntityPositionBroadcaster.Instance)
         {

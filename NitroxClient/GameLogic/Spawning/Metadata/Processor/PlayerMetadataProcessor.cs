@@ -40,7 +40,8 @@ public class PlayerMetadataProcessor : EntityMetadataProcessor<PlayerMetadata>
         ItemsContainer currentItems = Inventory.Get().container;
         Equipment equipment = Inventory.main.equipment;
 
-        foreach (PlayerMetadata.EquippedItem equippedItem in metadata.EquippedItems)
+        // A list of nothing worn can be read back as null
+        foreach (PlayerMetadata.EquippedItem equippedItem in metadata.EquippedItems ?? [])
         {
             InventoryItem inventoryItem = currentItems.FirstOrDefault(item => item.item.TryGetNitroxId(out NitroxId id) && equippedItem.Id == id);
 
@@ -56,6 +57,6 @@ public class PlayerMetadataProcessor : EntityMetadataProcessor<PlayerMetadata>
     {
         RemotePlayerIdentifier remotePlayerId = gameObject.RequireComponent<RemotePlayerIdentifier>();
 
-        remotePlayerId.RemotePlayer.UpdateEquipmentVisibility(metadata.EquippedItems.Select(item => new KeyValuePair<string, TechType>(item.Slot, item.TechType.ToUnity())).ToList());
+        remotePlayerId.RemotePlayer.UpdateEquipmentVisibility((metadata.EquippedItems ?? []).Select(item => new KeyValuePair<string, TechType>(item.Slot, item.TechType.ToUnity())).ToList());
     }
 }

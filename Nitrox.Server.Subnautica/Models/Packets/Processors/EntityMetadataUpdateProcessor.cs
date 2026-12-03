@@ -12,8 +12,9 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, ScannerRoomManager scannerRoomManager, BasePowerManager basePowerManager,
-    WorldEntityManager worldEntityManager, EntitySimulation entitySimulation, ItemClaims itemClaims, ILogger<EntityMetadataUpdateProcessor> logger) : IAuthPacketProcessor<EntityMetadataUpdate>
+    WorldEntityManager worldEntityManager, EntitySimulation entitySimulation, ItemClaims itemClaims, ILogger<EntityMetadataUpdateProcessor> logger, MetadataWriteCrossings? writeCrossings = null) : IAuthPacketProcessor<EntityMetadataUpdate>
 {
+    private readonly MetadataWriteCrossings writeCrossings = writeCrossings ?? new MetadataWriteCrossings();
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly PlayerManager playerManager = playerManager;
@@ -65,11 +66,15 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
             return;
         }
 
-        EntityMetadata acceptedMetadata = packet.NewValue;
+        // A door's or crate's laser cut only grows and stays open once open, whoever sends its other state (SealedCutAuthority)
+        EntityMetadata acceptedMetadata = SealedCutAuthority.Merge(entity.Metadata, packet.NewValue);
         if (TryProcessMetadata(context.Sender, entity, ref acceptedMetadata))
         {
             entity.Metadata = acceptedMetadata;
-            await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(packet.Id, acceptedMetadata), entity, false);
+            // The last change the server gets is kept; a sender whose change crossed another player's gets it back, as that
+            // other change may reach its game after its own (see MetadataWriteCrossings)
+            bool crossed = writeCrossings.Kept(packet.Id, context.Sender.SessionId);
+            await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(packet.Id, acceptedMetadata), entity, crossed);
         }
     }
 
@@ -164,11 +169,18 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         {
             return MetadataUpdateResult.Reject;
         }
+        bool bringsOtherSize = CreatureMetadataAuthority.BringsOtherSize(entity.Metadata, requested);
         if (CreatureMetadataAuthority.Merge(entity.Metadata, requested) is not { } accepted)
         {
             return MetadataUpdateResult.Reject;
         }
         entity.Metadata = accepted;
+        if (bringsOtherSize)
+        {
+            // Everybody gets the size the server keeps, the sender too, whose game shows its own roll
+            requested.WithSize(accepted.Size);
+            return MetadataUpdateResult.AcceptAndEcho(requested);
+        }
         // Other creature metadata is sent as merged (a Sea Emperor baby's drops only add up)
         return MetadataUpdateResult.Accept(requested is CreatureInfectionMetadata ? requested : accepted);
     }

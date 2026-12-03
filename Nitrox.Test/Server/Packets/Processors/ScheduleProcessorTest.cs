@@ -30,7 +30,7 @@ public sealed class ScheduleProcessorTest
         PdaManager pdaManager = new(NullLogger<PdaManager>.Instance);
         TimeService timeService = new(packetSender, new NtpSyncer(), NullLoggerFactory.Instance, NullLogger<TimeService>.Instance);
         StoryManager storyManager = new(packetSender, pdaManager, timeService, Options.Create(new SubnauticaServerOptions()), NullLogger<StoryManager>.Instance);
-        processor = new ScheduleProcessor(new StoryScheduler(packetSender, pdaManager, storyManager, timeService));
+        processor = new ScheduleProcessor(new StoryScheduler(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance));
 
         Player player = new(1, 1, "Player", false, null, NitroxVector3.Zero, NitroxQuaternion.Identity, new NitroxId(), Optional.Empty, Perms.PLAYER,
                             new PlayerStatsData(100, 100, 100, 100, 100, 0), SubnauticaGameMode.SURVIVAL, [], [], new Dictionary<string, NitroxId>(), new Dictionary<string, float>(),

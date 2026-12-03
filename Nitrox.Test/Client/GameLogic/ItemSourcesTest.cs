@@ -104,4 +104,19 @@ public sealed class ItemSourcesTest
         itemSources.Take(TechType.FirstAidKit, ItemSourceUse.PICKUP).Should().NotBeNull();
         itemSources.Take(TechType.FirstAidKit, ItemSourceUse.PICKUP).Should().BeNull();
     }
+
+    [TestMethod]
+    public void TheItemsOfOneRewardShareTheirTokenSoThatOneGameGetsThemAll()
+    {
+        NitroxId dataBox = new();
+        itemSources.ExpectReward(TechType.Titanium, dataBox, "reward", 2);
+
+        ItemSource? first = itemSources.Take(TechType.Titanium, ItemSourceUse.PICKUP);
+        ItemSource? second = itemSources.Take(TechType.Titanium, ItemSourceUse.PICKUP);
+
+        first!.SourceId.Should().Be(dataBox);
+        first.Token.Should().Be("reward");
+        second!.Token.Should().Be("reward");
+        itemSources.Take(TechType.Titanium, ItemSourceUse.PICKUP).Should().BeNull();
+    }
 }

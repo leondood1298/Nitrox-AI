@@ -1,4 +1,7 @@
+using System;
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication;
 using NitroxClient.MonoBehaviours;
 
 namespace NitroxClient.GameLogic;
@@ -11,9 +14,12 @@ public class Beacons
     private readonly Entities entities;
 
     /// <summary>
-    ///     Inside Beacon.Start, which sets the label the beacon already has (from its metadata, or the default).
+    ///     Inside Beacon.Awake, Start or OnProtoDeserialize, which set the label the beacon already has (from its metadata,
+    ///     its saved data, or the default name a new beacon gets). None of them is a rename.
     /// </summary>
-    private bool starting;
+    private int naming;
+
+    private bool starting => naming > 0;
 
     public Beacons(Entities entities)
     {
@@ -23,27 +29,41 @@ public class Beacons
     /// <summary>
     ///     A label is sent from where it is set, so that every way of entering it is covered (the game's text box, a VR
     ///     keyboard), but only when it changed and only after joining: Beacon.Start and loading set the label it already
-    ///     had, and a label applied from the server is not sent back (the metadata processor suppresses it).
+    ///     had, and a label applied from the server (the metadata processor suppresses metadata updates meanwhile) is not
+    ///     sent back.
     /// </summary>
-    internal static bool ShouldBroadcastLabel(string oldLabel, string newLabel, bool starting, bool joined)
+    internal static bool ShouldBroadcastLabel(string oldLabel, string newLabel, bool starting, bool joined, bool fromServer)
     {
-        return joined && !starting && oldLabel != newLabel;
+        return joined && !starting && !fromServer && oldLabel != newLabel;
     }
 
-    public void StartBegins() => starting = true;
+    public void StartBegins() => naming++;
 
-    public void StartEnds() => starting = false;
+    public void StartEnds() => naming = Math.Max(0, naming - 1);
 
     public void LabelSet(BeaconLabel beaconLabel, string oldLabel)
     {
-        if (!ShouldBroadcastLabel(oldLabel, beaconLabel.GetLabel(), starting, IsJoined()))
-        {
-            return;
-        }
+        string newLabel = beaconLabel.GetLabel();
         Beacon beacon = beaconLabel.GetComponentInParent<Beacon>();
-        if (beacon && beacon.TryGetIdOrWarn(out NitroxId id))
+        // The game copies the shown label into Beacon.label only when it saves (Beacon.OnProtoSerialize), and Beacon.Start
+        // and OnProtoDeserialize show Beacon.label again: until a save, a renamed beacon would get its old name back from
+        // them. Kept in step here, the beacon keeps its name as it does in the game, where it is never reloaded unsaved.
+        if (beacon)
         {
-            entities.EntityMetadataChanged(beacon, id);
+            beacon.label = newLabel;
+        }
+        bool fromServer = PacketSuppressor<EntityMetadataUpdate>.IsSuppressed;
+        bool send = ShouldBroadcastLabel(oldLabel, newLabel, starting, IsJoined(), fromServer);
+        NitroxId? id = null;
+        bool hasId = beacon && beacon.TryGetNitroxId(out id);
+        if (oldLabel != newLabel)
+        {
+            // Beacon diagnostics: every change of a beacon's shown name, where it came from and whether it was sent
+            Log.Info($"[BCN1] beacon {(hasId ? id!.ToString() : "-")} label '{oldLabel}' -> '{newLabel}' naming={starting} fromServer={fromServer} sent={send && hasId}");
+        }
+        if (send && hasId)
+        {
+            entities.EntityMetadataChanged(beacon, id!);
         }
     }
 

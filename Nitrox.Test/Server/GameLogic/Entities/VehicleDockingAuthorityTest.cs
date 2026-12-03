@@ -54,6 +54,31 @@ public sealed class VehicleDockingAuthorityTest
         Assert.IsFalse(VehicleDockingAuthority.MayUndock(NewVehicle(null), bay, true));
     }
 
+    [TestMethod]
+    public void ADockedVehicleThatIsDrivenAfterItsDrawInHasLeftItsBay()
+    {
+        VehicleEntity docked = NewVehicle(new NitroxId());
+        TimeSpan afterDrawIn = VehicleDockingAuthority.DOCKING_DRAW_IN_TIME + TimeSpan.FromSeconds(1);
+
+        Assert.IsTrue(VehicleDockingAuthority.HasLeftBay(docked, true, afterDrawIn));
+        Assert.IsTrue(VehicleDockingAuthority.HasLeftBay(docked, true, null), "A vehicle loaded docked cannot be driven either.");
+        Assert.IsFalse(VehicleDockingAuthority.HasLeftBay(docked, false, afterDrawIn), "A docked vehicle's resting position updates prove nothing.");
+    }
+
+    [TestMethod]
+    public void MovementSentBeforeTheDockingsDrawInEndedDoesNotTakeTheVehicleOut()
+    {
+        VehicleEntity docked = NewVehicle(new NitroxId());
+
+        Assert.IsFalse(VehicleDockingAuthority.HasLeftBay(docked, true, TimeSpan.FromSeconds(0.5)));
+    }
+
+    [TestMethod]
+    public void AVehicleThatIsNotDockedHasNoBayToLeave()
+    {
+        Assert.IsFalse(VehicleDockingAuthority.HasLeftBay(NewVehicle(null), true, null));
+    }
+
     private static MoonpoolEntity NewBay() => new(new NitroxId(), new NitroxId(), new NitroxInt3(0, 0, 0));
 
     private static VehicleEntity NewVehicle(NitroxId parentId) =>

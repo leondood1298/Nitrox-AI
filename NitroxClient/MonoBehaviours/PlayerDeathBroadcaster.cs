@@ -22,6 +22,7 @@ public class PlayerDeathBroadcaster : MonoBehaviour
             DeathBeacon.SpawnDeathBeacon(player.transform.position.ToDto(), localPlayer.PlayerName);
         }
         localPlayer.BroadcastDeath(player.transform.position);
+        this.Resolve<CreatureEffects>().LocalPlayerDied();
     }
 
     public void OnDestroy()
