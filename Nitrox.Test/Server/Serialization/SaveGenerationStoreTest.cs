@@ -210,7 +210,7 @@ public sealed class SaveGenerationStoreTest
     }
 
     private static List<GenerationFile> Files(string content) =>
-        [..fileNames.Select(name => new GenerationFile(name, path => File.WriteAllText(path, $"{content}-{name}")))];
+        [.. fileNames.Select(name => new GenerationFile(name, path => File.WriteAllText(path, $"{content}-{name}")))];
 
     private static string ContentsOf(ResolvedGeneration generation)
     {

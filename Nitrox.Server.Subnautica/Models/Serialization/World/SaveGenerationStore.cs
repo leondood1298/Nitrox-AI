@@ -189,7 +189,7 @@ internal sealed class SaveGenerationStore
             }
         }
 
-        return [..latest.OrderByDescending(generation => generation.Manifest.Generation), ..older.OrderByDescending(generation => generation.Manifest.Generation)];
+        return [.. latest.OrderByDescending(generation => generation.Manifest.Generation), .. older.OrderByDescending(generation => generation.Manifest.Generation)];
     }
 
     /// <summary>

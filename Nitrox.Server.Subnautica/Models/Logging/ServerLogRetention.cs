@@ -23,7 +23,7 @@ internal static class ServerLogRetention
     /// </summary>
     public static IReadOnlyList<T> SelectToDelete<T>(IEnumerable<(T Item, DateTime LastWrite, long Length)> logs, DateTime now)
     {
-        List<(T Item, DateTime LastWrite, long Length)> newestFirst = [..logs.OrderByDescending(log => log.LastWrite)];
+        List<(T Item, DateTime LastWrite, long Length)> newestFirst = [.. logs.OrderByDescending(log => log.LastWrite)];
         List<T> toDelete = [];
         long kept = 0;
         foreach ((T item, DateTime lastWrite, long length) in newestFirst)
