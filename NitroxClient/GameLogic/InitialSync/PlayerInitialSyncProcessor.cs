@@ -50,7 +50,7 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
     }
 
     /// <summary>
-    ///     The beacons where this player died and has not been back since; they used to vanish when the player left.
+    ///     The beacons where this player died and has not been back since, kept over a rejoin.
     /// </summary>
     private void RestoreDeathBeacons(List<NitroxVector3> deathMarkers)
     {

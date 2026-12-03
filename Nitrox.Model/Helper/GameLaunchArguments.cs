@@ -11,7 +11,7 @@ namespace Nitrox.Model.Helper;
 /// <remarks>
 ///     Only what the game needs is passed on: the player's own launch arguments, the data folder (so the game writes its
 ///     logs and settings where the launcher does) and the arguments the caller adds. The launcher's own command line is
-///     not forwarded: it used to be, joined without quotes, which split paths with spaces.
+///     not forwarded: joined without quotes, it splits paths with spaces.
 /// </remarks>
 public static class GameLaunchArguments
 {

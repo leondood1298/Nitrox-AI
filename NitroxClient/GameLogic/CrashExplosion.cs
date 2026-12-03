@@ -12,8 +12,8 @@ namespace NitroxClient.GameLogic;
 ///     simulating game, which removes it everywhere.
 /// </summary>
 /// <remarks>
-///     Before, each other game's copy hurt its own player from where its copy was, a moment behind the simulating game's fish
-///     and only if the explosion's message found the copy alive: a player 3 to 4 m away lost nothing.
+///     Left alone, each other game's copy hurts its own player from where its copy is, a moment behind the simulating
+///     game's fish and only if the explosion's message finds the copy alive, so a player close by can lose nothing.
 /// </remarks>
 public static class CrashExplosion
 {

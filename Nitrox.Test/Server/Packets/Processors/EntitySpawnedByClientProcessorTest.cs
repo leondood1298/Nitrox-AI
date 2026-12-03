@@ -179,8 +179,8 @@ public sealed class EntitySpawnedByClientProcessorTest
     [TestMethod]
     public async Task AWatcherWhoDoesNotSeeWhereAnItemWasDroppedIsToldToTakeItOutOfTheDroppersInventory()
     {
-        // Trial fplay1: a Titanium dropped at a death on the far side of a cell border stayed in the watcher's copy of
-        // the dead player's inventory until a rejoin
+        // An item dropped at a death on the far side of a cell border must not stay in the watcher's copy of the dead
+        // player's inventory
         ItemClaimScenario scenario = new();
         EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
         InventoryItemEntity carried = scenario.AddItemIn(scenario.PlayerA.GameObjectId);

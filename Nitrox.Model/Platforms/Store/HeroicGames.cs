@@ -51,7 +51,7 @@ public sealed class HeroicGames : IGamePlatform
         string launchUri = BuildLaunchUri(egsNamespace, launchArguments, launcherPath, RuntimeInformation.IsOSPlatform(OSPlatform.Windows));
 
         // Heroic starts the game itself, so nothing is passed through this process's environment: Windows refuses
-        // environment variables together with UseShellExecute, which the URI needs (upstream issue 2834).
+        // environment variables together with UseShellExecute, which the URI needs.
         ProcessStartInfo startInfo = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
             ? new ProcessStartInfo(launchUri) { UseShellExecute = true }
             : new ProcessStartInfo("xdg-open", $"\"{launchUri}\"");

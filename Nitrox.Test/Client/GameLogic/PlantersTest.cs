@@ -35,7 +35,7 @@ public sealed class PlantersTest
     [TestMethod]
     public void TreeGrownUnderFastGrowIsStillGrownAfterTheCheatIsOff()
     {
-        // The first join of the second live test: planted at 13111.25 and grown with fast grow, joined at 13894 without it
+        // Planted at 13111.25 and grown with fast grow, joined at 13894 without it
         PlantableMetadata metadata = new(13111.25f, 3, new FruitPlantMetadata(new bool[20], 14023.261f), 160f);
         const float GROWTH_DURATION = 1200f;
 

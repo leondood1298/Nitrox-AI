@@ -6,8 +6,8 @@ using NitroxClient.MonoBehaviours;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     A base spotlight follows the nearest creature it finds (BaseSpotLight.UpdateTarget, every two seconds). Each game
-///     found its own, so every player saw the lights aim elsewhere. Now the game that simulates the spotlight (the one
+///     A base spotlight follows the nearest creature it finds (BaseSpotLight.UpdateTarget, every two seconds). Left alone,
+///     each game finds its own, so every player sees the lights aim elsewhere. The game that simulates the spotlight (the one
 ///     drawing its power, see <see cref="BasePowerConsumptionForwarder" />) chooses and tells the others; they follow.
 /// </summary>
 public class BaseSpotLights

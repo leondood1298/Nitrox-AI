@@ -5,8 +5,8 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Test.Server.Services;
 
 /// <summary>
-///     A whisper of more than one word, a broadcast of more than eight words and a ban reason with spaces did not reach
-///     their command; passwords were written to the log.
+///     A whisper of more than one word, a broadcast of more than eight words and a ban reason with spaces reach their
+///     command; passwords stay out of the log.
 /// </summary>
 [TestClass]
 public sealed class CommandServiceTest

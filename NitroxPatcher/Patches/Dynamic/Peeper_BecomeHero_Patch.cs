@@ -6,7 +6,7 @@ namespace NitroxPatcher.Patches.Dynamic;
 /// <summary>
 ///     Every way a peeper becomes an enzyme-carrying hero ends here: born a hero (Peeper.InitializeOnce), loaded
 ///     (OnProtoDeserialize), an enzyme cloud (EnzymeCloud.OnTriggerEnter) and a Precursor vent (PrecursorSurfaceVent.RetrievePeeper).
-///     Each game used to decide this on its own. Only the peeper's simulating player makes it a hero now and shares it.
+///     Left alone, each game decides this on its own. Only the peeper's simulating player makes it a hero and shares it.
 /// </summary>
 public sealed partial class Peeper_BecomeHero_Patch : NitroxPatch, IDynamicPatch
 {

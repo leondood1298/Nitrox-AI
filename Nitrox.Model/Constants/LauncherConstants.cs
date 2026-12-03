@@ -14,8 +14,8 @@ public static class LauncherConstants
     ///     The pipe a launcher listens on for its servers.
     /// </summary>
     /// <remarks>
-    ///     The name carries the installation folder, shared by the launcher and the servers it starts: two builds in
-    ///     different folders, or upstream Nitrox next to this fork, otherwise met on one pipe and took each other's servers.
+    ///     The name carries the installation folder, shared by the launcher and the servers it starts, so that two
+    ///     installations in different folders do not meet on one pipe and take each other's servers.
     /// </remarks>
     public static string GetNamedPipeName(string installationFolder) => $"{GRPC_NAMED_PIPE_NAME}-{GetInstallationId(installationFolder)}";
 

@@ -40,7 +40,7 @@ public sealed class TimeCapsuleCollectedProcessorTest
     [TestMethod]
     public async Task ACapsuleCollectedWhileAPlayerIsAwayIsUnreadForThemWhenTheyComeBack()
     {
-        // The collector's game no longer reports the capsule's id as an ordinary encyclopedia entry, which marked it before
+        // The collector's game does not report the capsule's id as an ordinary encyclopedia entry
         Player collector = players.Connect("Collector");
         collector.HasFinishedInitialSync = true;
         Player away = players.Connect("Away");

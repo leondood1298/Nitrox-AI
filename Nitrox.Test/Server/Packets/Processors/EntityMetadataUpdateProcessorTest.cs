@@ -990,7 +990,7 @@ public sealed class EntityMetadataUpdateProcessorTest
     [TestMethod]
     public async Task EquipmentSentWhileThePlayerIsStillJoiningDoesNotEmptyTheirList()
     {
-        // Rejoin 1 of the live test: the joining game put the tank on twice and reported the first removal
+        // On a rejoin the game puts the tank on twice and reports the first removal
         NitroxId tank = new();
         PlayerEntity body = AddBody(simulator, Worn(tank));
         simulator.EquippedItems["Tank"] = tank;

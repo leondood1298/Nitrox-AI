@@ -108,8 +108,8 @@ public class Planters(Items items)
     /// <summary>
     ///     The growth start this game uses for a plant. A plant grows by the game time passed since it was planted, at the
     ///     speed of this game's fast grow cheat, so a plant that grew under the cheat counts as not grown once the cheat is
-    ///     off (the server does not keep it over a restart). It then grew anew in front of the player, with new fruit and
-    ///     full health that replaced the server's (the first join of the second live test). In single player a grown plant
+    ///     off (the server does not keep it over a restart). It would then grow anew in front of the player, with new fruit
+    ///     and full health that replace the server's. In single player a grown plant
     ///     stays grown, so one the server knows as grown starts early enough to be grown now.
     /// </summary>
     public static float TimeStartGrowth(PlantableMetadata metadata, float now, float growthDuration)

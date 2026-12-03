@@ -243,8 +243,8 @@ public class Items
     // This function will record any notable children of the dropped item as a PrefabChildEntity.  In this case, a 'notable'
     // child is one that UWE has tagged with a PrefabIdentifier (class id) and has entity metadata that can be extracted.
     // A battery in a tool's battery slot is not one of them: it is the tool's InstalledBatteryEntity (BatteryChildEntityHelper).
-    // Recorded here too, the server kept two children with the battery's id, one of which no longer received the charge
-    // and gave the tool a stale charge after a rejoin.
+    // Recorded here too, the server would keep two children with the battery's id, one of which would not receive the
+    // charge and give the tool a stale charge after a rejoin.
     public static IEnumerable<Entity> GetPrefabChildren(GameObject gameObject, NitroxId parentId, EntityMetadataManager entityMetadataManager)
     {
         HashSet<GameObject> installedBatteries = GetInstalledBatteries(gameObject);

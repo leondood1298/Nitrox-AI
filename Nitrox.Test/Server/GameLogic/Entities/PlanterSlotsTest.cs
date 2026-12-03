@@ -24,7 +24,7 @@ public sealed class PlanterSlotsTest
     [TestMethod]
     public void SmallSeedUnderALargePlantIsTakenAndMovesOutFromUnderIt()
     {
-        // Campaign ffarm1: Blood Oil in big slot 0 of an exterior bed, an Acid Mushroom spore in small id 6 at the same moment
+        // Blood Oil in big slot 0 of an exterior bed, an Acid Mushroom spore in small id 6 at the same moment
         WorldEntity bed = Planter("FarmingTray");
         Seed(bed, 0);
 
@@ -85,7 +85,7 @@ public sealed class PlanterSlotsTest
     [TestMethod]
     public void SavedPlantsOverEachOtherAreGivenTheirOwnGround()
     {
-        // What campaign ffarm1 saved: Blood Kelp in SlotID 0 and an Acid Mushroom in SlotID 6 of one exterior bed
+        // A save with Blood Kelp in SlotID 0 and an Acid Mushroom in SlotID 6 of one exterior bed
         WorldEntity bed = Planter("FarmingTray");
         InventoryItemEntity kelp = Seed(bed, 0);
         InventoryItemEntity mushroom = Seed(bed, 6);
@@ -115,8 +115,8 @@ public sealed class PlanterSlotsTest
     [TestMethod]
     public void SavedCopiesOfAGrownMushroomAreRemovedAndItsSeedStays()
     {
-        // The containment planter of campaign ffarm1 after the first growth: spore 47d020b5 (replaced by its mushroom) in
-        // SlotID 8, the copy one game sent with its slot (4b337322) and the copy the other sent without one (377814b4)
+        // A containment planter after the first growth: the spore (replaced by its mushroom) in SlotID 8, the copy one
+        // game sent with its slot and the copy the other sent without one
         PlanterEntity containment = new(new NitroxId(), new NitroxId());
         InventoryItemEntity copyWithSlot = Child(containment, "AcidMushroom", new PlantableMetadata(-1f, 8, null, 15f));
         InventoryItemEntity seed = Child(containment, "AcidMushroom", new PlantableMetadata(24510.629f, 8));

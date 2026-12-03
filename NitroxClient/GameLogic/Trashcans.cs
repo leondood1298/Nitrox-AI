@@ -9,9 +9,9 @@ namespace NitroxClient.GameLogic;
 
 /// <summary>
 ///     A trash can destroys what is put in it after a while, in every game that has it loaded. One game tells the server:
-///     the one whose player put the item in, and the one that simulates the trash can or its base. Before, only the latter
-///     did, and with nobody simulating them the item stayed on the server and came back for a joining player and after a
-///     restart.
+///     the one whose player put the item in, and the one that simulates the trash can or its base. With only the latter,
+///     an item put in while nobody simulates them would stay on the server and come back for a joining player and after
+///     a restart.
 /// </summary>
 public class Trashcans
 {

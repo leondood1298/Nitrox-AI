@@ -59,7 +59,7 @@ public sealed class PlantMetadataAuthorityTest
     [TestMethod]
     public void GrowthsTheMergeRefusedAreNamedForTheDiagnostics()
     {
-        // The live test: the deciding player's game grew fruit 2 while the server held fruit 0 and 1
+        // The deciding player's game grew fruit 2 while the server held fruit 0 and 1
         FruitPlantMetadata stored = new([false, false, true], 13573f);
         FruitPlantMetadata grown = new([false, false, false], 13723f);
 

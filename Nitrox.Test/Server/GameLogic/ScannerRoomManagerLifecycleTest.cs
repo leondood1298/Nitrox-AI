@@ -291,7 +291,7 @@ public sealed class ScannerRoomManagerLifecycleTest
         MapRoomEntity room = new(roomId, baseId, new NitroxInt3(0, 0, 0));
         baseEntity.ChildEntities.Add(room);
         room.ChildEntities.Add(ScannerRoomScenarioFixture.CreateCamera(dockedId, roomId, new MapRoomCameraMetadata(cameraNumber: 2, dockingIndex: 1)));
-        // As the test world saved the two cameras Stalkers took out of their docks after a restart.
+        // Two cameras Stalkers took out of their docks, as a save holds them after a restart.
         GlobalRootEntity firstLost = LostCamera(firstLostId, 1);
         GlobalRootEntity secondLost = LostCamera(secondLostId, 6);
         EntityRegistry entityRegistry = new(NullLogger<EntityRegistry>.Instance);

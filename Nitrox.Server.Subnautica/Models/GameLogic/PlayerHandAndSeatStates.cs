@@ -9,7 +9,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
 ///     Remembers what each player holds in their hand and which bench they sit on. Both are only announced when they
-///     change, so a player who joins afterwards saw everyone empty-handed and standing.
+///     change, so a player who joins afterwards would see everyone empty-handed and standing.
 /// </summary>
 internal sealed class PlayerHandAndSeatStates : ISessionCleaner
 {

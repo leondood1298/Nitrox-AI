@@ -56,8 +56,9 @@ internal static class PlanterSlots
     ///     of their size, or are removed when the planter has none left. Without this every game would place them its own
     ///     way and each join could move them again.
     ///     <para>
-    ///         Builds before this one also copied a seed that grows into a pickable plant (an Acid Mushroom spore, a Gel
-    ///         Sack seed) in an alien containment: each game that saw it grow sent the grown plant as a new item. Such a
+    ///         A world saved by an older build can also hold copies of a seed that grows into a pickable plant (an Acid
+    ///         Mushroom spore, a Gel Sack seed) in an alien containment: each game that saw it grow sent the grown plant
+    ///         as a new item. Such a
     ///         copy is removed: one without a slot (never planted in any game, yet taking a place in the planter's
     ///         storage), and one in its seed's very slot, of its seed's kind, without a growth start of its own. A copy
     ///         that a joining game planted in another slot cannot be told from a plant a player planted, and stays.

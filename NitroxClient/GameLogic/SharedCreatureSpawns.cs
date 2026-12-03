@@ -22,8 +22,8 @@ namespace NitroxClient.GameLogic;
 /// <summary>
 ///     Creatures the game makes on its own, outside the world's entities: Warpers (WarperSpawner), the creatures a warp
 ///     ball brings in (WarpBall.WarpIn), the void's Ghost Leviathans (VoidGhostLeviathansSpawner) and the Sea Emperor
-///     Juvenile (JuvenileEmperorSpawner). Every game made its own, which only it saw and which acted on its player alone.
-///     Now one game makes each and announces it as an entity, as <see cref="SeaEmperorBabies" /> does for the outside babies;
+///     Juvenile (JuvenileEmperorSpawner). Left alone, every game makes its own, which only it sees and which acts on its
+///     player alone. One game makes each and announces it as an entity, as <see cref="SeaEmperorBabies" /> does for the outside babies;
 ///     every player sees and meets the same creature, and its end (a Warper warping out, a warped-in creature's time running
 ///     out, a void Ghost left behind) is sent as its destruction.
 /// </summary>

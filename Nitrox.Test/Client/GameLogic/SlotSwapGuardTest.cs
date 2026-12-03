@@ -8,7 +8,7 @@ public sealed class SlotSwapGuardTest
     [TestMethod]
     public void AnItemAnotherPlayerPutInAMomentAgoIsNotSwappedOut()
     {
-        // fbase1 C10: A's battery reached B's game 0.16 s before B's drop on the same slot
+        // A's battery reaches B's game 0.16 s before B's drop on the same slot
         SlotSwapGuard.RefusesSwap(100f, 100.16f).Should().BeTrue();
     }
 

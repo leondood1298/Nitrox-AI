@@ -105,9 +105,8 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
 
     /// <summary>
     ///     Who hears of an entity a game spawned. A player who saw the entity where it was hears of it also when they do
-    ///     not see where it went: an item dropped in a cell another game has not loaded otherwise stayed in that game's
-    ///     copy of the dropping player's inventory (trial fplay1, a Titanium dropped at a death on a cell border, 56 m
-    ///     from the watcher), until a rejoin.
+    ///     not see where it went: an item dropped in a cell another game has not loaded otherwise stays in that game's
+    ///     copy of the dropping player's inventory until a rejoin.
     /// </summary>
     internal static SpawnView GetSpawnView(bool seesItNow, bool sawItBefore) => seesItNow ? SpawnView.SEES_IT : sawItBefore ? SpawnView.SAW_IT_LEAVE : SpawnView.NONE;
 

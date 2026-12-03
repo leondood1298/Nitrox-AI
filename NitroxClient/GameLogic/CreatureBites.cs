@@ -10,8 +10,8 @@ namespace NitroxClient.GameLogic;
 ///     Every creature's bites are decided by the game of the player simulating it and shown once on every game, wherever
 ///     they land. The simulating game reports a bite on another player to that player (<see cref="CreatureAttacksOnPlayers" />)
 ///     and sends each bite (<see cref="CreatureBitePlayed" />); the copies on the other games show it and never bite on
-///     their own. Before, the bitten player's own copy of a Reaper bit them where it touched them there, which need not
-///     be where the simulating player's game had it, and a third player saw no bite at all.
+///     their own. Otherwise the bitten player's own copy of a Reaper bites them where it touches them there, which
+///     need not be where the simulating player's game has it, and a third player sees no bite at all.
 /// </summary>
 public sealed class CreatureBites(IPacketSender packetSender, SimulationOwnership simulationOwnership)
 {

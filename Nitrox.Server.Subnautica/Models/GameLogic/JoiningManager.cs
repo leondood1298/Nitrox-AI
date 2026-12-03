@@ -78,8 +78,8 @@ internal sealed class JoiningManager(
     ///     Sends the snapshot, or kicks the player with a reason if that fails.
     /// </summary>
     /// <remarks>
-    ///     A failure used to be logged only: the queue went on to the next player while this one, already made a player
-    ///     and getting every broadcast, waited on the loading screen with no end.
+    ///     A failure must not only be logged: the queue would go on to the next player while this one, already made a
+    ///     player and getting every broadcast, waited on the loading screen with no end.
     /// </remarks>
     private async Task<bool> TrySendInitialSyncAsync(SessionId sessionId, string name)
     {
@@ -118,7 +118,7 @@ internal sealed class JoiningManager(
             {
                 return SyncOutcome.TIMED_OUT;
             }
-            // Never with a cancelled token: that used to throw out of the loop, so a player who timed out was never kicked
+            // Never with a cancelled token: that throws out of the loop, so a player who timed out would never be kicked
             await Task.WhenAny(finished, Task.Delay(pollPeriod, timeProvider));
         }
     }

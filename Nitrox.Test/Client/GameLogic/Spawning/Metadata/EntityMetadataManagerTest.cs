@@ -138,7 +138,7 @@ public sealed class EntityMetadataManagerTest
         }
         Type[] metadataTypes = types.Where(type => !type.IsAbstract && (typeof(IEntityMetadataProcessor).IsAssignableFrom(type) || typeof(IEntityMetadataExtractor).IsAssignableFrom(type))).ToArray();
 
-        // Upstream's vehicle processors take these two, and upstream's code is left as it is. Nothing else is to follow them.
+        // The vehicle processors take these two. Nothing else is to follow them.
         Type[] upstreamExceptions = [typeof(IPacketSender), typeof(LiveMixinManager)];
 
         string[] offenders = metadataTypes.SelectMany(type => type.GetConstructors().SelectMany(constructor => constructor.GetParameters())

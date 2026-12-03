@@ -248,8 +248,8 @@ public sealed class BuildingManagerTest
     }
 
     /// <summary>
-    ///     fbase1 B3: both players finished the reactor ghost within 17 ms. The second finish is the same piece on the same
-    ///     base: it is refused quietly instead of an error and a resync of the whole base.
+    ///     Both players finish the same ghost within milliseconds. The second finish is the same piece on the same base: it
+    ///     is refused quietly instead of an error and a resync of the whole base.
     /// </summary>
     [TestMethod]
     public void SecondFinishOfTheSameGhostIsRefusedWithoutDesync()

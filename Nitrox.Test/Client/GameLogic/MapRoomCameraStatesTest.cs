@@ -211,7 +211,7 @@ public sealed class MapRoomCameraStatesTest
     [TestMethod]
     public void DockedCameraRefilledByLessThanAReportNeedsIsReportedFullOnce()
     {
-        // As in the test world: a camera came back from a short flight at 99.866, which the server holds.
+        // A camera came back from a short flight at 99.866, which the server holds.
         states.Apply(camera, new MapRoomCameraMetadata(false, 99.866f, 400f, 2, 1));
         simulationOwnership.SimulateEntity(camera.Id, SimulationLockType.TRANSIENT);
 

@@ -16,9 +16,9 @@ namespace Nitrox.Launcher.Models.Services;
 ///     Brings an already open launcher of the same installation forward instead of opening a second one.
 /// </summary>
 /// <remarks>
-///     Every build's launcher is called Nitrox.Launcher. Matching by that name alone made a newly built launcher quietly
-///     close and bring up the older build that was still open, so the old build got tested. A launcher of another
-///     installation is now let through with a warning; each installation has its own pipe to its servers.
+///     Every build's launcher is called Nitrox.Launcher. Matching by that name alone would make a newly built launcher
+///     quietly close and bring up an older build that is still open. A launcher of another installation is let through
+///     with a warning; each installation has its own pipe to its servers.
 /// </remarks>
 internal sealed class PreventMultipleAppInstancesService : IHostedLifecycleService
 {

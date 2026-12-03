@@ -10,7 +10,7 @@ public sealed class BaseHullDamagesTest
     [TestMethod]
     public void AHitOnlyThisGameDealsCountsHereWhoeverHoldsTheBase()
     {
-        // fbase1 H7b: A's hit on a cell of the base B held stayed in A's game
+        // A's own hit on a cell of a base B holds counts in A's game as well
         CountsHere(false, HitSource.Local).Should().BeTrue();
         CountsHere(true, HitSource.Local).Should().BeTrue();
     }

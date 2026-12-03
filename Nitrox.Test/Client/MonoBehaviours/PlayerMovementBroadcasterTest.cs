@@ -26,7 +26,7 @@ public sealed class PlayerMovementBroadcasterTest
     [DataRow(false, false, false)]
     public void MovementIsSentOnlyWhileJoinedWithASession(bool initialSyncCompleted, bool hasSessionId, bool expected)
     {
-        // Trial fplay1, J18: a kicked game in a Cyclops threw every two seconds for the session id it no longer had
+        // A kicked player in a Cyclops has no session id to send movement with
         PlayerMovementBroadcaster.IsInSession(initialSyncCompleted, hasSessionId).Should().Be(expected);
     }
 
