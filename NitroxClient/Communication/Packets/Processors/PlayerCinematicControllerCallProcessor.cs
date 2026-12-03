@@ -47,7 +47,7 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
             return false;
         }
 
-        if (gameObject.TryGetComponent<RemoteBedController>(out var bedController))
+        if (gameObject.TryGetComponent(out RemoteBedController bedController))
         {
             if (packet.StartPlaying)
             {
@@ -74,7 +74,7 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
             return true;
         }
 
-        if (!gameObject.TryGetComponent<MultiplayerCinematicReference>(out var reference) || !remotePlayer.AnimationController)
+        if (!gameObject.TryGetComponent(out MultiplayerCinematicReference reference) || !remotePlayer.AnimationController)
         {
             return false;
         }
@@ -178,7 +178,7 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
         {
             return false;
         }
-        if (!(field.GetValue(reference) is Dictionary<string, Dictionary<int, MultiplayerCinematicController>> dictionary) || !dictionary.TryGetValue(key, out var value) || !value.TryGetValue(controllerNameHash, out var value2))
+        if (!(field.GetValue(reference) is Dictionary<string, Dictionary<int, MultiplayerCinematicController>> dictionary) || !dictionary.TryGetValue(key, out Dictionary<int, MultiplayerCinematicController> value) || !value.TryGetValue(controllerNameHash, out MultiplayerCinematicController value2))
         {
             return false;
         }

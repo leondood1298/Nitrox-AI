@@ -13,7 +13,7 @@ public sealed partial class PlayerCinematicController_Start_Patch : NitroxPatch,
 
     public static void Postfix(PlayerCinematicController __instance)
     {
-        if (!__instance.TryGetComponentInParent<NitroxEntity>(out var component, includeInactive: true))
+        if (!__instance.TryGetComponentInParent(out NitroxEntity component, includeInactive: true))
         {
             // A vehicle being spawned has its controllers registered on its root already (VehicleEntitySpawner) and
             // gets its id there a few frames after this Start; registering again is a no-op

@@ -32,7 +32,7 @@ public sealed partial class PlayerCinematicController_StartCinematicMode_Patch :
     /// </summary>
     public static void Postfix(PlayerCinematicController __instance, bool __state)
     {
-        if (!__state || !__instance.cinematicModeActive || !__instance.TryGetComponentInParent<NitroxEntity>(out var component2, includeInactive: true) || !Resolve<LocalPlayer>().SessionId.HasValue)
+        if (!__state || !__instance.cinematicModeActive || !__instance.TryGetComponentInParent(out NitroxEntity component2, includeInactive: true) || !Resolve<LocalPlayer>().SessionId.HasValue)
         {
             return;
         }

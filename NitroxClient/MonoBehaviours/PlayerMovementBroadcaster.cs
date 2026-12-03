@@ -167,7 +167,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             // speed, so a still player is one that stopped moving, turning and looking around.
             if (inCyclopsThrottle.ShouldSend(pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation, 0f, Time.unscaledTime))
             {
-                PlayerInCyclopsMovement packet = new(localPlayer.SessionId.Value,pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation);
+                PlayerInCyclopsMovement packet = new(localPlayer.SessionId.Value, pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation);
                 this.Resolve<IPacketSender>().Send(packet);
             }
             return true;

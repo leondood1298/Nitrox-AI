@@ -15,7 +15,7 @@ internal sealed class BedExitAnimationProcessor(PlayerManager playerManager) : I
 
     public async Task Process(ClientProcessorContext context, BedExitAnimation packet)
     {
-        if (NitroxEntity.TryGetObjectFrom(packet.BedId, out GameObject gameObject) && gameObject.TryGetComponent<RemoteBedController>(out var bedController) && playerManager.TryFind(packet.SessionId, out RemotePlayer remotePlayer))
+        if (NitroxEntity.TryGetObjectFrom(packet.BedId, out GameObject gameObject) && gameObject.TryGetComponent(out RemoteBedController bedController) && playerManager.TryFind(packet.SessionId, out RemotePlayer remotePlayer))
         {
             bedController.EndBedAnimation(remotePlayer, packet.AnimationKey);
             await Task.Yield();
