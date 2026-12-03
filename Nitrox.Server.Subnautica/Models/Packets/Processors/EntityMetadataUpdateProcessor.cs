@@ -65,7 +65,8 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
             return;
         }
 
-        EntityMetadata acceptedMetadata = packet.NewValue;
+        // A door's or crate's laser cut only grows and stays open once open, whoever sends its other state (SealedCutAuthority)
+        EntityMetadata acceptedMetadata = SealedCutAuthority.Merge(entity.Metadata, packet.NewValue);
         if (TryProcessMetadata(context.Sender, entity, ref acceptedMetadata))
         {
             entity.Metadata = acceptedMetadata;
