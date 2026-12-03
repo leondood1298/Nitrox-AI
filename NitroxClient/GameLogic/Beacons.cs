@@ -1,3 +1,4 @@
+using System;
 using Nitrox.Model.DataStructures;
 using NitroxClient.MonoBehaviours;
 
@@ -11,9 +12,12 @@ public class Beacons
     private readonly Entities entities;
 
     /// <summary>
-    ///     Inside Beacon.Start, which sets the label the beacon already has (from its metadata, or the default).
+    ///     Inside Beacon.Awake, Start or OnProtoDeserialize, which set the label the beacon already has (from its metadata,
+    ///     its saved data, or the default name a new beacon gets). None of them is a rename.
     /// </summary>
-    private bool starting;
+    private int naming;
+
+    private bool starting => naming > 0;
 
     public Beacons(Entities entities)
     {
@@ -30,20 +34,32 @@ public class Beacons
         return joined && !starting && oldLabel != newLabel;
     }
 
-    public void StartBegins() => starting = true;
+    public void StartBegins() => naming++;
 
-    public void StartEnds() => starting = false;
+    public void StartEnds() => naming = Math.Max(0, naming - 1);
 
     public void LabelSet(BeaconLabel beaconLabel, string oldLabel)
     {
-        if (!ShouldBroadcastLabel(oldLabel, beaconLabel.GetLabel(), starting, IsJoined()))
-        {
-            return;
-        }
+        string newLabel = beaconLabel.GetLabel();
         Beacon beacon = beaconLabel.GetComponentInParent<Beacon>();
-        if (beacon && beacon.TryGetIdOrWarn(out NitroxId id))
+        // The game copies the shown label into Beacon.label only when it saves (Beacon.OnProtoSerialize), and Beacon.Start
+        // and OnProtoDeserialize show Beacon.label again: until a save, a renamed beacon would get its old name back from
+        // them. Kept in step here, the beacon keeps its name as it does in the game, where it is never reloaded unsaved.
+        if (beacon)
         {
-            entities.EntityMetadataChanged(beacon, id);
+            beacon.label = newLabel;
+        }
+        bool send = ShouldBroadcastLabel(oldLabel, newLabel, starting, IsJoined());
+        NitroxId? id = null;
+        bool hasId = beacon && beacon.TryGetNitroxId(out id);
+        if (oldLabel != newLabel)
+        {
+            // Beacon diagnostics: every change of a beacon's shown name, whether it was taken for a rename and sent
+            Log.Info($"[BCN1] beacon {(hasId ? id!.ToString() : "-")} label '{oldLabel}' -> '{newLabel}' naming={starting} sent={send && hasId}");
+        }
+        if (send && hasId)
+        {
+            entities.EntityMetadataChanged(beacon, id!);
         }
     }
 
