@@ -1,4 +1,5 @@
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.GameLogic;
 
 namespace Nitrox.Test.Client.GameLogic;
@@ -12,6 +13,15 @@ public sealed class PlantersTest
         Planters.CanTakeSlot(false, false).Should().BeTrue();
         Planters.CanTakeSlot(true, true).Should().BeTrue();
         Planters.CanTakeSlot(true, false).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void SeedThatLostItsSlotGoesWhereTheServerSaysWhenThatSlotIsFreeHere()
+    {
+        Planters.MoveOf(10, true).Should().Be(Planters.SeedMove.TO_SERVER_SLOT);
+        Planters.MoveOf(10, false).Should().Be(Planters.SeedMove.TO_FREE_SLOT_REPORTED, "this game holds another plant there the server has not heard of");
+        Planters.MoveOf(PlanterSlotTaken.ANY_FREE_SLOT, false).Should().Be(Planters.SeedMove.TO_FREE_SLOT_REPORTED);
+        Planters.MoveOf(PlanterSlotTaken.PLANTER_FULL, false).Should().Be(Planters.SeedMove.GIVE_BACK);
     }
 
     [TestMethod]

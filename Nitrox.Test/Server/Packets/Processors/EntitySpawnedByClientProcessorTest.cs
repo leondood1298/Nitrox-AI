@@ -154,6 +154,28 @@ public sealed class EntitySpawnedByClientProcessorTest
         scenario.Locker.ChildEntities.Count(child => child.Metadata is PlantableMetadata).Should().Be(2);
     }
 
+    [TestMethod]
+    public async Task ASmallSeedPlantedUnderALargeOneAtTheSameMomentGoesToTheSlotTheServerGivesItInEveryGame()
+    {
+        ItemClaimScenario scenario = new();
+        EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
+        WorldEntity bed = new(new NitroxVector3(-140, -23, 107), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("FarmingTray"), 0, "bed", false, new NitroxId(), null);
+        scenario.EntityRegistry.AddOrUpdate(bed);
+        InventoryItemEntity alicesKelp = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
+        InventoryItemEntity bobsSpore = scenario.AddItemIn(scenario.PlayerB.GameObjectId);
+
+        await processor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(Planted(alicesKelp, bed.Id, 0), true));
+        await processor.Process(scenario.Context(scenario.PlayerB), new EntitySpawnedByClient(Planted(bobsSpore, bed.Id, 6), true));
+
+        PlanterSlotTaken taken = scenario.SentTo<PlanterSlotTaken>(scenario.PlayerB).Single();
+        taken.SlotId.Should().Be(6);
+        taken.NewSlotId.Should().Be(10);
+        ((PlantableMetadata)scenario.EntityRegistry.GetEntityById(bobsSpore.Id).Value.Metadata).SlotID.Should().Be(10);
+        scenario.EntityRegistry.GetEntityById(bobsSpore.Id).Value.ParentId.Should().Be(bed.Id);
+        scenario.SentTo<SpawnEntities>(scenario.PlayerA).SelectMany(spawn => spawn.Entities).Where(entity => entity.Id == bobsSpore.Id)
+                .Should().ContainSingle().Which.Metadata.Should().BeOfType<PlantableMetadata>().Which.SlotID.Should().Be(10);
+    }
+
     private static InventoryItemEntity Planted(InventoryItemEntity seed, NitroxId planterId, int slot) =>
         new(seed.Id, seed.ClassId, seed.TechType, new PlantableMetadata(5f, slot), planterId, [], false);
 

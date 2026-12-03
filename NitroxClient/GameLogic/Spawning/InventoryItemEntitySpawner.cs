@@ -183,8 +183,15 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
         {
             yield break;
         }
-        // A slot still taken (a large and a small plant over each other, which the server cannot tell): any free one
-        int slotId = slot.isOccupied ? planter.GetFreeSlotID(plantable.size == Plantable.PlantSize.Large) : metadata.SlotID;
+        // The server gives every plant its own ground (PlanterSlots), so this game's own seed moves away within moments of
+        // a race. A slot still taken means this game shows a plant where the server has none; the seed is then shown in
+        // a free slot rather than not at all, and the next join shows it where the server keeps it.
+        int slotId = metadata.SlotID;
+        if (slot.isOccupied)
+        {
+            slotId = planter.GetFreeSlotID(plantable.size == Plantable.PlantSize.Large);
+            Log.Warn($"[{nameof(InventoryItemEntitySpawner)}] [PLD1] Slot {metadata.SlotID} of {planter.name} is still taken here by {slot.plantable.AliveOrNull()?.name}: {plantable.name} is shown in slot {slotId} instead");
+        }
         if (slotId < 0)
         {
             Log.Warn($"[{nameof(InventoryItemEntitySpawner)}] No free slot left in {planter.name} for {plantable.name}");

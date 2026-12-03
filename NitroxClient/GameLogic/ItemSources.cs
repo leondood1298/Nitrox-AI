@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using NitroxClient.MonoBehaviours;
@@ -101,10 +102,27 @@ public class ItemSources
             }
             return;
         }
-        if (pickPrefab.TryGetNitroxId(out NitroxId pickId))
+        // A part picked off on its own (a wild plant's seeds), or a planted plant picked whole: a Marblemelon, a small
+        // melon and a Chinese potato plant's root are picks on the grown plant itself, which has no id, and the plant goes
+        // with the pick. Its seed stands for the plant, so that one plant gives one harvest.
+        if (pickPrefab.TryGetNitroxId(out NitroxId pickId) || TryGetPlantedSeedId(pickPrefab, out pickId))
         {
             Expect(pickPrefab.pickTech, pickId, "pick");
         }
+    }
+
+    /// <summary>
+    ///     The id of the planted seed whose grown plant <paramref name="pickPrefab" /> is on: the grown plant of a planted
+    ///     seed has no id of its own, the seed is the plant's entity.
+    /// </summary>
+    public static bool TryGetPlantedSeedId(PickPrefab pickPrefab, [NotNullWhen(true)] out NitroxId? seedId)
+    {
+        if (pickPrefab.TryGetComponent(out GrownPlant grownPlant) && grownPlant.seed && grownPlant.seed.TryGetNitroxId(out seedId))
+        {
+            return true;
+        }
+        seedId = null;
+        return false;
     }
 
     /// <summary>

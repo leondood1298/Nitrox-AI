@@ -458,6 +458,7 @@ internal class WorldService : IHostedService
             {
                 logger.ZLogInformation($"{repairedCrashHomes} crash homes without their crashfish make a new one when next loaded.");
             }
+            RepairPlanters();
             // Before loaded entities become available to automatic simulation.
             scannerRoomManager.WorldLoaded();
             LavaLarvaAttachments.DetachFromMissingVehicles(entityRegistry);
@@ -496,6 +497,23 @@ internal class WorldService : IHostedService
         }
 
         logger.ZLogInformation($"World finished loading");
+    }
+
+    /// <summary>
+    ///     See <see cref="PlanterSlots.RepairAfterLoad" />.
+    /// </summary>
+    private void RepairPlanters()
+    {
+        PlanterRepair repair = PlanterSlots.RepairAfterLoad(entityRegistry.GetAllEntities());
+        foreach (PlanterRepair.Move move in repair.Moved)
+        {
+            logger.ZLogWarning($"Plant {move.Plant.Id} ({move.Plant.TechType}) stood on another plant in planter {move.Plant.ParentId}: moved from slot {move.FromSlot} to {move.ToSlot}");
+        }
+        foreach (PlanterRepair.Removal removal in repair.Removed)
+        {
+            logger.ZLogWarning($"Plant {removal.Plant.Id} ({removal.Plant.TechType}) in planter {removal.Plant.ParentId} was removed: it {removal.Reason}");
+            entityRegistry.RemoveEntity(removal.Plant.Id);
+        }
     }
 
     /// <summary>
