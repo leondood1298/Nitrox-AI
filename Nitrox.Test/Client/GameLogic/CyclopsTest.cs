@@ -9,6 +9,14 @@ namespace Nitrox.Test.Client.GameLogic;
 public sealed class CyclopsTest
 {
     [TestMethod]
+    public void AVoiceManagerThatWaitsForNoNextVoiceIsStuck()
+    {
+        Cyclops.IsVoiceManagerStuck(ready: false, nextVoicePlanned: false).Should().BeTrue("TryPlayNext found the player not aboard and planned nothing");
+        Cyclops.IsVoiceManagerStuck(ready: false, nextVoicePlanned: true).Should().BeFalse("the next queued voice is still to come");
+        Cyclops.IsVoiceManagerStuck(ready: true, nextVoicePlanned: false).Should().BeFalse();
+    }
+
+    [TestMethod]
     public void PassengerGetsTheHullReactionAndTheCrewWarnings()
     {
         Cyclops.GetHitReplay(simulatedHere: false, destroyedOrExploding: false, localPlayerAboard: true).Should().Be(Cyclops.HitReplay.HULL_AND_CREW);

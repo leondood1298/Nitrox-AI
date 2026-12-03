@@ -61,6 +61,17 @@ namespace NitroxClient.GameLogic
         /// </summary>
         public static bool IsShieldShockDealtOnlyHere(bool simulatedHere, bool replayingHit) => simulatedHere && !replayingHit;
 
+        /// <summary>
+        ///     Whether a Cyclops' voice manager (VoiceNotificationManager) is left unable to speak again. After a voice it waits
+        ///     (ready false) for TryPlayNext, which the game plans 5 s later; when the player is not aboard at that moment,
+        ///     TryPlayNext empties the queue and returns without making it ready again, and no later call plans another one.
+        ///     Every voice that is not forced (creature attack, hull damage, hull low, fire) then stays silent in that game for
+        ///     good. One player alone rarely leaves within 5 s of a voice; a passenger whose game plays every hit of the
+        ///     Cyclops, and who boards and leaves on their own, does: in the re-check the passenger heard none of these while
+        ///     the pilot heard them all.
+        /// </summary>
+        public static bool IsVoiceManagerStuck(bool ready, bool nextVoicePlanned) => !ready && !nextVoicePlanned;
+
         public static HitReplay GetHitReplay(bool simulatedHere, bool destroyedOrExploding, bool localPlayerAboard)
         {
             if (simulatedHere || destroyedOrExploding)
@@ -176,8 +187,10 @@ namespace NitroxClient.GameLogic
                 decoyManager.decoyLaunchButton.UpdateText();
                 decoyManager.subRoot.voiceNotificationManager.PlayVoiceNotification(decoyManager.subRoot.decoyNotification, false, true);
                 decoyManager.subRoot.BroadcastMessage(nameof(CyclopsDecoyManager.UpdateTotalDecoys), decoyManager.decoyCount, SendMessageOptions.DontRequireReceiver);
-                // The helm's buttons are inactive in the game of every player who is not at the helm
+                // The helm's buttons are inactive in the game of every player who is not at the helm: their Start, which
+                // takes the cooldown from the Cyclops, may not have run, and a cooldown of 0 let the button back at once
                 CyclopsDecoyLaunchButton decoyLaunchButton = cyclops.RequireComponentInChildren<CyclopsDecoyLaunchButton>(true);
+                decoyLaunchButton.cooldown = decoyManager.subRoot.decoyCD;
                 decoyLaunchButton.StartCooldown();
             }
         }
@@ -191,6 +204,8 @@ namespace NitroxClient.GameLogic
             {
                 // Infos from SubFire.StartSystem
                 fireSuppButton.subFire.StartCoroutine(StartFireSuppressionSystem(fireSuppButton.subFire));
+                // As for the decoy button: its Start may not have run here
+                fireSuppButton.cooldown = fireSuppButton.subRoot.fireSuppressionCD;
                 fireSuppButton.StartCooldown();
             }
         }
