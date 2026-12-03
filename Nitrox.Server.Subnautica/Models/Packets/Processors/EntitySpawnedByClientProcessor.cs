@@ -11,9 +11,10 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, EntitySimulation entitySimulation,
-    ScannerRoomManager scannerRoomManager, ItemClaims itemClaims)
+    ScannerRoomManager scannerRoomManager, ItemClaims itemClaims, ILogger<EntitySpawnedByClientProcessor> logger)
     : IAuthPacketProcessor<EntitySpawnedByClient>
 {
+    private readonly ILogger<EntitySpawnedByClientProcessor> logger = logger;
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
@@ -28,6 +29,11 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
         {
             return;
         }
+
+        // Who saw the entity where it was, before it is replaced. An item someone carries is seen by everyone.
+        List<Player> sawItBefore = entityRegistry.TryGetEntityById(entity.Id, out Entity? previous)
+            ? playerManager.GetConnectedPlayers().Where(player => player.CanSee(previous)).ToList()
+            : [];
 
         // If the entity already exists in the registry, it is fine to update.  This is a normal case as the player
         // may have an item in their inventory (that the registry knows about) then wants to spawn it into the world.
@@ -67,15 +73,43 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
         }
 
         SpawnEntities spawnEntities = new(entity, simulatedEntities, packet.RequireRespawn);
+        SpawnEntities? goneFromView = null;
         foreach (Player player in playerManager.GetConnectedPlayers())
         {
-            bool isOtherPlayer = player != context.Sender;
-            if (isOtherPlayer && player.CanSee(entity))
+            if (player == context.Sender)
             {
-                await context.SendAsync(spawnEntities, player.SessionId);
+                continue;
+            }
+            switch (GetSpawnView(player.CanSee(entity), sawItBefore.Contains(player)))
+            {
+                case SpawnView.SEES_IT:
+                    await context.SendAsync(spawnEntities, player.SessionId);
+                    break;
+                case SpawnView.SAW_IT_LEAVE:
+                    // Forced, so that their game takes away its old copy and finds no awake cell to put the new one in.
+                    // It spawns again when that game loads the cell.
+                    goneFromView ??= new SpawnEntities(entity, simulatedEntities, true);
+                    logger.ZLogInformation($"[DDV1] {entity.TechType} {entity.Id} left {previous?.GetType().Name} under {previous?.ParentId} for a cell {player.Name} has not loaded; telling them to remove their copy");
+                    await context.SendAsync(goneFromView, player.SessionId);
+                    break;
             }
         }
     }
+
+    internal enum SpawnView
+    {
+        NONE,
+        SEES_IT,
+        SAW_IT_LEAVE
+    }
+
+    /// <summary>
+    ///     Who hears of an entity a game spawned. A player who saw the entity where it was hears of it also when they do
+    ///     not see where it went: an item dropped in a cell another game has not loaded otherwise stayed in that game's
+    ///     copy of the dropping player's inventory (trial fplay1, a Titanium dropped at a death on a cell border, 56 m
+    ///     from the watcher), until a rejoin.
+    /// </summary>
+    internal static SpawnView GetSpawnView(bool seesItNow, bool sawItBefore) => seesItNow ? SpawnView.SEES_IT : sawItBefore ? SpawnView.SAW_IT_LEAVE : SpawnView.NONE;
 
     /// <summary>
     ///     Decides between two games that did the same thing at the same moment (see <see cref="ItemClaims" />). The loser
