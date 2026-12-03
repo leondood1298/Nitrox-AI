@@ -24,8 +24,10 @@ public sealed partial class DockedVehicleHandTarget_OnHandClick_Patch : NitroxPa
 
         if (Resolve<SimulationOwnership>().HasExclusiveLock(vehicleId))
         {
-            Log.Debug($"Already have an exclusive lock on this vehicle: {vehicleId}");
-            return true;
+            // The pilot who docked it may still hold its lock. The server must hear of the undocking all the same: it would
+            // otherwise keep the vehicle in the bay, refuse every later docking there and put the vehicle back in the bay
+            // whenever the area loads again.
+            return AnnounceUndocking(__instance.dockingBay, vehicle, vehicleId);
         }
 
         HandInteraction<DockedVehicleHandTarget> context = new(__instance, hand);
@@ -35,6 +37,23 @@ public sealed partial class DockedVehicleHandTarget_OnHandClick_Patch : NitroxPa
         return false;
     }
 
+    /// <returns>False if the bay has no id: the undocking is then not played, as the server could not be told of it.</returns>
+    private static bool AnnounceUndocking(VehicleDockingBay dockingBay, Vehicle vehicle, NitroxId vehicleId)
+    {
+        // Without clearance (something below the bay) the game does not undock, so the server must not hear of it
+        if (!dockingBay.HasUndockingClearance())
+        {
+            return true;
+        }
+        if (!dockingBay.TryGetIdOrWarn(out NitroxId dockId))
+        {
+            return false;
+        }
+        Vehicles.EngagePlayerMovementSuppressor(vehicle);
+        Resolve<IPacketSender>().Send(new VehicleUndocking(vehicleId, dockId, Resolve<IMultiplayerSession>().Reservation.SessionId, true));
+        return true;
+    }
+
     private static void ReceivedSimulationLockResponse(NitroxId vehicleId, bool lockAcquired, HandInteraction<DockedVehicleHandTarget> context)
     {
         if (lockAcquired)
@@ -42,13 +61,10 @@ public sealed partial class DockedVehicleHandTarget_OnHandClick_Patch : NitroxPa
             VehicleDockingBay dockingBay = context.Target.dockingBay;
             Vehicle vehicle = dockingBay.GetDockedVehicle();
 
-            if (!dockingBay.TryGetIdOrWarn(out NitroxId dockId))
+            if (!vehicle || !AnnounceUndocking(dockingBay, vehicle, vehicleId))
             {
                 return;
             }
-
-            Vehicles.EngagePlayerMovementSuppressor(vehicle);
-            Resolve<IPacketSender>().Send(new VehicleUndocking(vehicleId, dockId, Resolve<IMultiplayerSession>().Reservation.SessionId, true));
 
             skipPrefix = true;
             context.Target.OnHandClick(context.GuiHand);

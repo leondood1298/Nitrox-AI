@@ -29,4 +29,12 @@ public sealed class VehiclesTest
     {
         Vehicles.IsRefusedDocking(OWN, OWN, undockingStart: true).Should().BeFalse();
     }
+
+    [TestMethod]
+    public void ARefusedDockingKeepsTheVehicleOutOfThatBayForAWhile()
+    {
+        Vehicles.IsRefusalStanding(100f, 100.05f).Should().BeTrue("the next frame must not dock again");
+        Vehicles.IsRefusalStanding(100f, 100f + Vehicles.REFUSED_DOCKING_HOLD_SECONDS - 1f).Should().BeTrue();
+        Vehicles.IsRefusalStanding(100f, 100f + Vehicles.REFUSED_DOCKING_HOLD_SECONDS).Should().BeFalse();
+    }
 }

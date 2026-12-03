@@ -106,11 +106,9 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return;
         }
 
-        // Other players' bodies take no damage here, so a creature's hit on one is passed on to that player
-        if (dealer)
-        {
-            Resolve<CreatureAttacksOnPlayers>().ReportIfHitOnRemotePlayer(__instance, dealer, originalDamage, type);
-        }
+        // Other players' bodies take no damage here, so a creature's hit on one is passed on to that player (also an
+        // explosion of a creature of this game, which names no dealer)
+        Resolve<CreatureAttacksOnPlayers>().ReportIfHitOnRemotePlayer(__instance, dealer, originalDamage, type);
 
         // At this point, if the victim didn't take damage, there's no point in broadcasting it
         if (__state == __instance.health)

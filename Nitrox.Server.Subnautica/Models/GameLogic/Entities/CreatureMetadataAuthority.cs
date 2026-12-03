@@ -18,6 +18,16 @@ internal static class CreatureMetadataAuthority
         return simulatingPlayer != null && simulatingPlayer.SessionId == sender.SessionId;
     }
 
+    /// <returns>
+    ///     True if an update brings another size than the one the server already holds: a game that missed the size the
+    ///     creature's first simulating game decided rolled its own. The size is kept, and that game is told it.
+    /// </returns>
+    public static bool BringsOtherSize(EntityMetadata? stored, CreatureMetadata requested)
+    {
+        return requested is CreatureInfectionMetadata { HasSize: true } infection && stored is CreatureMetadata { HasSize: true } storedCreature &&
+               storedCreature.Size != infection.Size;
+    }
+
     /// <returns>What to store, or null when the update must be refused.</returns>
     public static CreatureMetadata? Merge(EntityMetadata? stored, CreatureMetadata requested)
     {
@@ -26,21 +36,9 @@ internal static class CreatureMetadataAuthority
             switch (stored)
             {
                 case CreatureMetadata storedCreature:
-                    // A hero peeper's enzyme is sent with an infection nobody has decided yet
-                    if (CreatureMetadata.IsDecided(infection.InfectedAmount))
-                    {
-                        storedCreature.InfectedAmount = infection.InfectedAmount;
-                    }
-                    storedCreature.EnzymeEndTime = Math.Max(storedCreature.EnzymeEndTime, infection.EnzymeEndTime);
-                    // The leash and size of a creature are sent the same way, by its simulating player
-                    if (infection.HasLeash)
-                    {
-                        storedCreature.WithLeash(infection.LeashPosition);
-                    }
-                    if (infection.HasSize)
-                    {
-                        storedCreature.WithSize(infection.Size);
-                    }
+                    // A hero peeper's enzyme is sent with an infection nobody has decided yet. The leash and size of a
+                    // creature are sent the same way, by its simulating player; its size only once.
+                    storedCreature.TakeDecidedFrom(infection);
                     return storedCreature;
                 case null:
                     return infection;

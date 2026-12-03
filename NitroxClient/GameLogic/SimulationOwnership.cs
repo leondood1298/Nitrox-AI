@@ -149,9 +149,15 @@ public class SimulationOwnership
 
         if (lockAquired)
         {
+            bool simulatedBefore = HasAnyLockType(id);
             exclusivelyHeldElsewhereIds.Remove(id);
             SimulateEntity(id, lockType);
             TreatVehicleEntity(id, true, lockType);
+            // Taken by asking: the others hear of it from the server, this game only from this answer
+            if (!simulatedBefore)
+            {
+                SimulationChanged?.Invoke(id, true);
+            }
         }
 
         if (lockRequestsById.TryGetValue(id, out LockRequestBase lockRequest))

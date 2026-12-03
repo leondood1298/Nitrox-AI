@@ -165,11 +165,18 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         {
             return MetadataUpdateResult.Reject;
         }
+        bool bringsOtherSize = CreatureMetadataAuthority.BringsOtherSize(entity.Metadata, requested);
         if (CreatureMetadataAuthority.Merge(entity.Metadata, requested) is not { } accepted)
         {
             return MetadataUpdateResult.Reject;
         }
         entity.Metadata = accepted;
+        if (bringsOtherSize)
+        {
+            // Everybody gets the size the server keeps, the sender too, whose game shows its own roll
+            requested.WithSize(accepted.Size);
+            return MetadataUpdateResult.AcceptAndEcho(requested);
+        }
         // Other creature metadata is sent as merged (a Sea Emperor baby's drops only add up)
         return MetadataUpdateResult.Accept(requested is CreatureInfectionMetadata ? requested : accepted);
     }
