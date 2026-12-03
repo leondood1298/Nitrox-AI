@@ -1,3 +1,4 @@
+using System;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
@@ -15,7 +16,7 @@ internal sealed class PlaySunbeamEventProcessor : IClientPacketProcessor<PlaySun
         }
 
         // TODO: Look into compound goals and OnUnlock goals to bring back the necessary ones
-        int beginIndex = PlaySunbeamEvent.SunbeamGoals.GetIndex(packet.EventKey);
+        int beginIndex = PlaySunbeamEvent.GetSunbeamGoalIndex(packet.EventKey);
         if (beginIndex == -1)
         {
             Log.Error($"Couldn't find the corresponding sunbeam event in {nameof(PlaySunbeamEvent.SunbeamGoals)} for key {packet.EventKey}");
@@ -26,8 +27,8 @@ internal sealed class PlaySunbeamEventProcessor : IClientPacketProcessor<PlaySun
             string goalKey = PlaySunbeamEvent.SunbeamGoals[i];
             StoryGoalManager.main.completedGoals.Remove(goalKey);
             // Goals and radio messages of the previous run would otherwise play in the middle of the new one
-            StoryGoalScheduler.main.schedule.RemoveAll(goal => goal.goalKey == goalKey);
-            StoryGoalManager.main.pendingRadioMessages.Remove(goalKey);
+            StoryGoalScheduler.main.schedule.RemoveAll(goal => string.Equals(goal.goalKey, goalKey, StringComparison.OrdinalIgnoreCase));
+            StoryGoalManager.main.pendingRadioMessages.RemoveAll(key => string.Equals(key, goalKey, StringComparison.OrdinalIgnoreCase));
         }
         // Same execution as for StoryGoalCustomEventHandler commands
         StoryGoalManager.main.OnGoalComplete(packet.EventKey);

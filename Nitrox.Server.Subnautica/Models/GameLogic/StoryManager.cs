@@ -189,7 +189,7 @@ internal sealed class StoryManager : ISummarize
     /// <param name="storyScheduler">Passed in because the scheduler depends on this class.</param>
     public async Task StartSunbeamEvent(string sunbeamEventKey, StoryScheduler storyScheduler)
     {
-        int beginIndex = PlaySunbeamEvent.SunbeamGoals.GetIndex(sunbeamEventKey);
+        int beginIndex = PlaySunbeamEvent.GetSunbeamGoalIndex(sunbeamEventKey);
         if (beginIndex == -1)
         {
             logger.ZLogError($"Couldn't find the corresponding sunbeam event in {nameof(PlaySunbeamEvent.SunbeamGoals)} for key {sunbeamEventKey}");

@@ -56,6 +56,76 @@ public sealed class StoryManagerTest
     }
 
     [TestMethod]
+    public void WithSharedInfection_AStageCompletedInLowerCase_CountsAsInTheGame()
+    {
+        // goal Story Infection_Progress2 in the game's console sends the key in lower case
+        storyManager.AddCompletedStory("infection_progress2");
+
+        storyManager.GetSharedInfectionAmount().Should().Be(0.5f);
+        storyManager.AddCompletedStory("Infection_Progress2").Should().BeFalse("the stage is already complete");
+    }
+
+    [TestMethod]
+    public void ALoadedStoryWhoseSetTellsCaseApart_IgnoresCase()
+    {
+        storyManager.StoryGoalData = new() { CompletedGoals = new Nitrox.Model.DataStructures.ThreadSafeSet<string>("selfscan4") };
+
+        storyManager.ContainsCompletedStory("SelfScan4").Should().BeTrue();
+    }
+
+    [TestMethod]
+    public void RemovePlayedRadioMessage_KeyInAnotherCase_IsThePlayedMessage()
+    {
+        storyManager.QueueRadioStory("RadioSunbeam1");
+
+        storyManager.RemovePlayedRadioMessage("radiosunbeam1").Should().BeTrue();
+
+        storyManager.ContainsCompletedStory("OnPlayRadioSunbeam1").Should().BeTrue();
+    }
+
+    [TestMethod]
+    public async Task StartSunbeamEvent_KeyInLowerCase_IsTheSunbeamEvent()
+    {
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        storyManager.AddCompletedStory("RadioSunbeam1");
+
+        await storyManager.StartSunbeamEvent("radiosunbeamstart", storyScheduler);
+
+        storyManager.ContainsCompletedStory("RadioSunbeam1").Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void ScheduledGoal_KeyInAnotherCase_IsTheSameGoal()
+    {
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+
+        storyScheduler.ScheduleStory(NitroxScheduledGoal.From(10000f, "Goal_Later", 0)).Should().BeTrue();
+
+        storyScheduler.ContainsScheduledStory("goal_later").Should().BeTrue();
+        storyScheduler.ScheduleStory(NitroxScheduledGoal.From(10000f, "GOAL_LATER", 0)).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void ScheduleStory_GoalCompletedInLowerCase_IsNotScheduled()
+    {
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        storyManager.AddCompletedStory("goal_later");
+
+        storyScheduler.ScheduleStory(NitroxScheduledGoal.From(10000f, "Goal_Later", 0)).Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void ScheduleStory_LogEntryInLowerCase_IsNotScheduled()
+    {
+        // The game's PDA log ignores case too (PDALog.entries)
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        pdaManager.AddPDALogEntry(new PDALogEntry("goal_logged", 5f));
+
+        storyScheduler.ScheduleStory(NitroxScheduledGoal.From(10000f, "Goal_Logged", 0)).Should().BeFalse();
+        pdaManager.ContainsLog("GOAL_LOGGED").Should().BeTrue();
+    }
+
+    [TestMethod]
     public void WithSharedInfection_ANewWorld_GivesTheStartingInfectionOfTheServerOptions()
     {
         storyManager.WithSharedInfection(new PlayerStatsData(45f, 45f, 100f, 50f, 90f, 0f)).InfectionAmount.Should().Be(new SubnauticaServerOptions().DefaultInfectionValue);

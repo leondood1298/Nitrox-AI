@@ -1,5 +1,7 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.GameLogic;
@@ -141,7 +143,7 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
             // player who was away for a stage or the cure. The hand is revealed as on loading a save, without the
             // cinematic that the others saw when it happened.
             Player.main.infectedMixin.SetInfectedAmount(statsData.InfectionAmount);
-            Player.main.infectionRevealed = SharedInfection.IsRevealed(completedGoals.Contains);
+            Player.main.infectionRevealed = SharedInfection.IsRevealed(goal => completedGoals.Contains(goal, StringComparer.OrdinalIgnoreCase));
             Log.Info($"Received the world's infection: {statsData.InfectionAmount}, revealed: {Player.main.infectionRevealed}");
 
             // We need to make the player invincible before he finishes loading because in some cases he will eventually die before loading

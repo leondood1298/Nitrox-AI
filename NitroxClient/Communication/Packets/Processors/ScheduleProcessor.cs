@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
@@ -37,7 +38,7 @@ internal sealed class ScheduleProcessor : IClientPacketProcessor<Schedule>
 
     private bool IsAlreadyKnown(string goalKey)
     {
-        return StoryGoalScheduler.main.schedule.Any(g => g.goalKey == goalKey) || //  Scheduled
+        return StoryGoalScheduler.main.schedule.Any(g => string.Equals(g.goalKey, goalKey, StringComparison.OrdinalIgnoreCase)) || //  Scheduled
                StoryGoalManager.main.completedGoals.Contains(goalKey); // Completed
     }
 }

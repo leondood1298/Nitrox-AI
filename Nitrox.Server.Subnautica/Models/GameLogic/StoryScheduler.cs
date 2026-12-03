@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Server.Subnautica.Models.GameLogic.Unlockables;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Services;
 
@@ -11,7 +12,8 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
     {
         private readonly IPacketSender packetSender = packetSender;
         private readonly PdaManager pdaManager = pdaManager;
-        private readonly ThreadSafeDictionary<string, NitroxScheduledGoal> scheduledStories = [];
+        // Keyed as StoryGoalData.CompletedGoals: goal keys ignore case in the game
+        private readonly ThreadSafeDictionary<string, NitroxScheduledGoal> scheduledStories = new(new Dictionary<string, NitroxScheduledGoal>(StoryGoalData.GoalKeyComparer), false);
         private readonly StoryManager storyManager = storyManager;
         private readonly TimeService timeService = timeService;
 
