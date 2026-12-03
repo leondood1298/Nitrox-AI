@@ -19,6 +19,7 @@ public sealed partial class VehicleDockingBay_OnUndockingStart_Patch : NitroxPat
 
     public static void Prefix(VehicleDockingBay __instance)
     {
+        DockedVehicleHandTarget_OnHandClick_Patch.UndockingStarted = true;
         Vehicle vehicle = __instance.GetDockedVehicle();
         if (!vehicle || !vehicle.TryGetIdOrWarn(out NitroxId vehicleId) || !__instance.TryGetIdOrWarn(out NitroxId dockId))
         {
