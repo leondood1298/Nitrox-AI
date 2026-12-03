@@ -1,6 +1,3 @@
-using System.Collections.Generic;
-using System.Linq;
-using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
@@ -14,14 +11,12 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 internal sealed class VehicleDockingProcessor(
     EntityRegistry entityRegistry,
     SimulationOwnershipData simulationOwnershipData,
-    PlayerManager playerManager,
     VehicleDockingTimes dockingTimes,
     ILogger<VehicleDockingProcessor> logger)
     : IAuthPacketProcessor<VehicleDocking>
 {
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
-    private readonly PlayerManager playerManager = playerManager;
     private readonly VehicleDockingTimes dockingTimes = dockingTimes;
     private readonly ILogger<VehicleDockingProcessor> logger = logger;
 
@@ -40,17 +35,6 @@ internal sealed class VehicleDockingProcessor(
         }
 
         bool senderSimulates = simulationOwnershipData.GetPlayerForLock(packet.VehicleId) == context.Sender;
-        if (senderSimulates)
-        {
-            HashSet<NitroxId> piloted = playerManager.ConnectedPlayers().Select(player => player.PlayerContext?.DrivingVehicle).OfType<NitroxId>().ToHashSet();
-            foreach (Entity leftAlready in VehicleDockingAuthority.OccupantsElsewhere(dockEntity, vehicleEntity, piloted.Contains, dockingTimes.SinceDocked))
-            {
-                logger.ZLogInformation($"Bay {packet.DockId} still held vehicle {leftAlready.Id}, which a player pilots; it left the bay");
-                entityRegistry.RemoveFromParent(leftAlready);
-                dockingTimes.Left(leftAlready.Id);
-            }
-        }
-
         switch (VehicleDockingAuthority.MayDock(vehicleEntity, dockEntity, senderSimulates))
         {
             case VehicleDockingAuthority.Decision.IGNORE:

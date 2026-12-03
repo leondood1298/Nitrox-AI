@@ -75,9 +75,10 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
                         continue;
                     }
 
-                    // A docked vehicle cannot be driven: this one left its bay without the server hearing of it
+                    // No game sends driven movement for a vehicle it holds docked: this one left its bay without the server
+                    // hearing of it
                     if (dockingTimes != null &&
-                        VehicleDockingAuthority.HasLeftBay(worldEntity, movementData is DrivenVehicleMovementData, false, dockingTimes.SinceDocked(movementData.Id)))
+                        VehicleDockingAuthority.HasLeftBay(worldEntity, movementData is DrivenVehicleMovementData, dockingTimes.SinceDocked(movementData.Id)))
                     {
                         logger.ZLogInformation($"Vehicle {movementData.Id} is driven by {context.Sender.Name} while the server had it docked in {worldEntity.ParentId}; it left the bay");
                         entityRegistry.RemoveFromParent(worldEntity);

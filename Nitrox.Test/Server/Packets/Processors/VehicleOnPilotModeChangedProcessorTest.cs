@@ -29,35 +29,23 @@ public sealed class VehicleOnPilotModeChangedProcessorTest
         entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
         time = new FakeTimeProvider();
         dockingTimes = new VehicleDockingTimes(time);
-        processor = new VehicleOnPilotModeChangedProcessor(entityRegistry, dockingTimes, NullLogger<VehicleOnPilotModeChangedProcessor>.Instance);
+        processor = new VehicleOnPilotModeChangedProcessor();
         player = new ConnectedPlayers().Connect("Pilot");
         packetSender = Substitute.For<IPacketSender>();
     }
 
     [TestMethod]
-    public async Task PilotingAVehicleTheServerHeldDockedTakesItOutOfItsBay()
+    public async Task PilotingADockedVehicleKeepsItInItsBay()
     {
+        // A player can sit in a vehicle without undocking it; the games keep it docked, and so must the server
         MoonpoolEntity bay = AddBay();
         VehicleEntity seamoth = AddDockedVehicle(bay);
         time.Advance(TimeSpan.FromSeconds(30));
 
         await processor.Process(new AuthProcessorContext(player, packetSender), new VehicleOnPilotModeChanged(seamoth.Id, player.SessionId, true));
 
-        Assert.IsNull(seamoth.ParentId);
-        Assert.AreEqual(0, bay.ChildEntities.Count);
-        Assert.AreEqual(seamoth.Id, player.PlayerContext.DrivingVehicle);
-    }
-
-    [TestMethod]
-    public async Task PilotingDuringTheDockingsDrawInKeepsTheVehicleDocked()
-    {
-        MoonpoolEntity bay = AddBay();
-        VehicleEntity seamoth = AddDockedVehicle(bay);
-        time.Advance(TimeSpan.FromSeconds(0.5));
-
-        await processor.Process(new AuthProcessorContext(player, packetSender), new VehicleOnPilotModeChanged(seamoth.Id, player.SessionId, true));
-
         Assert.AreEqual(bay.Id, seamoth.ParentId);
+        Assert.AreEqual(seamoth.Id, player.PlayerContext.DrivingVehicle);
     }
 
     private MoonpoolEntity AddBay()

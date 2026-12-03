@@ -37,7 +37,7 @@ public sealed class VehicleDockingProcessorTest
         packetSender = Substitute.For<IPacketSender>();
         time = new FakeTimeProvider();
         dockingTimes = new VehicleDockingTimes(time);
-        processor = new VehicleDockingProcessor(entityRegistry, simulationOwnershipData, players.PlayerManager, dockingTimes, NullLogger<VehicleDockingProcessor>.Instance);
+        processor = new VehicleDockingProcessor(entityRegistry, simulationOwnershipData, dockingTimes, NullLogger<VehicleDockingProcessor>.Instance);
         playerA = players.Connect("PlayerA");
         playerB = players.Connect("PlayerB");
     }
@@ -94,21 +94,21 @@ public sealed class VehicleDockingProcessorTest
     }
 
     [TestMethod]
-    public async Task AVehiclePilotedLongAfterItsDockingNoLongerTakesTheBay()
+    public async Task AVehiclePilotedLongAfterItsDockingStillTakesTheBay()
     {
         MoonpoolEntity bay = AddBay();
         VehicleEntity seamoth = AddVehicle(playerA);
         VehicleEntity prawn = AddVehicle(playerB);
         await Send(playerA, new VehicleDocking(seamoth.Id, bay.Id, playerA.SessionId));
         time.Advance(TimeSpan.FromSeconds(30));
-        // Its undocking never reached the server
+        // Its player sits in it without undocking it: the games keep it in the bay
         playerA.PlayerContext.DrivingVehicle = seamoth.Id;
 
         await Send(playerB, new VehicleDocking(prawn.Id, bay.Id, playerB.SessionId));
 
-        Assert.IsNull(seamoth.ParentId);
-        Assert.AreEqual(bay.Id, prawn.ParentId);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<VehicleUndocking>(packetSender, playerB).Count());
+        Assert.AreEqual(bay.Id, seamoth.ParentId);
+        Assert.IsNull(prawn.ParentId);
+        Assert.AreEqual(1, ConnectedPlayers.SentTo<VehicleUndocking>(packetSender, playerB).Count());
     }
 
     [TestMethod]
