@@ -297,7 +297,6 @@ internal sealed class StoryManager : ISummarize
     Task IEvent<ISummarize.Args>.OnEventAsync(ISummarize.Args args)
     {
         logger.ZLogInformation($"Aurora's state: {GetAuroraStateSummary()}");
-        logger.ZLogInformation($"Scheduled goals stored: {StoryGoalData.ScheduledGoals.Count}");
         logger.ZLogInformation($"Story goals completed: {StoryGoalData.CompletedGoals.Count}");
         logger.ZLogInformation($"Unplayed radio messages: {StoryGoalData.RadioQueue.Count}");
         logger.ZLogInformation($"Players' infection: {GetSharedInfectionAmount()}, revealed: {SharedInfection.IsRevealed(StoryGoalData.CompletedGoals.Contains)}, cured: {StoryGoalData.CompletedGoals.Contains(SharedInfection.CURED_GOAL)}");

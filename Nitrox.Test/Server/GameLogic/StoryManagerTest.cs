@@ -86,7 +86,7 @@ public sealed class StoryManagerTest
     [TestMethod]
     public async Task StartSunbeamEvent_KeyInLowerCase_IsTheSunbeamEvent()
     {
-        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance);
         storyManager.AddCompletedStory("RadioSunbeam1");
 
         await storyManager.StartSunbeamEvent("radiosunbeamstart", storyScheduler);
@@ -97,7 +97,7 @@ public sealed class StoryManagerTest
     [TestMethod]
     public void ScheduledGoal_KeyInAnotherCase_IsTheSameGoal()
     {
-        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance);
 
         storyScheduler.ScheduleStory(NitroxScheduledGoal.From(10000f, "Goal_Later", 0)).Should().BeTrue();
 
@@ -108,7 +108,7 @@ public sealed class StoryManagerTest
     [TestMethod]
     public void ScheduleStory_GoalCompletedInLowerCase_IsNotScheduled()
     {
-        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance);
         storyManager.AddCompletedStory("goal_later");
 
         storyScheduler.ScheduleStory(NitroxScheduledGoal.From(10000f, "Goal_Later", 0)).Should().BeFalse();
@@ -118,7 +118,7 @@ public sealed class StoryManagerTest
     public void ScheduleStory_LogEntryInLowerCase_IsNotScheduled()
     {
         // The game's PDA log ignores case too (PDALog.entries)
-        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance);
         pdaManager.AddPDALogEntry(new PDALogEntry("goal_logged", 5f));
 
         storyScheduler.ScheduleStory(NitroxScheduledGoal.From(10000f, "Goal_Logged", 0)).Should().BeFalse();
@@ -202,7 +202,7 @@ public sealed class StoryManagerTest
     [TestMethod]
     public async Task StartSunbeamEvent_DropsQueuedMessagesAndScheduledGoalsOfThePreviousRun()
     {
-        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance);
         storyManager.QueueRadioStory("RadioSunbeam2");
         storyScheduler.ScheduleStory(NitroxScheduledGoal.From(10000f, "PrecursorGunAimCheck", 0)).Should().BeTrue();
 
@@ -215,7 +215,7 @@ public sealed class StoryManagerTest
     [TestMethod]
     public async Task ClearAuroraFollowUps_TakesBackWhatTheRestoringPlayersGameReported()
     {
-        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance);
         storyManager.AddCompletedStory("RadioAfterExplosion");
         storyManager.AddCompletedStory("OnPlayRadioAfterExplosion");
         storyManager.QueueRadioStory("RadioLaterAfterExplosion");
@@ -234,7 +234,7 @@ public sealed class StoryManagerTest
     [TestMethod]
     public async Task ClearAuroraFollowUps_IgnoresReportsOfOtherPlayersAndRepeats()
     {
-        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance);
         storyManager.AddCompletedStory("Goal_Kept");
         storyManager.ExpectAuroraFollowUps(1);
 
