@@ -71,7 +71,7 @@ public class PatchesTranspilerTest
         [typeof(ItemsContainer_DestroyItem_Patch), 2],
         [typeof(Knife_OnToolUseAnim_Patch), 0],
         [typeof(LargeRoomWaterPark_OnDeconstructionStart_Patch), 3],
-        [typeof(LargeWorldEntity_UpdateCell_Patch), 1],
+        [typeof(LargeWorldEntity_UpdateCell_Patch), -1],
         [typeof(LaserCutObject_SetCutFxPosition_Patch), 3],
         [typeof(LaunchRocket_OnHandClick_Patch), -9],
         [typeof(LeakingRadiation_Update_Patch), 0],

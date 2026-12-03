@@ -272,9 +272,9 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
     }
 
     /// <summary>
-    ///     Notifies the server of the latest known position of this entity if the local player is simulating it.
+    ///     Notifies the server of the last position of this entity, <paramref name="position" />, if the local player is simulating it.
     /// </summary>
-    public void SendLastUpdateAndDropOwnership(GameObject gameObject)
+    public void SendLastUpdateAndDropOwnership(GameObject gameObject, Vector3 position)
     {
         if (!gameObject.TryGetNitroxId(out NitroxId entityId) || !simulationOwnership.HasAnyLockType(entityId))
         {
@@ -288,11 +288,11 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
         {
             // Clean up in case there remains an update that wasn't sent yet
             splineUpdatesById.Remove(entityId);
-            entityTransformUpdate = new SplineTransformUpdate(entityId, entityTransform.position.ToDto(), entityTransform.rotation.ToDto(), splineFollowing.targetPosition.ToDto(), splineFollowing.targetDirection.ToDto(), splineFollowing.medianSpeed);
+            entityTransformUpdate = new SplineTransformUpdate(entityId, position.ToDto(), entityTransform.rotation.ToDto(), splineFollowing.targetPosition.ToDto(), splineFollowing.targetDirection.ToDto(), splineFollowing.medianSpeed);
         }
         else if (regularEntities.ContainsKey(entityId))
         {
-            entityTransformUpdate = new RawTransformUpdate(entityId, entityTransform.position.ToDto(), entityTransform.rotation.ToDto());
+            entityTransformUpdate = new RawTransformUpdate(entityId, position.ToDto(), entityTransform.rotation.ToDto());
         }
 
         if (entityTransformUpdate != null)
