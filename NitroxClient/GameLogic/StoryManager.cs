@@ -175,7 +175,7 @@ public static class StoryManager
             storyGoalManager.completedGoals.Remove(eventKey);
             PDALog.Remove(eventKey);
             // A warning of the previous run still waiting would play right away
-            StoryGoalScheduler.main.schedule.RemoveAll(goal => goal.goalKey == eventKey);
+            StoryGoalScheduler.main.schedule.RemoveAll(goal => string.Equals(goal.goalKey, eventKey, StringComparison.OrdinalIgnoreCase));
         }
         storyGoalManager.pendingRadioMessages.RemoveAll(takenBack.Contains);
 

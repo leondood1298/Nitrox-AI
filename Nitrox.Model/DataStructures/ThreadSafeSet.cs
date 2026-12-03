@@ -43,6 +43,22 @@ namespace Nitrox.Model.DataStructures
             set = new HashSet<T>(values);
         }
 
+        public ThreadSafeSet(IEnumerable<T> values, IEqualityComparer<T> comparer)
+        {
+            set = new HashSet<T>(values ?? Array.Empty<T>(), comparer);
+        }
+
+        public IEqualityComparer<T> Comparer
+        {
+            get
+            {
+                lock (locker)
+                {
+                    return set.Comparer;
+                }
+            }
+        }
+
         public int Count
         {
             get
@@ -241,7 +257,8 @@ namespace Nitrox.Model.DataStructures
 
         private HashSet<T> CreateCopy(ISet<T> data)
         {
-            return new HashSet<T>(data);
+            // A copy compares as the original does: a set of keys that ignores case must not start to tell them apart
+            return data is HashSet<T> hashSet ? new HashSet<T>(hashSet, hashSet.Comparer) : new HashSet<T>(data);
         }
     }
 }

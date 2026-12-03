@@ -63,7 +63,7 @@ public sealed partial class LiveMixin_AddHealth_Patch : NitroxPatch, IDynamicPat
             switch (monoBehaviour)
             {
                 case RadiationLeak radiationLeak:
-                    HandleRadiationLeakRepair(radiationLeak);
+                    HandleRadiationLeakRepair(radiationLeak, __instance.health - __state);
                     return;
                 case CyclopsDamagePoint cyclopsDamagePoint:
                     HandleCyclopsDamagePointRepair(__instance, cyclopsDamagePoint);
@@ -77,18 +77,15 @@ public sealed partial class LiveMixin_AddHealth_Patch : NitroxPatch, IDynamicPat
         HandleGenericEntity(__instance);
     }
 
-    private static void HandleRadiationLeakRepair(RadiationLeak radiationLeak)
+    private static void HandleRadiationLeakRepair(RadiationLeak radiationLeak, float repaired)
     {
-        if (!CanBroadcast || !radiationLeak.TryGetNitroxId(out NitroxId leakId))
+        if (!CanBroadcast || repaired <= 0f || !radiationLeak.TryGetNitroxId(out NitroxId leakId))
         {
             return;
         }
 
-        Optional<EntityMetadata> metadata = Resolve<EntityMetadataManager>().Extract(radiationLeak);
-        if (metadata.HasValue)
-        {
-            Resolve<Entities>().BroadcastMetadataUpdate(leakId, metadata.Value);
-        }
+        // What the weld added, not the leak's health: two players welding one leak add up, as in one game
+        Resolve<IPacketSender>().Send(new RadiationLeakRepair(leakId, repaired, radiationLeak.liveMixin.maxHealth));
     }
 
     private static void HandleCyclopsDamagePointRepair(LiveMixin liveMixin, CyclopsDamagePoint cyclopsDamagePoint)

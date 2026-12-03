@@ -135,7 +135,7 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
         {
             lock (pdaStateLock)
             {
-                if (PdaState.PdaLog.Any(logEntry => logEntry.Key == entry.Key))
+                if (PdaState.PdaLog.Any(logEntry => string.Equals(logEntry.Key, entry.Key, StringComparison.OrdinalIgnoreCase)))
                 {
                     duplicateAttempt = true;
                     return;
@@ -246,7 +246,7 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
     {
         lock (pdaStateLock)
         {
-            PdaState.PdaLog.RemoveAllFast(eventKey, static (entry, keyToRemove) => entry.Key == keyToRemove);
+            PdaState.PdaLog.RemoveAllFast(eventKey, static (entry, keyToRemove) => string.Equals(entry.Key, keyToRemove, StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -262,7 +262,7 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
     {
         lock (pdaStateLock)
         {
-            return PdaState.PdaLog.Any(entry => entry.Key == pdaEntryId);
+            return PdaState.PdaLog.Any(entry => string.Equals(entry.Key, pdaEntryId, StringComparison.OrdinalIgnoreCase));
         }
     }
 

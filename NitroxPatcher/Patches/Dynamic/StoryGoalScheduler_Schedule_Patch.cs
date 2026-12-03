@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Reflection;
 using NitroxClient.Communication.Abstract;
@@ -14,8 +15,8 @@ public sealed partial class StoryGoalScheduler_Schedule_Patch : NitroxPatch, IDy
     // __state is true if the entry was already scheduled before, in which case we cancel the scheduling
     public static bool Prefix(StoryGoal goal, out bool __state)
     {
-        __state = StoryGoalScheduler.main.schedule.Any(scheduledGoal => scheduledGoal.goalKey == goal.key) ||
-                  (goal.goalType == Story.GoalType.Radio && StoryGoalManager.main.pendingRadioMessages.Contains(goal.key)) ||
+        __state = StoryGoalScheduler.main.schedule.Any(scheduledGoal => string.Equals(scheduledGoal.goalKey, goal.key, StringComparison.OrdinalIgnoreCase)) ||
+                  (goal.goalType == Story.GoalType.Radio && StoryGoalManager.main.pendingRadioMessages.Contains(goal.key, StringComparer.OrdinalIgnoreCase)) ||
                   StoryGoalManager.main.completedGoals.Contains(goal.key);
 
         if (__state)

@@ -33,7 +33,7 @@ public sealed class StoryGoalExecutedProcessorTest
         pdaManager = new PdaManager(NullLogger<PdaManager>.Instance);
         TimeService timeService = new(packetSender, new NtpSyncer(), NullLoggerFactory.Instance, NullLogger<TimeService>.Instance);
         storyManager = new StoryManager(packetSender, pdaManager, timeService, Options.Create(new SubnauticaServerOptions()), NullLogger<StoryManager>.Instance);
-        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService);
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance);
         processor = new StoryGoalExecutedProcessor(packetSender, storyManager, storyScheduler, pdaManager, NullLogger<StoryGoalExecutedProcessor>.Instance);
         first = players.Connect("First");
         second = players.Connect("Second");

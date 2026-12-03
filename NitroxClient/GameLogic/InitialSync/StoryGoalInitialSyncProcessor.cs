@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NitroxClient.GameLogic.InitialSync.Abstract;
@@ -67,7 +68,8 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
 
     private static void SetupTrackers(InitialPlayerSync packet)
     {
-        List<string> completedGoals = packet.StoryGoalData.CompletedGoals;
+        // Goal keys ignore case in the game (StoryGoalManager.completedGoals)
+        HashSet<string> completedGoals = new(packet.StoryGoalData.CompletedGoals, StringComparer.OrdinalIgnoreCase);
         StoryGoalManager storyGoalManager = StoryGoalManager.main;
         OnGoalUnlockTracker onGoalUnlockTracker = storyGoalManager.onGoalUnlockTracker;
         CompoundGoalTracker compoundGoalTracker = storyGoalManager.compoundGoalTracker;
@@ -181,7 +183,7 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
         foreach (NitroxScheduledGoal scheduledGoal in scheduledGoals)
         {
             // Clear duplicated goals that might have appeared during loading and before sync
-            StoryGoalScheduler.main.schedule.RemoveAll(goal => goal.goalKey == scheduledGoal.GoalKey);
+            StoryGoalScheduler.main.schedule.RemoveAll(goal => string.Equals(goal.goalKey, scheduledGoal.GoalKey, StringComparison.OrdinalIgnoreCase));
 
             // The server keeps the shoot-down line of each player's game; this game gets only its own, once its player's
             // position is restored
