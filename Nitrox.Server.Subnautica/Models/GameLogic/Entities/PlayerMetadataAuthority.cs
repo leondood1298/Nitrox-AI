@@ -1,3 +1,8 @@
+using System.Collections.Generic;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
 /// <summary>
@@ -33,6 +38,33 @@ internal static class PlayerMetadataAuthority
             return PlayerMetadataVerdict.NOT_JOINED_YET;
         }
         return PlayerMetadataVerdict.ACCEPT;
+    }
+
+    /// <summary>
+    ///     The body's equipment list as the player's own list of equipped items says it is. The body's list is what the
+    ///     other games show; the player's own is what their game puts on at a join. A world saved before the body's list
+    ///     was protected from damage reports holds the lungs' oxygen there instead, and the other players saw nothing
+    ///     worn until that player swapped an item. Rebuilding it at each join keeps the two from ever telling apart.
+    /// </summary>
+    /// <param name="equippedItems">Slot to item, as the server keeps it for the player.</param>
+    /// <param name="techTypeOf">The kind of a held item, or null when the server does not know the item.</param>
+    /// <param name="unknownSlots">The slots whose item the server does not know; they are left out.</param>
+    public static PlayerMetadata FromEquippedItems(IEnumerable<KeyValuePair<string, NitroxId>> equippedItems, Func<NitroxId, NitroxTechType?> techTypeOf, out List<string> unknownSlots)
+    {
+        List<PlayerMetadata.EquippedItem> items = [];
+        unknownSlots = [];
+        foreach (KeyValuePair<string, NitroxId> slotWithItem in equippedItems)
+        {
+            if (techTypeOf(slotWithItem.Value) is { } techType)
+            {
+                items.Add(new PlayerMetadata.EquippedItem(slotWithItem.Value, slotWithItem.Key, techType));
+            }
+            else
+            {
+                unknownSlots.Add(slotWithItem.Key);
+            }
+        }
+        return new PlayerMetadata(items);
     }
 }
 
