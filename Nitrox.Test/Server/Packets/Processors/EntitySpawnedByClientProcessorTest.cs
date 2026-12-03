@@ -46,6 +46,19 @@ public sealed class EntitySpawnedByClientProcessorTest
     }
 
     [TestMethod]
+    public async Task ThePlayerWhoMadeASeamothCountsAsHavingItsWorldBuiltUntilTheirGameReports()
+    {
+        VehicleEntity seamoth = new(null, 0f, new NitroxTransform(new NitroxVector3(10f, -20f, 30f), NitroxQuaternion.Identity, NitroxVector3.One), 0, "", false, new NitroxId(),
+                                    new NitroxTechType("Seamoth"), null, null, []);
+
+        await fixture.SpawnByClientAsync(fixture.PlayerA, seamoth);
+
+        Assert.AreEqual(true, fixture.PlayerA.ReportedVehicleSurroundings.Get(seamoth.Id), "Otherwise a bystander's report takes the vehicle from the player who just made it.");
+        Assert.IsNull(fixture.PlayerB.ReportedVehicleSurroundings.Get(seamoth.Id));
+        Assert.AreEqual(fixture.PlayerA, fixture.Ownership.GetPlayerForLock(seamoth.Id));
+    }
+
+    [TestMethod]
     public async Task TheOthersAreStillToldWhoSimulatesIt()
     {
         await fixture.SpawnByClientAsync(fixture.PlayerA, crashFish);

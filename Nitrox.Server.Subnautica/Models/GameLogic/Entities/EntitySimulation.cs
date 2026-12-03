@@ -11,7 +11,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
-internal sealed class EntitySimulation : ISessionCleaner
+internal sealed partial class EntitySimulation : ISessionCleaner
 {
     private const SimulationLockType DEFAULT_ENTITY_SIMULATION_LOCKTYPE = SimulationLockType.TRANSIENT;
     private readonly EntityRegistry entityRegistry;
@@ -257,6 +257,8 @@ internal sealed class EntitySimulation : ISessionCleaner
     public void EntityDestroyed(NitroxId id)
     {
         simulationOwnershipData.RevokeOwnerOfId(id);
+        ForgetRootCheck(id);
+        ForgetReportedSurroundings(id);
     }
 
     public async Task OnEventAsync(ISessionCleaner.Args args)
@@ -269,6 +271,9 @@ internal sealed class EntitySimulation : ISessionCleaner
         List<NitroxId> unregisteredRevokedIds = revokedEntityIds.Except(revokedEntities.Select(entity => entity.Id)).ToList();
 
         List<SimulatedEntity> ownershipChanges = [];
+        Player? leaver = revokedLocks.Count > 0 ? revokedLocks[0].Lock.Player : null;
+        leaver?.ReportedVehicleSurroundings.Clear();
+        revokedEntities = HandOverGlobalEntitiesOfLeaver(args.Session.Id, leaver, revokedEntities, ownershipChanges);
         AssignEntitiesToOtherPlayers(args.Session.Id, revokedEntities, ownershipChanges, false);
         await BroadcastSimulationChanges(ownershipChanges);
 

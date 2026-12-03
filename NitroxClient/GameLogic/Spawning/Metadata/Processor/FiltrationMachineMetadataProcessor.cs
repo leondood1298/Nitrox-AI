@@ -1,3 +1,4 @@
+using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using NitroxClient.GameLogic.Spawning.Metadata.Processor.Abstract;
 using UnityEngine;
@@ -17,6 +18,11 @@ public class FiltrationMachineMetadataProcessor : EntityMetadataProcessor<Filtra
         // Set before FiltrationMachine.DelayedStart has run, a running timer also keeps it from starting one anew
         machine.timeRemainingWater = metadata.TimeRemainingWater;
         machine.timeRemainingSalt = metadata.TimeRemainingSalt;
+        if (gameObject.TryGetNitroxId(out NitroxId machineId))
+        {
+            // Counting down along with the simulating player goes on from here (FiltrationMachines.Follow)
+            Resolve<FiltrationMachines>().ReportReceived(machineId);
+        }
 
         // Only the simulating player's update refreshes the model by itself (see FiltrationMachines.FiltersHere)
         BaseFiltrationMachineGeometry model = machine.GetModel();

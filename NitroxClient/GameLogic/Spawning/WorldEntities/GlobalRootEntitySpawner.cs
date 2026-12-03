@@ -4,6 +4,7 @@ using NitroxClient.Communication;
 using NitroxClient.GameLogic.Spawning.Abstract;
 using NitroxClient.MonoBehaviours;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Model.Subnautica.Packets;
 using UnityEngine;
 using UWE;
@@ -14,6 +15,10 @@ public class GlobalRootEntitySpawner : SyncEntitySpawner<GlobalRootEntity>
 {
     protected override IEnumerator SpawnAsync(GlobalRootEntity entity, TaskResult<Optional<GameObject>> result)
     {
+        if (TrySpawnWithoutPrefab(entity, result))
+        {
+            yield break;
+        }
         TaskResult<GameObject> gameObjectResult = new();
         yield return DefaultWorldEntitySpawner.CreateGameObject(entity.TechType.ToUnity(), entity.ClassId, entity.Id, gameObjectResult);
         GameObject gameObject = gameObjectResult.Get();
@@ -25,6 +30,10 @@ public class GlobalRootEntitySpawner : SyncEntitySpawner<GlobalRootEntity>
 
     protected override bool SpawnSync(GlobalRootEntity entity, TaskResult<Optional<GameObject>> result)
     {
+        if (TrySpawnWithoutPrefab(entity, result))
+        {
+            return true;
+        }
         if (!DefaultWorldEntitySpawner.TryGetCachedPrefab(out GameObject prefab, entity.TechType.ToUnity(), entity.ClassId))
         {
             return false;
@@ -33,6 +42,27 @@ public class GlobalRootEntitySpawner : SyncEntitySpawner<GlobalRootEntity>
         SetupObject(entity, gameObject);
 
         result.Set(gameObject);
+        return true;
+    }
+
+    /// <summary>
+    ///     Makes an entity whose game object has no prefab of the game's (<see cref="NitroxClassIds" />). By its class id, the
+    ///     prefab database finds nothing, and by its TechType another creature would be made (a void Ghost would come as the
+    ///     ordinary Ghost Leviathan).
+    /// </summary>
+    /// <returns>True if the entity is one of them, made or not.</returns>
+    private bool TrySpawnWithoutPrefab(GlobalRootEntity entity, TaskResult<Optional<GameObject>> result)
+    {
+        if (entity.ClassId != NitroxClassIds.VOID_GHOST_LEVIATHAN)
+        {
+            return false;
+        }
+        GameObject gameObject = SharedCreatureSpawns.CreateVoidGhostCopy(entity.Id);
+        if (gameObject)
+        {
+            SetupObject(entity, gameObject);
+            result.Set(gameObject);
+        }
         return true;
     }
 

@@ -47,6 +47,12 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
 
             if (packet.RequireSimulation)
             {
+                // The player who made a Seamoth or Prawn Suit stands where it is. Until that game's first report
+                // arrives the vehicle would count as loaded by nobody, and a bystander's report would take it away.
+                if (SimulationSurroundings.ReportsSurroundings(worldEntity) && context.Sender.ReportedVehicleSurroundings.Get(worldEntity.Id) == null)
+                {
+                    context.Sender.ReportedVehicleSurroundings.Set(worldEntity.Id, true);
+                }
                 simulatedEntities = [.. entitySimulation.AssignEntityToPlayer(worldEntity, context.Sender, true)];
                 SimulationOwnershipChange ownershipChangePacket = new(simulatedEntities);
                 await context.SendToOthersAsync(ownershipChangePacket);

@@ -7,6 +7,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+using Nitrox.Server.Subnautica.Services;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
@@ -42,16 +43,31 @@ internal sealed class ItemClaims
     public static readonly TimeSpan CRAFT_RESERVATION = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    ///     How long a picked fruit cannot be reported grown back. Much longer than a report takes to arrive, much shorter
-    ///     than any plant takes to grow a fruit back (150 seconds and more).
+    ///     How long, in game time, a picked fruit cannot be reported grown back. Much longer than a report takes to arrive,
+    ///     much shorter than any plant takes to grow a fruit back (150 seconds and more).
     /// </summary>
+    /// <remarks>
+    ///     Plants grow on game time, which a time skip (the time command, a bed) moves on at once: a game then grows the
+    ///     fruit back for real within moments of the pick. Counted in real time, that growth was refused and the plant lost
+    ///     a whole cycle; counted in game time, the skip ends the window.
+    /// </remarks>
     public static readonly TimeSpan RECENT_PICK = TimeSpan.FromSeconds(10);
 
     private const string SOMEONE = "Someone";
 
     private readonly EntityRegistry entityRegistry;
     private readonly PlayerManager playerManager;
+
+    /// <summary>
+    ///     Real time: the claims race packets of one moment against each other, and a time skip does not make them older.
+    /// </summary>
     private readonly Func<TimeSpan> clock;
+
+    /// <summary>
+    ///     Game time, for what the game itself counts in game time (a fruit growing back).
+    /// </summary>
+    private readonly Func<TimeSpan> gameClock;
+
     private readonly Lock locker = new();
     private readonly Dictionary<(NitroxId SourceId, string Token), SourceClaim> sourceClaims = [];
     private readonly Dictionary<(NitroxId SourceId, string PlayerName), TimeSpan> lostClaims = [];
@@ -59,15 +75,27 @@ internal sealed class ItemClaims
     private readonly Dictionary<(NitroxId ParentId, string Slot), string> slotInstallers = [];
     private readonly Dictionary<(NitroxId PlantId, int FruitIndex), TimeSpan> recentPicks = [];
 
-    public ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager) : this(entityRegistry, playerManager, CreateClock())
+    public ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, TimeService timeService) : this(entityRegistry, playerManager, CreateClock(), () => timeService.GameTime)
     {
     }
 
-    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, Func<TimeSpan> clock)
+    /// <summary>
+    ///     Real time for both clocks, for tests that do not skip game time.
+    /// </summary>
+    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager) : this(entityRegistry, playerManager, CreateClock())
+    {
+    }
+
+    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, Func<TimeSpan> clock) : this(entityRegistry, playerManager, clock, clock)
+    {
+    }
+
+    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, Func<TimeSpan> clock, Func<TimeSpan> gameClock)
     {
         this.entityRegistry = entityRegistry;
         this.playerManager = playerManager;
         this.clock = clock;
+        this.gameClock = gameClock;
     }
 
     /// <summary>
@@ -113,20 +141,21 @@ internal sealed class ItemClaims
     {
         lock (locker)
         {
-            TimeSpan now = clock();
-            Forget(now);
-            recentPicks[(plantId, fruitIndex)] = now;
+            Forget(clock());
+            TimeSpan gameNow = gameClock();
+            ForgetPicks(gameNow);
+            recentPicks[(plantId, fruitIndex)] = gameNow;
         }
     }
 
     /// <summary>
-    ///     Whether the fruit at <paramref name="fruitIndex" /> was picked less than <see cref="RECENT_PICK" /> ago.
+    ///     Whether the fruit at <paramref name="fruitIndex" /> was picked less than <see cref="RECENT_PICK" /> of game time ago.
     /// </summary>
     public bool PickedLately(NitroxId plantId, int fruitIndex)
     {
         lock (locker)
         {
-            return recentPicks.TryGetValue((plantId, fruitIndex), out TimeSpan pickedAt) && clock() - pickedAt < RECENT_PICK;
+            return recentPicks.TryGetValue((plantId, fruitIndex), out TimeSpan pickedAt) && gameClock() - pickedAt < RECENT_PICK;
         }
     }
 
@@ -278,7 +307,11 @@ internal sealed class ItemClaims
         {
             crafts.Remove(key);
         }
-        foreach ((NitroxId, int) key in recentPicks.Where(pair => now - pair.Value >= RECENT_PICK).Select(pair => pair.Key).ToList())
+    }
+
+    private void ForgetPicks(TimeSpan gameNow)
+    {
+        foreach ((NitroxId, int) key in recentPicks.Where(pair => gameNow - pair.Value >= RECENT_PICK).Select(pair => pair.Key).ToList())
         {
             recentPicks.Remove(key);
         }

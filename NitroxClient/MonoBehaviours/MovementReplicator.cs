@@ -48,8 +48,25 @@ public abstract class MovementReplicator : MonoBehaviour
         timeManager = this.Resolve<TimeManager>();
     }
 
+    /// <summary>
+    ///     The last movement received, kept after its snapshot has been used or has expired.
+    /// </summary>
+    private MovementData latestReceived;
+
+    /// <summary>
+    ///     Puts the object at the last place its simulating player sent, for a game that takes the simulation over.
+    /// </summary>
+    public void MoveToLatestReceived()
+    {
+        if (latestReceived != null)
+        {
+            SetCoordinates(latestReceived.Position.ToUnity(), latestReceived.Rotation.ToUnity());
+        }
+    }
+
     public void AddSnapshot(MovementData movementData, float snapshotRealTime)
     {
+        latestReceived = movementData;
         float realTime = RealTime;
         float latency = realTime - snapshotRealTime;
 
@@ -147,29 +164,64 @@ public abstract class MovementReplicator : MonoBehaviour
 
     public void Update()
     {
-        if (buffer.IsEmpty())
+        switch (Step(buffer, RealTime, out Snapshot from, out Snapshot to, out float t))
         {
-            return;
+            case StepResult.INTERPOLATE:
+                Vector3 position = Vector3.Lerp(from.Data.Position.ToUnity(), to.Data.Position.ToUnity(), t);
+                Quaternion rotation = Quaternion.Lerp(from.Data.Rotation.ToUnity(), to.Data.Rotation.ToUnity(), t);
+                SetCoordinates(position, rotation);
+                ApplyNewMovementData(to.Data);
+                break;
+            case StepResult.REST:
+                SetCoordinates(from.Data.Position.ToUnity(), from.Data.Rotation.ToUnity());
+                ApplyNewMovementData(from.Data);
+                break;
         }
 
-        float realTime = RealTime;
+        // TODO: fix remote players being able to go through the object (ex: cyclops)
+    }
 
-        // Sorting out expired nodes
+    internal enum StepResult
+    {
+        NOTHING,
+        INTERPOLATE,
+        /// <summary>The copy is put exactly at the snapshot given as <c>from</c>.</summary>
+        REST
+    }
+
+    /// <summary>
+    ///     Decides what the copy does this frame. A copy always ends exactly at the last place received: when the last
+    ///     snapshot is due and no newer one follows (the holder's vehicle came to rest, or froze in mid-fall and sends
+    ///     nothing more), or when the last one expires unused after a long frame. Waiting for a second snapshot to
+    ///     interpolate towards left the copy where the previous interpolation ended, metres short of a falling vehicle,
+    ///     until the holder's next safety broadcast.
+    /// </summary>
+    internal static StepResult Step(ExpandableRingBuffer<Snapshot> buffer, float realTime, out Snapshot from, out Snapshot to, out float t)
+    {
+        from = default;
+        to = default;
+        t = 0f;
+        if (buffer.IsEmpty())
+        {
+            return StepResult.NOTHING;
+        }
+
+        // Sorting out expired nodes; the last one is the place to end at
         while (!buffer.IsEmpty() && buffer.First.IsExpired(realTime))
         {
+            if (buffer.Count == 1)
+            {
+                from = buffer.First;
+                buffer.RemoveFirst();
+                return StepResult.REST;
+            }
             buffer.RemoveFirst();
-        }
-
-        // No usable nodes left
-        if (buffer.IsEmpty())
-        {
-            return;
         }
 
         // Current node is not useable yet
         if (buffer.First.IsSnapshotNewer(realTime))
         {
-            return;
+            return StepResult.NOTHING;
         }
 
         // Purging the next nodes if they should have already happened
@@ -185,25 +237,17 @@ public abstract class MovementReplicator : MonoBehaviour
             }
         }
 
-        // Need at least two snapshots to interpolate
+        // Nothing newer to interpolate towards: stay exactly at the last place received
         if (buffer.Count < 2)
         {
-            return;
+            from = buffer.First;
+            return StepResult.REST;
         }
 
-        // Interpolation
-        Snapshot previousSnapshot = buffer.First;
-        Snapshot nextSnapshot = buffer[1];
-
-        float t = (realTime - previousSnapshot.Time) / (nextSnapshot.Time - previousSnapshot.Time);
-
-        Vector3 position = Vector3.Lerp(previousSnapshot.Data.Position.ToUnity(), nextSnapshot.Data.Position.ToUnity(), t);
-        Quaternion rotation = Quaternion.Lerp(previousSnapshot.Data.Rotation.ToUnity(), nextSnapshot.Data.Rotation.ToUnity(), t);
-
-        SetCoordinates(position, rotation);
-        ApplyNewMovementData(nextSnapshot.Data);
-
-        // TODO: fix remote players being able to go through the object (ex: cyclops)
+        from = buffer.First;
+        to = buffer[1];
+        t = (realTime - from.Time) / (to.Time - from.Time);
+        return StepResult.INTERPOLATE;
     }
 
     public abstract void ApplyNewMovementData(MovementData newMovementData);

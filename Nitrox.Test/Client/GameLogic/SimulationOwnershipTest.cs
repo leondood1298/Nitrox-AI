@@ -126,5 +126,15 @@ public sealed class SimulationOwnershipTest
         Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
     }
 
+    [TestMethod]
+    public void VehicleSpawnedHereThatAnotherPlayerSimulatesFollowsThatPlayer()
+    {
+        Assert.IsTrue(SimulationOwnership.ShouldFollowHolder(simulatedHere: false, isVehicle: true, hasReplicator: false),
+            "A vehicle another player spawned or that came with the join or a cell must follow its holder's movement.");
+        Assert.IsFalse(SimulationOwnership.ShouldFollowHolder(simulatedHere: true, isVehicle: true, hasReplicator: false), "This game moves its own.");
+        Assert.IsFalse(SimulationOwnership.ShouldFollowHolder(simulatedHere: false, isVehicle: true, hasReplicator: true));
+        Assert.IsFalse(SimulationOwnership.ShouldFollowHolder(simulatedHere: false, isVehicle: false, hasReplicator: false));
+    }
+
     private SimulatedEntity Simulated(SessionId by, SimulationLockType lockType = SimulationLockType.TRANSIENT) => new(sourceId, by, false, lockType);
 }

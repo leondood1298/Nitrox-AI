@@ -108,6 +108,24 @@ namespace Nitrox.Server.Subnautica.Models
         public bool HasFinishedInitialSync { get; set; }
 
         /// <summary>
+        ///     Where the player was when the server last looked at who should simulate the vehicles and bases around
+        ///     them (see <c>EntitySimulation.HandOverBySurroundings</c>); null in a new session.
+        /// </summary>
+        public NitroxVector3? LastSurroundingsCheckPosition { get; set; }
+
+        /// <summary>
+        ///     False until the game has said in this session where the player is. A new player's
+        ///     <see cref="Position" /> is the world's origin until then, which is a real place others can be near.
+        /// </summary>
+        public bool HasReportedPosition { get; set; }
+
+        /// <summary>
+        ///     What this player's game reported about the world around each Seamoth and Prawn Suit. Cleared when a
+        ///     session starts or ends.
+        /// </summary>
+        public GameLogic.Entities.ReportedVehicleSurroundings ReportedVehicleSurroundings { get; } = new();
+
+        /// <summary>
         ///     Where this player died and has not been back since, each shown to them alone as a beacon. Kept so that the
         ///     beacons are still there after the player rejoins.
         /// </summary>

@@ -308,6 +308,9 @@ public class SimulationOwnership
         {
             if (movementReplicator)
             {
+                // The copy trails the last place its holder sent by the interpolation delay; this game goes on from
+                // that place, which is also the server's
+                movementReplicator.MoveToLatestReceived();
                 Object.Destroy(movementReplicator);
             }
             MovementBroadcaster.RegisterWatched(gameObject, entityId);
@@ -325,6 +328,25 @@ public class SimulationOwnership
 
         return true;
     }
+
+    /// <summary>
+    ///     Called once a vehicle or Cyclops has been spawned in this game. If this game does not simulate it, its copy
+    ///     follows the movement its simulating player sends. The ownership that came with the spawn is applied before
+    ///     the object exists (SpawnEntitiesProcessor, and a vehicle another player builds is announced before it is
+    ///     sent), so <see cref="TreatVehicleEntity" /> found nothing to put the replicator on; without one the game drops
+    ///     the holder's movement, and its stale copy was taken for the vehicle's place when this game later became the
+    ///     holder.
+    /// </summary>
+    public void FollowHolderIfNotSimulatedHere(NitroxId entityId, GameObject gameObject)
+    {
+        if (!ShouldFollowHolder(HasAnyLockType(entityId), IsVehicle(gameObject), gameObject.GetComponent<MovementReplicator>()))
+        {
+            return;
+        }
+        MovementReplicator.AddReplicatorToObject(gameObject);
+    }
+
+    internal static bool ShouldFollowHolder(bool simulatedHere, bool isVehicle, bool hasReplicator) => isVehicle && !simulatedHere && !hasReplicator;
 
     public bool IsVehicle(GameObject gameObject)
     {

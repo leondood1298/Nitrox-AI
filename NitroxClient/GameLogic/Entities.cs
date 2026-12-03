@@ -279,6 +279,7 @@ namespace NitroxClient.GameLogic
         {
             entityMetadataManager.ApplyMetadata(gameObject, entity.Metadata);
             simulationOwnership.ApplyNewerSimulation(entity.Id);
+            simulationOwnership.FollowHolderIfNotSimulatedHere(entity.Id, gameObject);
             MarkAsSpawned(entity);
         }
 

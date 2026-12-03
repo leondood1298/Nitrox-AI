@@ -42,6 +42,17 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
     /// </summary>
     private const float MIN_CHANGE = 0.001f;
 
+    /// <summary>
+    ///     The most a level or fuel progress may move without being sent, whatever the capacity. The base changes hands
+    ///     whenever its holder walks away, and the new holder goes on from the last state sent (a late one from the old
+    ///     holder is refused by the server, and a leaving game sends nothing): what moved since then is lost. One percent
+    ///     of a bioreactor is 5, about 6 seconds of its production, and of a nuclear reactor 25, about 6 seconds as well.
+    ///     With this, and <see cref="BROADCAST_THROTTLE_SECONDS" />, a producing source is sent once a second at most and
+    ///     a hand-over loses about a second of it. Small enough that the reactors (0.83 and 4.17 a second) are sent each
+    ///     second, large enough that the flicker of a full source a consumer draws from now and then is not.
+    /// </summary>
+    internal const float MAX_UNSENT_CHANGE = 0.5f;
+
     private readonly Dictionary<NitroxId, Broadcast> lastBroadcastBySource = [];
     private readonly HashSet<NitroxId> handedBackSources = [];
 
@@ -117,6 +128,13 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
         {
             return true;
         }
+        if (fuelConsumed < previous.FuelConsumed)
+        {
+            // A reactor used up a rod or a bioreactor an item, and its progress started over. The rod or item is gone
+            // for everyone at once (its removal is sent in the same frame); a base handed to another player before the
+            // progress followed would make that player use up the next one early.
+            return true;
+        }
         float elapsed = now - previous.Time;
         if (elapsed < BROADCAST_THROTTLE_SECONDS)
         {
@@ -126,13 +144,15 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
         {
             return true;
         }
+        float worthSending = Math.Min(Math.Max(maxPower * CHANGE_FRACTION_OF_CAPACITY, MIN_CHANGE), MAX_UNSENT_CHANGE);
         // Running empty and filling up decide whether the base has power and whether the source still generates, so
-        // those are never held back
-        if ((previous.Power <= 0f) != (power <= 0f) || (previous.Power >= maxPower) != (power >= maxPower))
+        // those are never held back. Full is taken with a margin: a full solar panel that a lamp draws a little from
+        // and that fills up again was sent every second and a half for nothing (measured: 81 reports in two minutes).
+        float full = maxPower - worthSending;
+        if ((previous.Power <= 0f) != (power <= 0f) || (previous.Power >= full) != (power >= full))
         {
             return true;
         }
-        float worthSending = Math.Max(maxPower * CHANGE_FRACTION_OF_CAPACITY, MIN_CHANGE);
         return Math.Abs(power - previous.Power) >= worthSending || Math.Abs(fuelConsumed - previous.FuelConsumed) >= worthSending;
     }
 

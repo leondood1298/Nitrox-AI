@@ -87,6 +87,31 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
             }
         }
 
+        /// <summary>
+        ///     Gives background simulation of an entity to <paramref name="newHolder" />, but only if it is still held as
+        ///     it was seen: by <paramref name="expectedHolder" /> with a transient lock, or by nobody when that is null.
+        ///     Between seeing the lock and moving it, a player may have started to pilot or control the entity.
+        /// </summary>
+        public bool TryTransferTransient(NitroxId id, Player? expectedHolder, Player newHolder)
+        {
+            lock (playerLocksById)
+            {
+                if (playerLocksById.TryGetValue(id, out PlayerLock playerLock))
+                {
+                    if (playerLock.LockType != SimulationLockType.TRANSIENT || playerLock.Player != expectedHolder)
+                    {
+                        return false;
+                    }
+                }
+                else if (expectedHolder != null)
+                {
+                    return false;
+                }
+                playerLocksById[id] = new PlayerLock(newHolder, SimulationLockType.TRANSIENT);
+                return true;
+            }
+        }
+
         public bool RevokeIfOwner(NitroxId id, Player player)
         {
             return RevokeIfOwner(id, player, out _);
