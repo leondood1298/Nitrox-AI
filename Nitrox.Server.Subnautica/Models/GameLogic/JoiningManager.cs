@@ -297,6 +297,8 @@ internal sealed class JoiningManager(
             logger.ZLogInformation($"{player.Name} was in {player.SubRootId.Value}, which is gone; they come back in their Lifepod");
             player.SubRootId = assignedEscapePodId;
             player.Position = NitroxVector3.Zero;
+            // The other players' games drop a body whose parent they cannot find
+            entityRegistry.ReparentEntity(player.Entity, assignedEscapePodId);
         }
 
         // With every Scanner Room, and the cameras in its docks, as a copy from one moment: the packet is serialized on
