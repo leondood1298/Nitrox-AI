@@ -45,6 +45,11 @@ public partial class BuildingHandler : MonoBehaviour
     private readonly Dictionary<NitroxId, (NitroxId GhostId, int OperationId)> lastFinishHereByBase = [];
 
     /// <summary>
+    ///     The ghost this player last finished, noted at once: its operation is only sent a frame later.
+    /// </summary>
+    private NitroxId lastGhostFinishedHere;
+
+    /// <summary>
     /// TimeSpan before which local player can build on a base that was modified by another player
     /// </summary>
     private static readonly TimeSpan MultiplayerBuildCooldown = TimeSpan.FromSeconds(2);
@@ -283,6 +288,12 @@ public partial class BuildingHandler : MonoBehaviour
                 yield break;
             }
             tracker.FailedOperations++;
+            if (updateBase.FormerGhostId == lastGhostFinishedHere)
+            {
+                // The local player's finish removed it before this one of another player arrived: the server settles it
+                Log.Warn($"Ghost {updateBase.FormerGhostId} of base {updateBase.BaseId} was finished here before this update arrived");
+                yield break;
+            }
             Log.Error($"Couldn't find ghost with id: {updateBase.FormerGhostId} when processing packet: {updateBase}");
             yield break;
         }
@@ -451,6 +462,14 @@ public partial class BuildingHandler
             Operations[baseId] = tracker = new();
         }
         return tracker;
+    }
+
+    /// <summary>
+    ///     Called as soon as this player finished a ghost, before its operation is sent.
+    /// </summary>
+    public void NoteFinishingHere(NitroxId ghostId)
+    {
+        lastGhostFinishedHere = ghostId;
     }
 
     /// <summary>
