@@ -6,14 +6,11 @@ namespace NitroxClient.GameLogic;
 /// <summary>
 ///     The predators in the Primary Containment Facility's aquarium swim at the player who stands at the glass
 ///     (PrisonPredatorSwimToPlayer). The game only looks at its own player, so on the game of the player simulating them they
-///     ignored every other player. They now go for the nearest player who can be attacked, the way the game picks the
-///     player; the target is kept in the creature's <see cref="LastTarget" />, which is sent to the others with the rest of
-///     its aim. Unity-bound.
+///     ignored every other player. They now go for the nearest player the game would let them swim at; the target is kept
+///     in the creature's <see cref="LastTarget" />, which is sent to the others with the rest of its aim. Unity-bound.
 /// </summary>
 public sealed class PrisonPredators
 {
-    private static readonly EcoRegion.TargetFilter isTargetValidFilter = IsTargetValid;
-
     /// <summary>
     ///     Stands in for PrisonPredatorSwimToPlayer.Evaluate.
     /// </summary>
@@ -23,24 +20,22 @@ public sealed class PrisonPredators
         {
             return 0f;
         }
+        if (!creature.TryGetComponent(out LastTarget lastTarget))
+        {
+            Log.WarnOnce($"[{nameof(PrisonPredators)}] {creature.name} has no LastTarget to keep the player it swims at");
+            return 0f;
+        }
 
-        IEcoTarget ecoTarget = EcoRegionManager.main.FindNearestTarget(RemotePlayer.PLAYER_ECO_TARGET_TYPE, action.transform.position, isTargetValidFilter, 2);
+        // Distance and sight filter the players, so that the nearest one failing them does not hide another who passes
+        IEcoTarget ecoTarget = EcoRegionManager.main.FindNearestTarget(RemotePlayer.PLAYER_ECO_TARGET_TYPE, action.transform.position,
+                                                                       candidate => CanSwimTo(action, creature, candidate), 2);
         GameObject target = ecoTarget != null ? ecoTarget.GetGameObject() : null;
         if (!target)
         {
             return 0f;
         }
 
-        float distance = Vector3.Distance(target.transform.position, action.transform.position);
-        if (distance > action.maxDistance || distance < action.minDistance || !creature.GetCanSeeObject(target))
-        {
-            return 0f;
-        }
-
-        if (creature.TryGetComponent(out LastTarget lastTarget))
-        {
-            lastTarget.SetLockedTarget(target);
-        }
+        lastTarget.SetLockedTarget(target);
         return action.GetEvaluatePriority();
     }
 
@@ -64,13 +59,23 @@ public sealed class PrisonPredators
         lastTarget.UnlockTarget();
     }
 
-    private static bool IsTargetValid(IEcoTarget ecoTarget)
+    /// <summary>
+    ///     The checks PrisonPredatorSwimToPlayer.Evaluate makes on its own player: can be attacked, within the distance range,
+    ///     in sight.
+    /// </summary>
+    private static bool CanSwimTo(PrisonPredatorSwimToPlayer action, Creature creature, IEcoTarget ecoTarget)
     {
         GameObject target = ecoTarget.GetGameObject();
-        if (!target)
+        if (!target || !CanBeAttacked(target))
         {
             return false;
         }
+        float distance = Vector3.Distance(target.transform.position, action.transform.position);
+        return distance <= action.maxDistance && distance >= action.minDistance && creature.GetCanSeeObject(target);
+    }
+
+    private static bool CanBeAttacked(GameObject target)
+    {
         if (Player.main && target == Player.main.gameObject)
         {
             return Player.main.CanBeAttacked();
