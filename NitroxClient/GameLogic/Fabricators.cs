@@ -46,11 +46,17 @@ public class Fabricators
                 simulationOwnership.RequestSimulationLock(id, SimulationLockType.EXCLUSIVE);
             }
         }
-        else if (simulationOwnership.HasExclusiveLock(id) && !crafter._logic.inProgress && !crafter.HasCraftedItem())
+        else
         {
-            simulationOwnership.RequestSimulationLock(id, SimulationLockType.TRANSIENT);
+            GiveBackIfUnused(crafter, id);
         }
     }
+
+    /// <summary>
+    ///     Whether the exclusive lock is still needed: while the menu is open (its close gives it back), a craft runs or its
+    ///     result waits (the craft's end gives it back).
+    /// </summary>
+    internal static bool KeepsLock(bool opened, bool inProgress, bool hasCraftedItem) => opened || inProgress || hasCraftedItem;
 
     /// <summary>
     ///     Called before GhostCrafter.Craft, which takes the ingredients and starts the craft.
@@ -111,19 +117,28 @@ public class Fabricators
             ErrorMessage.AddMessage(Language.main.Get("Nitrox_FabricatorBusy"));
             return;
         }
-        if (!crafter._logic || crafter._logic.inProgress || crafter.HasCraftedItem())
+        if (crafter._logic && !crafter._logic.inProgress && !crafter.HasCraftedItem())
         {
-            return;
+            startingHeldBackCraft = true;
+            try
+            {
+                crafter.Craft(context.TechType, context.Duration);
+            }
+            finally
+            {
+                startingHeldBackCraft = false;
+            }
         }
+        // GhostCrafter.Craft starts nothing without power or ingredients, and the menu may have closed before the answer came
+        GiveBackIfUnused(crafter, id);
+    }
 
-        startingHeldBackCraft = true;
-        try
+    private void GiveBackIfUnused(GhostCrafter crafter, NitroxId id)
+    {
+        bool inProgress = crafter._logic && crafter._logic.inProgress;
+        if (simulationOwnership.HasExclusiveLock(id) && !KeepsLock(crafter.opened, inProgress, crafter.HasCraftedItem()))
         {
-            crafter.Craft(context.TechType, context.Duration);
-        }
-        finally
-        {
-            startingHeldBackCraft = false;
+            simulationOwnership.RequestSimulationLock(id, SimulationLockType.TRANSIENT);
         }
     }
 
