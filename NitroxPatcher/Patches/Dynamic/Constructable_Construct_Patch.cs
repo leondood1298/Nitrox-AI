@@ -124,7 +124,6 @@ public sealed partial class Constructable_Construct_Patch : NitroxPatch, IDynami
         constructableBase.SetState(true, true);
         (NitroxId, NitroxId) childrenTransfer = Temp.ChildrenTransfer;
         Temp.ChildrenTransfer = (null, null);
-        BuildingHandler.Main.NoteFinishingHere(entityId);
         if (!baseGhost.targetBase)
         {
             Log.Error("Something wrong happened, couldn't find base after finishing building ghost");
