@@ -155,7 +155,9 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     public IEnumerable<SimulatedEntity> AssignEntityToPlayer(WorldEntity worldEntity, Player player, bool propagate)
     {
         // An exclusive lock held by someone else means they are piloting or controlling the entity right now; that is
-        // not taken away. The player keeps an exclusive lock of their own.
+        // not taken away. The player keeps an exclusive lock of their own. A transient lock is taken on purpose: the
+        // sender's version of the entity has just replaced the registry's, and its game already simulates it (Items.Dropped
+        // takes the lock before sending). An item another player holds was refused before (ItemClaims.TryGetOtherHolder).
         bool isLocked = simulationOwnershipData.TryGetLock(worldEntity.Id, out SimulationOwnershipData.PlayerLock currentLock);
         if (!isLocked || currentLock.LockType != SimulationLockType.EXCLUSIVE)
         {
