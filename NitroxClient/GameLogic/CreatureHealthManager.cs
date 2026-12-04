@@ -242,6 +242,13 @@ public class CreatureHealthManager
         {
             return;
         }
+        // Picked up here after the simulating player's hit: an item is out of the world, as for a forwarded hit, and the other
+        // clients' copies of the item keep the health it was picked up with
+        if (liveMixin.TryGetComponent(out Pickupable pickupable) && pickupable.inventoryItem != null)
+        {
+            Log.Debug($"[{nameof(CreatureHealthManager)}] Dropped a health report of {packet.Health} on {packet.CreatureId}: it is held in an inventory here");
+            return;
+        }
 
         WriteHealth(liveMixin, packet.Health, packet.TempDamage);
     }
