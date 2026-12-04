@@ -7,6 +7,10 @@ public sealed partial class MedicalCabinet_OnHandClick_Patch : NitroxPatch, IDyn
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((MedicalCabinet t) => t.OnHandClick(default(GUIHand)));
 
+    public static void Prefix(MedicalCabinet __instance)
+    {
+    }
+
     public static void Postfix(MedicalCabinet __instance)
     {
         Resolve<MedkitFabricator>().Clicked(__instance);

@@ -45,6 +45,7 @@ internal static class PacketRelayPolicy
         typeof(FastCheatChanged),
         typeof(GameModeChanged),
         typeof(InitialPlayerSync),
+        typeof(ItemClaimLost),
         typeof(ItemPosition),
         typeof(JoinQueueInfo),
         typeof(KeepInventoryChanged),

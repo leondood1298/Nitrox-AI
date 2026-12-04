@@ -6,7 +6,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// Broadcasts crafting start and claims exclusive ownership on the crafter
+/// Broadcasts crafting start
 /// </summary>
 public sealed partial class GhostCrafter_OnCraftingBegin_Patch : NitroxPatch, IDynamicPatch
 {
