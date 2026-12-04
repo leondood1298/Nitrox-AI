@@ -286,6 +286,13 @@ public partial class BuildingHandler : MonoBehaviour
             Log.Error($"Couldn't find ghost with id: {updateBase.FormerGhostId} when processing packet: {updateBase}");
             yield break;
         }
+        if (!constructableBase.model)
+        {
+            // The local player finished this ghost in the same frame: Constructable.SetState drops its model and the object
+            // goes at the frame's end. This player's own update for it follows, and the server settles which one stands.
+            Log.Warn($"Ghost {updateBase.FormerGhostId} of base {updateBase.BaseId} was finished here in the same frame");
+            yield break;
+        }
         BaseGhost baseGhost = constructableBase.model.GetComponent<BaseGhost>();
         constructableBase.SetState(true, true);
         // SetState lets WaterPark_TransferValue_Patch note the transfer of this remote build. It is the builder's to send,
