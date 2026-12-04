@@ -475,7 +475,9 @@ public class CreatureHealthManager
                 pendingHits.RemoveAt(i);
                 continue;
             }
-            if (now < receivedTime + FORWARDED_HIT_WAIT_TIME)
+            // Its spawn here may take longer than the wait; if it never comes, the lock is given back (SimulationOwnership.ClearNewerSimulations)
+            // and the hit is sent on to the next simulating player
+            if (now < receivedTime + FORWARDED_HIT_WAIT_TIME || simulationOwnership.IsAwaitingSpawn(packet.TargetId))
             {
                 continue;
             }

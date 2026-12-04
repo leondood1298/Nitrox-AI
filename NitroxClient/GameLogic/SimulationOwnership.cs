@@ -415,8 +415,22 @@ public class SimulationOwnership
         }
     }
 
+    /// <summary>
+    ///     Whether the server gave this player an entity whose spawn has not ended yet.
+    /// </summary>
+    public bool IsAwaitingSpawn(NitroxId id) => newerSimulationById.ContainsKey(id);
+
+    /// <summary>
+    ///     Called when the spawn queue is done. What is left was given to this player but never spawned here (its parent was
+    ///     missing, its spawner failed or skipped it): the server would keep sending its hits and changes here, where nobody applies them.
+    /// </summary>
     public void ClearNewerSimulations()
     {
+        foreach (NitroxId id in newerSimulationById.Keys)
+        {
+            Log.Debug($"Giving back the simulation of {id}: it was not spawned here");
+            packetSender.Send(new SimulationOwnershipRelease(id));
+        }
         newerSimulationById.Clear();
     }
 }
