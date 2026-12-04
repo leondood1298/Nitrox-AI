@@ -104,6 +104,7 @@ namespace NitroxClient
             containerBuilder.RegisterType<BaseHullDamages>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<LiveMixinManager>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<CreatureHealthManager>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<CopyImpacts>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<CreatureInfections>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<EnzymeBalls>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<SeaEmperorBabies>().InstancePerLifetimeScope();
