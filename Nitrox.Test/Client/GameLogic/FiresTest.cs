@@ -14,7 +14,9 @@ public class FiresTest
     public void ForgetPlayer_PlayerLeftWhileSpraying_OnlyTheOthersKeepDousing()
     {
         IPacketSender packetSender = Substitute.For<IPacketSender>();
-        Fires fires = new(packetSender, new LocalPlayer(Substitute.For<IMultiplayerSession>(), packetSender, new ThrottledPacketSender(packetSender)));
+        IMultiplayerSession session = Substitute.For<IMultiplayerSession>();
+        ThrottledPacketSender throttledPacketSender = new(packetSender);
+        Fires fires = new(packetSender, new LocalPlayer(session, packetSender, throttledPacketSender), throttledPacketSender, new SimulationOwnership(session, packetSender));
         NitroxId fireId = new();
         NitroxId otherFireId = new();
         fires.SetRemoteDouseRate(fireId, (SessionId)2, 4f);

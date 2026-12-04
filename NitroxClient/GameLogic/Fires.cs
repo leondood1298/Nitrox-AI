@@ -8,6 +8,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication;
 using NitroxClient.Communication.Abstract;
+using NitroxClient.Helpers;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
@@ -36,13 +37,21 @@ public class Fires
 
     private readonly IPacketSender packetSender;
 
+    private readonly ThrottledPacketSender throttledPacketSender;
+
+    private readonly SimulationOwnership simulationOwnership;
+
     // How much other players are dousing fires
     private readonly Dictionary<NitroxId, Dictionary<SessionId, float>> remoteDouseRates = [];
 
-    public Fires(IPacketSender packetSender, LocalPlayer localPlayer)
+    private const float REGROWTH_REPORT_INTERVAL = 1f;
+
+    public Fires(IPacketSender packetSender, LocalPlayer localPlayer, ThrottledPacketSender throttledPacketSender, SimulationOwnership simulationOwnership)
     {
         this.packetSender = packetSender;
         this.localPlayer = localPlayer;
+        this.throttledPacketSender = throttledPacketSender;
+        this.simulationOwnership = simulationOwnership;
     }
 
     /// <summary>
@@ -76,6 +85,9 @@ public class Fires
         {
             return;
         }
+
+        // A waiting regrowth report holds the health from before this douse
+        throttledPacketSender.RemovePendingPackets(RegrowthKey(fireId));
 
         if (fire.livemixin.health <= 0f || fire.IsExtinguished())
         {
@@ -165,6 +177,8 @@ public class Fires
             Log.Error($"Fire object with id {fireId} missing component");
             return;
         }
+
+        throttledPacketSender.RemovePendingPackets(RegrowthKey(fireId));
 
         // Prevents a desync where the fire could extinguish for one player but not another:
         // this way we can never bring the fire to below 0.1 health without an explicit extinguish
@@ -269,10 +283,38 @@ public class Fires
         }
     }
 
+    /// <summary>
+    ///     Called after a fire grew back (Fire.ManagedUpdate, from half a second after its last douse). Every client grows
+    ///     its copy at the same rate; the simulating player tells the server, which spawns the fire for later players.
+    /// </summary>
+    public void OnRegrown(Fire fire)
+    {
+        // A fire without an id (the intro fire before it is synced) is not shared
+        if (!fire.transform.parent || !fire.transform.parent.TryGetNitroxId(out NitroxId fireId))
+        {
+            return;
+        }
+
+        // A Cyclops fire belongs to the Cyclops' simulating player, who also starts fires (SubFire_CreateFire_Patch)
+        NitroxId simulatedId = fireId;
+        if (fire.fireSubRoot && !fire.fireSubRoot.TryGetIdOrWarn(out simulatedId))
+        {
+            return;
+        }
+        if (simulationOwnership.HasAnyLockType(simulatedId))
+        {
+            throttledPacketSender.SendThrottled(new FireRegrowth(fireId, fire.livemixin.health), _ => RegrowthKey(fireId), REGROWTH_REPORT_INTERVAL);
+        }
+    }
+
+    // Not the bare id: Entities.BroadcastMetadataUpdate throttles with the id as key in the same sender
+    private static object RegrowthKey(NitroxId fireId) => (typeof(FireRegrowth), fireId);
+
     private void Unregister(NitroxId id)
     {
         remoteDouseRates.Remove(id);
         localDouseRates.Remove(id);
         currentlyDousing.Remove(id);
+        throttledPacketSender.RemovePendingPackets(RegrowthKey(id));
     }
 }
