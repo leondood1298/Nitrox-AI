@@ -518,6 +518,13 @@ public class CreatureHealthManager
         {
             return true;
         }
+        // Picked up by the local player after the hit was sent: an item now, out of the world as in single player. A fish in an
+        // Alien Containment stays in the world (WaterPark.AddItem gives it no inventory item) and takes hits.
+        if (!isVehicle && liveMixin.TryGetComponent(out Pickupable pickupable) && pickupable.inventoryItem != null)
+        {
+            Log.Debug($"[{nameof(CreatureHealthManager)}] Dropped a hit of {packet.OriginalDamage} on {packet.TargetId}: it is held in an inventory here");
+            return true;
+        }
         // A vehicle's health changes only where it is simulated. The lock moved on since the server routed the hit, or nobody
         // simulates the vehicle and the server sent our own hit back: the server finds the current simulating player, if any.
         if (isVehicle && !simulationOwnership.HasAnyLockType(packet.TargetId))
