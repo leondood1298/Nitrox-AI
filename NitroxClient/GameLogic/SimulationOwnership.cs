@@ -282,7 +282,10 @@ public class SimulationOwnership
     {
         RememberChangeBeforeInitialList(simulatedEntity.Id);
         Apply(simulatedEntity);
-        SimulationChanged?.Invoke(simulatedEntity.Id, multiplayerSession.Reservation.SessionId == simulatedEntity.SessionId);
+        if (HasSession)
+        {
+            SimulationChanged?.Invoke(simulatedEntity.Id, multiplayerSession.Reservation.SessionId == simulatedEntity.SessionId);
+        }
     }
 
     private void RememberChangeBeforeInitialList(NitroxId entityId)
@@ -295,6 +298,11 @@ public class SimulationOwnership
 
     private void Apply(SimulatedEntity simulatedEntity)
     {
+        // Kicked while entities are still being spawned: there is nobody to simulate for any more
+        if (!HasSession)
+        {
+            return;
+        }
         bool isLocalPlayerNewOwner = multiplayerSession.Reservation.SessionId == simulatedEntity.SessionId;
         if (!isLocalPlayerNewOwner && simulatedEntity.LockType == SimulationLockType.EXCLUSIVE)
         {
