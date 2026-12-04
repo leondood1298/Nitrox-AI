@@ -49,12 +49,14 @@ public class AbsoluteEntityCell
     {
         Level = level;
 
-        NitroxVector3 localPosition = (worldSpace + SubnauticaMap.BatchDimensionCenter) / SubnauticaMap.BatchSize;
-        BatchId = NitroxInt3.Floor(localPosition);
-
-        NitroxVector3 cell = (localPosition - BatchId) * GetCellsPerBlock();
-        CellId = NitroxInt3.Floor(cell.X + 0.0001f, cell.Y + 0.0001f, cell.Z + 0.0001f);
+        // As the game does (LargeWorldStreamer.GetBlock, then whole blocks): a position just under a cell line must be
+        // in the same cell for the server and the game that registers the entity there
+        NitroxInt3 block = NitroxInt3.Floor(worldSpace + SubnauticaMap.BatchDimensionCenter);
+        BatchId = new NitroxInt3(FloorDivide(block.X, SubnauticaMap.BatchSize), FloorDivide(block.Y, SubnauticaMap.BatchSize), FloorDivide(block.Z, SubnauticaMap.BatchSize));
+        CellId = (block - BatchId * SubnauticaMap.BatchSize) / GetCellSize();
     }
+
+    private static int FloorDivide(int value, int divisor) => (int)Math.Floor((double)value / divisor);
 
     public static bool operator ==(AbsoluteEntityCell left, AbsoluteEntityCell right)
     {

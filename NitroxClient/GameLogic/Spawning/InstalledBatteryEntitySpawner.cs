@@ -84,13 +84,23 @@ public class InstalledBatteryEntitySpawner : SyncEntitySpawner<InstalledBatteryE
 
     private void SetupObject(GameObject gameObject, EnergyMixin energyMixin)
     {
-        energyMixin.Initialize();
-        energyMixin.RestoreBattery();
-
+        // Nothing here is the local player's doing (ItemContainers.BatteryRemoved)
         using (PacketSuppressor<EntityReparented>.Suppress())
         using (PacketSuppressor<EntitySpawnedByClient>.Suppress())
         {
+            energyMixin.Initialize();
+            energyMixin.RestoreBattery();
+
+            // Another battery still in the slot is removed, else the slot would refuse the new one and leave it out of reach
+            InventoryItem occupant = energyMixin.batterySlot.storedItem;
+            if (occupant != null && occupant.item && occupant.item.gameObject != gameObject)
+            {
+                Log.Info($"Battery slot of {energyMixin.gameObject.GetFullHierarchyPath()} still held {occupant.item.GetTechType()}, removed for {gameObject.name}");
+                Entities.DestroyObject(occupant.item.gameObject);
+            }
+
             energyMixin.batterySlot.AddItem(new InventoryItem(gameObject.GetComponent<Pickupable>()));
         }
+        SlotSwapGuard.MarkArrived(gameObject);
     }
 }

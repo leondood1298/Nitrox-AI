@@ -144,6 +144,8 @@ internal sealed class ItemClaims
                 return false;
             }
             sourceClaims[key] = new SourceClaim(sender.Name, now);
+            // A player who lost a reserved result may take it once the reservation is over; the fabricator then stays emptied
+            lostClaims.Remove((source.SourceId, sender.Name));
             winnerName = null;
             return true;
         }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using FMOD.Studio;
 using Nitrox.Model.DataStructures;
@@ -7,21 +8,27 @@ using NitroxClient.Communication.Abstract;
 using NitroxClient.Communication.Packets.Processors;
 using NitroxClient.GameLogic.FMOD;
 using NitroxClient.GameLogic.PlayerLogic;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
 public class FireExtinguishers
 {
+    // While spraying, the fuel is reported at each multiple of this; exactly once when it stops
+    private const float FUEL_REPORT_STEP = 5f;
+
     private readonly IPacketSender packetSender;
+    private readonly Entities entities;
     private readonly float loopSoundRadius;
 
     private readonly Dictionary<NitroxId, FireExtinguisher> remotelyUsedExtinguishers = [];
     private readonly Dictionary<NitroxId, bool> localUsingState = [];
 
-    public FireExtinguishers(IPacketSender packetSender, FMODWhitelist whitelist)
+    public FireExtinguishers(IPacketSender packetSender, Entities entities, FMODWhitelist whitelist)
     {
         this.packetSender = packetSender;
+        this.entities = entities;
 
         whitelist.TryGetSoundData("event:/tools/extinguisher/use_loop", out SoundData soundData);
         loopSoundRadius = soundData.Radius;
@@ -56,9 +63,47 @@ public class FireExtinguishers
         {
             FireExtinguisherUsed packet = new(id, fireExtinguisher.fxIsPlaying);
             packetSender.Send(packet);
+            if (!fireExtinguisher.fxIsPlaying)
+            {
+                ReportFuel(fireExtinguisher, id);
+            }
         }
 
         localUsingState[id] = fireExtinguisher.fxIsPlaying;
+    }
+
+    public void FuelChanged(FireExtinguisher fireExtinguisher, NitroxId id, float previousFuel)
+    {
+        if (ShouldReportFuel(previousFuel, fireExtinguisher.fuel, fireExtinguisher.maxFuel))
+        {
+            ReportFuel(fireExtinguisher, id);
+        }
+    }
+
+    // The game gives the tank the holder's fuel after it was picked up, so the pickup carried a new tank's fuel
+    public void FuelTakenFromHolder(GameObject tank)
+    {
+        if (tank && tank.TryGetComponent(out FireExtinguisher fireExtinguisher) && tank.TryGetNitroxId(out NitroxId id))
+        {
+            ReportFuel(fireExtinguisher, id);
+        }
+    }
+
+    public static bool ShouldReportFuel(float previous, float current, float maxFuel)
+    {
+        if (previous == current)
+        {
+            return false;
+        }
+        return Math.Floor(previous / FUEL_REPORT_STEP) != Math.Floor(current / FUEL_REPORT_STEP) || current <= 0f || current >= maxFuel;
+    }
+
+    private void ReportFuel(FireExtinguisher fireExtinguisher, NitroxId id)
+    {
+        if (!entities.SpawningEntities && entities.IsKnownEntity(id))
+        {
+            entities.EntityMetadataChanged(fireExtinguisher, id);
+        }
     }
 
     // Replacement for FireExtinguisher.Update() for extinguishers held by remote players

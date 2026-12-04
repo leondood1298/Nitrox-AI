@@ -18,6 +18,8 @@ namespace NitroxClient.GameLogic.Spawning;
 
 public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataManager) : SyncEntitySpawner<InventoryItemEntity>
 {
+    private const float SLOT_WAIT_SECONDS = 10f;
+
     private readonly EntityMetadataManager entityMetadataManager = entityMetadataManager;
 
     protected override IEnumerator SpawnAsync(InventoryItemEntity entity, TaskResult<Optional<GameObject>> result)
@@ -94,9 +96,8 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
 
         InventoryItem inventoryItem = new(pickupable);
 
-        // Items eventually get "secured" once a player gets into a SubRoot (or for other reasons) so we need to force this state by default
-        // so that player don't risk their whole inventory if they reconnect in the water.
-        pickupable.destroyOnDeath = false;
+        // Whether the item is lost on death is the item's own state (see Items.InventorySecured)
+        pickupable.destroyOnDeath = entity.DestroyOnDeath;
 
         bool isPlanter = parentObject.TryGetComponent(out Planter planter);
         bool subscribedValue = false;
@@ -128,20 +129,14 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
                     pickupable.SetTechTypeOverride(plantable.plantTechType, false);
                     inventoryItem.isEnabled = false;
 
-                    // Apply the plantable metadata after the GrowingPlant (or the GrownPlant) is spawned
-                    // this will allow the GrowingPlant to know about its progress
-                    entityMetadataManager.ApplyMetadata(plantable.gameObject, metadata);
-
-                    // Plant spawning occurs in multiple steps over frames:
-                    // spawning the item, adding it to the planter, having the GrowingPlant created, and eventually having it create a GrownPlant (when progress == 1)
-                    // therefore we give the metadata to the object so it can be used when required
-                    if (metadata.FruitPlantMetadata != null && plantable.growingPlant && plantable.growingPlant.GetProgress() == 1f)
+                    Planter.PlantSlot slot = planter.GetSlotByID(metadata.SlotID);
+                    if (slot == null || Planters.CanTakeSlot(slot.isOccupied, slot.plantable == plantable))
                     {
-                        plantable.growingPlant.AddReference(metadata.FruitPlantMetadata);
+                        Plant(planter, plantable, metadata.SlotID, metadata);
+                        return;
                     }
-
-                    // NB: Entities.SpawnBatchAsync (which is the function calling the current spawner)
-                    // will still apply the metadata another time but we don't care as it's not destructive
+                    // We planted in that slot at the same moment; our seed moves away (Planters.SlotTaken)
+                    CoroutineHost.StartCoroutine(PlantOnceSlotIsFree(planter, plantable, slot, metadata));
                 });
             }
         }
@@ -151,6 +146,45 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
             {
                 trashcan.AddItem(inventoryItem);
             });
+        }
+    }
+
+    private void Plant(Planter planter, Plantable plantable, int slotId, PlantableMetadata metadata)
+    {
+        planter.AddItem(plantable, slotId);
+
+        entityMetadataManager.ApplyMetadata(plantable.gameObject, metadata);
+
+        // The GrownPlant is created frames later, so it gets the metadata to use when it is
+        if (plantable.growingPlant && plantable.growingPlant.GetProgress() == 1f)
+        {
+            plantable.growingPlant.AddReference(metadata);
+        }
+    }
+
+    private IEnumerator PlantOnceSlotIsFree(Planter planter, Plantable plantable, Planter.PlantSlot slot, PlantableMetadata metadata)
+    {
+        float giveUpAt = Time.realtimeSinceStartup + SLOT_WAIT_SECONDS;
+        yield return new WaitUntil(() => !planter || !plantable || !slot.isOccupied || Time.realtimeSinceStartup > giveUpAt);
+        if (!planter || !plantable || plantable.currentPlanter)
+        {
+            yield break;
+        }
+        // A slot still taken shows a plant the server does not have; the seed is then shown in a free slot rather than not at all
+        int slotId = metadata.SlotID;
+        if (slot.isOccupied)
+        {
+            slotId = planter.GetFreeSlotID(plantable.size == Plantable.PlantSize.Large);
+        }
+        if (slotId < 0)
+        {
+            Log.Warn($"[{nameof(InventoryItemEntitySpawner)}] No free slot left in {planter.name} for {plantable.name}");
+            yield break;
+        }
+        using (PacketSuppressor<EntityReparented>.Suppress())
+        using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
+        {
+            Plant(planter, plantable, slotId, metadata);
         }
     }
 

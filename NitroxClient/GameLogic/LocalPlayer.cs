@@ -76,6 +76,13 @@ public class LocalPlayer : ILocalNitroxPlayer
         }
     }
 
+    public void BroadcastWelderUse(bool welding)
+    {
+        if (SessionId.HasValue)
+        {
+            packetSender.Send(new WelderUse(SessionId.Value, welding));
+        }
+    }
     public void InPrecursorChange(bool inPrecursor)
     {
         if (SessionId.HasValue)

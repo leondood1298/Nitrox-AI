@@ -107,6 +107,11 @@ public static class BatteryChildEntityHelper
 
     public static void ForgetPendingInstalledBattery(EnergyMixin energyMixin, NitroxId parentId)
     {
+        // A tool that is still being spawned is not known under its id yet, and nothing can be pending for it
+        if (!NitroxEntity.TryGetObjectFrom(parentId, out _))
+        {
+            return;
+        }
         ForgetPendingInstalledBattery(parentId, GetComponentIndex(energyMixin, parentId));
     }
 

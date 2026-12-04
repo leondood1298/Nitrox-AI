@@ -126,6 +126,7 @@ public class InstalledModuleEntitySpawner : SyncEntitySpawner<InstalledModuleEnt
         }
 
         equipment.equipment[entity.Slot] = inventoryItem;
+        SlotSwapGuard.MarkArrived(gameObject);
 
         equipment.UpdateCount(pickupable.GetTechType(), true);
         Equipment.SendEquipmentEvent(pickupable, 0, parentObject, entity.Slot);

@@ -1,6 +1,9 @@
+using Nitrox.Model.DataStructures;
 using NitroxClient.GameLogic.Spawning.Metadata.Processor.Abstract;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using NitroxClient.Extensions;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
@@ -13,6 +16,7 @@ public class CrafterMetadataProcessor : EntityMetadataProcessor<CrafterMetadata>
     public override void ProcessMetadata(GameObject gameObject, CrafterMetadata metadata)
     {
         CrafterLogic crafterLogic = gameObject.RequireComponentInChildren<CrafterLogic>(true);
+        StopLocalTake(crafterLogic);
 
         if (metadata.TechType == NitroxTechType.None || metadata.Amount == 0)
         {
@@ -22,6 +26,22 @@ public class CrafterMetadataProcessor : EntityMetadataProcessor<CrafterMetadata>
         {
             SpawnItemInCrafter(gameObject, crafterLogic, metadata);
         }
+    }
+
+    /// <summary>
+    ///     CrafterLogic.TryPickupAsync takes items until numCrafted is 0; the server's state resets numCrafted, so the local take stops here.
+    /// </summary>
+    private static void StopLocalTake(CrafterLogic crafterLogic)
+    {
+        if (!crafterLogic.pickingUp)
+        {
+            return;
+        }
+        if (crafterLogic.pickupRoutine != null)
+        {
+            crafterLogic.StopCoroutine(crafterLogic.pickupRoutine);
+        }
+        crafterLogic.pickingUp = false;
     }
 
     private static void EnsureCrafterReset(GameObject gameObject, CrafterLogic crafterLogic)

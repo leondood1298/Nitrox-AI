@@ -1,22 +1,31 @@
-using System;
 using System.Reflection;
 using NitroxClient.GameLogic;
-using Nitrox.Model.DataStructures;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
+/// <summary>
+///     Reports a battery's charge after it was set, so that the server does not keep the charge from one step earlier.
+/// </summary>
 public sealed partial class Battery_charge_set_Patch : NitroxPatch, IDynamicPatch
 {
     public static readonly MethodInfo TARGET_METHOD = Reflect.Property((Battery t) => t.charge).SetMethod;
 
-    public static void Prefix(Battery __instance, float value)
+    public static void Prefix(Battery __instance, out float __state)
     {
-        // Broadcast update only once per integer change
+        __state = __instance.charge;
+    }
 
-        if (Math.Abs(Math.Floor(__instance.charge) - Math.Floor(value)) > 0.0 &&
-            __instance.TryGetIdOrWarn(out NitroxId id))
+    public static void Postfix(Battery __instance, float __state)
+    {
+        if (!BatteryCharges.ShouldReport(__state, __instance.charge, __instance.capacity))
         {
-            Resolve<Entities>().EntityMetadataChanged(__instance, id);
+            return;
         }
+        // A vehicle's cells are reported by the client simulating the vehicle
+        if (Resolve<Vehicles>().IsSimulatedElsewhere(__instance))
+        {
+            return;
+        }
+        Resolve<BatteryCharges>().Changed(__instance, __state);
     }
 }

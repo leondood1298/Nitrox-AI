@@ -58,12 +58,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
     {
         if (sendingPlayer.GameObjectId == entity.Id)
         {
-            sendingPlayer.EquippedItems.Clear();
-            foreach (PlayerMetadata.EquippedItem item in metadata.EquippedItems)
-            {
-                sendingPlayer.EquippedItems.Add(item.Slot, item.Id);
-            }
-
             return true;
         }
 

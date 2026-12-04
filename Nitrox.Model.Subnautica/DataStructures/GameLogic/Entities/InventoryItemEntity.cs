@@ -14,6 +14,10 @@ public class InventoryItemEntity : Entity
     [DataMember(Order = 1)]
     public string ClassId { get; set; }
 
+    // Pickupable.destroyOnDeath: set on pickup in the open, cleared when the player enters a base or vehicle
+    [DataMember(Order = 2)]
+    public bool DestroyOnDeath { get; set; }
+
     [IgnoreConstructor]
     protected InventoryItemEntity()
     {
@@ -21,8 +25,9 @@ public class InventoryItemEntity : Entity
     }
 
     /// <remarks>Used for deserialization</remarks>
-    public InventoryItemEntity(NitroxId id, string classId, NitroxTechType techType, EntityMetadata? metadata, NitroxId parentId, List<Entity> childEntities)
+    public InventoryItemEntity(NitroxId id, string classId, NitroxTechType techType, EntityMetadata? metadata, NitroxId parentId, List<Entity> childEntities, bool destroyOnDeath = false)
     {
+        DestroyOnDeath = destroyOnDeath;
         ClassId = classId;
         Id = id;
         TechType = techType;
@@ -33,6 +38,6 @@ public class InventoryItemEntity : Entity
 
     public override string ToString()
     {
-        return $"[InventoryItemEntity ClassId: {ClassId} {base.ToString()}]";
+        return $"[InventoryItemEntity ClassId: {ClassId} DestroyOnDeath: {DestroyOnDeath} {base.ToString()}]";
     }
 }
