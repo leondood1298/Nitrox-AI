@@ -172,6 +172,7 @@ namespace NitroxClient.GameLogic
             SpawningEntities = false;
 
             entityMetadataManager.ClearNewerMetadata();
+            creatureHealthManager.ClearHealthForSpawn();
             deletedEntitiesIds.Clear();
             simulationOwnership.ClearNewerSimulations();
             EntityPositionBroadcaster.Instance.ClearNotSpawnedEntities();

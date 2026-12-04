@@ -41,6 +41,7 @@ public class CreatureHealthManager
     private readonly List<(NitroxId CreatureId, DamageType Type)> idleOutgoingHitKeys = [];
     private readonly List<(DamageAction Packet, float ReceivedTime)> pendingHits = [];
     private readonly DamageInfo cosmeticDamageInfo = new();
+    private readonly Dictionary<NitroxId, CreatureHealthChanged> healthForSpawn = [];
 
     /// <summary>
     ///     Creature currently taking a hit from <see cref="TryApplyForwardedHit" />.
@@ -220,7 +221,7 @@ public class CreatureHealthManager
         }
     }
 
-    public void ApplyRemoteHealth(CreatureHealthChanged packet)
+    public void ApplyRemoteHealth(CreatureHealthChanged packet, bool spawningEntities)
     {
         // The simulating player's own value is the real one, which also makes it ignore late reports of the previous simulating player
         if (!(packet.Health > 0f) || simulationOwnership.HasAnyLockType(packet.CreatureId))
@@ -228,8 +229,15 @@ public class CreatureHealthManager
             return;
         }
 
+        bool objectExists = NitroxEntity.TryGetComponentFrom(packet.CreatureId, out LiveMixin liveMixin);
+        // Reports come after the spawn packet: once the creature has spawned, the older health of that packet must not win (see EntityMetadataUpdateProcessor)
+        if (spawningEntities || !objectExists)
+        {
+            healthForSpawn[packet.CreatureId] = packet;
+        }
+
         // The id can belong to what the creature turned into (e.g. a cooked fish), and a dead creature only changes through RemoveCreatureCorpse
-        if (!NitroxEntity.TryGetComponentFrom(packet.CreatureId, out LiveMixin liveMixin) || !liveMixin.IsAlive() || !liveMixin.GetComponent<Creature>())
+        if (!objectExists || !liveMixin.IsAlive() || !liveMixin.GetComponent<Creature>())
         {
             return;
         }
@@ -238,17 +246,32 @@ public class CreatureHealthManager
     }
 
     /// <summary>
-    ///     Called when a creature spawns here: it starts from the health the server keeps for it, not the prefab's.
+    ///     Called when a creature spawns here: it starts from the health the server keeps for it, not the prefab's, or from a report
+    ///     that arrived while it was spawning.
     /// </summary>
     public void ApplyStoredHealth(GameObject gameObject, EntityMetadata metadata)
     {
+        if (!gameObject.TryGetComponent(out LiveMixin liveMixin) || !IsHealthSynced(liveMixin, out NitroxId creatureId))
+        {
+            return;
+        }
+
         // Also when we already hold the lock: we have no value of our own yet
-        if (metadata is CreatureMetadata creatureMetadata && CreatureMetadata.IsKnownHealth(creatureMetadata.Health) &&
-            gameObject.TryGetComponent(out LiveMixin liveMixin) && IsHealthSynced(liveMixin, out _))
+        if (healthForSpawn.TryGetValue(creatureId, out CreatureHealthChanged newer))
+        {
+            healthForSpawn.Remove(creatureId);
+            WriteHealth(liveMixin, newer.Health, newer.TempDamage);
+        }
+        else if (metadata is CreatureMetadata creatureMetadata && CreatureMetadata.IsKnownHealth(creatureMetadata.Health))
         {
             WriteHealth(liveMixin, creatureMetadata.Health, creatureMetadata.TempDamage);
         }
     }
+
+    /// <summary>
+    ///     Called when the spawn queue is done, like EntityMetadataManager.ClearNewerMetadata.
+    /// </summary>
+    public void ClearHealthForSpawn() => healthForSpawn.Clear();
 
     private static void WriteHealth(LiveMixin liveMixin, float health, float tempDamage)
     {
