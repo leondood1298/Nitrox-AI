@@ -95,13 +95,16 @@ public class MovementBroadcaster : MonoBehaviour
     {
         if (Instance)
         {
-            Instance.Replicators.Add(movementReplicator.objectId, movementReplicator);
+            // A replicator added again before the old one's OnDestroy ran takes its place
+            Instance.Replicators[movementReplicator.objectId] = movementReplicator;
         }
     }
 
     public static void UnregisterReplicator(MovementReplicator movementReplicator)
     {
-        if (Instance)
+        // One destroyed before its Start never registered, and has no id; one replaced must not remove its successor
+        if (Instance && movementReplicator.objectId != null &&
+            Instance.Replicators.TryGetValue(movementReplicator.objectId, out MovementReplicator registered) && registered == movementReplicator)
         {
             Instance.Replicators.Remove(movementReplicator.objectId);
         }

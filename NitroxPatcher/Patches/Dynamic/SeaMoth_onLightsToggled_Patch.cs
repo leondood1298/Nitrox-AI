@@ -12,7 +12,8 @@ public sealed partial class SeaMoth_onLightsToggled_Patch : NitroxPatch, IDynami
 
     public static void Postfix(SeaMoth __instance)
     {
-        if (__instance.TryGetIdOrWarn(out NitroxId id))
+        // A spawning SeaMoth has no id yet on its first toggle, which is the game's own and needs no broadcast
+        if (__instance.TryGetNitroxId(out NitroxId id))
         {
             SeamothMetadata metadata = Resolve<SeamothMetadataExtractor>().Extract(__instance);
             Resolve<Entities>().BroadcastMetadataUpdate(id, metadata);

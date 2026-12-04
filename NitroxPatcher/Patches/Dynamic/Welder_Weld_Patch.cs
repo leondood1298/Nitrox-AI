@@ -58,8 +58,9 @@ public sealed partial class Welder_Weld_Patch : NitroxPatch, IDynamicPatch
             float newHealth = Math.Min(live.health + addHealth, live.maxHealth);
             result = newHealth - num;
 
-            // Currently we only handle vehicle repairs
-            if (live.TryGetIdOrWarn(out NitroxId id) && (live.GetComponent<Vehicle>()))
+            // Vehicles and Scanner Room cameras are repaired on their simulating client; anything else is repaired here
+            // and synced by its own path (a base cell, which has no id, by LiveMixin_AddHealth_Patch)
+            if ((live.GetComponent<Vehicle>() || live.GetComponent<MapRoomCamera>()) && live.TryGetIdOrWarn(out NitroxId id))
             {
                 if (Resolve<SimulationOwnership>().HasAnyLockType(id))
                 {
