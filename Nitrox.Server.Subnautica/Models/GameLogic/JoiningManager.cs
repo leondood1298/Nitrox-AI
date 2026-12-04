@@ -290,6 +290,14 @@ internal sealed class JoiningManager(
             player.Position = player.Entity.Transform.Position;
             player.Rotation = player.Entity.Transform.Rotation;
         }
+        // The Cyclops or base they were in was destroyed while they were away: they come back in their Lifepod, as a new
+        // player does (no position makes the client use the Lifepod's spawn point)
+        else if (player.SubRootId.HasValue && !entityRegistry.TryGetEntityById(player.SubRootId.Value, out Entity _))
+        {
+            logger.ZLogInformation($"{player.Name} was in {player.SubRootId.Value}, which is gone; they come back in their Lifepod");
+            player.SubRootId = assignedEscapePodId;
+            player.Position = NitroxVector3.Zero;
+        }
 
         // With every Scanner Room, and the cameras in its docks, as a copy from one moment: the packet is serialized on
         // this thread while packet processors keep changing the live rooms on theirs.
