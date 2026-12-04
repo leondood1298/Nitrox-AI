@@ -104,8 +104,16 @@ public static class SimulationWhitelist
         typeof(MapRoomEntity),
     ];
 
+    /// <remarks>
+    ///     A respawner has an object in a client only once it is due, and that client asks for its lock itself
+    ///     (CreatureRespawnEntitySpawner); a background lock would make it refuse that request.
+    /// </remarks>
     public static bool ShouldSimulateEntity(Entity entity)
     {
+        if (entity is CreatureRespawnEntity)
+        {
+            return false;
+        }
         return utilityWhitelist.Contains(entity.TechType) ||
             (entity is WorldEntity worldEntity && ShouldSimulateEntityMovement(worldEntity));
     }
