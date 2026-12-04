@@ -56,7 +56,7 @@ public class MultiplayerCinematicReference : MonoBehaviour
 
     public void AddController(PlayerCinematicController playerController)
     {
-        MultiplayerCinematicController[] allControllers = controllerByKey.SelectMany(n => n.Value.Select(x => x.Value)).ToArray();
+        MultiplayerCinematicController[] allControllers = controllerByKey.SelectMany(n => n.Value.Select(x => x.Value)).Where(x => x).ToArray();
 
         if (!controllerByKey.TryGetValue(playerController.playerViewAnimationName, out Dictionary<int, MultiplayerCinematicController> controllers))
         {
@@ -66,7 +66,9 @@ public class MultiplayerCinematicReference : MonoBehaviour
 
         int identifier = GetCinematicControllerIdentifier(playerController.gameObject, gameObject);
 
-        if (controllers.ContainsKey(identifier))
+        // A base rebuilds the pieces of changed cells (Base.RebuildGeometry) and all of them on a resync: a hatch made
+        // again takes the place of its destroyed predecessor, whose animator is gone.
+        if (controllers.TryGetValue(identifier, out MultiplayerCinematicController registered) && registered)
         {
             return;
         }
@@ -78,6 +80,6 @@ public class MultiplayerCinematicReference : MonoBehaviour
             x.AddOtherControllers([controller]);
         }
 
-        controllers.Add(identifier, controller);
+        controllers[identifier] = controller;
     }
 }
