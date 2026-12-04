@@ -44,7 +44,7 @@ public class MultiplayerCinematicReference : MonoBehaviour
         foreach (PlayerCinematicController playerController in GetComponentsInChildren<PlayerCinematicController>(true))
         {
             if (playerController.playerViewAnimationName == key && playerController.TryGetComponentInParent(out NitroxEntity entity, true) &&
-                entity.gameObject == gameObject && GetCinematicControllerIdentifier(playerController.gameObject, gameObject) == identifier)
+                entity.gameObject == gameObject && GetIdentifier(playerController.gameObject, gameObject) == identifier)
             {
                 AddController(playerController);
                 return controllerByKey[key][identifier];
@@ -59,7 +59,27 @@ public class MultiplayerCinematicReference : MonoBehaviour
     /// </summary>
     private bool IsInPlace(MultiplayerCinematicController controller) => controller && controller.transform.IsChildOf(transform);
 
-    private static int GetCinematicControllerIdentifier(GameObject controller, GameObject reference) => controller.gameObject.GetHierarchyPath(reference).GetHashCode();
+    /// <summary>
+    ///     Identifies a cinematic controller under its entity alike in every client. Base.CachePiece takes "(Clone)" off a
+    ///     piece it keeps for reuse, so a piece made again in a session is named unlike one loaded at join or on a resync.
+    ///     The base cell tells apart pieces of the same kind in one base.
+    /// </summary>
+    public static int GetIdentifier(GameObject controller, GameObject reference)
+    {
+        Int3? cell = null;
+        if (reference.TryGetComponent(out Base @base) && controller.TryGetComponentInParent(out BaseCell baseCell, true))
+        {
+            // A cell object takes the cell of the first piece spawned into it, which can be any cell of a larger room
+            cell = @base.NormalizeCell(baseCell.cell);
+        }
+        return GetIdentifierText(controller.GetHierarchyPath(reference), cell).GetHashCode();
+    }
+
+    internal static string GetIdentifierText(string hierarchyPath, Int3? cell)
+    {
+        string path = hierarchyPath.Replace("(Clone)", "");
+        return cell.HasValue ? $"{cell.Value.x},{cell.Value.y},{cell.Value.z}/{path}" : path;
+    }
 
     public void AddController(PlayerCinematicController playerController)
     {
@@ -71,7 +91,7 @@ public class MultiplayerCinematicReference : MonoBehaviour
             controllerByKey.Add(playerController.playerViewAnimationName, controllers);
         }
 
-        int identifier = GetCinematicControllerIdentifier(playerController.gameObject, gameObject);
+        int identifier = GetIdentifier(playerController.gameObject, gameObject);
 
         // A base makes the pieces of changed cells again (Base.RebuildGeometry), all of them on a resync, and the new
         // controller can start before the old one is destroyed: it takes the place of one that is gone or going.
@@ -80,11 +100,15 @@ public class MultiplayerCinematicReference : MonoBehaviour
             return;
         }
 
-        MultiplayerCinematicController controller = MultiplayerCinematicController.Initialize(playerController);
-        controller.AddOtherControllers(allControllers);
-        foreach (MultiplayerCinematicController? x in allControllers)
+        // Registered before under another identifier (a base can shift its cells): the same controller is kept
+        if (!playerController.TryGetComponent(out MultiplayerCinematicController controller))
         {
-            x.AddOtherControllers([controller]);
+            controller = MultiplayerCinematicController.Initialize(playerController);
+            controller.AddOtherControllers(allControllers);
+            foreach (MultiplayerCinematicController? x in allControllers)
+            {
+                x.AddOtherControllers([controller]);
+            }
         }
 
         controllers[identifier] = controller;

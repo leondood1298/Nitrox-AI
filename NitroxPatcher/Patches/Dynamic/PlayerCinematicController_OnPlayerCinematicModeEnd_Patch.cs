@@ -4,6 +4,7 @@ using NitroxClient.Extensions;
 using NitroxClient.GameLogic;
 using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.MonoBehaviours;
+using NitroxClient.MonoBehaviours.CinematicController;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -15,7 +16,7 @@ public sealed partial class PlayerCinematicController_OnPlayerCinematicModeEnd_P
     {
         if (__instance.cinematicModeActive && __instance.TryGetComponentInParent(out NitroxEntity component, includeInactive: true) && !component.gameObject.GetComponent<Bed>() && !__instance.GetComponentInParent<Bench>() && Resolve<LocalPlayer>().SessionId.HasValue)
         {
-            int hashCode = __instance.gameObject.GetHierarchyPath(component.gameObject).GetHashCode();
+            int hashCode = MultiplayerCinematicReference.GetIdentifier(__instance.gameObject, component.gameObject);
             Resolve<PlayerCinematics>().EndCinematicMode(Resolve<LocalPlayer>().SessionId.Value, component.Id, hashCode, __instance.playerViewAnimationName);
             // The game calls EndCinematicMode after this; that call must not announce the same end again.
             PlayerCinematicController_EndCinematicMode_Patch.MarkEndAnnounced(__instance);

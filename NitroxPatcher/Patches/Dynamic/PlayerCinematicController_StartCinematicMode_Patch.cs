@@ -36,7 +36,7 @@ public sealed partial class PlayerCinematicController_StartCinematicMode_Patch :
         {
             return;
         }
-        int hashCode = __instance.gameObject.GetHierarchyPath(component2.gameObject).GetHashCode();
+        int hashCode = MultiplayerCinematicReference.GetIdentifier(__instance.gameObject, component2.gameObject);
         Dictionary<string, bool> animationParameters = CaptureAnimationParameters(__instance, component2.gameObject);
         Resolve<PlayerCinematics>().StartCinematicMode(Resolve<LocalPlayer>().SessionId.Value, component2.Id, hashCode, __instance.playerViewAnimationName, animationParameters);
     }
