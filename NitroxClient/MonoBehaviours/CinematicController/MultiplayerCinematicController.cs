@@ -120,6 +120,21 @@ public class MultiplayerCinematicController : MonoBehaviour
         }
     }
 
+    public PlayerCinematicController PlayerController => playerController;
+
+    /// <returns>The controller made for <paramref name="playerController" />, or null.</returns>
+    public static MultiplayerCinematicController FindFor(PlayerCinematicController playerController)
+    {
+        foreach (MultiplayerCinematicController controller in playerController.GetComponents<MultiplayerCinematicController>())
+        {
+            if (controller.playerController == playerController)
+            {
+                return controller;
+            }
+        }
+        return null;
+    }
+
     public static MultiplayerCinematicController Initialize(PlayerCinematicController playerController)
     {
         MultiplayerCinematicController mcp = playerController.gameObject.AddComponent<MultiplayerCinematicController>();

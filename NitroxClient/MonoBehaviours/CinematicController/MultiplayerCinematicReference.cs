@@ -35,7 +35,7 @@ public class MultiplayerCinematicReference : MonoBehaviour
     private MultiplayerCinematicController GetLiveController(string key, int identifier)
     {
         if (controllerByKey.TryGetValue(key, out Dictionary<int, MultiplayerCinematicController> controllers) &&
-            controllers.TryGetValue(identifier, out MultiplayerCinematicController controller) && IsInPlace(controller))
+            controllers.TryGetValue(identifier, out MultiplayerCinematicController controller) && IsCurrent(controller, identifier))
         {
             return controller;
         }
@@ -60,25 +60,50 @@ public class MultiplayerCinematicReference : MonoBehaviour
     private bool IsInPlace(MultiplayerCinematicController controller) => controller && controller.transform.IsChildOf(transform);
 
     /// <summary>
+    ///     An entry keeps the identifier of its registration; a base that shifts its cells changes it since.
+    /// </summary>
+    private bool IsCurrent(MultiplayerCinematicController controller, int identifier) =>
+        IsInPlace(controller) && GetIdentifier(controller.PlayerController.gameObject, gameObject) == identifier;
+
+    /// <summary>
     ///     Identifies a cinematic controller under its entity alike in every client. Base.CachePiece takes "(Clone)" off a
     ///     piece it keeps for reuse, so a piece made again in a session is named unlike one loaded at join or on a resync.
-    ///     The base cell tells apart pieces of the same kind in one base.
+    ///     In a base, the place its piece holds in the base's own data tells apart pieces of the same kind.
     /// </summary>
     public static int GetIdentifier(GameObject controller, GameObject reference)
     {
         Int3? cell = null;
-        if (reference.TryGetComponent(out Base @base) && controller.TryGetComponentInParent(out BaseCell baseCell, true))
+        Base.Direction? direction = null;
+        if (reference.TryGetComponent(out Base @base))
         {
-            // A cell object takes the cell of the first piece spawned into it, which can be any cell of a larger room
-            cell = @base.NormalizeCell(baseCell.cell);
+            // Set by Base.BuildGeometry on every build: a face piece (hatch, bulkhead) has its face, a cell piece its bounds
+            if (controller.TryGetComponentInParent(out BaseDeconstructable deconstructable, true))
+            {
+                cell = deconstructable.face?.cell ?? deconstructable.bounds.mins;
+                direction = deconstructable.face?.direction;
+            }
+            else if (controller.TryGetComponentInParent(out BaseExplicitFace explicitFace, true) && explicitFace.face.HasValue)
+            {
+                cell = explicitFace.face.Value.cell;
+                direction = explicitFace.face.Value.direction;
+            }
+            else if (controller.TryGetComponentInParent(out BaseCell baseCell, true))
+            {
+                // A cell object takes the cell of the first piece spawned into it, which can be any cell of a larger room
+                cell = @base.NormalizeCell(baseCell.cell);
+            }
         }
-        return GetIdentifierText(controller.GetHierarchyPath(reference), cell).GetHashCode();
+        return GetIdentifierText(controller.GetHierarchyPath(reference), cell, direction).GetHashCode();
     }
 
-    internal static string GetIdentifierText(string hierarchyPath, Int3? cell)
+    internal static string GetIdentifierText(string hierarchyPath, Int3? cell, Base.Direction? direction)
     {
         string path = hierarchyPath.Replace("(Clone)", "");
-        return cell.HasValue ? $"{cell.Value.x},{cell.Value.y},{cell.Value.z}/{path}" : path;
+        if (!cell.HasValue)
+        {
+            return path;
+        }
+        return $"{cell.Value.x},{cell.Value.y},{cell.Value.z},{(direction.HasValue ? (int)direction.Value : -1)}/{path}";
     }
 
     public void AddController(PlayerCinematicController playerController)
@@ -95,13 +120,15 @@ public class MultiplayerCinematicReference : MonoBehaviour
 
         // A base makes the pieces of changed cells again (Base.RebuildGeometry), all of them on a resync, and the new
         // controller can start before the old one is destroyed: it takes the place of one that is gone or going.
-        if (controllers.TryGetValue(identifier, out MultiplayerCinematicController registered) && IsInPlace(registered))
+        if (controllers.TryGetValue(identifier, out MultiplayerCinematicController registered) && IsCurrent(registered, identifier))
         {
             return;
         }
 
-        // Registered before under another identifier (a base can shift its cells): the same controller is kept
-        if (!playerController.TryGetComponent(out MultiplayerCinematicController controller))
+        // Registered before under another identifier (a base can shift its cells): its own controller is kept. An object
+        // can hold several cinematics (a hatch's way in and out, a bulkhead's four), each with its own controller.
+        MultiplayerCinematicController controller = MultiplayerCinematicController.FindFor(playerController);
+        if (!controller)
         {
             controller = MultiplayerCinematicController.Initialize(playerController);
             controller.AddOtherControllers(allControllers);
