@@ -42,6 +42,7 @@ internal sealed class RemoveCreatureCorpseProcessor(IPacketSender packetSender, 
 
         if (worldEntityManager.TryDestroyEntity(packet.CreatureId, out Entity entity))
         {
+            worldEntityManager.RememberCorpse(entity.Id);
             foreach (Player player in playerManager.GetConnectedPlayers())
             {
                 player.OutOfCellVisibleEntities.Remove(entity.Id);

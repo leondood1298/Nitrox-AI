@@ -61,6 +61,11 @@ internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager
                 }
             }
         }
+        else if (worldEntityManager.TryForgetCorpse(packet.Id))
+        {
+            // A predator ate the corpse (MeleeAttack.TryEat); the other clients still have it
+            await context.SendToOthersAsync(packet);
+        }
     }
 
     /// <summary>
