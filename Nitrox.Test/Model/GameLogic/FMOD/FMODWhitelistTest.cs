@@ -104,4 +104,14 @@ public sealed class FMODWhitelistTest
         using FMODWhitelist whitelist = FMODWhitelist.Load(GameInfo.Subnautica);
         whitelist.IsWhitelisted(path).Should().BeTrue(path);
     }
+
+    [TestMethod]
+    public void AScaredPeepersChirpIsSentWithItsOwnRadius()
+    {
+        // Started by FleeWhenScared.Flee, a creature action only the simulating player runs
+        using FMODWhitelist whitelist = FMODWhitelist.Load(GameInfo.Subnautica);
+        whitelist.TryGetSoundData("event:/creature/peeper/chirp", out SoundData data).Should().BeTrue();
+        data.IsWhitelisted.Should().BeTrue();
+        data.Radius.Should().Be(18f);
+    }
 }
