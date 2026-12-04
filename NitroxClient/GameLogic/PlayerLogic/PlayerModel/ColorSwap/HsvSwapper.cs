@@ -53,23 +53,22 @@ namespace NitroxClient.GameLogic.PlayerLogic.PlayerModel.ColorSwap
             alphaValueRange = new ColorValueRange(newFilterMinValue, newFilterMaxValue);
         }
 
-        public void SwapColors(Color[] texturePixels)
+        /// <returns>The pixel unchanged when it is outside the ranges.</returns>
+        public Color32 SwapColor(Color32 pixel32)
         {
-            for (int pixelIndex = 0; pixelIndex < texturePixels.Length; pixelIndex++)
+            Color pixel = pixel32;
+            float alpha = pixel.a;
+
+            Color.RGBToHSV(pixel, out float hue, out float saturation, out float vibrancy);
+
+            if (hueValueRange.Covers(hue) &&
+                saturationValueRange.Covers(saturation) &&
+                vibrancyValueRange.Covers(vibrancy) &&
+                alphaValueRange.Covers(alpha))
             {
-                Color pixel = texturePixels[pixelIndex];
-                float alpha = pixel.a;
-
-                Color.RGBToHSV(pixel, out float hue, out float saturation, out float vibrancy);
-
-                if (hueValueRange.Covers(hue) &&
-                    saturationValueRange.Covers(saturation) &&
-                    vibrancyValueRange.Covers(vibrancy) &&
-                    alphaValueRange.Covers(alpha))
-                {
-                    texturePixels[pixelIndex] = colorSwapStrategy.SwapColor(pixel);
-                }
+                return colorSwapStrategy.SwapColor(pixel);
             }
+            return pixel32;
         }
     }
 }

@@ -1,46 +1,17 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using NitroxClient.GameLogic.PlayerLogic.PlayerModel.Abstract;
 using NitroxClient.GameLogic.PlayerLogic.PlayerModel.ColorSwap.Strategy;
-using UnityEngine;
 using static NitroxClient.GameLogic.PlayerLogic.PlayerModel.PlayerEquipmentConstants;
 
-namespace NitroxClient.GameLogic.PlayerLogic.PlayerModel.ColorSwap
+namespace NitroxClient.GameLogic.PlayerLogic.PlayerModel.ColorSwap;
+
+public class ScubaTankColorSwapManager : IColorSwapManager
 {
-    public class ScubaTankColorSwapManager : IColorSwapManager
+    public IEnumerable<BodyTextureSwap> CreateTextureSwaps(INitroxPlayer nitroxPlayer)
     {
-        public Action<ColorSwapAsyncOperation> CreateColorSwapTask(INitroxPlayer nitroxPlayer)
-        {
-            GameObject playerModel = nitroxPlayer.PlayerModel;
-            Color playerColor = nitroxPlayer.PlayerSettings.PlayerColor.ToUnity();
-            IColorSwapStrategy colorSwapStrategy = new HueSwapper(playerColor);
+        HsvSwapper scubaTankFilter = new(new HueSwapper(nitroxPlayer.PlayerSettings.PlayerColor.ToUnity()));
+        scubaTankFilter.SetHueRange(0f, 30f);
 
-            SkinnedMeshRenderer scubaTankRenderer = playerModel.GetRenderer(SCUBA_TANK_GAME_OBJECT_NAME);
-            scubaTankRenderer.material.ApplyClonedTexture();
-
-            Color[] texturePixels = scubaTankRenderer.material.GetMainTexturePixels();
-
-            return operation =>
-            {
-                HsvSwapper scubaTankFilter = new HsvSwapper(colorSwapStrategy);
-                scubaTankFilter.SetHueRange(0f, 30f);
-
-                scubaTankFilter.SwapColors(texturePixels);
-
-                operation.UpdateIndex(SCUBA_TANK_INDEX_KEY, texturePixels);
-            };
-        }
-
-        public void ApplyPlayerColor(Dictionary<string, Color[]> pixelIndex, INitroxPlayer nitroxPlayer)
-        {
-            Color[] scubaTankPixelIndexes = pixelIndex[SCUBA_TANK_INDEX_KEY];
-
-            GameObject playerModel = nitroxPlayer.PlayerModel;
-            SkinnedMeshRenderer scubaTankRenderer = playerModel.GetRenderer(SCUBA_TANK_GAME_OBJECT_NAME);
-
-            scubaTankRenderer.material.UpdateMainTextureColors(scubaTankPixelIndexes);
-            scubaTankRenderer.material.SetTexture("_MainTex", scubaTankRenderer.material.mainTexture);
-            scubaTankRenderer.material.SetTexture("_SpecTex", scubaTankRenderer.material.mainTexture);
-        }
+        return [new BodyTextureSwap(nitroxPlayer.PlayerModel.GetRenderer(SCUBA_TANK_GAME_OBJECT_NAME).material, new ColorRegions().Add(scubaTankFilter), "_MainTex", "_SpecTex")];
     }
 }
