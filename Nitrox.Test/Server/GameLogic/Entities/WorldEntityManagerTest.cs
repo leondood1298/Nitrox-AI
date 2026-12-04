@@ -146,6 +146,26 @@ public sealed class WorldEntityManagerTest
     }
 
     [TestMethod]
+    public void APlayerAboardADestroyedCyclopsKeepsTheirPlaceInTheWorld()
+    {
+        VehicleEntity cyclops = new(null, 0f, new NitroxTransform(new NitroxVector3(-400f, -20f, 250f), NitroxQuaternion.Identity, NitroxVector3.One), GlobalRootEntity.GLOBAL_ROOT_LEVEL,
+                                    "", false, new NitroxId(), new NitroxTechType("Cyclops"), null, null, []);
+        PlayerEntity player = new(new NitroxTransform(new NitroxVector3(0f, 1f, -10f), NitroxQuaternion.Identity, NitroxVector3.One), 0, null, false, new NitroxId(),
+                                  NitroxTechType.None, null, cyclops.Id, []);
+        cyclops.ChildEntities.Add(player);
+        player.Transform.SetParent(cyclops.Transform, false);
+        manager.AddOrUpdateGlobalRootEntity(cyclops);
+
+        manager.TryDestroyEntity(cyclops.Id, out _);
+        manager.MovePlayerChildrenToRoot(cyclops);
+
+        player.ParentId.Should().BeNull();
+        player.Transform.Parent.Should().BeNull();
+        player.Transform.LocalPosition.Should().Be(new NitroxVector3(-400f, -19f, 240f));
+        registry.GetEntityById(player.Id).HasValue.Should().BeTrue();
+    }
+
+    [TestMethod]
     public void AVoidGhostLeviathanIsSharedButNotSaved()
     {
         GlobalRootEntity voidGhost = NewGlobalRootCreature(NitroxClassIds.VOID_GHOST_LEVIATHAN);
