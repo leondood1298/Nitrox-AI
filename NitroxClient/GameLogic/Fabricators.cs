@@ -54,12 +54,6 @@ public class Fabricators
     }
 
     /// <summary>
-    ///     Whether the exclusive lock is still needed: while the menu is open (its close gives it back), a craft runs or its
-    ///     result waits (the craft's end gives it back).
-    /// </summary>
-    internal static bool KeepsLock(bool opened, bool inProgress, bool hasCraftedItem) => opened || inProgress || hasCraftedItem;
-
-    /// <summary>
     ///     Called before GhostCrafter.Craft, which takes the ingredients and starts the craft.
     /// </summary>
     /// <returns>True if the craft may start now; otherwise it starts once the lock has arrived, or not at all.</returns>
@@ -144,8 +138,9 @@ public class Fabricators
 
     private void GiveBackIfUnused(GhostCrafter crafter, NitroxId id)
     {
-        bool inProgress = crafter._logic && crafter._logic.inProgress;
-        if (simulationOwnership.HasExclusiveLock(id) && !KeepsLock(crafter.opened, inProgress, crafter.HasCraftedItem()))
+        // Still needed while the menu is open (its close gives it back), a craft runs or its result waits
+        bool inUse = crafter.opened || (crafter._logic && crafter._logic.inProgress) || crafter.HasCraftedItem();
+        if (simulationOwnership.HasExclusiveLock(id) && !inUse)
         {
             simulationOwnership.RequestSimulationLock(id, SimulationLockType.TRANSIENT);
         }
