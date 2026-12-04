@@ -106,6 +106,34 @@ public class MultiplayerCinematicReference : MonoBehaviour
         return $"{cell.Value.x},{cell.Value.y},{cell.Value.z},{(direction.HasValue ? (int)direction.Value : -1)}/{path}";
     }
 
+    /// <summary>
+    ///     Finds the reference a cinematic sent for <paramref name="entityObject" /> is registered on, and its identifier
+    ///     there. A controller under an entity of its own inside another one (the Cyclops' vehicle bay) is sent with that
+    ///     nearest entity but registered on the outer one (VehicleEntitySpawner).
+    /// </summary>
+    public static bool TryResolve(GameObject entityObject, string key, int identifier, out MultiplayerCinematicReference reference, out int resolvedIdentifier)
+    {
+        resolvedIdentifier = identifier;
+        if (entityObject.TryGetComponent(out reference))
+        {
+            return true;
+        }
+        if (!entityObject.TryGetComponentInParent(out reference, true))
+        {
+            return false;
+        }
+        foreach (PlayerCinematicController playerController in entityObject.GetComponentsInChildren<PlayerCinematicController>(true))
+        {
+            if (playerController.playerViewAnimationName == key && playerController.TryGetComponentInParent(out NitroxEntity entity, true) &&
+                entity.gameObject == entityObject && GetIdentifier(playerController.gameObject, entityObject) == identifier)
+            {
+                resolvedIdentifier = GetIdentifier(playerController.gameObject, reference.gameObject);
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void AddController(PlayerCinematicController playerController)
     {
         MultiplayerCinematicController[] allControllers = controllerByKey.SelectMany(n => n.Value.Select(x => x.Value)).Where(IsInPlace).ToArray();

@@ -74,20 +74,25 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
             return true;
         }
 
-        if (!gameObject.TryGetComponent(out MultiplayerCinematicReference reference) || !remotePlayer.AnimationController)
+        if (!remotePlayer.AnimationController)
         {
+            return false;
+        }
+        if (!MultiplayerCinematicReference.TryResolve(gameObject, packet.Key, packet.ControllerNameHash, out MultiplayerCinematicReference reference, out int identifier))
+        {
+            Log.WarnOnce($"Skipped a remote cinematic {packet.Key} of entity {packet.ControllerID}, which has none registered here");
             return false;
         }
         if (packet.StartPlaying)
         {
             if (packet.AnimationParameters != null && packet.AnimationParameters.Count > 0)
             {
-                ApplyAnimationParameters(reference, packet.Key, packet.ControllerNameHash, remotePlayer, packet.AnimationParameters);
+                ApplyAnimationParameters(reference, packet.Key, identifier, remotePlayer, packet.AnimationParameters);
             }
             BeginCinematicState(remotePlayer);
             try
             {
-                reference.CallStartCinematicMode(packet.Key, packet.ControllerNameHash, remotePlayer);
+                reference.CallStartCinematicMode(packet.Key, identifier, remotePlayer);
             }
             catch (KeyNotFoundException ex)
             {
@@ -106,7 +111,7 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
 
         try
         {
-            reference.CallCinematicModeEnd(packet.Key, packet.ControllerNameHash, remotePlayer);
+            reference.CallCinematicModeEnd(packet.Key, identifier, remotePlayer);
         }
         catch (KeyNotFoundException ex)
         {
