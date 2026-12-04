@@ -35,6 +35,15 @@ public class PathBasedChildEntitySpawner : SyncEntitySpawner<PathBasedChildEntit
             return true;
         }
 
+        // A Cyclops built before damage points had their own entity has one of these per point, all at the path of the
+        // first point: it would take the id of an open point's CyclopsDamagePointEntity, which spawns before it
+        if (child.GetComponent<CyclopsDamagePoint>())
+        {
+            Log.Debug($"[{nameof(PathBasedChildEntitySpawner)}] Left the damage point at {entity.Path} to its own entity, not {entity.Id}");
+            result.Set(Optional.Empty);
+            return true;
+        }
+
         GameObject gameObject = child.gameObject;
         NitroxEntity.SetNewId(gameObject, entity.Id);
 

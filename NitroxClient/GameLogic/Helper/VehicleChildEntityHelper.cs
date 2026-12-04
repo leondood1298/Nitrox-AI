@@ -25,7 +25,8 @@ public static class VehicleChildEntityHelper
         typeof(CyclopsDecoyLoadingTube),
         typeof(BatterySource),
         typeof(SubNameInput),
-        typeof(WeldablePoint),
+        // Not WeldablePoint: the Cyclops' damage points (the only ones that have it) share one path, and each gets its
+        // id from its own CyclopsDamagePointEntity when it opens
         typeof(CyclopsVehicleStorageTerminalManager),
         typeof(CyclopsLightingPanel)
     };
