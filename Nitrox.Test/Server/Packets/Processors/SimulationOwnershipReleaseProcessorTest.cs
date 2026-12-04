@@ -5,6 +5,7 @@ using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.Packets;
+using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Test.Server.GameLogic;
 using Nitrox.Test.Server.Helper;
@@ -89,9 +90,57 @@ public sealed class SimulationOwnershipReleaseProcessorTest
         packetSender.ClearReceivedCalls();
         await processor.Process(new AuthProcessorContext(releasingPlayer, packetSender), new SimulationOwnershipRelease(creature.Id));
 
+        // Reported again at once: its spawn failed again, so it is neither sent again nor kept by that game
         Assert.IsNull(scenario.Ownership.GetPlayerForLock(creature.Id));
-        await packetSender.Received(1).SendPacketAsync(Arg.Is<SpawnEntities>(spawn => spawn.SimulatedEntities.Count == 0), releasingPlayer.SessionId);
+        await packetSender.DidNotReceive().SendPacketAsync(Arg.Any<SpawnEntities>(), releasingPlayer.SessionId);
         Assert.AreEqual(1, ConnectedPlayers.SentToAll<DropSimulationOwnership>(packetSender).Count);
+    }
+
+    [TestMethod]
+    public void CreatureMissingAgainLaterIsSentAgainWithItsSimulationEveryTime()
+    {
+        WorldEntity creature = AddCreatureSeenBy(releasingPlayer);
+        DateTimeOffset now = DateTimeOffset.UnixEpoch;
+
+        for (int report = 0; report < 3; report++)
+        {
+            now += Player.MISSING_REPORT_SPAN;
+            EntitySimulation.MissingReportAnswer answer = scenario.EntitySimulation.AnswerMissingReport(releasingPlayer, creature, [], now);
+
+            // Nobody is left without a simulator beside the only player who sees it
+            Assert.AreEqual(releasingPlayer.SessionId, answer.ResentWith!.Single().SessionId);
+            Assert.AreEqual(releasingPlayer, scenario.Ownership.GetPlayerForLock(creature.Id));
+        }
+    }
+
+    [TestMethod]
+    public async Task MissingVehicleIsLeftToItsSurroundings()
+    {
+        Player otherPlayer = players.Connect("Other");
+        VehicleEntity seamoth = new(new NitroxId(), 0f, new NitroxTransform(new NitroxVector3(-225, -15, 100), NitroxQuaternion.Identity, NitroxVector3.One), "seamoth",
+                                    false, new NitroxId(), new NitroxTechType("Seamoth"), null);
+        scenario.EntityRegistry.AddEntity(seamoth);
+        Assert.IsTrue(scenario.Ownership.TryAcquire(seamoth.Id, releasingPlayer, SimulationLockType.TRANSIENT));
+
+        await processor.Process(new AuthProcessorContext(releasingPlayer, packetSender), new SimulationOwnershipRelease(seamoth.Id));
+
+        // Passing it on would only have the surroundings rule hand it back
+        Assert.AreEqual(releasingPlayer, scenario.Ownership.GetPlayerForLock(seamoth.Id));
+        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
+        Assert.IsFalse(otherPlayer.ReportedMissingRecently(seamoth.Id, DateTimeOffset.UtcNow));
+    }
+
+    [TestMethod]
+    public void MissingReportsAreForgottenWhenThePlayersCellsChange()
+    {
+        WorldEntity creature = AddCreatureSeenBy(releasingPlayer);
+        DateTimeOffset now = DateTimeOffset.UnixEpoch;
+        scenario.EntitySimulation.AnswerMissingReport(releasingPlayer, creature, [], now);
+
+        releasingPlayer.AddCells([new AbsoluteEntityCell(new NitroxVector3(500, -30, 500), 0)]);
+
+        Assert.IsFalse(releasingPlayer.ReportedMissingRecently(creature.Id, now));
+        Assert.IsNotNull(scenario.EntitySimulation.AnswerMissingReport(releasingPlayer, creature, [], now).ResentWith);
     }
 
     [TestMethod]

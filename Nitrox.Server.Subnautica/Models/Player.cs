@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
@@ -15,7 +16,8 @@ namespace Nitrox.Server.Subnautica.Models
         private const ushort OFFLINE_SESSION_ID = 0;
 
         private readonly ThreadSafeSet<AbsoluteEntityCell> visibleCells;
-        private readonly ThreadSafeSet<NitroxId> missingHereIds = [];
+        private readonly ConcurrentDictionary<NitroxId, DateTimeOffset> missingReportedAtById = new();
+        private readonly ConcurrentDictionary<NitroxId, DateTimeOffset> sentAgainAtById = new();
 
         private ushort sessionId;
 
@@ -205,7 +207,7 @@ namespace Nitrox.Server.Subnautica.Models
             {
                 if (visibleCells.Add(cell))
                 {
-                    missingHereIds.Clear();
+                    ForgetMissingReports();
                 }
             }
         }
@@ -216,20 +218,35 @@ namespace Nitrox.Server.Subnautica.Models
             {
                 if (visibleCells.Remove(cell))
                 {
-                    missingHereIds.Clear();
+                    ForgetMissingReports();
                 }
             }
         }
 
         /// <summary>
-        ///     Remembers that this player's game reported having no object for the entity (SimulationOwnershipRelease). Until its
-        ///     cells change, the entity is not offered to it again on such a report, so that two games that both miss it do not
-        ///     hand it back and forth.
+        ///     How long a report that this player's client has no object for an entity (SimulationOwnershipRelease) counts, and how
+        ///     long after the entity was sent to it again a new report is taken as its spawn failing again rather than a new loss.
+        ///     A new loss after that is answered again; a client whose spawn keeps failing reports at most this often.
         /// </summary>
-        /// <returns>False if the player already reported it since its cells last changed.</returns>
-        public bool RememberMissingHere(NitroxId id) => missingHereIds.Add(id);
+        public static readonly TimeSpan MISSING_REPORT_SPAN = TimeSpan.FromSeconds(5);
 
-        public bool HasReportedMissingHere(NitroxId id) => missingHereIds.Contains(id);
+        public void RememberMissing(NitroxId id, DateTimeOffset now) => missingReportedAtById[id] = now;
+
+        /// <summary>A player who just reported the entity missing would only hand it back.</summary>
+        public bool ReportedMissingRecently(NitroxId id, DateTimeOffset now) =>
+            missingReportedAtById.TryGetValue(id, out DateTimeOffset reportedAt) && now - reportedAt < MISSING_REPORT_SPAN;
+
+        public void RememberSentAgain(NitroxId id, DateTimeOffset now) => sentAgainAtById[id] = now;
+
+        public bool WasSentAgainRecently(NitroxId id, DateTimeOffset now) =>
+            sentAgainAtById.TryGetValue(id, out DateTimeOffset sentAt) && now - sentAt < MISSING_REPORT_SPAN;
+
+        /// <summary>The cells changed: what the client lacked may have come with them, or left with them.</summary>
+        private void ForgetMissingReports()
+        {
+            missingReportedAtById.Clear();
+            sentAgainAtById.Clear();
+        }
 
         public bool HasCellLoaded(AbsoluteEntityCell cell)
         {
@@ -239,7 +256,7 @@ namespace Nitrox.Server.Subnautica.Models
         public void ClearVisibleCells()
         {
             visibleCells.Clear();
-            missingHereIds.Clear();
+            ForgetMissingReports();
         }
 
         public bool CanSee(Entity entity)

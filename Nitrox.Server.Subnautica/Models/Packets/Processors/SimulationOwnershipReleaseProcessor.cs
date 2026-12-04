@@ -21,26 +21,25 @@ internal sealed class SimulationOwnershipReleaseProcessor(PlayerManager playerMa
         {
             return;
         }
-        bool firstReport = context.Sender.RememberMissingHere(packet.Id);
         List<Player> otherPlayers = playerManager.GetConnectedPlayersExcept(context.Sender);
-        bool released = entitySimulation.TryReleaseBackgroundSimulation(context.Sender, entity, otherPlayers, out List<SimulatedEntity>? takenOver);
-        basePowerDiagnostics?.RecordHandBack(entity, context.Sender.SessionId, released, takenOver != null);
-        if (takenOver != null)
+        EntitySimulation.MissingReportAnswer answer = entitySimulation.AnswerMissingReport(context.Sender, entity, otherPlayers, DateTimeOffset.UtcNow);
+        basePowerDiagnostics?.RecordHandBack(entity, context.Sender.SessionId, answer.Released, answer.TakenOver != null);
+        if (answer.TakenOver != null)
         {
-            await entitySimulation.BroadcastSimulationChanges(takenOver);
+            await entitySimulation.BroadcastSimulationChanges(answer.TakenOver);
         }
 
-        if (entitySimulation.TryResendMissingEntity(context.Sender, entity, firstReport, out List<SimulatedEntity> simulations))
+        if (answer.ResentWith != null)
         {
             // The others hear of the new simulation; the player itself from the spawn, where its lock waits for the object
-            await context.ReplyAsync(new SpawnEntities(entity, simulations));
-            if (simulations.Count > 0)
+            await context.ReplyAsync(new SpawnEntities(entity, answer.ResentWith));
+            if (answer.ResentWith.Count > 0)
             {
-                await context.SendToOthersAsync(new SimulationOwnershipChange(simulations));
+                await context.SendToOthersAsync(new SimulationOwnershipChange(answer.ResentWith));
                 return;
             }
         }
-        if (released && takenOver == null)
+        if (answer.Released && answer.TakenOver == null)
         {
             // No player has taken simulation on the entity
             await context.SendToAllAsync(new DropSimulationOwnership([packet.Id]));

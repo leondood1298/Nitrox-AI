@@ -228,54 +228,53 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     }
 
     /// <summary>
-    ///     Takes background simulation of <paramref name="entity" /> away from a player who cannot simulate it and
-    ///     offers it to <paramref name="otherPlayers" />.
+    ///     The answer to a player's report that its client has no object for an entity (SimulationOwnershipRelease).
     /// </summary>
-    /// <param name="takenOver">The new simulation, or null when no other player could take it.</param>
-    /// <returns>False when <paramref name="player" /> does not hold background simulation of the entity.</returns>
-    public bool TryReleaseBackgroundSimulation(Player player, Entity entity, List<Player> otherPlayers, out List<SimulatedEntity>? takenOver)
-    {
-        takenOver = null;
-        // An exclusive lock is a player piloting or controlling the entity; that only ends through its own lifecycle
-        if (!simulationOwnershipData.TryGetLock(entity.Id, out SimulationOwnershipData.PlayerLock heldLock) ||
-            heldLock.Player != player || heldLock.LockType != SimulationLockType.TRANSIENT ||
-            !simulationOwnershipData.RevokeIfOwner(entity.Id, player))
-        {
-            return false;
-        }
-
-        // A player who reported missing it too would hand it back again
-        List<Player> candidates = [.. otherPlayers.Where(other => !other.HasReportedMissingHere(entity.Id))];
-        if (TryAssignEntityToPlayers(PreferPlayersInTheWorld(candidates), entity, false, out List<SimulatedEntity>? simulatedEntities))
-        {
-            takenOver = simulatedEntities;
-        }
-        return true;
-    }
+    /// <param name="Released">The reporter's transient lock was taken.</param>
+    /// <param name="TakenOver">The simulation another player took, or null.</param>
+    /// <param name="ResentWith">
+    ///     Null if the entity is not sent again to the reporter; else the simulations that come with it, none when someone
+    ///     else holds it.
+    /// </param>
+    internal readonly record struct MissingReportAnswer(bool Released, List<SimulatedEntity>? TakenOver, List<SimulatedEntity>? ResentWith);
 
     /// <summary>
-    ///     Decides how an entity is sent again to a player whose game reported having no object for it. Only an entity of a cell
-    ///     comes with that cell's entities; one the player cannot see is not missing there.
+    ///     Answers a player's report that its client has no object for an entity. A lock it held goes to another player who
+    ///     can have the entity and did not just report it missing too; an entity nobody holds is offered the same way. An
+    ///     entity of a cell the reporter has loaded is sent to it again, with the lock when nobody else holds it, but not again
+    ///     within <see cref="Player.MISSING_REPORT_SPAN" />: its spawn failed again, and the lock would only come back.
+    ///     Vehicles and the Cyclops are left to the surroundings rule and the joins, which would hand the lock straight back.
     /// </summary>
-    /// <param name="offerSimulation">
-    ///     False when the player already reported it since its cells last changed: its spawn failed again, and the lock would only
-    ///     come back.
-    /// </param>
-    /// <param name="simulations">The player's simulation of the entity and its children, when nobody else holds it.</param>
-    /// <returns>False if the entity is not to be sent to the player.</returns>
-    public bool TryResendMissingEntity(Player player, Entity entity, bool offerSimulation, out List<SimulatedEntity> simulations)
+    public MissingReportAnswer AnswerMissingReport(Player reporter, Entity entity, List<Player> otherPlayers, DateTimeOffset now)
     {
-        simulations = [];
-        if (entity is not WorldEntity { ParentId: null } worldEntity || worldEntity is GlobalRootEntity ||
-            !player.HasCellLoaded(worldEntity.AbsoluteEntityCell))
+        if (entity is VehicleEntity)
         {
-            return false;
+            return default;
         }
-        if (offerSimulation && SimulationWhitelist.ShouldSimulateEntity(entity))
+        bool resend = entity is WorldEntity { ParentId: null } inWorld && inWorld is not GlobalRootEntity and not CreatureRespawnEntity &&
+                      CanHold(reporter, entity) && !reporter.WasSentAgainRecently(entity.Id, now);
+        reporter.RememberMissing(entity.Id, now);
+
+        // An exclusive lock is a player piloting or controlling the entity; that only ends through its own lifecycle
+        bool released = simulationOwnershipData.TryGetLock(entity.Id, out SimulationOwnershipData.PlayerLock heldLock) && heldLock.Player == reporter &&
+                        heldLock.LockType == SimulationLockType.TRANSIENT && simulationOwnershipData.RevokeIfOwner(entity.Id, reporter);
+        List<SimulatedEntity>? takenOver = null;
+        if (released || (SimulationWhitelist.ShouldSimulateEntity(entity) && simulationOwnershipData.GetPlayerForLock(entity.Id) == null))
         {
-            simulations.AddRange(TryAcquireEntity(player, entity, true));
+            List<Player> candidates = PreferPlayersInTheWorld([.. otherPlayers.Where(other => !other.ReportedMissingRecently(entity.Id, now))]);
+            TryAssignEntityToPlayers(candidates, entity, false, out takenOver);
         }
-        return true;
+        if (!resend)
+        {
+            return new MissingReportAnswer(released, takenOver, null);
+        }
+        reporter.RememberSentAgain(entity.Id, now);
+        List<SimulatedEntity> resentWith = [];
+        if (SimulationWhitelist.ShouldSimulateEntity(entity) && simulationOwnershipData.GetPlayerForLock(entity.Id) == null)
+        {
+            resentWith.AddRange(TryAcquireEntity(reporter, entity, true));
+        }
+        return new MissingReportAnswer(released, takenOver, resentWith);
     }
 
     /// <summary>

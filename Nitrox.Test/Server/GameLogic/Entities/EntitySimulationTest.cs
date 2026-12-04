@@ -79,8 +79,10 @@ public sealed class EntitySimulationTest
         scenario.PlayerB.HasReportedPosition = true;
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.TRANSIENT));
 
-        Assert.IsTrue(scenario.EntitySimulation.TryReleaseBackgroundSimulation(scenario.PlayerA, source, [scenario.PlayerB], out List<SimulatedEntity> takenOver));
+        EntitySimulation.MissingReportAnswer answer = scenario.EntitySimulation.AnswerMissingReport(scenario.PlayerA, source, [scenario.PlayerB], DateTimeOffset.UnixEpoch);
+        List<SimulatedEntity>? takenOver = answer.TakenOver;
 
+        Assert.IsTrue(answer.Released);
         Assert.IsNotNull(takenOver);
         Assert.AreEqual(scenario.PlayerB.SessionId, takenOver.Single().SessionId);
         Assert.AreEqual(scenario.PlayerB, scenario.Ownership.GetPlayerForLock(source.Id));
@@ -93,9 +95,10 @@ public sealed class EntitySimulationTest
         ModuleEntity source = AddSolarPanel(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.TRANSIENT));
 
-        Assert.IsTrue(scenario.EntitySimulation.TryReleaseBackgroundSimulation(scenario.PlayerA, source, [], out List<SimulatedEntity> takenOver));
+        EntitySimulation.MissingReportAnswer answer = scenario.EntitySimulation.AnswerMissingReport(scenario.PlayerA, source, [], DateTimeOffset.UnixEpoch);
 
-        Assert.IsNull(takenOver);
+        Assert.IsTrue(answer.Released);
+        Assert.IsNull(answer.TakenOver);
         Assert.IsNull(scenario.Ownership.GetPlayerForLock(source.Id));
     }
 
@@ -106,9 +109,10 @@ public sealed class EntitySimulationTest
         ModuleEntity source = AddSolarPanel(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.TRANSIENT));
 
-        Assert.IsFalse(scenario.EntitySimulation.TryReleaseBackgroundSimulation(scenario.PlayerB, source, [scenario.PlayerA], out List<SimulatedEntity> takenOver));
+        EntitySimulation.MissingReportAnswer answer = scenario.EntitySimulation.AnswerMissingReport(scenario.PlayerB, source, [scenario.PlayerA], DateTimeOffset.UnixEpoch);
 
-        Assert.IsNull(takenOver);
+        Assert.IsFalse(answer.Released);
+        Assert.IsNull(answer.TakenOver);
         Assert.AreEqual(scenario.PlayerA, scenario.Ownership.GetPlayerForLock(source.Id));
     }
 
@@ -120,7 +124,7 @@ public sealed class EntitySimulationTest
         ModuleEntity source = AddSolarPanel(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.EXCLUSIVE));
 
-        Assert.IsFalse(scenario.EntitySimulation.TryReleaseBackgroundSimulation(scenario.PlayerA, source, [scenario.PlayerB], out _));
+        Assert.IsFalse(scenario.EntitySimulation.AnswerMissingReport(scenario.PlayerA, source, [scenario.PlayerB], DateTimeOffset.UnixEpoch).Released);
 
         Assert.IsTrue(scenario.Ownership.TryGetLock(source.Id, out SimulationOwnershipData.PlayerLock heldLock));
         Assert.AreEqual(scenario.PlayerA, heldLock.Player);
