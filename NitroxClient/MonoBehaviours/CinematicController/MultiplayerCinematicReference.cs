@@ -22,41 +22,48 @@ public class MultiplayerCinematicReference : MonoBehaviour
     {
         if(isEscapePod && this.Resolve<LocalPlayer>().IntroCinematicMode is IntroCinematicMode.PLAYING or IntroCinematicMode.SINGLEPLAYER) return;
 
-        if (!controllerByKey.TryGetValue(key, out Dictionary<int, MultiplayerCinematicController> controllers))
-        {
-            throw new KeyNotFoundException($"There was no entry for the key {key} at {gameObject.GetFullHierarchyPath()}");
-        }
-
-        if (!controllers.TryGetValue(identifier, out MultiplayerCinematicController controller))
-        {
-            throw new KeyNotFoundException($"There was no entry for the identifier {identifier} at {gameObject.GetFullHierarchyPath()}");
-        }
-
-        controller.CallStartCinematicMode(player);
+        GetLiveController(key, identifier).CallStartCinematicMode(player);
     }
 
     public void CallCinematicModeEnd(string key, int identifier, RemotePlayer player)
     {
         if(isEscapePod && this.Resolve<LocalPlayer>().IntroCinematicMode is IntroCinematicMode.PLAYING or IntroCinematicMode.SINGLEPLAYER) return;
 
-        if (!controllerByKey.TryGetValue(key, out Dictionary<int, MultiplayerCinematicController> controllers))
-        {
-            throw new KeyNotFoundException($"There was no entry for the key {key} at {gameObject.GetFullHierarchyPath()}");
-        }
-
-        if (!controllers.TryGetValue(identifier, out MultiplayerCinematicController controller))
-        {
-            throw new KeyNotFoundException($"There was no entry for the identifier {identifier} at {gameObject.GetFullHierarchyPath()}");
-        }
-
-        controller.CallCinematicModeEnd(player);
+        GetLiveController(key, identifier).CallCinematicModeEnd(player);
     }
+
+    private MultiplayerCinematicController GetLiveController(string key, int identifier)
+    {
+        if (controllerByKey.TryGetValue(key, out Dictionary<int, MultiplayerCinematicController> controllers) &&
+            controllers.TryGetValue(identifier, out MultiplayerCinematicController controller) && IsInPlace(controller))
+        {
+            return controller;
+        }
+
+        // The entry may be of a piece made again since (see AddController): the controller in its place is taken instead
+        foreach (PlayerCinematicController playerController in GetComponentsInChildren<PlayerCinematicController>(true))
+        {
+            if (playerController.playerViewAnimationName == key && playerController.TryGetComponentInParent(out NitroxEntity entity, true) &&
+                entity.gameObject == gameObject && GetCinematicControllerIdentifier(playerController.gameObject, gameObject) == identifier)
+            {
+                AddController(playerController);
+                return controllerByKey[key][identifier];
+            }
+        }
+        throw new KeyNotFoundException($"There was no entry for the identifier {identifier} of key {key} at {gameObject.GetFullHierarchyPath()}");
+    }
+
+    /// <summary>
+    ///     Base.ClearGeometry takes a piece out of the base before destroying it at the frame's end, so a controller that is
+    ///     no longer under this object is about to go even while it still exists.
+    /// </summary>
+    private bool IsInPlace(MultiplayerCinematicController controller) => controller && controller.transform.IsChildOf(transform);
 
     private static int GetCinematicControllerIdentifier(GameObject controller, GameObject reference) => controller.gameObject.GetHierarchyPath(reference).GetHashCode();
 
     public void AddController(PlayerCinematicController playerController)
     {
-        MultiplayerCinematicController[] allControllers = controllerByKey.SelectMany(n => n.Value.Select(x => x.Value)).Where(x => x).ToArray();
+        MultiplayerCinematicController[] allControllers = controllerByKey.SelectMany(n => n.Value.Select(x => x.Value)).Where(IsInPlace).ToArray();
 
         if (!controllerByKey.TryGetValue(playerController.playerViewAnimationName, out Dictionary<int, MultiplayerCinematicController> controllers))
         {
@@ -66,9 +73,9 @@ public class MultiplayerCinematicReference : MonoBehaviour
 
         int identifier = GetCinematicControllerIdentifier(playerController.gameObject, gameObject);
 
-        // A base rebuilds the pieces of changed cells (Base.RebuildGeometry) and all of them on a resync: a hatch made
-        // again takes the place of its destroyed predecessor, whose animator is gone.
-        if (controllers.TryGetValue(identifier, out MultiplayerCinematicController registered) && registered)
+        // A base makes the pieces of changed cells again (Base.RebuildGeometry), all of them on a resync, and the new
+        // controller can start before the old one is destroyed: it takes the place of one that is gone or going.
+        if (controllers.TryGetValue(identifier, out MultiplayerCinematicController registered) && IsInPlace(registered))
         {
             return;
         }

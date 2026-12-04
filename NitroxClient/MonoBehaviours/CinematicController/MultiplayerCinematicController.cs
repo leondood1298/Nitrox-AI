@@ -109,6 +109,8 @@ public class MultiplayerCinematicController : MonoBehaviour
 
     public void AddOtherControllers(IEnumerable<MultiplayerCinematicController> otherControllers)
     {
+        // Controllers of pieces a base made again are destroyed; this one may outlive them
+        multiplayerControllerSameAnimator.RemoveAll(controller => !controller);
         foreach (MultiplayerCinematicController controller in otherControllers)
         {
             if (controller.playerController.animator == playerController.animator)
