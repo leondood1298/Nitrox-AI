@@ -4,6 +4,7 @@ using Nitrox.Model.Logger;
 using NitroxClient.Extensions;
 using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.CinematicController;
+using NitroxClient.MonoBehaviours.Overrides;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -28,7 +29,7 @@ public sealed partial class PlayerCinematicController_Start_Patch : NitroxPatch,
         }
         // Beds and benches are synced by their own packets (bed animations, BenchChanged). Registering them here as
         // well would play the same animation twice on other players.
-        else if (!component.gameObject.GetComponent<Bed>() && !__instance.GetComponentInParent<Bench>())
+        else if (!component.gameObject.GetComponent<Bed>() && !MultiplayerBench.IsBenchCinematic(__instance))
         {
             component.gameObject.EnsureComponent<MultiplayerCinematicReference>().AddController(__instance);
         }

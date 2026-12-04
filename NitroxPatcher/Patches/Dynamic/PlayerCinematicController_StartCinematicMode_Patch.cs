@@ -7,6 +7,7 @@ using NitroxClient.GameLogic;
 using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.CinematicController;
+using NitroxClient.MonoBehaviours.Overrides;
 using Story;
 using UnityEngine;
 
@@ -19,7 +20,7 @@ public sealed partial class PlayerCinematicController_StartCinematicMode_Patch :
     public static void Prefix(PlayerCinematicController __instance, out bool __state)
     {
         MultiplayerCinematicController component = null;
-        __state = !__instance.cinematicModeActive && Player.main && Player.main.gameObject.activeInHierarchy && __instance.TryGetComponent(out component) &&!__instance.GetComponentInParent<Bed>() && !__instance.GetComponentInParent<Bench>() && __instance.TryGetComponentInParent<NitroxEntity>(out _, includeInactive: true) && Resolve<LocalPlayer>().SessionId.HasValue;
+        __state = !__instance.cinematicModeActive && Player.main && Player.main.gameObject.activeInHierarchy && __instance.TryGetComponent(out component) &&!__instance.GetComponentInParent<Bed>() && !MultiplayerBench.IsBenchCinematic(__instance) && __instance.TryGetComponentInParent<NitroxEntity>(out _, includeInactive: true) && Resolve<LocalPlayer>().SessionId.HasValue;
         if (__state)
         {
             component.CallAllCinematicModeEnd();

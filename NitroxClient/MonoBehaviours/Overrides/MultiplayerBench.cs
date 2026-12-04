@@ -42,6 +42,31 @@ public class MultiplayerBench : Bench
         return bench;
     }
 
+    /// <summary>
+    ///     Whether <paramref name="controller" /> is a bench's sitting or standing up, which BenchChanged syncs. Its
+    ///     bench_animation is beside the places, not under them, so once SetupBench has replaced the root Bench only the
+    ///     places name it.
+    /// </summary>
+    public static bool IsBenchCinematic(PlayerCinematicController controller)
+    {
+        if (controller.GetComponentInParent<Bench>())
+        {
+            return true;
+        }
+        if (!controller.TryGetComponentInParent(out NitroxEntity entity, true))
+        {
+            return false;
+        }
+        foreach (Bench bench in entity.GetComponentsInChildren<Bench>(true))
+        {
+            if (bench.cinematicController == controller || bench.standUpCinematicController == controller)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public override void OnHandClick(GUIHand hand)
     {
         // Prevent users from sitting on a not fully-constructed bench

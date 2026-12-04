@@ -4,6 +4,7 @@ using NitroxClient.GameLogic;
 using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.CinematicController;
+using NitroxClient.MonoBehaviours.Overrides;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -40,7 +41,7 @@ public sealed partial class PlayerCinematicController_EndCinematicMode_Patch : N
         {
             return;
         }
-        if (!__instance.TryGetComponentInParent(out NitroxEntity entity, true) || entity.gameObject.GetComponent<Bed>() || __instance.GetComponentInParent<Bench>())
+        if (!__instance.TryGetComponentInParent(out NitroxEntity entity, true) || entity.gameObject.GetComponent<Bed>() || MultiplayerBench.IsBenchCinematic(__instance))
         {
             return;
         }
