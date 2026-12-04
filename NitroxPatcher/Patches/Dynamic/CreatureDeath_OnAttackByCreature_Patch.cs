@@ -13,11 +13,7 @@ public sealed partial class CreatureDeath_OnAttackByCreature_Patch : NitroxPatch
 
     public static bool Prefix(CreatureDeath __instance)
     {
-        if (__instance.TryGetNitroxId(out NitroxId creatureId) &&
-            Resolve<SimulationOwnership>().HasAnyLockType(creatureId))
-        {
-            return true;
-        }
-        return false;
+        // The attack's hit has just killed the creature, and its death released the lock (CreatureDeath_OnKillAsync_Patch)
+        return __instance.TryGetNitroxId(out NitroxId creatureId) && Resolve<CreatureHealthManager>().DecidesDeath(creatureId);
     }
 }

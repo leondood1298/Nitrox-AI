@@ -84,6 +84,42 @@ public class InstalledModuleEntitySpawner : SyncEntitySpawner<InstalledModuleEnt
         };
         inventoryItem.item.Reparent(equipment.tr);
 
+        // A decoy tube opens its slots only once the Cyclops has run its upgrades (CyclopsDecoyLoadingTube.UnlockDefaultModuleSlots),
+        // and destroys what a slot it closes holds (Equipment.RemoveSlot). While the Cyclops is still being made, decoys can
+        // arrive before the Decoy Tube Upgrade, so a decoy for a slot not open yet waits for it.
+        if (parentObject.GetComponent<CyclopsDecoyLoadingTube>() && !equipment.equipment.ContainsKey(entity.Slot))
+        {
+            PlaceWhenSlotOpens(entity, gameObject, parentObject, equipment, inventoryItem);
+            return;
+        }
+
+        Place(entity, gameObject, parentObject, equipment, inventoryItem);
+    }
+
+    private static void PlaceWhenSlotOpens(InstalledModuleEntity entity, GameObject gameObject, GameObject parentObject, Equipment equipment, InventoryItem inventoryItem)
+    {
+        Equipment.OnAddSlot onAddSlot = null;
+        onAddSlot = slot =>
+        {
+            if (slot != entity.Slot)
+            {
+                return;
+            }
+            equipment.onAddSlot -= onAddSlot;
+            // Launched or removed by another player meanwhile
+            if (!gameObject)
+            {
+                return;
+            }
+            Place(entity, gameObject, parentObject, equipment, inventoryItem);
+        };
+        equipment.onAddSlot += onAddSlot;
+    }
+
+    private static void Place(InstalledModuleEntity entity, GameObject gameObject, GameObject parentObject, Equipment equipment, InventoryItem inventoryItem)
+    {
+        Pickupable pickupable = inventoryItem.item;
+
         // The server gives a slot to one item. Another one still in it here is this game's own that lost the slot (its
         // way back is on its way from the server) or one whose removal this game has not heard of: it is removed so
         // that it is not left behind, out of the slot and out of reach.

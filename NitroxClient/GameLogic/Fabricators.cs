@@ -43,12 +43,13 @@ public class Fabricators
         {
             if (!simulationOwnership.HasExclusiveLock(id))
             {
-                simulationOwnership.RequestSimulationLock(id, SimulationLockType.EXCLUSIVE);
+                // The menu can close before the answer arrives (GhostCrafter.LateUpdate closes it out of range or power)
+                simulationOwnership.RequestSimulationLock(new LockRequest<OpenedMenu>(id, SimulationLockType.EXCLUSIVE, MenuLockAnswered, new OpenedMenu(crafter)));
             }
         }
-        else if (simulationOwnership.HasExclusiveLock(id) && !crafter._logic.inProgress && !crafter.HasCraftedItem())
+        else
         {
-            simulationOwnership.RequestSimulationLock(id, SimulationLockType.TRANSIENT);
+            GiveBackIfUnused(crafter, id);
         }
     }
 
@@ -111,20 +112,43 @@ public class Fabricators
             ErrorMessage.AddMessage(Language.main.Get("Nitrox_FabricatorBusy"));
             return;
         }
-        if (!crafter._logic || crafter._logic.inProgress || crafter.HasCraftedItem())
+        if (crafter._logic && !crafter._logic.inProgress && !crafter.HasCraftedItem())
         {
-            return;
+            startingHeldBackCraft = true;
+            try
+            {
+                crafter.Craft(context.TechType, context.Duration);
+            }
+            finally
+            {
+                startingHeldBackCraft = false;
+            }
         }
+        // GhostCrafter.Craft starts nothing without power or ingredients, and the menu may have closed before the answer came
+        GiveBackIfUnused(crafter, id);
+    }
 
-        startingHeldBackCraft = true;
-        try
+    private void MenuLockAnswered(NitroxId id, bool lockAcquired, OpenedMenu context)
+    {
+        if (lockAcquired && context.Crafter)
         {
-            crafter.Craft(context.TechType, context.Duration);
+            GiveBackIfUnused(context.Crafter, id);
         }
-        finally
+    }
+
+    private void GiveBackIfUnused(GhostCrafter crafter, NitroxId id)
+    {
+        // Still needed while the menu is open (its close gives it back), a craft runs or its result waits
+        bool inUse = crafter.opened || (crafter._logic && crafter._logic.inProgress) || crafter.HasCraftedItem();
+        if (simulationOwnership.HasExclusiveLock(id) && !inUse)
         {
-            startingHeldBackCraft = false;
+            simulationOwnership.RequestSimulationLock(id, SimulationLockType.TRANSIENT);
         }
+    }
+
+    private sealed class OpenedMenu(GhostCrafter crafter) : LockRequestContext
+    {
+        public GhostCrafter Crafter { get; } = crafter;
     }
 
     private sealed class HeldBackCraft(GhostCrafter crafter, TechType techType, float duration) : LockRequestContext

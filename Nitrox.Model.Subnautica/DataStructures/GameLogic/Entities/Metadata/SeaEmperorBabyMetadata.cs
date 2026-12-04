@@ -33,8 +33,9 @@ public class SeaEmperorBabyMetadata : CreatureMetadata
     }
 
     public SeaEmperorBabyMetadata(float scale, int dropCount, int dropLimit, float infectedAmount, float enzymeEndTime = NO_ENZYME, bool hasLeash = false,
-                                  Nitrox.Model.DataStructures.Unity.NitroxVector3 leashPosition = default, bool hasSize = false, float size = 0f)
-        : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size)
+                                  Nitrox.Model.DataStructures.Unity.NitroxVector3 leashPosition = default, bool hasSize = false, float size = 0f,
+                                  float health = UNKNOWN_HEALTH, float tempDamage = 0f)
+        : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size, health, tempDamage)
     {
         Scale = scale;
         DropCount = dropCount;

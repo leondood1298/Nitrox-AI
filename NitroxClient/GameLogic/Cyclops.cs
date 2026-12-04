@@ -210,6 +210,23 @@ namespace NitroxClient.GameLogic
             }
         }
 
+        /// <summary>
+        ///     The leak effect of a damage point, which CyclopsExternalDamageManager.CreatePoint picks at random: taken from
+        ///     the point's place among the Cyclops' damage points instead, which every client knows, so all show the same.
+        /// </summary>
+        public static int GetDamagePointEffectIndex(int damagePointIndex, int effectCount) => damagePointIndex % effectCount;
+
+        /// <returns>The effect for the point, or null when the point is not one of the manager's.</returns>
+        public static GameObject GetDamagePointEffect(CyclopsExternalDamageManager damageManager, CyclopsDamagePoint damagePoint)
+        {
+            int index = Array.IndexOf(damageManager.damagePoints, damagePoint);
+            if (index == -1 || damageManager.fxPrefabs.Length == 0)
+            {
+                return null;
+            }
+            return damageManager.fxPrefabs[GetDamagePointEffectIndex(index, damageManager.fxPrefabs.Length)];
+        }
+
         public void OnCreateDamagePoint(SubRoot subRoot, CyclopsDamagePoint damagePoint, int damagePointIndex)
         {
             if (!subRoot.TryGetIdOrWarn(out NitroxId subId))
@@ -238,7 +255,9 @@ namespace NitroxClient.GameLogic
                 return;
             }
 
-            NitroxEntity.RemoveFrom(damagePoint.gameObject);
+            // Not NitroxEntity.RemoveFrom: the closing weld runs in an animation event (Welder.OnToolUseAnim), where its
+            // DestroyImmediate is refused. The point keeps the component for its next opening (SetNewId).
+            damagePoint.GetComponent<NitroxEntity>().Remove();
 
             EntityDestroyed packet = new(id);
             packetSender.Send(packet);

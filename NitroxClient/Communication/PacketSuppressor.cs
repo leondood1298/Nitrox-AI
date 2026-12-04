@@ -25,6 +25,25 @@ public readonly struct PacketSuppressor<T> : IDisposable where T : Packet
     {
         suppressCount--;
     }
+
+    /// <summary>
+    ///     Lets the packet type through inside a scope that suppresses it, for a change the suppressed code causes on another
+    ///     entity. The suppression is back when disposed.
+    /// </summary>
+    public static Lifted Lift()
+    {
+        Lifted lifted = new(suppressCount);
+        suppressCount = 0;
+        return lifted;
+    }
+
+    public readonly struct Lifted(int liftedCount) : IDisposable
+    {
+        public void Dispose()
+        {
+            suppressCount += liftedCount;
+        }
+    }
 }
 
 /// <inheritdoc cref="PacketSuppressor{T}"/>

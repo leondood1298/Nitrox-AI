@@ -50,6 +50,9 @@ internal sealed class WorldEntityManager
 
     private readonly Lock worldEntitiesLock = new();
 
+    private const int MAX_RECENT_CORPSES = 64;
+    private readonly List<NitroxId> recentCorpseIds = [];
+
     /// <summary>
     ///     Global root entities that are always visible.
     /// </summary>
@@ -281,6 +284,8 @@ internal sealed class WorldEntityManager
             // Reparent the entity on top of GlobalRoot
             globalRootEntity.ChildEntities.Remove(childPlayerEntity);
             childPlayerEntity.ParentId = null;
+            // Its place was relative to the removed entity; without a parent it is saved and sent as a world place
+            childPlayerEntity.Transform.SetParent(null, true);
 
             // Make sure the PlayerEntity is correctly registered
             AddOrUpdateGlobalRootEntity(childPlayerEntity);
@@ -492,6 +497,31 @@ internal sealed class WorldEntityManager
         }
 
         return true;
+    }
+
+    /// <summary>
+    ///     Remembers a creature whose death removed it here while its corpse stays in the clients' worlds until its cell unloads.
+    ///     Only the last few are kept: a corpse is eaten, if at all, in the frame its predator killed it (MeleeAttack.OnTouch).
+    /// </summary>
+    public void RememberCorpse(NitroxId creatureId)
+    {
+        lock (recentCorpseIds)
+        {
+            if (recentCorpseIds.Count >= MAX_RECENT_CORPSES)
+            {
+                recentCorpseIds.RemoveAt(0);
+            }
+            recentCorpseIds.Add(creatureId);
+        }
+    }
+
+    /// <returns>True if <paramref name="creatureId" /> is a recent corpse, which is then forgotten.</returns>
+    public bool TryForgetCorpse(NitroxId creatureId)
+    {
+        lock (recentCorpseIds)
+        {
+            return recentCorpseIds.Remove(creatureId);
+        }
     }
 
     /// <summary>

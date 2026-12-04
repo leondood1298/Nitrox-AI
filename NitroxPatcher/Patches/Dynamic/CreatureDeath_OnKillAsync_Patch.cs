@@ -87,7 +87,12 @@ public sealed partial class CreatureDeath_OnKillAsync_Patch : NitroxPatch, IDyna
             return;
         }
 
-        Resolve<SimulationOwnership>().StopSimulatingEntity(creatureId);
+        SimulationOwnership simulationOwnership = Resolve<SimulationOwnership>();
+        if (!IsRemotelyCalled && simulationOwnership.HasAnyLockType(creatureId))
+        {
+            Resolve<CreatureHealthManager>().OnKilledWhileSimulated(creatureId);
+        }
+        simulationOwnership.StopSimulatingEntity(creatureId);
         EntityPositionBroadcaster.Instance.RemoveEntityMovementControl(creatureDeath.gameObject, creatureId);
 
         if (!IsRemotelyCalled)

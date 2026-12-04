@@ -11,7 +11,8 @@ internal sealed class ToggleLightsProcessor : IClientPacketProcessor<Nitrox.Mode
     {
         if (!NitroxEntity.TryGetObjectFrom(packet.Id, out GameObject gameObject))
         {
-            Log.Warn($"[{nameof(ToggleLightsProcessor)}] Could not find entity with id: {packet.Id}.");
+            // Sent to every player: one who is far from the tool does not have it, and gets its light with its metadata later
+            Log.Debug($"[{nameof(ToggleLightsProcessor)}] Could not find entity with id: {packet.Id}.");
             return Task.CompletedTask;
         }
         ToggleLights toggleLights = gameObject.RequireComponent<ToggleLights>();

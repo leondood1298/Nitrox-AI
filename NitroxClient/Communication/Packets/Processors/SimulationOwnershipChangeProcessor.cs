@@ -11,6 +11,7 @@ internal sealed class SimulationOwnershipChangeProcessor(
     MapRoomCameras mapRoomCameras,
     StalkerCameraGrabs stalkerCameraGrabs,
     CreatureInfections creatureInfections,
+    Entities entities,
     StalkerShinyGrabs? stalkerShinyGrabs = null,
     CreatureLeashes? creatureLeashes = null)
     : IClientPacketProcessor<SimulationOwnershipChange>
@@ -19,16 +20,26 @@ internal sealed class SimulationOwnershipChangeProcessor(
     private readonly MapRoomCameras mapRoomCameras = mapRoomCameras;
     private readonly StalkerCameraGrabs stalkerCameraGrabs = stalkerCameraGrabs;
     private readonly CreatureInfections creatureInfections = creatureInfections;
+    private readonly Entities entities = entities;
     private readonly StalkerShinyGrabs? stalkerShinyGrabs = stalkerShinyGrabs;
     private readonly CreatureLeashes? creatureLeashes = creatureLeashes;
 
     public Task Process(ClientProcessorContext context, SimulationOwnershipChange simulationOwnershipChange)
     {
+        bool mayBeMissing = Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted && !BasePowerSources.IsRebuildingBases();
         foreach (SimulatedEntity simulatedEntity in simulationOwnershipChange.Entities)
         {
             bool hadLock = simulationOwnershipManager.HasAnyLockType(simulatedEntity.Id);
             bool lockLost = hadLock && !simulationOwnershipManager.IsLocalPlayer(simulatedEntity.SessionId);
-            simulationOwnershipManager.TreatSimulatedEntity(simulatedEntity);
+            if (mayBeMissing)
+            {
+                bool objectExists = NitroxEntity.TryGetObjectFrom(simulatedEntity.Id, out _);
+                simulationOwnershipManager.TreatSimulationChange(simulatedEntity, objectExists, entities.SpawningEntities);
+            }
+            else
+            {
+                simulationOwnershipManager.TreatSimulatedEntity(simulatedEntity);
+            }
             if (!hadLock && simulationOwnershipManager.HasAnyLockType(simulatedEntity.Id))
             {
                 // The creature appeared long ago: its infection roll ran without the lock

@@ -5,6 +5,7 @@ using NitroxClient.GameLogic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Packets;
 using Nitrox.Model.Subnautica.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.Packets;
 using UnityEngine;
 
@@ -13,6 +14,7 @@ namespace NitroxClient.MonoBehaviours;
 public class BaseLeakManager : MonoBehaviour
 {
     private Dictionary<Int3, NitroxId> idByRelativeCell;
+    private readonly RepairedBaseLeaks repairedLeaks = new();
     private Base @base;
     private BaseHullStrength baseHullStrength;
     private NitroxId baseId;
@@ -36,6 +38,12 @@ public class BaseLeakManager : MonoBehaviour
     /// </summary>
     public void EnsureLeak(Int3 relativeCell, NitroxId cellId, float health)
     {
+        // A report sent before its sender heard of the repair; it reaches us late, or after our own weld closed the leak
+        if (repairedLeaks.Contains(cellId))
+        {
+            return;
+        }
+
         // Always register the id first so that RemoveLeakByAbsoluteCell can produce a
         // LeakRepaired packet even when the cell object is temporarily unavailable (e.g.
         // during initial sync before base geometry is fully built). Without this, every
@@ -91,11 +99,12 @@ public class BaseLeakManager : MonoBehaviour
         }
     }
 
-    public void HealLeakToMax(Int3 relativeCell)
+    public void HealLeakToMax(Int3 relativeCell, NitroxId leakId)
     {
         // The server already confirmed the repair, so unconditionally drop the tracking
         // entry regardless of whether the cell object is currently reachable.
         idByRelativeCell.Remove(relativeCell);
+        repairedLeaks.Add(leakId);
         Transform cellObject = @base.GetCellObject(Absolute(relativeCell));
         if (cellObject && cellObject.TryGetComponent(out LiveMixin liveMixin))
         {
@@ -119,6 +128,7 @@ public class BaseLeakManager : MonoBehaviour
         if (idByRelativeCell.TryGetValue(relativeCell, out NitroxId cellId))
         {
             idByRelativeCell.Remove(relativeCell);
+            repairedLeaks.Add(cellId);
             return new(baseId, cellId, relativeCell.ToDto());
         }
         return null;
@@ -137,6 +147,7 @@ public class BaseLeakManager : MonoBehaviour
             if (@base.GetCell(Absolute(leak.Key)) == Base.CellType.Empty)
             {
                 idByRelativeCell.Remove(leak.Key);
+                repairedLeaks.Add(leak.Value);
                 repairs.Add(new LeakRepaired(baseId, leak.Value, leak.Key.ToDto()));
             }
         }

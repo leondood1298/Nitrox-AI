@@ -15,9 +15,15 @@ public class CreatureHealthChanged : Packet
 
     public float Health { get; }
 
-    public CreatureHealthChanged(NitroxId creatureId, float health)
+    /// <summary>
+    ///     LiveMixin.tempDamage, which every copy gives back at the same rate (LiveMixin.HealTempDamage) without further reports.
+    /// </summary>
+    public float TempDamage { get; }
+
+    public CreatureHealthChanged(NitroxId creatureId, float health, float tempDamage)
     {
         CreatureId = creatureId;
         Health = health;
+        TempDamage = tempDamage;
     }
 }

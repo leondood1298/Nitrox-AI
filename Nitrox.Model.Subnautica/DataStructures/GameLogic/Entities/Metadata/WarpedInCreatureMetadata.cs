@@ -26,8 +26,8 @@ public class WarpedInCreatureMetadata : CreatureMetadata
     }
 
     public WarpedInCreatureMetadata(double warpOutTime, float infectedAmount, float enzymeEndTime = NO_ENZYME, bool hasLeash = false, NitroxVector3 leashPosition = default,
-                                    bool hasSize = false, float size = 0f)
-        : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size)
+                                    bool hasSize = false, float size = 0f, float health = UNKNOWN_HEALTH, float tempDamage = 0f)
+        : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size, health, tempDamage)
     {
         WarpOutTime = warpOutTime;
     }

@@ -343,6 +343,59 @@ public sealed class CreatureMetadataAuthorityTest
     }
 
     [TestMethod]
+    public void ReportedHealthIsKeptWithTheCreaturesOwnState()
+    {
+        NitroxId friendId = new();
+        StalkerMetadata stored = new(Optional.Of(friendId), 1500d, 1f);
+
+        CreatureMetadata? kept = CreatureMetadataAuthority.WithReportedHealth(stored, 120f, 30f);
+
+        StalkerMetadata stalker = kept.Should().BeSameAs(stored).And.BeOfType<StalkerMetadata>().Subject;
+        stalker.Health.Should().Be(120f);
+        stalker.TempDamage.Should().Be(30f);
+        stalker.FriendId.Value.Should().Be(friendId);
+        stalker.InfectedAmount.Should().Be(1f);
+    }
+
+    [TestMethod]
+    public void ReportedHealthOfACreatureWithNothingStoredLeavesItsInfectionUndecided()
+    {
+        CreatureMetadata? kept = CreatureMetadataAuthority.WithReportedHealth(null, 19f, 0f);
+
+        kept.Should().BeOfType<CreatureInfectionMetadata>();
+        kept!.Health.Should().Be(19f);
+        kept.InfectedAmount.Should().Be(CreatureMetadata.UNDECIDED);
+        kept.HasLeash.Should().BeFalse();
+        kept.HasSize.Should().BeFalse();
+    }
+
+    [TestMethod]
+    public void ReportedHealthCannotReplaceACorpsesDecay()
+    {
+        CreatureMetadataAuthority.WithReportedHealth(new EatableMetadata(50f), 100f, 0f).Should().BeNull();
+    }
+
+    [TestMethod]
+    public void CreatureUpdatesKeepTheStoredHealth()
+    {
+        StayAtLeashPositionMetadata stored = new(leashPosition, 1f);
+        CreatureMetadataAuthority.WithReportedHealth(stored, 120f, 30f);
+
+        CreatureMetadata? cured = CreatureMetadataAuthority.Merge(stored, new CreatureInfectionMetadata(0f));
+        CreatureMetadata? friendship = CreatureMetadataAuthority.Merge(cured, new StalkerMetadata(Optional.Of(new NitroxId()), 900d, CreatureMetadata.UNDECIDED, health: 300f));
+
+        friendship!.Health.Should().Be(120f);
+        friendship.TempDamage.Should().Be(30f);
+    }
+
+    [TestMethod]
+    public void CreatureUpdateWithNothingStoredBringsNoHealth()
+    {
+        CreatureMetadataAuthority.Merge(null, new CreatureInfectionMetadata(1f, health: 50f))!.Health.Should().Be(CreatureMetadata.UNKNOWN_HEALTH);
+        CreatureMetadataAuthority.Merge(null, new StalkerMetadata(Optional.Empty, 0d, 1f, health: 50f, tempDamage: 10f))!.TempDamage.Should().Be(0f);
+    }
+
+    [TestMethod]
     public void SimulatingPlayerDecidesInfection()
     {
         Player sender = CreatePlayer(1, 1);

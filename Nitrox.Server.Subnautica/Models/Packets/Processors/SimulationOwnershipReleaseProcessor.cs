@@ -8,8 +8,9 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Moves the simulation of an entity away from a player who reports being unable to simulate it. Without this the
-///     entity stays frozen for everyone: a base power source would neither generate nor lose what others take from it.
+///     Handles a player's report that its game has no object for an entity. The simulation moves away from that player if it
+///     held it: without this the entity stays frozen for everyone, a base power source would neither generate nor lose what others
+///     take from it. An entity of a cell the player sees is sent to it again.
 /// </summary>
 internal sealed class SimulationOwnershipReleaseProcessor(PlayerManager playerManager, EntitySimulation entitySimulation, EntityRegistry entityRegistry, BasePowerDiagnostics? basePowerDiagnostics = null)
     : IAuthPacketProcessor<SimulationOwnershipRelease>
@@ -21,18 +22,24 @@ internal sealed class SimulationOwnershipReleaseProcessor(PlayerManager playerMa
             return;
         }
         List<Player> otherPlayers = playerManager.GetConnectedPlayersExcept(context.Sender);
-        if (!entitySimulation.TryReleaseBackgroundSimulation(context.Sender, entity, otherPlayers, out List<SimulatedEntity>? takenOver))
+        EntitySimulation.MissingReportAnswer answer = entitySimulation.AnswerMissingReport(context.Sender, entity, otherPlayers, DateTimeOffset.UtcNow);
+        basePowerDiagnostics?.RecordHandBack(entity, context.Sender.SessionId, answer.Released, answer.TakenOver != null);
+        if (answer.TakenOver != null)
         {
-            basePowerDiagnostics?.RecordHandBack(entity, context.Sender.SessionId, false, false);
-            return;
+            await entitySimulation.BroadcastSimulationChanges(answer.TakenOver);
         }
-        basePowerDiagnostics?.RecordHandBack(entity, context.Sender.SessionId, true, takenOver != null);
 
-        if (takenOver != null)
+        if (answer.ResentWith != null)
         {
-            await entitySimulation.BroadcastSimulationChanges(takenOver);
+            // The others hear of the new simulation; the player itself from the spawn, where its lock waits for the object
+            await context.ReplyAsync(new SpawnEntities(entity, answer.ResentWith));
+            if (answer.ResentWith.Count > 0)
+            {
+                await context.SendToOthersAsync(new SimulationOwnershipChange(answer.ResentWith));
+                return;
+            }
         }
-        else
+        if (answer.Released && answer.TakenOver == null)
         {
             // No player has taken simulation on the entity
             await context.SendToAllAsync(new DropSimulationOwnership([packet.Id]));

@@ -1,3 +1,4 @@
+using System.Linq;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using NitroxClient.GameLogic.Spawning.Metadata.Processor.Abstract;
 using UnityEngine;
@@ -27,7 +28,7 @@ public class BaseFloodMetadataProcessor : EntityMetadataProcessor<BaseFloodMetad
 
         // Refresh flatValueGrid from the currently-simulated state so we can compare fairly before deciding to overwrite it.
         baseFloodSim.OnProtoSerialize(null);
-        if (Sum(incoming) <= Sum(baseFloodSim.flatValueGrid))
+        if (incoming.Sum() <= baseFloodSim.flatValueGrid.Sum())
         {
             // The local simulation is already at least as flooded as this (possibly network-delayed) snapshot. Skip applying it,
             // otherwise a client that's already actively simulating this base would keep getting its progress reset backwards
@@ -38,15 +39,5 @@ public class BaseFloodMetadataProcessor : EntityMetadataProcessor<BaseFloodMetad
 
         baseFloodSim.flatValueGrid = incoming;
         baseFloodSim.OnProtoDeserialize(null);
-    }
-
-    private static float Sum(float[] values)
-    {
-        float total = 0f;
-        foreach (float value in values)
-        {
-            total += value;
-        }
-        return total;
     }
 }

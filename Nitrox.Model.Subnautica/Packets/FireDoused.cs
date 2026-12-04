@@ -6,7 +6,8 @@ using Nitrox.Model.Packets;
 namespace Nitrox.Model.Subnautica.Packets;
 
 /// <summary>
-///     Triggered when a fire has been doused. Fire growth is a static thing, so we only need to track dousing
+///     Triggered when a fire has been doused. Every client grows a fire back at the same rate; the server learns the
+///     grown health through <see cref="FireRegrowth" />
 /// </summary>
 [Serializable]
 public sealed class FireDoused : Packet

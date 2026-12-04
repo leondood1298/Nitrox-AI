@@ -207,11 +207,85 @@ public class SimulationOwnership
         changedBeforeInitialList.Clear();
     }
 
+    /// <summary>
+    ///     Applies a change of simulation the server sent to every player, in a running game (not while joining or rebuilding
+    ///     bases, when objects are only missing until they are spawned). An entity given to the local player whose object does
+    ///     not exist here is reported missing at once, unless it may still come out of the spawn queue: its lock then waits like
+    ///     one that came with a spawn (<see cref="ClearNewerSimulations" />).
+    /// </summary>
+    public void TreatSimulationChange(SimulatedEntity simulatedEntity, bool objectExists, bool spawning)
+    {
+        bool missing = !objectExists && IsLocalPlayer(simulatedEntity.SessionId) && simulatedEntity.LockType == SimulationLockType.TRANSIENT &&
+                       !IsAwaitingSpawn(simulatedEntity.Id);
+        if (missing && !spawning)
+        {
+            ReportMissing(simulatedEntity.Id, "grant");
+            return;
+        }
+        if (missing)
+        {
+            RegisterNewerSimulation(simulatedEntity.Id, simulatedEntity);
+        }
+        TreatSimulatedEntity(simulatedEntity);
+    }
+
+    /// <summary>
+    ///     Tells the server that the object of an entity it counts the local player as seeing does not exist here
+    ///     (SimulationOwnershipRelease). It passes a lock held here to another player and sends the entity again.
+    /// </summary>
+    /// <param name="reason">What showed it missing: grant, spawn, held (<see cref="GetHeldWithoutObject" />) or moved.</param>
+    public void ReportMissing(NitroxId id, string reason)
+    {
+        missingReports++;
+        // Once per id until its object is found: a spawn that keeps failing is reported again, not logged again
+        if (loggedMissingIds.Count < MAX_LOGGED_MISSING && loggedMissingIds.Add(id))
+        {
+            Log.Info($"[MOB1] ev=reportMissing id={id} held={HasAnyLockType(id)} reason={reason}");
+        }
+        StopSimulatingEntity(id);
+        packetSender.Send(new SimulationOwnershipRelease(id));
+    }
+
+    private const int MAX_LOGGED_MISSING = 4096;
+    private readonly HashSet<NitroxId> loggedMissingIds = [];
+    private int missingReports;
+
+    public void ForgetLoggedMissing(NitroxId id) => loggedMissingIds.Remove(id);
+
+    /// <summary>How many reports were sent since the last call.</summary>
+    public int TakeMissingReportCount()
+    {
+        int count = missingReports;
+        missingReports = 0;
+        return count;
+    }
+
+    /// <summary>
+    ///     The transient locks held here whose object does not exist and is not on its way from the spawn queue. Exclusive locks
+    ///     are a pilot, a camera's controller or a creature's catch, whose objects this client has.
+    /// </summary>
+    /// <param name="needsNoReport">True for an entity that has its object here, or one that needs none.</param>
+    public List<NitroxId> GetHeldWithoutObject(System.Func<NitroxId, bool> needsNoReport)
+    {
+        List<NitroxId> missing = [];
+        foreach (KeyValuePair<NitroxId, SimulationLockType> held in simulatedIdsByLockType)
+        {
+            if (held.Value == SimulationLockType.TRANSIENT && !IsAwaitingSpawn(held.Key) && !needsNoReport(held.Key))
+            {
+                missing.Add(held.Key);
+            }
+        }
+        return missing;
+    }
+
     public void TreatSimulatedEntity(SimulatedEntity simulatedEntity)
     {
         RememberChangeBeforeInitialList(simulatedEntity.Id);
         Apply(simulatedEntity);
-        SimulationChanged?.Invoke(simulatedEntity.Id, multiplayerSession.Reservation.SessionId == simulatedEntity.SessionId);
+        if (HasSession)
+        {
+            SimulationChanged?.Invoke(simulatedEntity.Id, multiplayerSession.Reservation.SessionId == simulatedEntity.SessionId);
+        }
     }
 
     private void RememberChangeBeforeInitialList(NitroxId entityId)
@@ -224,6 +298,11 @@ public class SimulationOwnership
 
     private void Apply(SimulatedEntity simulatedEntity)
     {
+        // Kicked while entities are still being spawned: there is nobody to simulate for any more
+        if (!HasSession)
+        {
+            return;
+        }
         bool isLocalPlayerNewOwner = multiplayerSession.Reservation.SessionId == simulatedEntity.SessionId;
         if (!isLocalPlayerNewOwner && simulatedEntity.LockType == SimulationLockType.EXCLUSIVE)
         {
@@ -415,8 +494,21 @@ public class SimulationOwnership
         }
     }
 
+    /// <summary>
+    ///     Whether the server gave this player an entity whose spawn has not ended yet.
+    /// </summary>
+    public bool IsAwaitingSpawn(NitroxId id) => newerSimulationById.ContainsKey(id);
+
+    /// <summary>
+    ///     Called when the spawn queue is done. What is left was given to this player but never spawned here (its parent was
+    ///     missing, its spawner failed or skipped it): the server would keep sending its hits and changes here, where nobody applies them.
+    /// </summary>
     public void ClearNewerSimulations()
     {
+        foreach (NitroxId id in newerSimulationById.Keys)
+        {
+            ReportMissing(id, "spawn");
+        }
         newerSimulationById.Clear();
     }
 }

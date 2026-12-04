@@ -188,6 +188,9 @@ internal sealed class ItemClaims
                 return false;
             }
             sourceClaims[key] = new SourceClaim(sender.Name, now);
+            // A player who lost a crafter's result while it was kept for its crafter may take it once that time is over:
+            // the fabricator this take empties must then be kept emptied
+            lostClaims.Remove((source.SourceId, sender.Name));
             winnerName = null;
             return true;
         }

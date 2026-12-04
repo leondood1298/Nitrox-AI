@@ -18,7 +18,8 @@ public class CreatureInfectionMetadata : CreatureMetadata
     }
 
     public CreatureInfectionMetadata(float infectedAmount, float enzymeEndTime = NO_ENZYME, bool hasLeash = false, Nitrox.Model.DataStructures.Unity.NitroxVector3 leashPosition = default,
-                                     bool hasSize = false, float size = 0f) : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size)
+                                     bool hasSize = false, float size = 0f, float health = UNKNOWN_HEALTH, float tempDamage = 0f)
+        : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size, health, tempDamage)
     {
     }
 

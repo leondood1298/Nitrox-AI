@@ -106,7 +106,7 @@ event:/creature/mesmer/mesmerize_end;false;false;0
 event:/creature/mesmer/mesmerize_loop;false;false;0
 event:/creature/mesmer/mesmerize_start;false;false;0
 event:/creature/oculus/idle;false;false;0
-event:/creature/peeper/chirp;false;false;0
+event:/creature/peeper/chirp;true;false;18
 event:/creature/ray/sing;false;false;0
 event:/creature/reaper/attack_player;false;false;0
 event:/creature/reaper/attack_player_bite;false;false;0

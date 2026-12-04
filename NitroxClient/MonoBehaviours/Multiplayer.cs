@@ -9,7 +9,7 @@ using NitroxClient.GameLogic.Bases;
 using NitroxClient.GameLogic.ChatUI;
 using NitroxClient.GameLogic.FMOD;
 using NitroxClient.GameLogic.PlayerLogic.PlayerModel.Abstract;
-using NitroxClient.GameLogic.PlayerLogic.PlayerModel.ColorSwap;
+using NitroxClient.GameLogic.PlayerLogic.PlayerModel;
 using NitroxClient.MonoBehaviours.Cyclops;
 using NitroxClient.MonoBehaviours.Discord;
 using NitroxClient.MonoBehaviours.Gui.InGame;
@@ -39,6 +39,8 @@ namespace NitroxClient.MonoBehaviours
         private BasePowerConsumptionForwarder basePowerConsumptionForwarder;
         private CreatureHealthManager creatureHealthManager;
         private GameLogic.Terrain terrain;
+        private Entities entities;
+        private MissingEntities missingEntities;
         private readonly LoadingPacketGate loadingPacketGate = new();
 
         public bool InitialSyncCompleted { get; set; }
@@ -63,6 +65,8 @@ namespace NitroxClient.MonoBehaviours
             basePowerConsumptionForwarder = NitroxServiceLocator.LocateService<BasePowerConsumptionForwarder>();
             creatureHealthManager = NitroxServiceLocator.LocateService<CreatureHealthManager>();
             terrain = NitroxServiceLocator.LocateService<GameLogic.Terrain>();
+            entities = NitroxServiceLocator.LocateService<Entities>();
+            missingEntities = NitroxServiceLocator.LocateService<MissingEntities>();
             packetProcessorContext = new ClientProcessorContext(packetSender);
             processorInvoker = NitroxServiceLocator.LocateService<PacketProcessorsInvoker>();
 
@@ -88,7 +92,15 @@ namespace NitroxClient.MonoBehaviours
                 if (multiplayerSession.CurrentState.CurrentStage == MultiplayerSessionConnectionStage.SESSION_JOINED &&
                     InitialSyncCompleted)
                 {
+                    // The server takes the simulation of what is in unloaded cells away: a creature's last health report
+                    // has to reach it before, or it is dropped as coming from a player who no longer simulates it
+                    if (terrain.PendingRemovedCells.Count > 0)
+                    {
+                        throttledPacketSender.FlushPending();
+                    }
                     terrain.UpdateVisibility();
+                    missingEntities.CheckHeldLocks(Time.time, !entities.SpawningEntities && !BasePowerSources.IsRebuildingBases(),
+                                                   id => NitroxEntity.TryGetObjectFrom(id, out _) || entities.NeedsNoMissingReport(id));
                 }
             }
         }
@@ -266,15 +278,13 @@ namespace NitroxClient.MonoBehaviours
         private IEnumerator InitializeLocalPlayerState()
         {
             ILocalNitroxPlayer localPlayer = NitroxServiceLocator.LocateService<ILocalNitroxPlayer>();
-            IEnumerable<IColorSwapManager> colorSwapManagers = NitroxServiceLocator.LocateService<IEnumerable<IColorSwapManager>>();
+            PlayerModelManager playerModelManager = NitroxServiceLocator.LocateService<PlayerModelManager>();
 
             // This is used to init the lazy GameObject in order to create a real default Body Prototype for other players
             GameObject body = localPlayer.BodyPrototype;
             Log.Info($"Init body prototype {body.name}");
 
-            ColorSwapAsyncOperation swapOperation = new ColorSwapAsyncOperation(localPlayer, colorSwapManagers).BeginColorSwap();
-            yield return new WaitUntil(() => swapOperation.IsColorSwapComplete());
-            swapOperation.ApplySwappedColors();
+            yield return playerModelManager.ApplyPlayerColor(localPlayer);
 
             // UWE developers added noisy logging for non-whitelisted components during serialization.
             // We add NitroxEntiy in here to avoid a large amount of log spam.

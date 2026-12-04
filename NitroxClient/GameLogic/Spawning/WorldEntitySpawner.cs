@@ -36,6 +36,7 @@ internal sealed class WorldEntitySpawner(EntityMetadataManager entityMetadataMan
         // No place to spawn the entity
         if (!foundParentCell && !parent.HasValue)
         {
+            LogNoPlace(entity, parentCell);
             return null;
         }
 
@@ -68,12 +69,30 @@ internal sealed class WorldEntitySpawner(EntityMetadataManager entityMetadataMan
         // No place to spawn the entity
         if (!foundParentCell && !parent.HasValue)
         {
+            LogNoPlace(entity, parentCell);
             return true;
         }
 
         IWorldEntitySpawner entitySpawner = worldEntitySpawnResolver.ResolveEntitySpawner(entity);
 
         return entitySpawner is IWorldEntitySyncSpawner syncSpawner && syncSpawner.SpawnSync(entity, parent, parentCell, result);
+    }
+
+    private const int MAX_LOGGED_NO_PLACE = 4096;
+
+    /// <summary>A spawn skipped again, on every resend of the entity or visit to its cell, is not logged again until it spawns.</summary>
+    private static readonly HashSet<NitroxId> loggedNoPlaceIds = [];
+
+    public static void ForgetNoPlace(NitroxId id) => loggedNoPlaceIds.Remove(id);
+
+    private static void LogNoPlace(WorldEntity entity, EntityCell cell)
+    {
+        if (loggedNoPlaceIds.Count >= MAX_LOGGED_NO_PLACE || !loggedNoPlaceIds.Add(entity.Id))
+        {
+            return;
+        }
+        string state = cell != null ? cell.state.ToString() : "none";
+        Log.Info($"[MOB1] ev=noPlaceToSpawn id={entity.Id} type={entity.TechType?.Name} cell={entity.AbsoluteEntityCell} state={state} parent={entity.ParentId}");
     }
 
     public bool TryFindAwakeParentCell(WorldEntity entity, out EntityCell parentCell)

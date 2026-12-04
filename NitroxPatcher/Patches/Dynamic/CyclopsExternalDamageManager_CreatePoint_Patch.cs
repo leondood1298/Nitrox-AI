@@ -18,7 +18,9 @@ public sealed partial class CyclopsExternalDamageManager_CreatePoint_Patch : Nit
         // Save the current damage state so we can find what changed in the postfix
         __state = [.. __instance.unusedDamagePoints];
 
-        return hasLock;
+        // The Cyclops' stored damage points spawn after the Cyclops, its health and its lock, maybe frames later: a point
+        // placed in between would come on top of them. The UpdateOvershield patch places it once spawning is over.
+        return hasLock && !Resolve<Entities>().SpawningEntities;
     }
 
     public static void Postfix(CyclopsExternalDamageManager __instance, List<CyclopsDamagePoint> __state, bool __runOriginal)
@@ -30,11 +32,13 @@ public sealed partial class CyclopsExternalDamageManager_CreatePoint_Patch : Nit
                 if (!__instance.unusedDamagePoints.Contains(damagePoint))
                 {
                     int index = Array.IndexOf(__instance.damagePoints, damagePoint);
-                    if (index != -1)
+                    if (index == -1)
                     {
-                        Resolve<Cyclops>().OnCreateDamagePoint(__instance.subRoot, damagePoint, index);
+                        Log.Warn($"[{nameof(CyclopsExternalDamageManager_CreatePoint_Patch)}] {damagePoint.name} is not one of the Cyclops' damage points");
                         return;
                     }
+                    Resolve<Cyclops>().OnCreateDamagePoint(__instance.subRoot, damagePoint, index);
+                    return;
                 }
             }
         }

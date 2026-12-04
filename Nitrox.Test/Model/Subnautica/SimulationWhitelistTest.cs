@@ -38,6 +38,16 @@ public sealed class SimulationWhitelistTest
     }
 
     [TestMethod]
+    public void RespawnersAreNotGivenInTheBackground()
+    {
+        // A client spawns a respawner only once it is due, and then asks for its lock itself
+        CreatureRespawnEntity respawner = new(new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One), 0, "respawn", false, new NitroxId(),
+                                              new NitroxTechType("None"), null, null, [], 100f, new NitroxTechType("Stalker"), []);
+
+        Assert.IsFalse(SimulationWhitelist.ShouldSimulateEntity(respawner));
+    }
+
+    [TestMethod]
     public void WhoeverIsGivenARoomToSimulateIsGivenWhatIsInIt()
     {
         Assert.IsTrue(SimulationWhitelist.ShouldPropagateSimulation(new MapRoomEntity(new NitroxId(), new NitroxId(), new NitroxInt3(0, 0, 0))));

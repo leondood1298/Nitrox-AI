@@ -16,6 +16,7 @@ public class CrafterMetadataProcessor : EntityMetadataProcessor<CrafterMetadata>
     public override void ProcessMetadata(GameObject gameObject, CrafterMetadata metadata)
     {
         CrafterLogic crafterLogic = gameObject.RequireComponentInChildren<CrafterLogic>(true);
+        StopLocalTake(crafterLogic);
 
         if (metadata.TechType == NitroxTechType.None || metadata.Amount == 0)
         {
@@ -25,6 +26,24 @@ public class CrafterMetadataProcessor : EntityMetadataProcessor<CrafterMetadata>
         {
             SpawnItemInCrafter(gameObject, crafterLogic, metadata);
         }
+    }
+
+    /// <summary>
+    ///     CrafterLogic.TryPickupAsync takes one item after another until numCrafted is 0. The server's state (its correction
+    ///     of a refused take, or another player's take) sets numCrafted again, which would keep it taking items nobody
+    ///     announced to the server: the take running here ends at what the server says is left.
+    /// </summary>
+    private static void StopLocalTake(CrafterLogic crafterLogic)
+    {
+        if (!crafterLogic.pickingUp)
+        {
+            return;
+        }
+        if (crafterLogic.pickupRoutine != null)
+        {
+            crafterLogic.StopCoroutine(crafterLogic.pickupRoutine);
+        }
+        crafterLogic.pickingUp = false;
     }
 
     private static void EnsureCrafterReset(GameObject gameObject, CrafterLogic crafterLogic)

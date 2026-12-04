@@ -34,7 +34,8 @@ public class SandSharkMetadata : CreatureMetadata
     }
 
     public SandSharkMetadata(bool buried, NitroxVector3 burryPosition, NitroxQuaternion floorAlign, float infectedAmount, float enzymeEndTime = NO_ENZYME, bool hasLeash = false,
-                             NitroxVector3 leashPosition = default, bool hasSize = false, float size = 0f) : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size)
+                             NitroxVector3 leashPosition = default, bool hasSize = false, float size = 0f, float health = UNKNOWN_HEALTH, float tempDamage = 0f)
+        : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size, health, tempDamage)
     {
         Buried = buried;
         BurryPosition = burryPosition;

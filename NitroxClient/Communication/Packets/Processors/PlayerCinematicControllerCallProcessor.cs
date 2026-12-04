@@ -1,8 +1,8 @@
 using System.Collections.Generic;
-using System.Reflection;
 using System.Threading.Tasks;
 using Nitrox.Model.Logger;
 using Nitrox.Model.Packets.Core;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
@@ -13,9 +13,10 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playerManager) : IClientPacketProcessor<PlayerCinematicControllerCall>
+internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playerManager, LocalPlayer localPlayer) : IClientPacketProcessor<PlayerCinematicControllerCall>
 {
     private readonly PlayerManager playerManager = playerManager;
+    private readonly LocalPlayer localPlayer = localPlayer;
 
     public Task Process(ClientProcessorContext context, PlayerCinematicControllerCall packet)
     {
@@ -35,7 +36,7 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
     }
 
     /// <returns>False when the cinematic could not be started or ended on its controller.</returns>
-    private static bool TryPlay(PlayerCinematicControllerCall packet, RemotePlayer remotePlayer)
+    private bool TryPlay(PlayerCinematicControllerCall packet, RemotePlayer remotePlayer)
     {
         if (!NitroxEntity.TryGetObjectFrom(packet.ControllerID, out GameObject gameObject))
         {
@@ -74,27 +75,26 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
             return true;
         }
 
-        if (!gameObject.TryGetComponent(out MultiplayerCinematicReference reference) || !remotePlayer.AnimationController)
+        if (!remotePlayer.AnimationController || IsLocalIntroPlaying(gameObject))
         {
             return false;
         }
+        if (!MultiplayerCinematicReference.TryFindController(gameObject, packet.Key, packet.ControllerNameHash, out PlayerCinematicController cinematicController))
+        {
+            Log.WarnOnce($"Skipped a remote cinematic {packet.Key} of entity {packet.ControllerID}, which has no such controller here");
+            return false;
+        }
+        MultiplayerCinematicController controller = MultiplayerCinematicController.EnsureFor(cinematicController);
         if (packet.StartPlaying)
         {
             if (packet.AnimationParameters != null && packet.AnimationParameters.Count > 0)
             {
-                ApplyAnimationParameters(reference, packet.Key, packet.ControllerNameHash, remotePlayer, packet.AnimationParameters);
+                ApplyAnimationParameters(cinematicController, remotePlayer, packet.AnimationParameters);
             }
             BeginCinematicState(remotePlayer);
             try
             {
-                reference.CallStartCinematicMode(packet.Key, packet.ControllerNameHash, remotePlayer);
-            }
-            catch (KeyNotFoundException ex)
-            {
-                // The controller is not registered on this client (e.g. its object has not finished loading).
-                EndCinematicState(remotePlayer);
-                Log.WarnOnce($"Skipped a remote cinematic that is not registered here: {ex.Message}");
-                return false;
+                controller.CallStartCinematicMode(remotePlayer);
             }
             catch
             {
@@ -106,11 +106,7 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
 
         try
         {
-            reference.CallCinematicModeEnd(packet.Key, packet.ControllerNameHash, remotePlayer);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            Log.WarnOnce($"Could not end a remote cinematic that is not registered here: {ex.Message}");
+            controller.CallCinematicModeEnd(remotePlayer);
         }
         finally
         {
@@ -118,6 +114,13 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
         }
         return true;
     }
+
+    /// <summary>
+    ///     The local player's own intro plays in the Lifepod; another player's cinematics there would disturb it.
+    /// </summary>
+    private bool IsLocalIntroPlaying(GameObject entityObject) =>
+        localPlayer.IntroCinematicMode is IntroCinematicMode.PLAYING or IntroCinematicMode.SINGLEPLAYER &&
+        entityObject.TryGetComponentInParent(out EscapePod escapePod, true) && escapePod == EscapePod.main;
 
     private static void BeginCinematicState(RemotePlayer remotePlayer)
     {
@@ -140,12 +143,8 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
         }
     }
 
-    private static void ApplyAnimationParameters(MultiplayerCinematicReference reference, string key, int controllerNameHash, RemotePlayer remotePlayer, Dictionary<string, bool> animationParameters)
+    private static void ApplyAnimationParameters(PlayerCinematicController cinematicController, RemotePlayer remotePlayer, Dictionary<string, bool> animationParameters)
     {
-        if (!TryGetCinematicController(reference, key, controllerNameHash, out PlayerCinematicController cinematicController))
-        {
-            return;
-        }
         if (cinematicController.animator != null)
         {
             foreach (KeyValuePair<string, bool> animationParameter in animationParameters)
@@ -168,26 +167,5 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
                 SafeAnimator.SetBool(componentInChildren, animationParameter2.Key, animationParameter2.Value);
             }
         }
-    }
-
-    private static bool TryGetCinematicController(MultiplayerCinematicReference reference, string key, int controllerNameHash, out PlayerCinematicController cinematicController)
-    {
-        cinematicController = null;
-        FieldInfo field = typeof(MultiplayerCinematicReference).GetField("controllerByKey", BindingFlags.Instance | BindingFlags.NonPublic);
-        if (field == null)
-        {
-            return false;
-        }
-        if (!(field.GetValue(reference) is Dictionary<string, Dictionary<int, MultiplayerCinematicController>> dictionary) || !dictionary.TryGetValue(key, out Dictionary<int, MultiplayerCinematicController> value) || !value.TryGetValue(controllerNameHash, out MultiplayerCinematicController value2))
-        {
-            return false;
-        }
-        FieldInfo field2 = typeof(MultiplayerCinematicController).GetField("playerController", BindingFlags.Instance | BindingFlags.NonPublic);
-        if (field2 == null)
-        {
-            return false;
-        }
-        cinematicController = field2.GetValue(value2) as PlayerCinematicController;
-        return cinematicController != null;
     }
 }

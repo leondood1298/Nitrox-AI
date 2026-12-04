@@ -7,6 +7,7 @@ using NitroxClient.GameLogic;
 using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.CinematicController;
+using NitroxClient.MonoBehaviours.Overrides;
 using Story;
 using UnityEngine;
 
@@ -18,11 +19,10 @@ public sealed partial class PlayerCinematicController_StartCinematicMode_Patch :
 
     public static void Prefix(PlayerCinematicController __instance, out bool __state)
     {
-        MultiplayerCinematicController component = null;
-        __state = !__instance.cinematicModeActive && Player.main && Player.main.gameObject.activeInHierarchy && __instance.TryGetComponent(out component) &&!__instance.GetComponentInParent<Bed>() && !__instance.GetComponentInParent<Bench>() && __instance.TryGetComponentInParent<NitroxEntity>(out _, includeInactive: true) && Resolve<LocalPlayer>().SessionId.HasValue;
+        __state = !__instance.cinematicModeActive && Player.main && Player.main.gameObject.activeInHierarchy && !__instance.GetComponentInParent<Bed>() && !MultiplayerBench.IsBenchCinematic(__instance) && __instance.TryGetComponentInParent<NitroxEntity>(out _, includeInactive: true) && Resolve<LocalPlayer>().SessionId.HasValue;
         if (__state)
         {
-            component.CallAllCinematicModeEnd();
+            MultiplayerCinematicController.EnsureFor(__instance).CallAllCinematicModeEnd();
         }
     }
 
@@ -36,7 +36,7 @@ public sealed partial class PlayerCinematicController_StartCinematicMode_Patch :
         {
             return;
         }
-        int hashCode = __instance.gameObject.GetHierarchyPath(component2.gameObject).GetHashCode();
+        int hashCode = MultiplayerCinematicReference.GetIdentifier(__instance.gameObject, component2.gameObject);
         Dictionary<string, bool> animationParameters = CaptureAnimationParameters(__instance, component2.gameObject);
         Resolve<PlayerCinematics>().StartCinematicMode(Resolve<LocalPlayer>().SessionId.Value, component2.Id, hashCode, __instance.playerViewAnimationName, animationParameters);
     }

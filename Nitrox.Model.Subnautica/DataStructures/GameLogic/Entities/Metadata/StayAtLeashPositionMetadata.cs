@@ -19,7 +19,8 @@ public class StayAtLeashPositionMetadata : CreatureMetadata
     }
 
     public StayAtLeashPositionMetadata(NitroxVector3 leashPosition, float infectedAmount, float enzymeEndTime = NO_ENZYME, bool hasLeash = true, bool hasSize = false,
-                                       float size = 0f) : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size)
+                                       float size = 0f, float health = UNKNOWN_HEALTH, float tempDamage = 0f)
+        : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size, health, tempDamage)
     {
     }
 

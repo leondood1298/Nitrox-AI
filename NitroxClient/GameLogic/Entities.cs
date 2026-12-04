@@ -27,6 +27,7 @@ namespace NitroxClient.GameLogic
         private readonly EntityMetadataManager entityMetadataManager;
         private readonly SimulationOwnership simulationOwnership;
         private readonly Terrain terrain;
+        private readonly CreatureHealthManager creatureHealthManager;
 
         private readonly Dictionary<NitroxId, Type> spawnedAsType = [];
 
@@ -46,13 +47,14 @@ namespace NitroxClient.GameLogic
         public bool ShouldSkipFrame => Time.realtimeSinceStartup >= timeUntilNextYieldSeconds;
 
         public Entities(IPacketSender packetSender, ThrottledPacketSender throttledPacketSender, EntityMetadataManager entityMetadataManager, PlayerManager playerManager, LocalPlayer localPlayer, LiveMixinManager liveMixinManager, TimeManager timeManager, SimulationOwnership simulationOwnership, Terrain terrain,
-                        MobileVehicleBay mobileVehicleBay, LavaLarvae lavaLarvae)
+                        MobileVehicleBay mobileVehicleBay, LavaLarvae lavaLarvae, CreatureHealthManager creatureHealthManager)
         {
             this.packetSender = packetSender;
             this.throttledPacketSender = throttledPacketSender;
             this.entityMetadataManager = entityMetadataManager;
             this.simulationOwnership = simulationOwnership;
             this.terrain = terrain;
+            this.creatureHealthManager = creatureHealthManager;
 
             EntitiesToSpawn = [];
             CellsToSpawn = [];
@@ -170,6 +172,7 @@ namespace NitroxClient.GameLogic
             SpawningEntities = false;
 
             entityMetadataManager.ClearNewerMetadata();
+            creatureHealthManager.ClearHealthForSpawn();
             deletedEntitiesIds.Clear();
             simulationOwnership.ClearNewerSimulations();
             EntityPositionBroadcaster.Instance.ClearNotSpawnedEntities();
@@ -278,8 +281,12 @@ namespace NitroxClient.GameLogic
         public void OnEntitySpawned(Entity entity, GameObject gameObject)
         {
             entityMetadataManager.ApplyMetadata(gameObject, entity.Metadata);
+            // From the spawn packet only: afterwards CreatureHealthChanged is newer than the health in a creature's metadata update
+            creatureHealthManager.ApplyStoredHealth(gameObject, entity.Metadata);
             simulationOwnership.ApplyNewerSimulation(entity.Id);
             simulationOwnership.FollowHolderIfNotSimulatedHere(entity.Id, gameObject);
+            simulationOwnership.ForgetLoggedMissing(entity.Id);
+            WorldEntitySpawner.ForgetNoPlace(entity.Id);
             MarkAsSpawned(entity);
         }
 
@@ -296,9 +303,14 @@ namespace NitroxClient.GameLogic
 
                 Optional<GameObject> gameObject = NitroxEntity.GetObjectFrom(entity.Id);
 
-                if (gameObject.HasValue)
+                if (gameObject.HasValue && DestroyObject(gameObject.Value))
                 {
-                    DestroyObject(gameObject.Value);
+                    // Unity destroys it at the end of the frame, maybe after its replacement took the id; it would then fail to
+                    // unregister it (UniqueIdentifier.Unregister logs an error) and be found by the id until then
+                    foreach (NitroxEntity nitroxEntity in gameObject.Value.GetComponentsInChildren<NitroxEntity>(true))
+                    {
+                        nitroxEntity.Remove();
+                    }
                 }
             }
         }
@@ -306,17 +318,18 @@ namespace NitroxClient.GameLogic
         /// <summary>
         /// Either perform a special operation (e.g. for plants) or a simple <see cref="UnityEngine.Object.Destroy"/>
         /// </summary>
-        public static void DestroyObject(GameObject gameObject)
+        /// <returns>True if the object is destroyed at the end of the frame.</returns>
+        public static bool DestroyObject(GameObject gameObject)
         {
             if (gameObject.TryGetComponent(out Plantable plantable))
             {
                 plantable.FreeSpot();
-                return;
+                return false;
             }
             if (gameObject.TryGetComponent(out GrownPlant grownPlant))
             {
                 grownPlant.seed.AliveOrNull()?.FreeSpot();
-                return;
+                return false;
             }
             if (gameObject.TryGetComponent(out Pickupable pickupable))
             {
@@ -334,6 +347,7 @@ namespace NitroxClient.GameLogic
             }
 
             UnityEngine.Object.Destroy(gameObject);
+            return true;
         }
 
         // Entites can sometimes be spawned as one thing but need to be respawned later as another.  For example, a flare
@@ -347,6 +361,15 @@ namespace NitroxClient.GameLogic
             }
 
             return false;
+        }
+
+        /// <summary>
+        ///     Whether a lock on the entity is not to be given back for want of its object: a respawner is gone once it has
+        ///     fired, and a vehicle is left to the surroundings rule and the joins.
+        /// </summary>
+        public bool NeedsNoMissingReport(NitroxId id)
+        {
+            return spawnedAsType.TryGetValue(id, out Type type) && (type == typeof(CreatureRespawnEntity) || typeof(VehicleEntity).IsAssignableFrom(type));
         }
 
         public bool IsKnownEntity(NitroxId id)

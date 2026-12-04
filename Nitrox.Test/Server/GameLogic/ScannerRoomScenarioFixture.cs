@@ -110,7 +110,8 @@ internal sealed class ScannerRoomScenarioFixture
         // Base power sources are not part of these scenarios.
         metadataProcessor = new(PlayerManager, EntityRegistry, Ownership, Manager, null!, WorldEntityManager, EntitySimulation, ItemClaims, NullLogger<EntityMetadataUpdateProcessor>.Instance);
         pickupProcessor = new(EntityRegistry, WorldEntityManager, Ownership, Manager, ItemClaims);
-        spawnProcessor = new(PlayerManager, EntityRegistry, WorldEntityManager, EntitySimulation, Manager, ItemClaims, NullLogger<EntitySpawnedByClientProcessor>.Instance);
+        spawnProcessor = new(PlayerManager, EntityRegistry, WorldEntityManager, EntitySimulation, Manager, ItemClaims, new RepairedBaseLeaks(),
+            NullLogger<EntitySpawnedByClientProcessor>.Instance);
     }
 
     /// <summary>

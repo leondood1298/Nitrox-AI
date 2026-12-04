@@ -45,7 +45,13 @@ public class DamageAction : Packet
     /// </summary>
     public byte Hops { get; }
 
-    public DamageAction(NitroxId targetId, float originalDamage, DamageType type, NitroxVector3 localPosition, Optional<NitroxId> dealerId, byte hops)
+    /// <summary>
+    ///     The hit was a creature's attack, after which the game calls LiveMixin.NotifyCreatureDeathsOfCreatureAttack: a creature
+    ///     it killed spawns the respawner of creatures that only come back when a creature killed them.
+    /// </summary>
+    public bool ByCreatureAttack { get; }
+
+    public DamageAction(NitroxId targetId, float originalDamage, DamageType type, NitroxVector3 localPosition, Optional<NitroxId> dealerId, byte hops, bool byCreatureAttack)
     {
         TargetId = targetId;
         OriginalDamage = originalDamage;
@@ -53,5 +59,6 @@ public class DamageAction : Packet
         LocalPosition = localPosition;
         DealerId = dealerId;
         Hops = hops;
+        ByCreatureAttack = byCreatureAttack;
     }
 }

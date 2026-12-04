@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
@@ -30,15 +32,70 @@ public static class EntityCells
     /// </summary>
     public static bool TryGetCellOf(LargeWorldEntity largeWorldEntity, out EntityCell entityCell)
     {
+        return TryGetCellAt(largeWorldEntity.transform.position, (int)largeWorldEntity.cellLevel, out entityCell);
+    }
+
+    public static bool IsAwakeAt(Vector3 position, int level) => TryGetCellAt(position, level, out EntityCell entityCell) && IsAwake(entityCell.state);
+
+    /// <summary>
+    ///     How far back along its way an entity found in a sleeping cell is followed to the cell it came from.
+    /// </summary>
+    public const float ENTRY_SEARCH_DISTANCE = 64f;
+
+    /// <summary>
+    ///     Where an entity now at <paramref name="position" /> in a sleeping cell, moving with <paramref name="velocity" />,
+    ///     came out of the last awake cell on its way, or <paramref name="position" /> if that is not found.
+    /// </summary>
+    /// <remarks>
+    ///     The game checks an entity's cell only every 100 frames (LargeWorldEntityUpdater.Update), so a sinking item can be
+    ///     metres into a cell whose terrain is not built yet, under its floor, when the game finds it there. Where it left the
+    ///     awake cell it was still above the floor: cells wake only once their terrain is built.
+    /// </remarks>
+    public static Vector3 GetEntryIntoSleep(Vector3 position, Vector3 velocity, Func<Vector3, bool> isAwakeAt)
+    {
+        float speed = velocity.magnitude;
+        if (speed < 0.01f)
+        {
+            return position;
+        }
+        Vector3 back = -velocity / speed;
+        float asleep = 0f;
+        for (float distance = 1f; distance <= ENTRY_SEARCH_DISTANCE; distance++)
+        {
+            if (!isAwakeAt(position + back * distance))
+            {
+                asleep = distance;
+                continue;
+            }
+            // Narrowed down to a few centimetres, always keeping a point in the sleeping cell
+            float awake = distance;
+            for (int i = 0; i < 6; i++)
+            {
+                float middle = (asleep + awake) / 2f;
+                if (isAwakeAt(position + back * middle))
+                {
+                    awake = middle;
+                }
+                else
+                {
+                    asleep = middle;
+                }
+            }
+            return position + back * asleep;
+        }
+        return position;
+    }
+
+    private static bool TryGetCellAt(Vector3 position, int level, out EntityCell entityCell)
+    {
         entityCell = null;
         LargeWorldStreamer streamer = LargeWorldStreamer.main;
         if (!streamer || streamer.cellManager == null)
         {
             return false;
         }
-        Int3 block = streamer.GetBlock(largeWorldEntity.transform.position);
+        Int3 block = streamer.GetBlock(position);
         Int3 batchId = block / streamer.blocksPerBatch;
-        int level = (int)largeWorldEntity.cellLevel;
         Int3 cellId = block % streamer.blocksPerBatch / BatchCells.GetCellSize(level, streamer.blocksPerBatch);
         return TryGet(batchId, cellId, level, out entityCell);
     }
