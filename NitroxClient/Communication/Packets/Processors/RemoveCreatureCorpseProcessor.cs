@@ -54,6 +54,14 @@ internal sealed class RemoveCreatureCorpseProcessor(Entities entities, LiveMixin
 
     public Task Process(ClientProcessorContext context, RemoveCreatureCorpse packet)
     {
+        bool found = NitroxEntity.TryGetComponentFrom(packet.CreatureId, out CreatureDeath creatureDeath);
+        // The local player picked it up alive before the death reached the server, which then keeps it as this player's item
+        if (found && creatureDeath.TryGetComponent(out Pickupable pickupable) && pickupable.inventoryItem != null)
+        {
+            Log.Debug($"[{nameof(RemoveCreatureCorpseProcessor)}] Not killing {packet.CreatureId}: it is held in an inventory here");
+            return Task.CompletedTask;
+        }
+
         entities.RemoveEntity(packet.CreatureId);
 
         if (entities.SpawningEntities)
@@ -62,7 +70,7 @@ internal sealed class RemoveCreatureCorpseProcessor(Entities entities, LiveMixin
         }
 
         // This packet is sent to every player, including the ones which don't have the creature loaded
-        if (!NitroxEntity.TryGetComponentFrom(packet.CreatureId, out CreatureDeath creatureDeath))
+        if (!found)
         {
             Log.Debug($"[{nameof(RemoveCreatureCorpseProcessor)}] Could not find entity with id: {packet.CreatureId} to remove corpse from.");
             return Task.CompletedTask;
