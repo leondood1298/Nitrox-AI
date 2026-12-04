@@ -25,12 +25,6 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic
     [ProtoInclude(200, typeof(PlayerTimeCapsuleEntity))]
     public abstract class Entity
     {
-        [IgnoreConstructor]
-        protected Entity()
-        {
-            // Constructor for serialization. Has to be "protected" for json serialization.
-        }
-
         [DataMember(Order = 1)]
         public NitroxId Id { get; set; }
 
@@ -45,6 +39,12 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic
 
         [DataMember(Order = 5)]
         public List<Entity> ChildEntities { get; set; } = [];
+
+        [IgnoreConstructor]
+        protected Entity()
+        {
+            // Constructor for serialization. Has to be "protected" for json serialization.
+        }
 
         public override string ToString()
         {

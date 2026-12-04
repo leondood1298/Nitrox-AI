@@ -30,11 +30,13 @@ public sealed partial class CyclopsExternalDamageManager_CreatePoint_Patch : Nit
                 if (!__instance.unusedDamagePoints.Contains(damagePoint))
                 {
                     int index = Array.IndexOf(__instance.damagePoints, damagePoint);
-                    if (index != -1)
+                    if (index == -1)
                     {
-                        Resolve<Cyclops>().OnCreateDamagePoint(__instance.subRoot, damagePoint, index);
+                        Log.Warn($"[{nameof(CyclopsExternalDamageManager_CreatePoint_Patch)}] {damagePoint.name} is not one of the Cyclops' damage points");
                         return;
                     }
+                    Resolve<Cyclops>().OnCreateDamagePoint(__instance.subRoot, damagePoint, index);
+                    return;
                 }
             }
         }
