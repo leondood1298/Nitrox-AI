@@ -10,7 +10,7 @@ internal sealed class LeakRepairedProcessor : IClientPacketProcessor<LeakRepaire
     {
         if (NitroxEntity.TryGetComponentFrom(packet.BaseId, out BaseLeakManager baseLeakManager))
         {
-            baseLeakManager.HealLeakToMax(packet.RelativeCell.ToUnity());
+            baseLeakManager.HealLeakToMax(packet.RelativeCell.ToUnity(), packet.LeakId);
         }
         return Task.CompletedTask;
     }

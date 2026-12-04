@@ -3,6 +3,7 @@ using System.Linq;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
@@ -11,9 +12,10 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, EntitySimulation entitySimulation,
-    ScannerRoomManager scannerRoomManager, ItemClaims itemClaims, ILogger<EntitySpawnedByClientProcessor> logger)
+    ScannerRoomManager scannerRoomManager, ItemClaims itemClaims, RepairedBaseLeaks repairedBaseLeaks, ILogger<EntitySpawnedByClientProcessor> logger)
     : IAuthPacketProcessor<EntitySpawnedByClient>
 {
+    private readonly RepairedBaseLeaks repairedBaseLeaks = repairedBaseLeaks;
     private readonly ILogger<EntitySpawnedByClientProcessor> logger = logger;
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
@@ -25,6 +27,13 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
     public async Task Process(AuthProcessorContext context, EntitySpawnedByClient packet)
     {
         Entity entity = packet.Entity;
+
+        // Its sender's game closes the leak when the repair reaches it; kept here, the leak would come back on a join
+        if (entity is BaseLeakEntity && repairedBaseLeaks.Contains(entity.Id))
+        {
+            logger.ZLogDebug($"Dropped a report from {context.Sender.Name} of leak {entity.Id}, which was repaired before it arrived");
+            return;
+        }
 
         if (!await IsClaimWonAsync(context, packet))
         {

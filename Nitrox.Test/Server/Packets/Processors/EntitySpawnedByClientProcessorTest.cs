@@ -6,10 +6,12 @@ using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Test.Server.GameLogic;
 using Nitrox.Test.Server.Helper;
+using NSubstitute;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
@@ -226,17 +228,56 @@ public sealed class EntitySpawnedByClientProcessorTest
         EntitySpawnedByClientProcessor.GetSpawnView(seesItNow, sawItBefore).Should().Be((EntitySpawnedByClientProcessor.SpawnView)expected);
     }
 
+    [TestMethod]
+    public async Task ALeakReportThatCrossedTheLeaksRepairDoesNotOpenItAgain()
+    {
+        ItemClaimScenario scenario = new();
+        RepairedBaseLeaks repairedBaseLeaks = new();
+        EntitySpawnedByClientProcessor spawnProcessor = CreateProcessor(scenario, repairedBaseLeaks);
+        LeakRepairedProcessor repairProcessor = new(scenario.WorldEntityManager, repairedBaseLeaks, NullLogger<LeakRepairedProcessor>.Instance);
+        NitroxId baseId = new();
+        BaseLeakEntity leak = new(90f, new NitroxInt3(0, 1, 0), new NitroxId(), baseId);
+        await spawnProcessor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(leak, true));
+
+        // B welds the cell shut while A's next hit on it is on its way
+        await repairProcessor.Process(scenario.Context(scenario.PlayerB), new LeakRepaired(baseId, leak.Id, leak.RelativeCell));
+        scenario.SentToOthersOf<LeakRepaired>(scenario.PlayerB).Should().ContainSingle();
+        scenario.PacketSender.ClearReceivedCalls();
+        await spawnProcessor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(new BaseLeakEntity(80f, leak.RelativeCell, leak.Id, baseId), true));
+
+        scenario.EntityRegistry.TryGetEntityById(leak.Id, out Entity _).Should().BeFalse();
+        scenario.PacketSender.ReceivedCalls().Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task ACellHitAgainAfterItsRepairOpensANewLeak()
+    {
+        ItemClaimScenario scenario = new();
+        RepairedBaseLeaks repairedBaseLeaks = new();
+        EntitySpawnedByClientProcessor spawnProcessor = CreateProcessor(scenario, repairedBaseLeaks);
+        LeakRepairedProcessor repairProcessor = new(scenario.WorldEntityManager, repairedBaseLeaks, NullLogger<LeakRepairedProcessor>.Instance);
+        NitroxId baseId = new();
+        BaseLeakEntity leak = new(90f, new NitroxInt3(0, 1, 0), new NitroxId(), baseId);
+        await spawnProcessor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(leak, true));
+        await repairProcessor.Process(scenario.Context(scenario.PlayerB), new LeakRepaired(baseId, leak.Id, leak.RelativeCell));
+        BaseLeakEntity newLeak = new(90f, leak.RelativeCell, new NitroxId(), baseId);
+
+        await spawnProcessor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(newLeak, true));
+
+        scenario.EntityRegistry.TryGetEntityById(newLeak.Id, out Entity _).Should().BeTrue();
+    }
+
     private static InventoryItemEntity Planted(InventoryItemEntity seed, NitroxId planterId, int slot) =>
         new(seed.Id, seed.ClassId, seed.TechType, new PlantableMetadata(5f, slot), planterId, [], false);
 
     private static WorldEntity NewResource() => new(new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Titanium"), 0,
         ItemClaimScenario.TITANIUM_CLASS_ID, false, new NitroxId(), null);
 
-    private static EntitySpawnedByClientProcessor CreateProcessor(ItemClaimScenario scenario)
+    private static EntitySpawnedByClientProcessor CreateProcessor(ItemClaimScenario scenario, RepairedBaseLeaks? repairedBaseLeaks = null)
     {
         EntitySimulation entitySimulation = new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager,
             scenario.ScannerRoomManager, NullLogger<EntitySimulation>.Instance);
         return new EntitySpawnedByClientProcessor(scenario.Players.PlayerManager, scenario.EntityRegistry, scenario.WorldEntityManager, entitySimulation, scenario.ScannerRoomManager,
-            scenario.ItemClaims, NullLogger<EntitySpawnedByClientProcessor>.Instance);
+            scenario.ItemClaims, repairedBaseLeaks ?? new RepairedBaseLeaks(), NullLogger<EntitySpawnedByClientProcessor>.Instance);
     }
 }
