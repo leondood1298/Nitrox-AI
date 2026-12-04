@@ -24,7 +24,7 @@ public sealed class EntityTransformUpdatesProcessorTest
     public void Setup()
     {
         scenario = new ItemClaimScenario();
-        processor = new EntityTransformUpdatesProcessor(scenario.Players.PlayerManager, scenario.WorldEntityManager, scenario.Ownership);
+        processor = new EntityTransformUpdatesProcessor(scenario.Players.PlayerManager, scenario.WorldEntityManager, scenario.Ownership, scenario.EntitySimulation);
         fish = new WorldEntity(inFirstCell, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Peeper"), 0, "peeper", true, new NitroxId(), null);
         scenario.EntityRegistry.AddOrUpdate(fish);
         scenario.WorldEntityManager.RegisterWorldEntity(fish);
@@ -63,6 +63,28 @@ public sealed class EntityTransformUpdatesProcessorTest
         await processor.Process(scenario.Context(scenario.PlayerA), Move(inNextCell));
 
         scenario.SentTo<SpawnEntities>(scenario.PlayerB).Should().ContainSingle().Which.Entities.Single().Id.Should().Be(fish.Id);
+    }
+
+    [TestMethod]
+    public async Task AnEntityThatSwimsOutOfItsHoldersCellsGoesToAPlayerWhoHasItsNewCell()
+    {
+        scenario.PlayerA.RemoveCells([nextCell]);
+        scenario.PlayerB.AddCells([nextCell]);
+
+        await processor.Process(scenario.Context(scenario.PlayerA), Move(inNextCell));
+
+        scenario.Ownership.GetPlayerForLock(fish.Id).Should().Be(scenario.PlayerB);
+    }
+
+    [TestMethod]
+    public async Task AnEntityThatSwimsOutOfItsHoldersCellsStaysWithItsHolderWhenNobodyHasTheNewCell()
+    {
+        scenario.PlayerA.RemoveCells([nextCell]);
+
+        await processor.Process(scenario.Context(scenario.PlayerA), Move(inNextCell));
+
+        // Its client may hold it out of its cells (OutOfCellEntity) or drop it; the audit ends it otherwise
+        scenario.Ownership.GetPlayerForLock(fish.Id).Should().Be(scenario.PlayerA);
     }
 
     private EntityTransformUpdates Move(NitroxVector3 position) => new([new EntityTransformUpdates.RawTransformUpdate(fish.Id, position, NitroxQuaternion.Identity)]);

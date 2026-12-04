@@ -149,6 +149,14 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
             }
         }
 
+        public List<RevokedLock> GetLocks()
+        {
+            lock (playerLocksById)
+            {
+                return playerLocksById.Select(entry => new RevokedLock(entry.Key, entry.Value)).ToList();
+            }
+        }
+
         public List<RevokedLock> RevokeAllLocksForOwner(SessionId sessionId)
         {
             lock (playerLocksById)

@@ -189,7 +189,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
 
         foreach (Player player in players)
         {
-            if (!player.CanSee(entity))
+            if (!CanHold(player, entity))
             {
                 continue;
             }
@@ -276,6 +276,108 @@ internal sealed partial class EntitySimulation : ISessionCleaner
             simulations.AddRange(TryAcquireEntity(player, entity, true));
         }
         return true;
+    }
+
+    /// <summary>
+    ///     Whether the server counts <paramref name="player" /> as able to have the entity's object, which a player needs to
+    ///     simulate it: what lies in a cell needs that cell loaded, or the entity reported as seen out of its cell. A vehicle,
+    ///     a base and what they hold follow their surroundings instead, and what a player carries goes with the player.
+    /// </summary>
+    public bool CanHold(Player player, Entity entity)
+    {
+        Entity root = entity;
+        // Bounded, in case parents ever form a loop
+        for (int depth = 0; root.ParentId != null && depth < 64 && entityRegistry.TryGetEntityById(root.ParentId, out Entity parent); depth++)
+        {
+            root = parent;
+        }
+        return root is not WorldEntity rootInWorld || player.CanSee(rootInWorld) || player.CanSee(entity);
+    }
+
+    /// <summary>
+    ///     Called when an entity's own movement took it to another cell. If its holder does not have that cell, a player who
+    ///     has it takes the entity over. With nobody, the holder keeps it: its client may go on simulating it out of its cells
+    ///     (OutOfCellEntity), or drops it when it goes to sleep there; <see cref="AuditLocks" /> ends what is left.
+    /// </summary>
+    public void HandOverIfHolderCannotHold(Player holder, WorldEntity entity, List<SimulatedEntity> ownershipChanges)
+    {
+        if (CanHold(holder, entity))
+        {
+            return;
+        }
+        Player? candidate = PreferPlayersInTheWorld(playerManager.GetConnectedPlayersExcept(holder)).FirstOrDefault(other => CanHold(other, entity));
+        if (candidate != null)
+        {
+            TransferWithChildren(entity, holder, candidate, ownershipChanges);
+        }
+    }
+
+    /// <summary>How long a holder may be unable to have an entity before <see cref="AuditLocks" /> takes it: a cell report or an
+    ///     out-of-cell report can be on its way.</summary>
+    internal static readonly TimeSpan AUDIT_GRACE = TimeSpan.FromSeconds(2);
+
+    /// <summary>Holders seen unable to have the entity at the last audit, with when that was first seen. Only the audit uses it.</summary>
+    private Dictionary<NitroxId, (Player Holder, DateTimeOffset Since)> unableHolderSinceById = [];
+
+    /// <summary>
+    ///     A safety net under the rule that a player only holds the transient lock of an entity it can have
+    ///     (<see cref="CanHold" />), which the grants, the cell changes and the entity's movement keep. A lock that broke it for
+    ///     <see cref="AUDIT_GRACE" /> goes to a player who can have the entity, else to nobody. Exclusive locks (a pilot, a
+    ///     camera's controller) and whatever follows its surroundings are never touched.
+    /// </summary>
+    public void AuditLocks(DateTimeOffset now, List<SimulatedEntity> ownershipChanges)
+    {
+        Dictionary<NitroxId, (Player Holder, DateTimeOffset Since)> stillUnable = [];
+        List<Player>? players = null;
+        foreach (SimulationOwnershipData.RevokedLock held in simulationOwnershipData.GetLocks())
+        {
+            Player holder = held.Lock.Player;
+            if (held.Lock.LockType != SimulationLockType.TRANSIENT || !entityRegistry.TryGetEntityById(held.EntityId, out Entity entity) || CanHold(holder, entity))
+            {
+                continue;
+            }
+            DateTimeOffset since = unableHolderSinceById.TryGetValue(held.EntityId, out (Player Holder, DateTimeOffset Since) seen) && seen.Holder == holder ? seen.Since : now;
+            if (now - since < AUDIT_GRACE)
+            {
+                stillUnable[held.EntityId] = (holder, since);
+                continue;
+            }
+            players ??= PreferPlayersInTheWorld(playerManager.GetConnectedPlayers());
+            Player? candidate = players.FirstOrDefault(other => other != holder && CanHold(other, entity));
+            if (candidate != null)
+            {
+                TransferWithChildren(entity, holder, candidate, ownershipChanges);
+            }
+            else if (simulationOwnershipData.RevokeIfOwner(held.EntityId, holder))
+            {
+                ownershipChanges.Add(new SimulatedEntity(held.EntityId, SessionId.SERVER_ID, false, SimulationLockType.TRANSIENT));
+            }
+            string place = entity is WorldEntity { Transform: not null } inWorld ? inWorld.Transform.Position.ToString() : "-";
+            logger.ZLogInformation($"[OWN1] {entity.Id} {entity.GetType().Name} {entity.TechType?.Name} from={holder.Name} to={candidate?.Name ?? "-"} trigger=AUDIT entityAt={place} holderAt={holder.Position}");
+        }
+        unableHolderSinceById = stillUnable;
+    }
+
+    /// <summary>Moves a transient lock and those of the children simulated with the entity, if <paramref name="from" /> still holds them.</summary>
+    private void TransferWithChildren(Entity entity, Player from, Player to, List<SimulatedEntity> ownershipChanges)
+    {
+        if (!simulationOwnershipData.TryTransferTransient(entity.Id, from, to))
+        {
+            return;
+        }
+        ownershipChanges.Add(new SimulatedEntity(entity.Id, to.SessionId, entity is WorldEntity inWorld && SimulationWhitelist.ShouldSimulateEntityMovement(inWorld),
+                                                 SimulationLockType.TRANSIENT));
+        if (!SimulationWhitelist.ShouldPropagateSimulation(entity))
+        {
+            return;
+        }
+        foreach (Entity child in entity.ChildEntities)
+        {
+            if (simulationOwnershipData.GetPlayerForLock(child.Id) == from)
+            {
+                TransferWithChildren(child, from, to, ownershipChanges);
+            }
+        }
     }
 
     public bool ShouldSimulateEntityMovement(NitroxId entityId)
