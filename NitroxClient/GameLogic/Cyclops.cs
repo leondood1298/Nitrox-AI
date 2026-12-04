@@ -255,7 +255,9 @@ namespace NitroxClient.GameLogic
                 return;
             }
 
-            NitroxEntity.RemoveFrom(damagePoint.gameObject);
+            // Not NitroxEntity.RemoveFrom: the closing weld runs in an animation event (Welder.OnToolUseAnim), where its
+            // DestroyImmediate is refused. The point keeps the component for its next opening (SetNewId).
+            damagePoint.GetComponent<NitroxEntity>().Remove();
 
             EntityDestroyed packet = new(id);
             packetSender.Send(packet);
