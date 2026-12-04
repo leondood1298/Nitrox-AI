@@ -301,9 +301,14 @@ namespace NitroxClient.GameLogic
 
                 Optional<GameObject> gameObject = NitroxEntity.GetObjectFrom(entity.Id);
 
-                if (gameObject.HasValue)
+                if (gameObject.HasValue && DestroyObject(gameObject.Value))
                 {
-                    DestroyObject(gameObject.Value);
+                    // Unity destroys it at the end of the frame, maybe after its replacement took the id; it would then fail to
+                    // unregister it (UniqueIdentifier.Unregister logs an error) and be found by the id until then
+                    foreach (NitroxEntity nitroxEntity in gameObject.Value.GetComponentsInChildren<NitroxEntity>(true))
+                    {
+                        nitroxEntity.Remove();
+                    }
                 }
             }
         }
@@ -311,17 +316,18 @@ namespace NitroxClient.GameLogic
         /// <summary>
         /// Either perform a special operation (e.g. for plants) or a simple <see cref="UnityEngine.Object.Destroy"/>
         /// </summary>
-        public static void DestroyObject(GameObject gameObject)
+        /// <returns>True if the object is destroyed at the end of the frame.</returns>
+        public static bool DestroyObject(GameObject gameObject)
         {
             if (gameObject.TryGetComponent(out Plantable plantable))
             {
                 plantable.FreeSpot();
-                return;
+                return false;
             }
             if (gameObject.TryGetComponent(out GrownPlant grownPlant))
             {
                 grownPlant.seed.AliveOrNull()?.FreeSpot();
-                return;
+                return false;
             }
             if (gameObject.TryGetComponent(out Pickupable pickupable))
             {
@@ -339,6 +345,7 @@ namespace NitroxClient.GameLogic
             }
 
             UnityEngine.Object.Destroy(gameObject);
+            return true;
         }
 
         // Entites can sometimes be spawned as one thing but need to be respawned later as another.  For example, a flare
