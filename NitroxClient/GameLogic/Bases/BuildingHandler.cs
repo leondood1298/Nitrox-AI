@@ -27,10 +27,17 @@ public partial class BuildingHandler : MonoBehaviour
     public Dictionary<NitroxId, DateTimeOffset> BasesCooldown;
 
     /// <summary>
+    ///     Ghosts and bases a remote player is working on. Only deconstruction waits: both may build the same ghost.
+    /// </summary>
+    public Dictionary<NitroxId, DateTimeOffset> DeconstructionCooldown;
+
+    /// <summary>
     /// When processing deconstruction-related packets, it's required to pass part of their data to the patches
     /// so that they can work accordingly (mainly to differentiate local actions from remotely issued ones).
     /// </summary>
     public TemporaryBuildData Temp;
+
+    private readonly Dictionary<NitroxId, (NitroxId GhostId, int OperationId)> lastFinishHereByBase = [];
 
     /// <summary>
     /// TimeSpan before which local player can build on a base that was modified by another player
@@ -49,6 +56,7 @@ public partial class BuildingHandler : MonoBehaviour
         BuildQueue = new();
         LatestResyncRequestTimeOffset = DateTimeOffset.UtcNow;
         BasesCooldown = new();
+        DeconstructionCooldown = new();
         Temp = new();
         Operations = new();
     }
@@ -66,8 +74,39 @@ public partial class BuildingHandler : MonoBehaviour
     private IEnumerator SafelyTreatNextBuildCommand()
     {
         Packet packet = BuildQueue.Dequeue();
+        if (TryGetOrderedBase(packet, out NitroxId baseId, out int operationId) && Operations.TryGetValue(baseId, out OperationTracker tracker) &&
+            tracker.IsAlreadyApplied(operationId))
+        {
+            // Held during a join or resync: the base's snapshot already has it
+            Log.Info($"Skipping build operation {operationId} on base {baseId}, which is already at operation {tracker.LastOperationId}");
+            working = false;
+            yield break;
+        }
         yield return TreatBuildCommand(packet).OnYieldError(exception => Log.Error(exception, $"An error happened when processing build command {packet}"));
         working = false;
+    }
+
+    private static bool TryGetOrderedBase(Packet packet, out NitroxId baseId, out int operationId)
+    {
+        switch (packet)
+        {
+            case UpdateBase updateBase:
+                baseId = updateBase.BaseId;
+                operationId = updateBase.OperationId;
+                return true;
+            case PieceDeconstructed pieceDeconstructed:
+                baseId = pieceDeconstructed.BaseId;
+                operationId = pieceDeconstructed.OperationId;
+                return true;
+            case BaseDeconstructed baseDeconstructed:
+                baseId = baseDeconstructed.FormerBaseId;
+                operationId = baseDeconstructed.OperationId;
+                return true;
+            default:
+                baseId = null;
+                operationId = -1;
+                return false;
+        }
     }
 
     private IEnumerator TreatBuildCommand(Packet buildCommand)
@@ -117,6 +156,11 @@ public partial class BuildingHandler : MonoBehaviour
     public IEnumerator BuildGhost(PlaceGhost placeGhost)
     {
         GhostEntity ghostEntity = placeGhost.GhostEntity;
+        // Held during a join or resync, and already in the snapshot
+        if (NitroxEntity.TryGetObjectFrom(ghostEntity.Id, out _))
+        {
+            yield break;
+        }
         Transform parent = GetParentOrGlobalRoot(ghostEntity.ParentId);
         yield return GhostEntitySpawner.RestoreGhost(parent, ghostEntity);
         BasesCooldown[ghostEntity.ParentId ?? ghostEntity.Id] = DateTimeOffset.UtcNow;
@@ -125,6 +169,10 @@ public partial class BuildingHandler : MonoBehaviour
     public IEnumerator BuildModule(PlaceModule placeModule)
     {
         ModuleEntity moduleEntity = placeModule.ModuleEntity;
+        if (NitroxEntity.TryGetObjectFrom(moduleEntity.Id, out _))
+        {
+            yield break;
+        }
         Transform parent = GetParentOrGlobalRoot(moduleEntity.ParentId);
         TaskResult<Optional<GameObject>> result = new();
         yield return ModuleEntitySpawner.RestoreModule(parent, moduleEntity, result);
@@ -140,6 +188,11 @@ public partial class BuildingHandler : MonoBehaviour
         if (NitroxEntity.TryGetComponentFrom(modifyConstructedAmount.GhostId, out Constructable constructable))
         {
             BasesCooldown[modifyConstructedAmount.GhostId] = DateTimeOffset.UtcNow;
+            DeconstructionCooldown[modifyConstructedAmount.GhostId] = DateTimeOffset.UtcNow;
+            if (constructable.transform.parent && constructable.transform.parent.TryGetNitroxId(out NitroxId parentId))
+            {
+                DeconstructionCooldown[parentId] = DateTimeOffset.UtcNow;
+            }
             if (modifyConstructedAmount.ConstructedAmount == 0f)
             {
                 constructable.constructedAmount = 0f;
@@ -172,6 +225,20 @@ public partial class BuildingHandler : MonoBehaviour
         constructableBase.SetState(true, true);
         NitroxEntity.SetNewId(baseGhost.targetBase.gameObject, placeBase.FormerGhostId);
 
+        // A Scanner Room built as the first piece of a base, sent along for its cameras and fabricator id
+        if (placeBase.BuildEntity != null)
+        {
+            foreach (MapRoomEntity builtRoom in placeBase.BuildEntity.ChildEntities.OfType<MapRoomEntity>())
+            {
+                MapRoomFunctionality mapRoom = baseGhost.targetBase.GetComponentInChildren<MapRoomFunctionality>(true);
+                if (mapRoom)
+                {
+                    NitroxEntity.SetNewId(mapRoom.gameObject, builtRoom.Id);
+                    yield return InteriorPieceEntitySpawner.SpawnMapRoomParts(builtRoom, this.Resolve<Entities>());
+                }
+            }
+        }
+
         // Specific case : just a moonpool built as a base
         if (constructableBase.techType == TechType.BaseMoonpool)
         {
@@ -202,19 +269,37 @@ public partial class BuildingHandler : MonoBehaviour
 
         if (!NitroxEntity.TryGetComponentFrom(updateBase.FormerGhostId, out ConstructableBase constructableBase))
         {
+            if (IsOwnFinishOfTheSameGhost(updateBase.BaseId, updateBase.FormerGhostId, updateBase.OperationId))
+            {
+                // Both players finished this ghost at the same moment; if the pieces differ, the server has the base fetched again
+                Log.Info($"Ghost {updateBase.FormerGhostId} of base {updateBase.BaseId} was finished here as well");
+                yield break;
+            }
             tracker.FailedOperations++;
             Log.Error($"Couldn't find ghost with id: {updateBase.FormerGhostId} when processing packet: {updateBase}");
             yield break;
         }
-        Temp.ChildrenTransfer = updateBase.ChildrenTransfer;
-
+        if (!constructableBase.model)
+        {
+            // The local player finished this ghost in the same frame; the server settles which update stands
+            Log.Warn($"Ghost {updateBase.FormerGhostId} of base {updateBase.BaseId} was finished here in the same frame");
+            yield break;
+        }
         BaseGhost baseGhost = constructableBase.model.GetComponent<BaseGhost>();
         constructableBase.SetState(true, true);
+        // SetState let WaterPark_TransferValue_Patch note this remote build's transfer; it is the builder's to send.
+        // Kept, it would ride along with our next build and empty a water park's planter on the server.
+        Temp.ChildrenTransfer = (null, null);
         BasesCooldown[updateBase.BaseId] = DateTimeOffset.UtcNow;
         // In the case the built piece was an interior piece, we'll want to transfer the id to it.
         if (BuildUtils.TryTransferIdFromGhostToModule(baseGhost, updateBase.FormerGhostId, constructableBase, out GameObject moduleObject))
         {
             yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, updateBase.FormerGhostId);
+            if (updateBase.BuiltPieceEntity is MapRoomEntity builtRoom)
+            {
+                // The room's cameras and fabricator id are made by the player who built it
+                yield return InteriorPieceEntitySpawner.SpawnMapRoomParts(builtRoom, this.Resolve<Entities>());
+            }
         }
     }
 
@@ -295,6 +380,7 @@ public partial class BuildingHandler : MonoBehaviour
     private void CleanCooldowns()
     {
         BasesCooldown.RemoveWhere(DateTimeOffset.UtcNow, (time, curr) => (curr - time) >= MultiplayerBuildCooldown);
+        DeconstructionCooldown.RemoveWhere(DateTimeOffset.UtcNow, (time, curr) => (curr - time) >= MultiplayerBuildCooldown);
     }
 
     public class TemporaryBuildData : IDisposable
@@ -358,6 +444,22 @@ public partial class BuildingHandler
         return tracker;
     }
 
+    public void NoteFinishedHere(NitroxId baseId, NitroxId ghostId, int operationId)
+    {
+        lastFinishHereByBase[baseId] = (ghostId, operationId);
+    }
+
+    // Whether a remote finish of a ghost already gone here is our own finish: same ghost, base and operation
+    public bool IsOwnFinishOfTheSameGhost(NitroxId baseId, NitroxId ghostId, int operationId)
+    {
+        return lastFinishHereByBase.TryGetValue(baseId, out (NitroxId GhostId, int OperationId) last) && IsSameFinish(last, ghostId, operationId);
+    }
+
+    internal static bool IsSameFinish((NitroxId GhostId, int OperationId) ownFinish, NitroxId ghostId, int operationId)
+    {
+        return ownFinish.GhostId == ghostId && ownFinish.OperationId == operationId;
+    }
+
     public int GetCurrentOperationIdOrDefault(NitroxId baseId)
     {
         if (baseId != null && Operations.TryGetValue(baseId, out OperationTracker tracker))
@@ -367,13 +469,34 @@ public partial class BuildingHandler
         return -1;
     }
 
-    public void StartResync<T>(Dictionary<T, int> entities) where T : Entity
+    private readonly HashSet<NitroxId> baseResyncsInFlight = [];
+
+    /// <param name="partial">True when only the given entities are rebuilt; queued build packets of other bases then stay.</param>
+    public void StartResync<T>(Dictionary<T, int> entities, bool partial = false) where T : Entity
     {
         Resyncing = true;
         FailedOperations = 0;
-        BuildQueue.Clear();
+        if (!partial)
+        {
+            BuildQueue.Clear();
+        }
         working = true;
         InitializeOperations(entities.ToDictionary(pair => pair.Key.Id, pair => pair.Value));
+    }
+
+    // After the server refused one of our operations on the base
+    public void AskForBaseResync(NitroxId baseId)
+    {
+        if (!Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted || !baseResyncsInFlight.Add(baseId))
+        {
+            return;
+        }
+        this.Resolve<IPacketSender>().Send(new BuildingResyncRequest(baseId, false));
+    }
+
+    public void BaseResynced(NitroxId baseId)
+    {
+        baseResyncsInFlight.Remove(baseId);
     }
 
     public void StopResync()
@@ -386,15 +509,7 @@ public partial class BuildingHandler
     {
         foreach (KeyValuePair<NitroxId, int> pair in operations)
         {
-            OperationTracker tracker = EnsureTracker(pair.Key);
-            // Only reset if the server's snapshot is newer than what we already have.
-            // RegisterOperation() may have already advanced the tracker beyond this
-            // snapshot (e.g. UpdateBase packets received during the initial-sync wait),
-            // so overwriting with a stale value would immediately desync the client.
-            if (tracker.LastOperationId < pair.Value)
-            {
-                tracker.ResetToId(pair.Value);
-            }
+            EnsureTracker(pair.Key).ApplySnapshot(pair.Value);
         }
     }
 

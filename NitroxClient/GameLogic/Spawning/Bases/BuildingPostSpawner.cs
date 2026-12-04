@@ -22,10 +22,9 @@ public static class BuildingPostSpawner
             SetupWaterPark(waterPark, objectId);
             return null;
         }
-        else if (gameObject.TryGetComponent(out MapRoomFunctionality mapRoomFunctionality))
+        else if (gameObject.TryGetComponent(out Bed bed))
         {
-            // TODO: remove once scanner rooms are properly synced
-            Log.InGame(Language.main.Get("Nitrox_ScannerRoomWarn"));
+            SetupBed(bed.gameObject);
             return null;
         }
 
@@ -107,5 +106,9 @@ public static class BuildingPostSpawner
         NitroxId planterId = waterParkId.Increment();
 
         NitroxEntity.SetNewId(waterPark.planter.gameObject, planterId);
+    }
+
+    public static void SetupBed(GameObject bedObject)
+    {
     }
 }

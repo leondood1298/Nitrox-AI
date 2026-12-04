@@ -38,6 +38,17 @@ public class OperationTracker
         FailedOperations = 0;
     }
 
+    // Already part of a snapshot (join or resync) taken after it was done
+    public bool IsAlreadyApplied(int operationId) => LastOperationId != -1 && operationId <= LastOperationId;
+
+    public void ApplySnapshot(int operationId)
+    {
+        if (LastOperationId <= operationId)
+        {
+            ResetToId(operationId);
+        }
+    }
+
     public bool IsDesynced()
     {
         return MissedOperations + FailedOperations > 0;

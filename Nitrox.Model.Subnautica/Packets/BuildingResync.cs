@@ -11,9 +11,13 @@ public sealed class BuildingResync : Packet
     public Dictionary<BuildEntity, int> BuildEntities { get; }
     public Dictionary<ModuleEntity, int> ModuleEntities { get; }
 
-    public BuildingResync(Dictionary<BuildEntity, int> buildEntities, Dictionary<ModuleEntity, int> moduleEntities)
+    // False when these are all the bases and outdoor modules, and any other is removed
+    public bool Partial { get; }
+
+    public BuildingResync(Dictionary<BuildEntity, int> buildEntities, Dictionary<ModuleEntity, int> moduleEntities, bool partial)
     {
         BuildEntities = buildEntities;
         ModuleEntities = moduleEntities;
+        Partial = partial;
     }
 }

@@ -94,7 +94,10 @@ namespace NitroxClient
             containerBuilder.RegisterType<BasePowerSources>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<VehicleSurroundingsReports>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<BasePowerConsumptionForwarder>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<BaseFloodBroadcaster>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<GameLogic.Bases.RoomOccupancy>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<BasePowerRelayAudioSuppressor>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<BaseHullDamages>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<LiveMixinManager>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<CreatureHealthManager>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<CopyImpacts>().InstancePerLifetimeScope();

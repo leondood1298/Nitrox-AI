@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
@@ -16,12 +17,11 @@ internal sealed class BuildingDesyncWarningProcessor : IClientPacketProcessor<Bu
             return Task.CompletedTask;
         }
 
-        foreach (KeyValuePair<NitroxId, int> operation in packet.Operations)
+        MarkDesynced(packet, BuildingHandler.Main.EnsureTracker);
+        if (packet.BaseId != null)
         {
-            OperationTracker tracker = BuildingHandler.Main.EnsureTracker(operation.Key);
-            tracker.LastOperationId = operation.Value;
-            tracker.LocalOperations = 0;  // discard locally-queued ops, server's value is now authoritative
-            tracker.FailedOperations++;
+            // That base is fetched again at once; the menu's Resync stays for the rest
+            BuildingHandler.Main.AskForBaseResync(packet.BaseId);
         }
 
         if (NitroxPrefs.SafeBuildingLog.Value)
@@ -29,5 +29,21 @@ internal sealed class BuildingDesyncWarningProcessor : IClientPacketProcessor<Bu
             Log.InGame(Language.main.Get("Nitrox_BuildingDesyncDetected"));
         }
         return Task.CompletedTask;
+    }
+
+    // Without a base in the packet, every base is marked
+    internal static void MarkDesynced(BuildingDesyncWarning packet, Func<NitroxId, OperationTracker> ensureTracker)
+    {
+        foreach (KeyValuePair<NitroxId, int> operation in packet.Operations)
+        {
+            if (packet.BaseId != null && operation.Key != packet.BaseId)
+            {
+                continue;
+            }
+            OperationTracker tracker = ensureTracker(operation.Key);
+            tracker.LastOperationId = operation.Value;
+            tracker.LocalOperations = 0;  // discard locally-queued ops, server's value is now authoritative
+            tracker.FailedOperations++;
+        }
     }
 }

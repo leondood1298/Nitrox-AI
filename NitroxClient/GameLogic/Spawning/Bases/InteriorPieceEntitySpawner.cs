@@ -9,6 +9,7 @@ using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.Bases;
@@ -76,7 +77,9 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
 
         yield return entities.SpawnBatchAsync(batch, true);
 
-        if (result.Get().Value.TryGetComponent(out PowerSource powerSource))
+        // A reactor without stored state was just built and starts empty; filled here, that level would become real if we simulate it.
+        if (entity.Metadata is not PowerSourceMetadata && result.Get().Value.TryGetComponent(out PowerSource powerSource) &&
+            BasePowerSources.GetSourceType(powerSource) == BasePowerSourceType.UNKNOWN)
         {
             // TODO: Have synced/restored power
             powerSource.SetPower(powerSource.maxPower);
@@ -117,6 +120,7 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
         interiorPiece.Level = (int)LargeWorldEntity.CellLevel.Global;
 
         GameObject gameObject = (module as Component).gameObject;
+        interiorPiece.TechType = CraftData.GetTechType(gameObject).ToDto();
         if (gameObject && gameObject.TryGetComponent(out PrefabIdentifier identifier))
         {
             interiorPiece.ClassId = identifier.ClassId;
@@ -165,11 +169,16 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
         }
 
         interiorPiece.BaseFace = module.moduleFace.ToDto();
+        Optional<EntityMetadata> metadata = entityMetadataManager.Extract(gameObject);
+        if (metadata.HasValue)
+        {
+            interiorPiece.Metadata = metadata.Value;
+        }
 
         return interiorPiece;
     }
 
-    public static IEnumerator RestoreMapRoom(Base @base, MapRoomEntity mapRoomEntity)
+    public static IEnumerator RestoreMapRoom(Base @base, MapRoomEntity mapRoomEntity, Entities entities, EntityMetadataManager entityMetadataManager)
     {
         MapRoomFunctionality mapRoomFunctionality = @base.GetMapRoomFunctionalityForCell(mapRoomEntity.Cell.ToUnity());
         if (!mapRoomFunctionality)
@@ -178,5 +187,17 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
             yield break;
         }
         NitroxEntity.SetNewId(mapRoomFunctionality.gameObject, mapRoomEntity.Id);
+        entityMetadataManager.ApplyMetadata(mapRoomFunctionality.gameObject, mapRoomEntity.Metadata);
+        yield return entities.SpawnBatchAsync(mapRoomEntity.ChildEntities.OfType<InventoryItemEntity>().ToList<Entity>(), true);
+        yield return SpawnMapRoomParts(mapRoomEntity, entities);
+    }
+
+    /// <summary>
+    ///     Spawns a Scanner Room's fabricator and the cameras it really has in its docks (see MapRoomCameraDocking_Start_Patch).
+    /// </summary>
+    public static IEnumerator SpawnMapRoomParts(MapRoomEntity mapRoomEntity, Entities entities)
+    {
+        yield return entities.SpawnBatchAsync(mapRoomEntity.ChildEntities.OfType<PathBasedChildEntity>().ToList<Entity>(), true);
+        yield return entities.SpawnBatchAsync(MapRoomCameraDocks.GetCameraEntities(mapRoomEntity), true);
     }
 }

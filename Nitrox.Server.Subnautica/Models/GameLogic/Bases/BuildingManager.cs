@@ -17,14 +17,21 @@ internal sealed class BuildingManager
     private readonly EntityRegistry entityRegistry;
     private readonly WorldEntityManager worldEntityManager;
     private readonly IOptions<SubnauticaServerOptions> options;
+    private readonly ScannerRoomManager scannerRoomManager;
     private readonly ILogger<BuildingManager> logger;
 
-    public BuildingManager(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, IOptions<SubnauticaServerOptions> options, ILogger<BuildingManager> logger)
+    private readonly Dictionary<NitroxId, FinishedGhost> lastFinishByBase = [];
+
+    private sealed record FinishedGhost(NitroxId GhostId, int OperationId);
+
+    public BuildingManager(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, IOptions<SubnauticaServerOptions> options,
+        ScannerRoomManager scannerRoomManager, ILogger<BuildingManager> logger)
     {
         this.packetSender = packetSender;
         this.entityRegistry = entityRegistry;
         this.worldEntityManager = worldEntityManager;
         this.options = options;
+        this.scannerRoomManager = scannerRoomManager;
         this.logger = logger;
     }
 
@@ -98,11 +105,20 @@ internal sealed class BuildingManager
         return true;
     }
 
-    public bool ModifyConstructedAmount(ModifyConstructedAmount modifyConstructedAmount)
+    public bool ModifyConstructedAmount(Player player, ModifyConstructedAmount modifyConstructedAmount)
     {
         if (!entityRegistry.TryGetEntityById(modifyConstructedAmount.GhostId, out Entity entity))
         {
             logger.ZLogError($"Trying to modify the constructed amount of a non-registered object (GhostId: {modifyConstructedAmount.GhostId})");
+            return false;
+        }
+
+        // A built piece keeps its ghost's id. A player whose deconstruction was refused still unbuilds a ghost with this id;
+        // that must not remove the server's piece.
+        if (IsBuiltBasePart(entity))
+        {
+            logger.ZLogWarning($"Ignoring a constructed amount from [{player.Name}] for {entity.GetType().Name} {entity.Id}, which is no ghost on the server");
+            NotifyPlayerDesync(player, entity is BuildEntity ? entity.Id : entity.ParentId);
             return false;
         }
 
@@ -144,6 +160,9 @@ internal sealed class BuildingManager
         return true;
     }
 
+    // A finished base part (or the base itself), which only the ordered building packets change
+    internal static bool IsBuiltBasePart(Entity entity) => entity is BuildEntity or InteriorPieceEntity or MapRoomEntity or MoonpoolEntity;
+
     public bool CreateBase(PlaceBase placeBase)
     {
         if (!entityRegistry.TryGetEntityById(placeBase.FormerGhostId, out Entity entity))
@@ -158,23 +177,40 @@ internal sealed class BuildingManager
         }
 
         worldEntityManager.RemoveGlobalRootEntity(entity.Id);
+        foreach (MapRoomEntity mapRoom in placeBase.BuildEntity.ChildEntities.OfType<MapRoomEntity>())
+        {
+            scannerRoomManager.RoomBuilt(mapRoom);
+        }
         worldEntityManager.AddOrUpdateGlobalRootEntity(placeBase.BuildEntity);
+        // A Scanner Room built as the first piece arrives nested in the base. It must still be tracked as a global root
+        // entity, as only those get simulation ownership handed out.
+        foreach (MapRoomEntity mapRoom in placeBase.BuildEntity.ChildEntities.OfType<MapRoomEntity>())
+        {
+            worldEntityManager.AddOrUpdateGlobalRootEntity(mapRoom, false);
+        }
         return true;
     }
 
     public bool UpdateBase(Player player, UpdateBase updateBase, out int operationId)
     {
-        if (!entityRegistry.TryGetEntityById<GhostEntity>(updateBase.FormerGhostId, out _))
+        if (!entityRegistry.TryGetEntityById(updateBase.FormerGhostId, out GhostEntity formerGhost))
         {
+            if (IsSameFinishAsLast(updateBase))
+            {
+                // Two players finished this ghost at once; the later one has the piece already
+                logger.ZLogInformation($"[{player.Name}] also finished ghost {updateBase.FormerGhostId} of base {updateBase.BaseId}, which is built already");
+                operationId = -1;
+                return false;
+            }
             logger.ZLogError($"Trying to place a base from a non-registered ghost (GhostId: {updateBase.FormerGhostId})");
-            NotifyPlayerDesync(player);
+            NotifyPlayerDesync(player, updateBase.BaseId);
             operationId = -1;
             return false;
         }
         if (!entityRegistry.TryGetEntityById(updateBase.BaseId, out BuildEntity buildEntity))
         {
             logger.ZLogError($"Trying to update a non-registered build (BaseId: {updateBase.BaseId})");
-            NotifyPlayerDesync(player);
+            NotifyPlayerDesync(player, updateBase.BaseId);
             operationId = -1;
             return false;
         }
@@ -182,11 +218,20 @@ internal sealed class BuildingManager
         if (deltaOperations != 0 && options.Value.SafeBuilding)
         {
             logger.ZLogWarning($"Ignoring an {nameof(UpdateBase)} packet from [{player.Name}] which is {Math.Abs(deltaOperations) + (deltaOperations > 0 ? " operations ahead" : " operations late")}");
-            NotifyPlayerDesync(player);
+            NotifyPlayerDesync(player, updateBase.BaseId);
             operationId = -1;
             return false;
         }
 
+        if (!ScannerRoomManager.IsValidRoomTopology(entityRegistry, updateBase))
+        {
+            logger.ZLogWarning($"Rejected invalid Scanner Room topology update for base {updateBase.BaseId} from [{player.Name}]");
+            NotifyPlayerDesync(player, updateBase.BaseId);
+            operationId = -1;
+            return false;
+        }
+
+        GiveBackModuleContents(formerGhost, updateBase.BuiltPieceEntity);
         worldEntityManager.RemoveGlobalRootEntity(updateBase.FormerGhostId);
         buildEntity.BaseData = updateBase.BaseData;
 
@@ -204,22 +249,21 @@ internal sealed class BuildingManager
                 childEntity.Cell = updatedMoonpool.Value;
             }
         }
-        foreach (KeyValuePair<NitroxId, NitroxInt3> updatedMapRoom in updateBase.UpdatedMapRooms)
-        {
-            if (entityRegistry.TryGetEntityById(updatedMapRoom.Key, out MapRoomEntity childEntity))
-            {
-                childEntity.Cell = updatedMapRoom.Value;
-            }
-        }
+        scannerRoomManager.MoveRooms(updateBase.UpdatedMapRooms);
 
         if (updateBase.BuiltPieceEntity != null && updateBase.BuiltPieceEntity is GlobalRootEntity builtPieceEntity)
         {
+            if (builtPieceEntity is MapRoomEntity builtMapRoom)
+            {
+                scannerRoomManager.RoomBuilt(builtMapRoom);
+            }
             worldEntityManager.AddOrUpdateGlobalRootEntity(builtPieceEntity);
         }
 
         NitroxId transferFromId = updateBase.ChildrenTransfer.Item1;
         NitroxId transferToId = updateBase.ChildrenTransfer.Item2;
-        if (transferFromId != null && transferToId != null)
+        // A transfer is between water parks of the updated base; one naming another base's pieces is stale
+        if (transferFromId != null && transferToId != null && IsChildOf(transferFromId, updateBase.BaseId) && IsChildOf(transferToId, updateBase.BaseId))
         {
             // NB: we don't want certain entities to be transferred (e.g. planters)
             entityRegistry.TransferChildren(transferFromId, transferToId, entity => entity is not PlanterEntity);
@@ -247,8 +291,49 @@ internal sealed class BuildingManager
         }
         buildEntity.OperationId++;
         operationId = buildEntity.OperationId;
+        lock (lastFinishByBase)
+        {
+            lastFinishByBase[updateBase.BaseId] = new FinishedGhost(updateBase.FormerGhostId, operationId);
+        }
         return true;
     }
+
+    /// <summary>
+    ///     Whether an update for a gone ghost is a second player's finish of the base's last operation, leaving their client as the server has it.
+    ///     A Scanner Room, moonpool or water park is left to the resync.
+    /// </summary>
+    internal bool IsSameFinishAsLast(UpdateBase updateBase)
+    {
+        FinishedGhost? last;
+        lock (lastFinishByBase)
+        {
+            lastFinishByBase.TryGetValue(updateBase.BaseId, out last);
+        }
+        if (last == null || last.GhostId != updateBase.FormerGhostId || last.OperationId != updateBase.OperationId)
+        {
+            return false;
+        }
+        if (!entityRegistry.TryGetEntityById(updateBase.BaseId, out BuildEntity buildEntity) || buildEntity.OperationId != last.OperationId ||
+            !IsComplete(buildEntity.BaseData) || !IsComplete(updateBase.BaseData) || !buildEntity.BaseData.Equals(updateBase.BaseData))
+        {
+            return false;
+        }
+        if (updateBase.ChildrenTransfer.Item1 != null || updateBase.ChildrenTransfer.Item2 != null)
+        {
+            return false;
+        }
+        return updateBase.BuiltPieceEntity switch
+        {
+            null => true,
+            InteriorPieceEntity piece => piece.Id == updateBase.FormerGhostId && !piece.IsWaterPark,
+            _ => false
+        };
+    }
+
+    private static bool IsComplete([NotNullWhen(true)] BaseData? baseData) =>
+        baseData is { Faces: not null, Cells: not null, Links: not null, IsGlass: not null };
+
+    private bool IsChildOf(NitroxId entityId, NitroxId parentId) => entityRegistry.TryGetEntityById(entityId, out Entity entity) && entity.ParentId == parentId;
 
     /// <summary>
     /// Removes all children from the planter(s) of the param water park (<paramref name="interiorPieceEntity"/>)
@@ -270,11 +355,19 @@ internal sealed class BuildingManager
         }
     }
 
-    public bool ReplaceBaseByGhost(BaseDeconstructed baseDeconstructed)
+    public bool ReplaceBaseByGhost(Player player, BaseDeconstructed baseDeconstructed)
     {
-        if (!entityRegistry.TryGetEntityById(baseDeconstructed.FormerBaseId, out BuildEntity _))
+        if (!entityRegistry.TryGetEntityById(baseDeconstructed.FormerBaseId, out BuildEntity buildEntity))
         {
             logger.ZLogError($"Trying to replace a non-registered build (BaseId: {baseDeconstructed.FormerBaseId})");
+            return false;
+        }
+        // Another player may have finished a piece on it meanwhile
+        int deltaOperations = buildEntity.OperationId + 1 - baseDeconstructed.OperationId;
+        if (deltaOperations != 0 && options.Value.SafeBuilding)
+        {
+            logger.ZLogWarning($"Ignoring a {nameof(BaseDeconstructed)} packet from [{player.Name}] which is {Math.Abs(deltaOperations) + (deltaOperations > 0 ? " operations ahead" : " operations late")}");
+            NotifyPlayerDesync(player, baseDeconstructed.FormerBaseId);
             return false;
         }
 
@@ -295,6 +388,7 @@ internal sealed class BuildingManager
         if (entityRegistry.TryGetEntityById(pieceDeconstructed.PieceId, out GhostEntity _))
         {
             logger.ZLogError($"Trying to add a ghost to a building but another ghost child with the same id already exists (GhostId: {pieceDeconstructed.PieceId})");
+            NotifyPlayerDesync(player, pieceDeconstructed.BaseId);
             removedEntity = null;
             operationId = -1;
             return false;
@@ -304,7 +398,7 @@ internal sealed class BuildingManager
         if (deltaOperations != 0 && options.Value.SafeBuilding)
         {
             logger.ZLogWarning($"Ignoring a {nameof(PieceDeconstructed)} packet from [{player.Name}] which is {Math.Abs(deltaOperations) + (deltaOperations > 0 ? " operations ahead" : " operations late")}");
-            NotifyPlayerDesync(player);
+            NotifyPlayerDesync(player, pieceDeconstructed.BaseId);
             removedEntity = null;
             operationId = -1;
             return false;
@@ -312,12 +406,52 @@ internal sealed class BuildingManager
 
         removedEntity = worldEntityManager.RemoveGlobalRootEntity(pieceDeconstructed.PieceId).Value;
         GhostEntity ghostEntity = pieceDeconstructed.ReplacerGhost;
+        KeepModuleContents(removedEntity, ghostEntity);
 
         worldEntityManager.AddOrUpdateGlobalRootEntity(ghostEntity);
         buildEntity.BaseData = pieceDeconstructed.BaseData;
         buildEntity.OperationId++;
         operationId = buildEntity.OperationId;
         return true;
+    }
+
+    // As in the game, a module keeps its contents (reactor rods, organic matter) while partly deconstructed
+    private static void KeepModuleContents(Entity? removedEntity, GhostEntity ghostEntity)
+    {
+        if (removedEntity is not InteriorPieceEntity { IsWaterPark: false } piece)
+        {
+            return;
+        }
+        List<Entity> contents = [.. piece.ChildEntities.Where(IsModuleContent)];
+        foreach (Entity content in contents)
+        {
+            piece.ChildEntities.Remove(content);
+            content.ParentId = ghostEntity.Id;
+            ghostEntity.ChildEntities.Add(content);
+        }
+    }
+
+    private static bool IsModuleContent(Entity entity) => entity is InventoryItemEntity or InstalledModuleEntity;
+
+    // The server's copy is used: a player who joined while it was a ghost got it from the server as well
+    private static void GiveBackModuleContents(GhostEntity ghost, Entity? builtPiece)
+    {
+        if (builtPiece is not InteriorPieceEntity piece || piece.Id != ghost.Id)
+        {
+            return;
+        }
+        List<Entity> kept = [.. ghost.ChildEntities.Where(IsModuleContent)];
+        if (kept.Count == 0)
+        {
+            return;
+        }
+        piece.ChildEntities.RemoveAll(IsModuleContent);
+        foreach (Entity content in kept)
+        {
+            ghost.ChildEntities.Remove(content);
+            content.ParentId = piece.Id;
+            piece.ChildEntities.Add(content);
+        }
     }
 
     public bool CreateWaterParkPiece(WaterParkDeconstructed waterParkDeconstructed, Entity removedEntity)
@@ -394,10 +528,11 @@ internal sealed class BuildingManager
         return true;
     }
 
-    private void NotifyPlayerDesync(Player player)
+    /// <param name="baseId">The base of the refused operation, which the client resyncs at once.</param>
+    private void NotifyPlayerDesync(Player player, NitroxId? baseId)
     {
         Dictionary<NitroxId, int> operations = GetEntitiesOperations(worldEntityManager.GetGlobalRootEntities(true));
-        packetSender.SendPacketAsync(new BuildingDesyncWarning(operations), player.SessionId);
+        packetSender.SendPacketAsync(new BuildingDesyncWarning(operations, baseId), player.SessionId);
     }
 
     public static Dictionary<NitroxId, int> GetEntitiesOperations(List<GlobalRootEntity> entities)

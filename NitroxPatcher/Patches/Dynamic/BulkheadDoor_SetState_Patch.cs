@@ -9,7 +9,7 @@ namespace NitroxPatcher.Patches.Dynamic;
 /// <summary>
 /// Synchronizes bulkhead door state changes across players.
 /// Patches SetState instead of OnHandClick to catch both immediate and cinematic door opening modes.
-/// The BulkheadDoor component is on a child object, so we look up the hierarchy for the NitroxEntity.
+/// Wreck doors carry their own NitroxEntity; doors built into a base are handled by <see cref="BulkheadDoorManager"/>.
 /// </summary>
 public sealed partial class BulkheadDoor_SetState_Patch : NitroxPatch, IDynamicPatch
 {
@@ -26,6 +26,18 @@ public sealed partial class BulkheadDoor_SetState_Patch : NitroxPatch, IDynamicP
         // Only broadcast if the state actually changed
         if (__state == open)
         {
+            return;
+        }
+
+        if (__instance.TryGetComponentInParent(out Base @base, true))
+        {
+            // The game only subscribes to onStateChange once a base door is set up: a null one means the base geometry
+            // is rebuilding the door, not that a player toggled it
+            if (__instance.onStateChange == null)
+            {
+                return;
+            }
+            @base.gameObject.EnsureComponent<BulkheadDoorManager>().OnDoorStateChanged(__instance, open);
             return;
         }
 

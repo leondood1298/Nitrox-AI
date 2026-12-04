@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.Serialization;
 using BinaryPack.Attributes;
 using Nitrox.Model.DataStructures;
@@ -27,6 +28,19 @@ public class BuildEntity : GlobalRootEntity
     public static BuildEntity MakeEmpty()
     {
         return new BuildEntity();
+    }
+
+    // Whether the game will treat this base as empty once its ghosts are restored; false for a malformed cell stream
+    public bool TryIsStructurallyEmpty(out bool isStructurallyEmpty)
+    {
+        isStructurallyEmpty = false;
+        if (BaseData == null || !BaseData.TryHasOccupiedCell(out bool hasOccupiedCell))
+        {
+            return false;
+        }
+
+        isStructurallyEmpty = !hasOccupiedCell && !ChildEntities.Any(entity => entity is GhostEntity);
+        return true;
     }
 
     /// <remarks>

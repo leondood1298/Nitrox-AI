@@ -225,10 +225,40 @@ public static class BuildUtils
         return baseGhost.targetBase.NormalizeCell(baseGhost.targetBase.WorldToGrid(baseGhost.ghostBase.occupiedBounds.center));
     }
 
-    public static MapRoomEntity CreateMapRoomEntityFrom(MapRoomFunctionality mapRoomFunctionality, Base @base, NitroxId id, NitroxId parentId)
+    public static MapRoomEntity CreateMapRoomEntityFrom(MapRoomFunctionality mapRoomFunctionality, Base @base, NitroxId id, NitroxId parentId, EntityMetadataManager entityMetadataManager)
     {
         Int3 mapRoomCell = @base.NormalizeCell(@base.WorldToGrid(mapRoomFunctionality.transform.position));
-        return new(id, parentId, mapRoomCell.ToDto());
+        MapRoomEntity mapRoomEntity = new(id, parentId, mapRoomCell.ToDto());
+
+        foreach (ItemsContainer.ItemGroup itemGroup in mapRoomFunctionality.storageContainer.container._items.Values)
+        {
+            foreach (InventoryItem item in itemGroup.items)
+            {
+                mapRoomEntity.ChildEntities.Add(Items.ConvertToInventoryItemEntity(item.item.gameObject, id, entityMetadataManager));
+            }
+        }
+        mapRoomEntity.ChildEntities.AddRange(MapRoomCameraDocks.GetCameraEntities(mapRoomFunctionality, id));
+        if (TryCreateMapRoomFabricatorEntity(mapRoomFunctionality, id, entityMetadataManager, out PathBasedChildEntity fabricator))
+        {
+            mapRoomEntity.ChildEntities.Add(fabricator);
+        }
+
+        return mapRoomEntity;
+    }
+
+    // Part of the room's object, so it is found by its path like the fabricator of a Cyclops
+    private static bool TryCreateMapRoomFabricatorEntity(MapRoomFunctionality mapRoomFunctionality, NitroxId mapRoomId, EntityMetadataManager entityMetadataManager, out PathBasedChildEntity fabricator)
+    {
+        fabricator = null;
+        CrafterLogic crafterLogic = mapRoomFunctionality.GetComponentInChildren<CrafterLogic>(true);
+        if (!crafterLogic || crafterLogic.gameObject == mapRoomFunctionality.gameObject)
+        {
+            return false;
+        }
+        string path = crafterLogic.gameObject.GetFullHierarchyPath().Replace(mapRoomFunctionality.gameObject.GetFullHierarchyPath(), string.Empty).TrimStart('/');
+        NitroxId fabricatorId = NitroxEntity.GetIdOrGenerateNew(crafterLogic.gameObject);
+        fabricator = new PathBasedChildEntity(path, fabricatorId, null, entityMetadataManager.Extract(crafterLogic.gameObject).OrNull(), mapRoomId, []);
+        return true;
     }
 
     // TODO: Use this for a latter singleplayer save converter
@@ -248,7 +278,7 @@ public static class BuildUtils
                     entities.Add(GhostEntitySpawner.From(constructableBase));
                     continue;
                 }
-                entities.Add(ModuleEntitySpawner.From(constructable));
+                entities.Add(ModuleEntitySpawner.From(constructable, entityMetadataManager));
             }
         }
         return entities;
@@ -272,7 +302,7 @@ public static class BuildUtils
                 {
                     continue;
                 }
-                AddChild(CreateMapRoomEntityFrom(mapRoomFunctionality, targetBase, mapRoomId, baseId));
+                AddChild(CreateMapRoomEntityFrom(mapRoomFunctionality, targetBase, mapRoomId, baseId, entityMetadataManager));
             }
             else if (transform.TryGetComponent(out IBaseModule baseModule))
             {
@@ -290,13 +320,18 @@ public static class BuildUtils
                     AddChild(GhostEntitySpawner.From(constructableBase));
                     continue;
                 }
-                AddChild(ModuleEntitySpawner.From(constructable));
+                AddChild(ModuleEntitySpawner.From(constructable, entityMetadataManager));
             }
         }
 
         if (targetBase.TryGetComponent(out MoonpoolManager nitroxMoonpool))
         {
             nitroxMoonpool.GetSavedMoonpools().ForEach(AddChild);
+        }
+
+        if (targetBase.TryGetComponent(out BulkheadDoorManager bulkheadDoorManager))
+        {
+            bulkheadDoorManager.GetSavedDoors().ForEach(AddChild);
         }
 
         return childEntities;
@@ -307,9 +342,10 @@ public static class BuildUtils
         return (baseModule as Component).AliveOrNull();
     }
 
-    public static void DeconstructionAllowed(NitroxId baseId, ref bool result, ref string reason)
+    /// <param name="deconstructing">False when building: another player's work on a ghost does not hold building back.</param>
+    public static void DeconstructionAllowed(NitroxId baseId, ref bool result, ref string reason, bool deconstructing = true)
     {
-        if (BuildingHandler.Main.BasesCooldown.ContainsKey(baseId))
+        if (BuildingHandler.Main.BasesCooldown.ContainsKey(baseId) || (deconstructing && BuildingHandler.Main.DeconstructionCooldown.ContainsKey(baseId)))
         {
             result = false;
             reason = Language.main.Get("Nitrox_ErrorRecentBuildUpdate");

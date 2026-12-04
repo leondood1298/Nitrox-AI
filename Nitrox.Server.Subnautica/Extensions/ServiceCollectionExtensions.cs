@@ -7,6 +7,7 @@ using Nitrox.Model.Constants;
 using Nitrox.Model.Packets.Core;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Server.Subnautica.Models.Administration.Core;
 using Nitrox.Server.Subnautica.Models.AppEvents.Core;
 using Nitrox.Server.Subnautica.Models.Commands.ArgConverters.Core;
@@ -179,6 +180,7 @@ internal static partial class ServiceCollectionExtensions
                     .AddSingleton<EscapePodManager>()
                     .AddSingleton<PdaManager>()
                     .AddSingleton<ItemClaims>()
+                    .AddSingleton<RepairedBaseLeaks>()
                     .AddSingleton<BatchEntitySpawner>()
                     .AddSingleton<CrashHomeRespawns>()
                     .AddSingleton<EntityRegistry>()

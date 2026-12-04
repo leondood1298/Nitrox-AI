@@ -137,6 +137,12 @@ internal sealed partial class ScannerRoomManager(IPacketSender packetSender, Ent
                         build.Metadata, build.ParentId, children)
                     { OperationId = build.OperationId });
                     break;
+                case BuildEntity build:
+                    // Copied too: building packets keep replacing its data and pieces while the reply is serialized
+                    detached.Add(new BuildEntity(build.BaseData, build.Transform, build.Level, build.ClassId, build.SpawnedByServer, build.Id, build.TechType,
+                        build.Metadata, build.ParentId, [.. build.ChildEntities])
+                    { OperationId = build.OperationId });
+                    break;
                 default:
                     detached.Add(entity);
                     break;

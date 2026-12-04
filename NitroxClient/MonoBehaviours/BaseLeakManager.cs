@@ -1,9 +1,11 @@
 using System.Collections.Generic;
+using System.Linq;
 using NitroxClient.Communication;
 using NitroxClient.GameLogic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Packets;
 using Nitrox.Model.Subnautica.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.Packets;
 using UnityEngine;
 
@@ -12,6 +14,7 @@ namespace NitroxClient.MonoBehaviours;
 public class BaseLeakManager : MonoBehaviour
 {
     private Dictionary<Int3, NitroxId> idByRelativeCell;
+    private readonly RepairedBaseLeaks repairedLeaks = new();
     private Base @base;
     private BaseHullStrength baseHullStrength;
     private NitroxId baseId;
@@ -35,11 +38,13 @@ public class BaseLeakManager : MonoBehaviour
     /// </summary>
     public void EnsureLeak(Int3 relativeCell, NitroxId cellId, float health)
     {
-        // Always register the id first so that RemoveLeakByAbsoluteCell can produce a
-        // LeakRepaired packet even when the cell object is temporarily unavailable (e.g.
-        // during initial sync before base geometry is fully built). Without this, every
-        // tick of BroadcastChange would generate a brand-new NitroxId, leaving orphan
-        // BaseLeakEntity entries on the server that are never cleaned up.
+        // A report sent before its sender heard of the repair
+        if (repairedLeaks.Contains(cellId))
+        {
+            return;
+        }
+
+        // Registered first so that RemoveLeakByAbsoluteCell works while the cell object is not built yet
         idByRelativeCell[relativeCell] = cellId;
 
         Int3 absoluteCell = Absolute(relativeCell);
@@ -90,11 +95,10 @@ public class BaseLeakManager : MonoBehaviour
         }
     }
 
-    public void HealLeakToMax(Int3 relativeCell)
+    public void HealLeakToMax(Int3 relativeCell, NitroxId leakId)
     {
-        // The server already confirmed the repair, so unconditionally drop the tracking
-        // entry regardless of whether the cell object is currently reachable.
         idByRelativeCell.Remove(relativeCell);
+        repairedLeaks.Add(leakId);
         Transform cellObject = @base.GetCellObject(Absolute(relativeCell));
         if (cellObject && cellObject.TryGetComponent(out LiveMixin liveMixin))
         {
@@ -118,9 +122,29 @@ public class BaseLeakManager : MonoBehaviour
         if (idByRelativeCell.TryGetValue(relativeCell, out NitroxId cellId))
         {
             idByRelativeCell.Remove(relativeCell);
+            repairedLeaks.Add(cellId);
             return new(baseId, cellId, relativeCell.ToDto());
         }
         return null;
+    }
+
+    /// <summary>
+    ///     A leak kept for a deconstructed room's cells would flood the next room built there.
+    /// </summary>
+    /// <returns>The repairs to send for them.</returns>
+    public List<LeakRepaired> RemoveLeaksOfEmptyCells()
+    {
+        List<LeakRepaired> repairs = [];
+        foreach (KeyValuePair<Int3, NitroxId> leak in idByRelativeCell.ToList())
+        {
+            if (@base.GetCell(Absolute(leak.Key)) == Base.CellType.Empty)
+            {
+                idByRelativeCell.Remove(leak.Key);
+                repairedLeaks.Add(leak.Value);
+                repairs.Add(new LeakRepaired(baseId, leak.Value, leak.Key.ToDto()));
+            }
+        }
+        return repairs;
     }
 
     public bool TryGetAbsoluteCellId(Int3 absoluteCell, out NitroxId cellId)

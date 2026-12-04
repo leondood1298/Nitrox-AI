@@ -283,6 +283,11 @@ public class CreatureHealthManager
         {
             return HitSource.Local;
         }
+        // A remote player's own client deals its hits
+        if (dealer.GetComponentInParent<RemotePlayerIdentifier>())
+        {
+            return HitSource.RemoteCopy;
+        }
         // Seamoth perimeter defense: spawned under the seamoth for its pilot (SeaMoth.OnUpgradeModuleUse) and as a copy for the others (SeamothModuleActionProcessor)
         if (dealer.GetComponent<ElectricalDefense>())
         {
