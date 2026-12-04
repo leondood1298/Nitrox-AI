@@ -59,6 +59,8 @@ internal sealed class InitialPlayerSyncProcessor(IEnumerable<IInitialSyncProcess
 
         WaitScreen.Remove(loadingMultiplayerWaitItem);
 
+        // Replayed before InitialSyncCompleted is set, so processors with their own loading handling take the same branch
+        yield return Multiplayer.Main.StartCoroutine(Multiplayer.Main.ReplayHeldPackets());
         Multiplayer.Main.InitialSyncCompleted = true;
 
         // When the player finishes loading, we can take back his invincibility

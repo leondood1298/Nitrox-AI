@@ -7,6 +7,7 @@ using NitroxClient.Communication.MultiplayerSession;
 using NitroxClient.GameLogic;
 using NitroxClient.GameLogic.Bases;
 using NitroxClient.GameLogic.ChatUI;
+using NitroxClient.GameLogic.FMOD;
 using NitroxClient.GameLogic.PlayerLogic.PlayerModel.Abstract;
 using NitroxClient.GameLogic.PlayerLogic.PlayerModel;
 using NitroxClient.MonoBehaviours.Cyclops;
@@ -14,12 +15,14 @@ using NitroxClient.MonoBehaviours.Discord;
 using NitroxClient.MonoBehaviours.Gui.InGame;
 using NitroxClient.MonoBehaviours.Gui.MainMenu.ServerJoin;
 using Nitrox.Model.Core;
+using Nitrox.Model.Packets;
 using Nitrox.Model.Packets.Core;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UWE;
+using Stopwatch = System.Diagnostics.Stopwatch;
 
 namespace NitroxClient.MonoBehaviours
 {
@@ -33,8 +36,12 @@ namespace NitroxClient.MonoBehaviours
         private PacketReceiver packetReceiver;
         private IPacketSender packetSender;
         private ThrottledPacketSender throttledPacketSender;
+        private BasePowerConsumptionForwarder basePowerConsumptionForwarder;
         private CreatureHealthManager creatureHealthManager;
         private GameLogic.Terrain terrain;
+        private Entities entities;
+        private MissingEntities missingEntities;
+        private readonly LoadingPacketGate loadingPacketGate = new();
 
         public bool InitialSyncCompleted { get; set; }
 
@@ -55,8 +62,11 @@ namespace NitroxClient.MonoBehaviours
             packetReceiver = NitroxServiceLocator.LocateService<PacketReceiver>();
             packetSender = NitroxServiceLocator.LocateService<IPacketSender>();
             throttledPacketSender = NitroxServiceLocator.LocateService<ThrottledPacketSender>();
+            basePowerConsumptionForwarder = NitroxServiceLocator.LocateService<BasePowerConsumptionForwarder>();
             creatureHealthManager = NitroxServiceLocator.LocateService<CreatureHealthManager>();
             terrain = NitroxServiceLocator.LocateService<GameLogic.Terrain>();
+            entities = NitroxServiceLocator.LocateService<Entities>();
+            missingEntities = NitroxServiceLocator.LocateService<MissingEntities>();
             packetProcessorContext = new ClientProcessorContext(packetSender);
             processorInvoker = NitroxServiceLocator.LocateService<PacketProcessorsInvoker>();
 
@@ -75,13 +85,21 @@ namespace NitroxClient.MonoBehaviours
             {
                 ProcessPackets();
                 throttledPacketSender.Update();
+                basePowerConsumptionForwarder.Flush(Time.realtimeSinceStartup);
                 creatureHealthManager.Update();
 
                 // Loading up shouldn't be bothered by entities spawning in the surroundings
                 if (multiplayerSession.CurrentState.CurrentStage == MultiplayerSessionConnectionStage.SESSION_JOINED &&
                     InitialSyncCompleted)
                 {
+                    // Pending reports must reach the server before it takes away the simulation of unloaded cells
+                    if (terrain.PendingRemovedCells.Count > 0)
+                    {
+                        throttledPacketSender.FlushPending();
+                    }
                     terrain.UpdateVisibility();
+                    missingEntities.CheckHeldLocks(Time.time, !entities.SpawningEntities && !BasePowerSources.IsRebuildingBases(),
+                                                   id => NitroxEntity.TryGetObjectFrom(id, out _) || entities.NeedsNoMissingReport(id));
                 }
             }
         }
@@ -92,6 +110,7 @@ namespace NitroxClient.MonoBehaviours
 
         public static void SubnauticaLoadingStarted()
         {
+            Gui.Modals.Modal.ClearCurrent();
             OnBeforeMultiplayerStart?.Invoke();
         }
 
@@ -102,11 +121,12 @@ namespace NitroxClient.MonoBehaviours
                 Main.InitialSyncCompleted = false;
                 Main.StartCoroutine(LoadAsync());
             }
-            else
+            else if (Main)
             {
                 SetLoadingComplete();
                 OnLoadingComplete?.Invoke();
             }
+            // Otherwise a single-player game, which finishes loading on its own
         }
 
         public static IEnumerator LoadAsync()
@@ -133,29 +153,68 @@ namespace NitroxClient.MonoBehaviours
             OnLoadingComplete?.Invoke();
         }
 
+        // What is left over of a burst waits for the next frame, in order
+        private const double PACKET_TIME_PER_FRAME_SECONDS = 0.008;
+
+        private static readonly long packetTicksPerFrame = (long)(PACKET_TIME_PER_FRAME_SECONDS * Stopwatch.Frequency);
+        private long packetTimeEnd;
+
         public void ProcessPackets()
         {
-            packetReceiver.ConsumePackets(static (packet, context) =>
+            packetTimeEnd = Stopwatch.GetTimestamp() + packetTicksPerFrame;
+            packetReceiver.ConsumePackets(static (packet, multiplayer) =>
             {
-                try
+                if (multiplayer.loadingPacketGate.Admit(packet))
                 {
-                    PacketProcessorsInvoker.Entry processor = context.processorInvoker.GetProcessor(packet.GetType());
-                    if (processor == null)
-                    {
-                        throw new Exception($"Failed to find packet processor for packet {packet.GetType()}");
-                    }
-                    processor.Execute(context.packetProcessorContext, packet).ContinueWithHandleError();
+                    multiplayer.Execute(packet);
                 }
-                catch (Exception ex)
+            }, this, static multiplayer => Stopwatch.GetTimestamp() >= multiplayer.packetTimeEnd);
+        }
+
+        /// <summary>
+        ///     Processes the packets that arrived while loading, in order and spread over frames, as they can be thousands.
+        /// </summary>
+        public IEnumerator ReplayHeldPackets()
+        {
+            Log.Info($"Replaying {loadingPacketGate.HeldCount} packets that arrived while loading");
+            long timeEnd = Stopwatch.GetTimestamp() + packetTicksPerFrame;
+            while (loadingPacketGate.TryTakeHeld(out Packet packet))
+            {
+                Execute(packet);
+                if (Stopwatch.GetTimestamp() >= timeEnd)
                 {
-                    Log.Error(ex, $"Error trying to process packet {packet}");
+                    yield return null;
+                    timeEnd = Stopwatch.GetTimestamp() + packetTicksPerFrame;
                 }
-            }, (processorInvoker, packetSender, packetProcessorContext));
+            }
+            loadingPacketGate.FinishLoading();
+        }
+
+        private void Execute(Packet packet)
+        {
+            try
+            {
+                PacketProcessorsInvoker.Entry processor = processorInvoker.GetProcessor(packet.GetType());
+                if (processor == null)
+                {
+                    throw new Exception($"Failed to find packet processor for packet {packet.GetType()}");
+                }
+                // The sounds of a remote player's action are theirs to send, not ours
+                using (ReplayedSoundScope.Enter())
+                {
+                    processor.Execute(packetProcessorContext, packet).ContinueWithHandleError();
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex, $"Error trying to process packet {packet}");
+            }
         }
 
         public IEnumerator StartSession()
         {
             yield return StartCoroutine(InitializeLocalPlayerState());
+            loadingPacketGate.OnJoinRequested();
             multiplayerSession.JoinSession();
             InitMonoBehaviours();
             Utils.SetContinueMode(true);
@@ -168,6 +227,7 @@ namespace NitroxClient.MonoBehaviours
         {
             // Gameplay.
             gameObject.AddComponent<UnderwaterStateTracker>();
+            gameObject.AddComponent<PlayerAnimatorStateTracker>();
             gameObject.AddComponent<PrecursorTracker>();
             gameObject.AddComponent<PlayerMovementBroadcaster>();
             gameObject.AddComponent<PlayerDeathBroadcaster>();

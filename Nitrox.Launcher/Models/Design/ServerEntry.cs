@@ -410,6 +410,28 @@ internal sealed partial class ServerEntry : ObservableObject
 
     private bool CanOpenSaveFolder() => !string.IsNullOrWhiteSpace(Name);
 
+    // The server finds its worlds, logs and backups from its command line; without the data folder it uses the default one
+    internal static List<string> GetServerArguments(string saveDir, string gamePath, string launcherDataPath)
+    {
+        // The server looks for a world in <data folder>/saves/<name>
+        string? savesDir = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(saveDir));
+        string dataPath = launcherDataPath;
+        if (savesDir != null && string.Equals(Path.GetFileName(savesDir), SAVES_FOLDER_NAME, StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(savesDir) is { Length: > 0 } parent)
+        {
+            dataPath = parent;
+        }
+        List<string> arguments = ["--save", Path.GetFileName(Path.TrimEndingDirectorySeparator(saveDir)), "--game-path", gamePath, "--data-path", dataPath];
+        // A worlds folder of the launcher's own choice is not "<data folder>/saves", so it is passed on as it is
+        if (savesDir != null)
+        {
+            arguments.Add("--saves-path");
+            arguments.Add(savesDir);
+        }
+        return arguments;
+    }
+
+    private const string SAVES_FOLDER_NAME = "saves";
+
     internal class ServerProcess : IDisposable
     {
         private ProcessEx? serverProcess;
@@ -421,7 +443,6 @@ internal sealed partial class ServerEntry : ObservableObject
             cts.Token.Register(Dispose);
             if (processId <= 0)
             {
-                string saveName = Path.GetFileName(saveDir);
                 string launcherPath = NitroxUser.ExecutableRootPath;
                 if (string.IsNullOrWhiteSpace(launcherPath))
                 {
@@ -432,16 +453,13 @@ internal sealed partial class ServerEntry : ObservableObject
                 ProcessStartInfo startInfo = new(serverFile)
                 {
                     WorkingDirectory = launcherPath,
-                    ArgumentList =
-                    {
-                        "--save",
-                        saveName,
-                        "--game-path",
-                        NitroxUser.GamePath
-                    },
                     WindowStyle = isEmbeddedMode ? ProcessWindowStyle.Hidden : ProcessWindowStyle.Normal,
                     CreateNoWindow = isEmbeddedMode
                 };
+                foreach (string argument in GetServerArguments(saveDir, NitroxUser.GamePath, NitroxDirectory.ConfigPath))
+                {
+                    startInfo.ArgumentList.Add(argument);
+                }
                 // On Steam Deck, start through user-wide .dotnet. The default is system-wide which might not work.
                 if (IsSteamOs())
                 {
