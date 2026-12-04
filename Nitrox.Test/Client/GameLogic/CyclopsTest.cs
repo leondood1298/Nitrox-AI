@@ -17,6 +17,14 @@ public sealed class CyclopsTest
     }
 
     [TestMethod]
+    public void EachDamagePointKeepsOneLeakEffectAndAllEffectsAreUsed()
+    {
+        Cyclops.GetDamagePointEffectIndex(0, 3).Should().Be(0);
+        Cyclops.GetDamagePointEffectIndex(4, 3).Should().Be(1);
+        Cyclops.GetDamagePointEffectIndex(8, 3).Should().Be(2);
+    }
+
+    [TestMethod]
     public void PassengerGetsTheHullReactionAndTheCrewWarnings()
     {
         Cyclops.GetHitReplay(simulatedHere: false, destroyedOrExploding: false, localPlayerAboard: true).Should().Be(Cyclops.HitReplay.HULL_AND_CREW);
