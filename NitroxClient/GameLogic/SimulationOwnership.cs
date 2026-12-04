@@ -219,7 +219,7 @@ public class SimulationOwnership
                        !IsAwaitingSpawn(simulatedEntity.Id);
         if (missing && !spawning)
         {
-            ReportMissing(simulatedEntity.Id);
+            ReportMissing(simulatedEntity.Id, "grant");
             return;
         }
         if (missing)
@@ -233,11 +233,49 @@ public class SimulationOwnership
     ///     Tells the server that the object of an entity it counts the local player as seeing does not exist here
     ///     (SimulationOwnershipRelease). It passes a lock held here to another player and sends the entity again.
     /// </summary>
-    public void ReportMissing(NitroxId id)
+    /// <param name="reason">What showed it missing: grant, spawn, held (<see cref="GetHeldWithoutObject" />) or moved.</param>
+    public void ReportMissing(NitroxId id, string reason)
     {
-        Log.Info($"[MOB1] ev=reportMissing id={id} held={HasAnyLockType(id)}");
+        missingReports++;
+        // Once per id until its object is found: a spawn that keeps failing is reported again, not logged again
+        if (loggedMissingIds.Count < MAX_LOGGED_MISSING && loggedMissingIds.Add(id))
+        {
+            Log.Info($"[MOB1] ev=reportMissing id={id} held={HasAnyLockType(id)} reason={reason}");
+        }
         StopSimulatingEntity(id);
         packetSender.Send(new SimulationOwnershipRelease(id));
+    }
+
+    private const int MAX_LOGGED_MISSING = 4096;
+    private readonly HashSet<NitroxId> loggedMissingIds = [];
+    private int missingReports;
+
+    public void ForgetLoggedMissing(NitroxId id) => loggedMissingIds.Remove(id);
+
+    /// <summary>How many reports were sent since the last call.</summary>
+    public int TakeMissingReportCount()
+    {
+        int count = missingReports;
+        missingReports = 0;
+        return count;
+    }
+
+    /// <summary>
+    ///     The transient locks held here whose object does not exist and is not on its way from the spawn queue. Exclusive locks
+    ///     are a pilot, a camera's controller or a creature's catch, whose objects this client has.
+    /// </summary>
+    /// <param name="needsNoReport">True for an entity that has its object here, or one that needs none.</param>
+    public List<NitroxId> GetHeldWithoutObject(System.Func<NitroxId, bool> needsNoReport)
+    {
+        List<NitroxId> missing = [];
+        foreach (KeyValuePair<NitroxId, SimulationLockType> held in simulatedIdsByLockType)
+        {
+            if (held.Value == SimulationLockType.TRANSIENT && !IsAwaitingSpawn(held.Key) && !needsNoReport(held.Key))
+            {
+                missing.Add(held.Key);
+            }
+        }
+        return missing;
     }
 
     public void TreatSimulatedEntity(SimulatedEntity simulatedEntity)
@@ -461,7 +499,7 @@ public class SimulationOwnership
     {
         foreach (NitroxId id in newerSimulationById.Keys)
         {
-            ReportMissing(id);
+            ReportMissing(id, "spawn");
         }
         newerSimulationById.Clear();
     }

@@ -39,6 +39,8 @@ namespace NitroxClient.MonoBehaviours
         private BasePowerConsumptionForwarder basePowerConsumptionForwarder;
         private CreatureHealthManager creatureHealthManager;
         private GameLogic.Terrain terrain;
+        private Entities entities;
+        private MissingEntities missingEntities;
         private readonly LoadingPacketGate loadingPacketGate = new();
 
         public bool InitialSyncCompleted { get; set; }
@@ -63,6 +65,8 @@ namespace NitroxClient.MonoBehaviours
             basePowerConsumptionForwarder = NitroxServiceLocator.LocateService<BasePowerConsumptionForwarder>();
             creatureHealthManager = NitroxServiceLocator.LocateService<CreatureHealthManager>();
             terrain = NitroxServiceLocator.LocateService<GameLogic.Terrain>();
+            entities = NitroxServiceLocator.LocateService<Entities>();
+            missingEntities = NitroxServiceLocator.LocateService<MissingEntities>();
             packetProcessorContext = new ClientProcessorContext(packetSender);
             processorInvoker = NitroxServiceLocator.LocateService<PacketProcessorsInvoker>();
 
@@ -95,6 +99,8 @@ namespace NitroxClient.MonoBehaviours
                         throttledPacketSender.FlushPending();
                     }
                     terrain.UpdateVisibility();
+                    missingEntities.CheckHeldLocks(Time.time, !entities.SpawningEntities && !BasePowerSources.IsRebuildingBases(),
+                                                   id => NitroxEntity.TryGetObjectFrom(id, out _) || entities.NeedsNoMissingReport(id));
                 }
             }
         }

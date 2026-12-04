@@ -285,6 +285,7 @@ namespace NitroxClient.GameLogic
             creatureHealthManager.ApplyStoredHealth(gameObject, entity.Metadata);
             simulationOwnership.ApplyNewerSimulation(entity.Id);
             simulationOwnership.FollowHolderIfNotSimulatedHere(entity.Id, gameObject);
+            simulationOwnership.ForgetLoggedMissing(entity.Id);
             MarkAsSpawned(entity);
         }
 
@@ -359,6 +360,15 @@ namespace NitroxClient.GameLogic
             }
 
             return false;
+        }
+
+        /// <summary>
+        ///     Whether a lock on the entity is not to be given back for want of its object: a respawner is gone once it has
+        ///     fired, and a vehicle is left to the surroundings rule and the joins.
+        /// </summary>
+        public bool NeedsNoMissingReport(NitroxId id)
+        {
+            return spawnedAsType.TryGetValue(id, out Type type) && (type == typeof(CreatureRespawnEntity) || typeof(VehicleEntity).IsAssignableFrom(type));
         }
 
         public bool IsKnownEntity(NitroxId id)
