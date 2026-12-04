@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic.FMOD;
 using NitroxClient.MonoBehaviours;
@@ -47,6 +48,7 @@ public sealed class LavaLarvae
     {
         this.packetSender = packetSender;
         this.simulationOwnership = simulationOwnership;
+        simulationOwnership.SimulationChanged += SimulationChanged;
     }
 
     /// <summary>
@@ -215,6 +217,11 @@ public sealed class LavaLarvae
         }
 
         ShowPose(larvaObject, true);
+        // AttachToVehicle.OnDisable then frees the point when the larva dies or its cell unloads here
+        if (attachToVehicle)
+        {
+            attachToVehicle.currentAttachPoint = point;
+        }
         // As AttachToVehicle.SetAttached tells a Cyclops (its alarm)
         if (target.IsCyclops() && target.subControl)
         {
@@ -284,6 +291,10 @@ public sealed class LavaLarvae
                 applyingStoredState = false;
             }
         }
+        else if (attachToVehicle && attachToVehicle.state == AttachToVehicle.State.None)
+        {
+            attachToVehicle.currentAttachPoint = null;
+        }
         foreach (LavaLarvaAttachPoint point in UnityEngine.Object.FindObjectsOfType<LavaLarvaAttachPoint>())
         {
             if (point.lavaLarva == larvaObject)
@@ -317,10 +328,37 @@ public sealed class LavaLarvae
         }
     }
 
+    /// <summary>
+    ///     A larva shown at a point whose simulation came to the local player (its simulating player left) stays on,
+    ///     attached for real, as the server still has it.
+    /// </summary>
+    private void SimulationChanged(NitroxId id, bool simulatedHere)
+    {
+        if (!simulatedHere || !NitroxEntity.TryGetComponentFrom(id, out AttachToVehicle attachToVehicle) || attachToVehicle.state != AttachToVehicle.State.None)
+        {
+            return;
+        }
+        LavaLarvaAttachPoint point = attachToVehicle.currentAttachPoint;
+        if (!point || !point.attached || point.lavaLarva != attachToVehicle.gameObject)
+        {
+            return;
+        }
+        LavaLarvaTarget target = point.GetComponentInParent<LavaLarvaTarget>();
+        if (target)
+        {
+            AttachForReal(attachToVehicle, target, point);
+        }
+    }
+
     private void Send(NitroxId larvaId, LavaLarvaMetadata state)
     {
-        // The infection, leash and size are not this update's: the server keeps the stored ones (CreatureMetadataAuthority)
-        packetSender.Send(new EntityMetadataUpdate(larvaId, state));
+        // A larva also comes off inside a scope that holds back the metadata of what is being applied: the shield started by
+        // a remote player's Cyclops update (SubRoot.StartSubShielded hurts it, FleeOnDamage makes it let go)
+        using (PacketSuppressor<EntityMetadataUpdate>.Lift())
+        {
+            // The infection, leash and size are not this update's: the server keeps the stored ones (CreatureMetadataAuthority)
+            packetSender.Send(new EntityMetadataUpdate(larvaId, state));
+        }
     }
 
     private static bool TryGetVehicleId(LavaLarvaTarget target, out NitroxId vehicleId)

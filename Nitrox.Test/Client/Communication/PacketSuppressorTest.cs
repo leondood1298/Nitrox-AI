@@ -69,4 +69,28 @@ public class PacketSuppressorTest
 
         Assert.IsFalse(PacketSuppressor<BedEnter>.IsSuppressed);
     }
+
+    [TestMethod]
+    public void LiftInsideNestedSuppress()
+    {
+        using (PacketSuppressor<BedEnter>.Suppress())
+        using (PacketSuppressor<BedEnter>.Suppress())
+        {
+            using (PacketSuppressor<BedEnter>.Lift())
+            {
+                Assert.IsFalse(PacketSuppressor<BedEnter>.IsSuppressed);
+
+                using (PacketSuppressor<BedEnter>.Suppress())
+                {
+                    Assert.IsTrue(PacketSuppressor<BedEnter>.IsSuppressed);
+                }
+
+                Assert.IsFalse(PacketSuppressor<BedEnter>.IsSuppressed);
+            }
+
+            Assert.IsTrue(PacketSuppressor<BedEnter>.IsSuppressed);
+        }
+
+        Assert.IsFalse(PacketSuppressor<BedEnter>.IsSuppressed);
+    }
 }
