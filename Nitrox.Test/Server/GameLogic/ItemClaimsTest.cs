@@ -116,6 +116,24 @@ public sealed class ItemClaimsTest
     }
 
     [TestMethod]
+    public void ATakerRefusedDuringTheReservationEmptiesTheFabricatorWhenTakingItAfterwards()
+    {
+        NitroxId fabricator = new();
+        CrafterMetadata start = new(new NitroxTechType("Titanium"), 100f, 3f, 1, -1);
+        CrafterMetadata emptied = new(new NitroxTechType("None"), 100f, 0f, 0, 0);
+        ItemSource result = new(fabricator, "craft100:-1:1");
+        scenario.ItemClaims.AcceptCrafterUpdate(fabricator, null, start, scenario.PlayerA).Should().BeTrue();
+
+        scenario.Wait(TimeSpan.FromSeconds(3 + 5));
+        scenario.ItemClaims.TryClaimSource(result, scenario.PlayerB, out _, out _).Should().BeFalse();
+        scenario.ItemClaims.AcceptCrafterUpdate(fabricator, start, emptied, scenario.PlayerB).Should().BeFalse();
+
+        scenario.Wait(TimeSpan.FromSeconds(6));
+        scenario.ItemClaims.TryClaimSource(result, scenario.PlayerB, out _, out _).Should().BeTrue();
+        scenario.ItemClaims.AcceptCrafterUpdate(fabricator, start, emptied, scenario.PlayerB).Should().BeTrue();
+    }
+
+    [TestMethod]
     public void ASecondCraftCannotStartOnABusyFabricator()
     {
         NitroxId fabricator = new();
