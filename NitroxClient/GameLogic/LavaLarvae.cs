@@ -344,10 +344,16 @@ public sealed class LavaLarvae
             return;
         }
         LavaLarvaTarget target = point.GetComponentInParent<LavaLarvaTarget>();
-        if (target)
+        if (!target)
         {
-            AttachForReal(attachToVehicle, target, point);
+            return;
         }
+        // AttachToVehicle.SetAttached adds the larva's icon to the Cyclops' hologram again: the shown larva's icon goes first
+        if (target.IsCyclops() && target.subControl)
+        {
+            target.subControl.BroadcastMessage("DetachedLavaLarva", attachToVehicle.gameObject, SendMessageOptions.DontRequireReceiver);
+        }
+        AttachForReal(attachToVehicle, target, point);
     }
 
     private void Send(NitroxId larvaId, LavaLarvaMetadata state)
