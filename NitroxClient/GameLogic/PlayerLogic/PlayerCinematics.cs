@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Nitrox.Model.Core;
 using NitroxClient.Communication.Abstract;
+using NitroxClient.Communication.MultiplayerSession;
 using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.CinematicController;
 using Nitrox.Model.DataStructures;
@@ -15,6 +16,7 @@ public class PlayerCinematics
     private readonly IPacketSender packetSender;
     private readonly LocalPlayer localPlayer;
     private readonly PlayerManager playerManager;
+    private readonly IMultiplayerSession multiplayerSession;
 
     private IntroCinematicMode lastModeToSend = IntroCinematicMode.NONE;
 
@@ -30,11 +32,12 @@ public class PlayerCinematics
     /// </summary>
     private readonly HashSet<string> blacklistedKeys = ["escapepod_intro", "reaper_attack"];
 
-    public PlayerCinematics(IPacketSender packetSender, LocalPlayer localPlayer, PlayerManager playerManager)
+    public PlayerCinematics(IPacketSender packetSender, LocalPlayer localPlayer, PlayerManager playerManager, IMultiplayerSession multiplayerSession)
     {
         this.packetSender = packetSender;
         this.localPlayer = localPlayer;
         this.playerManager = playerManager;
+        this.multiplayerSession = multiplayerSession;
     }
 
     public void StartCinematicMode(SessionId sessionId, NitroxId controllerID, int controllerNameHash, string key, Dictionary<string, bool> animationParameters = null)
@@ -68,6 +71,13 @@ public class PlayerCinematics
     {
         if (!localPlayer.SessionId.HasValue)
         {
+            // A kicked client, or one that lost the server, plays on alone: its intro (skipped or played) still reads the mode
+            if (multiplayerSession.CurrentState.CurrentStage == MultiplayerSessionConnectionStage.DISCONNECTED)
+            {
+                Log.Info($"No session: the intro mode {introCinematicMode} is only kept locally");
+                localPlayer.IntroCinematicMode = introCinematicMode;
+                return;
+            }
             Log.Error($"{nameof(SessionId)} was null while setting IntroCinematicMode to {introCinematicMode}");
             return;
         }
