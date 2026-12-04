@@ -190,7 +190,12 @@ public class Fires
 
         if (health <= 0f)
         {
-            fire.Extinguished();
+            // Not again when the local player put it out at the same moment: for the escape pod's fire,
+            // Fire.Extinguished ends the intro (IntroLifepodDirector.ConcludeIntroSequence), which opens the PDA
+            if (!fire.IsExtinguished())
+            {
+                fire.Extinguished();
+            }
             Unregister(fireId);
             return;
         }
