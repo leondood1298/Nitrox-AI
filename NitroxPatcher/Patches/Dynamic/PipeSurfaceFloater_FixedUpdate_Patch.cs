@@ -15,7 +15,10 @@ public sealed partial class PipeSurfaceFloater_FixedUpdate_Patch : NitroxPatch, 
 
     public static bool Prefix(PipeSurfaceFloater __instance)
     {
-        bool isSimulated = __instance.TryGetIdOrWarn(out NitroxId pipeFloaterId) && Resolve<SimulationOwnership>().HasAnyLockType(pipeFloaterId);
+        // A pump without an id is known to nobody else and rises by the game's own code; no warning, as this runs at
+        // every physics step. One with an id that we do not simulate is moved by its simulating player or is held by a
+        // remote player.
+        bool isSimulated = !__instance.TryGetNitroxId(out NitroxId pipeFloaterId) || Resolve<SimulationOwnership>().HasAnyLockType(pipeFloaterId);
 
         if (!isSimulated)
         {
