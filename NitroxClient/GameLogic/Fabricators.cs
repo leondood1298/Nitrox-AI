@@ -43,7 +43,8 @@ public class Fabricators
         {
             if (!simulationOwnership.HasExclusiveLock(id))
             {
-                simulationOwnership.RequestSimulationLock(id, SimulationLockType.EXCLUSIVE);
+                // The menu can close before the answer arrives (GhostCrafter.LateUpdate closes it out of range or power)
+                simulationOwnership.RequestSimulationLock(new LockRequest<OpenedMenu>(id, SimulationLockType.EXCLUSIVE, MenuLockAnswered, new OpenedMenu(crafter)));
             }
         }
         else
@@ -133,6 +134,14 @@ public class Fabricators
         GiveBackIfUnused(crafter, id);
     }
 
+    private void MenuLockAnswered(NitroxId id, bool lockAcquired, OpenedMenu context)
+    {
+        if (lockAcquired && context.Crafter)
+        {
+            GiveBackIfUnused(context.Crafter, id);
+        }
+    }
+
     private void GiveBackIfUnused(GhostCrafter crafter, NitroxId id)
     {
         bool inProgress = crafter._logic && crafter._logic.inProgress;
@@ -140,6 +149,11 @@ public class Fabricators
         {
             simulationOwnership.RequestSimulationLock(id, SimulationLockType.TRANSIENT);
         }
+    }
+
+    private sealed class OpenedMenu(GhostCrafter crafter) : LockRequestContext
+    {
+        public GhostCrafter Crafter { get; } = crafter;
     }
 
     private sealed class HeldBackCraft(GhostCrafter crafter, TechType techType, float duration) : LockRequestContext
