@@ -469,6 +469,12 @@ public class CreatureHealthManager
             Reroute(packet);
             return true;
         }
+        // A creature's lock moved to another player since the server routed the hit: on our copy it would never be reported
+        if (!isVehicle && !simulationOwnership.HasAnyLockType(packet.TargetId) && IsSimulatedRemotely(liveMixin.gameObject))
+        {
+            Reroute(packet);
+            return true;
+        }
 
         GameObject dealer = null;
         if (packet.DealerId.HasValue && NitroxEntity.TryGetObjectFrom(packet.DealerId.Value, out GameObject dealerObject))

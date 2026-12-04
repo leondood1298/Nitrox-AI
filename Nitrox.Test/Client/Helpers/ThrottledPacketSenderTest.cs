@@ -101,6 +101,34 @@ public sealed class ThrottledPacketSenderTest
         sender.Texts.Should().Equal("a", "b");
     }
 
+    [TestMethod]
+    public void AShorterThrottleTimeDoesNotWaitForTheLongerOneOfThePacketItReplaces()
+    {
+        throttled.SendThrottled(Chat("healing"), _ => "key", 1f);
+        throttled.SendThrottled(Chat("healing 2"), _ => "key", 1f);
+        throttled.SendThrottled(Chat("hit"), _ => "key", THROTTLE);
+        // The next healing report replaces the hit's but keeps its earlier time
+        throttled.SendThrottled(Chat("healing 3"), _ => "key", 1f);
+        Advance(0.25f);
+        throttled.Update();
+
+        sender.Texts.Should().Equal("healing", "healing 3");
+    }
+
+    [TestMethod]
+    public void FlushPendingSendsEveryWaitingPacketAtOnce()
+    {
+        throttled.SendThrottled(Chat("a"), _ => "a", THROTTLE);
+        throttled.SendThrottled(Chat("a2"), _ => "a", THROTTLE);
+        throttled.SendThrottled(Chat("b"), _ => "b", THROTTLE);
+
+        throttled.FlushPending();
+        Advance(0.25f);
+        throttled.Update();
+
+        sender.Texts.Should().Equal("a", "b", "a2");
+    }
+
     private void Advance(float seconds) => now = now.AddSeconds(seconds);
 
     private static ChatMessage Chat(string text) => new((ushort)1, text);

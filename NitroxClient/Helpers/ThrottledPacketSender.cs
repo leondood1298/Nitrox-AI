@@ -98,6 +98,22 @@ namespace NitroxClient.Helpers
         }
 
         /// <summary>
+        ///     Sends every waiting packet now. Called before the server is told about cells this client unloaded: it then
+        ///     takes the simulation of their entities away, and drops what their previous simulating player sends afterwards.
+        /// </summary>
+        public void FlushPending()
+        {
+            DateTime now = Clock();
+            foreach (ThrottledPacket throttledPacket in throttledPackets.Values)
+            {
+                if (!throttledPacket.WasSend && packetSender.Send(throttledPacket.Packet))
+                {
+                    throttledPacket.MarkSent(now);
+                }
+            }
+        }
+
+        /// <summary>
         ///     Removes what is held under the key, giving back the packet that was waiting to be sent, if any.
         /// </summary>
         public bool TryTakePendingPacket<T>(object dedupeKey, out T pending) where T : Packet
@@ -124,10 +140,12 @@ namespace NitroxClient.Helpers
             public Packet Packet { get; private set; }
             public bool WasSend { get; set; }
             private float throttleTime;
+            private DateTime lastSendTime;
 
             public ThrottledPacket(Packet packet, float throttleTime, DateTime now)
             {
                 this.throttleTime = throttleTime;
+                lastSendTime = now;
                 SendTime = now.AddSeconds(throttleTime);
                 Packet = packet;
             }
@@ -138,6 +156,7 @@ namespace NitroxClient.Helpers
             public void MarkSent(DateTime now)
             {
                 WasSend = true;
+                lastSendTime = now;
                 SendTime = now.AddSeconds(throttleTime);
             }
 
@@ -145,7 +164,13 @@ namespace NitroxClient.Helpers
             {
                 Packet = packet;
                 this.throttleTime = throttleTime;
-                // Within the time of the last packet sent, this one waits until that time is up
+                // Within the time of the last packet sent, this one waits until its own time is up. A packet that waits
+                // already keeps its earlier time: a creature's hit report must not wait for the healing report's longer time.
+                DateTime ownSendTime = lastSendTime.AddSeconds(throttleTime);
+                if (WasSend || ownSendTime < SendTime)
+                {
+                    SendTime = ownSendTime;
+                }
                 WasSend = false;
             }
         }

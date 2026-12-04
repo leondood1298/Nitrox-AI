@@ -88,6 +88,12 @@ namespace NitroxClient.MonoBehaviours
                 if (multiplayerSession.CurrentState.CurrentStage == MultiplayerSessionConnectionStage.SESSION_JOINED &&
                     InitialSyncCompleted)
                 {
+                    // The server takes the simulation of what is in unloaded cells away: a creature's last health report
+                    // has to reach it before, or it is dropped as coming from a player who no longer simulates it
+                    if (terrain.PendingRemovedCells.Count > 0)
+                    {
+                        throttledPacketSender.FlushPending();
+                    }
                     terrain.UpdateVisibility();
                 }
             }
