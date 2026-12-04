@@ -15,6 +15,7 @@ namespace Nitrox.Server.Subnautica.Models
         private const ushort OFFLINE_SESSION_ID = 0;
 
         private readonly ThreadSafeSet<AbsoluteEntityCell> visibleCells;
+        private readonly ThreadSafeSet<NitroxId> missingHereIds = [];
 
         private ushort sessionId;
 
@@ -202,7 +203,10 @@ namespace Nitrox.Server.Subnautica.Models
         {
             foreach (AbsoluteEntityCell cell in cells)
             {
-                visibleCells.Add(cell);
+                if (visibleCells.Add(cell))
+                {
+                    missingHereIds.Clear();
+                }
             }
         }
 
@@ -210,9 +214,22 @@ namespace Nitrox.Server.Subnautica.Models
         {
             foreach (AbsoluteEntityCell cell in cells)
             {
-                visibleCells.Remove(cell);
+                if (visibleCells.Remove(cell))
+                {
+                    missingHereIds.Clear();
+                }
             }
         }
+
+        /// <summary>
+        ///     Remembers that this player's game reported having no object for the entity (SimulationOwnershipRelease). Until its
+        ///     cells change, the entity is not offered to it again on such a report, so that two games that both miss it do not
+        ///     hand it back and forth.
+        /// </summary>
+        /// <returns>False if the player already reported it since its cells last changed.</returns>
+        public bool RememberMissingHere(NitroxId id) => missingHereIds.Add(id);
+
+        public bool HasReportedMissingHere(NitroxId id) => missingHereIds.Contains(id);
 
         public bool HasCellLoaded(AbsoluteEntityCell cell)
         {
@@ -222,6 +239,7 @@ namespace Nitrox.Server.Subnautica.Models
         public void ClearVisibleCells()
         {
             visibleCells.Clear();
+            missingHereIds.Clear();
         }
 
         public bool CanSee(Entity entity)

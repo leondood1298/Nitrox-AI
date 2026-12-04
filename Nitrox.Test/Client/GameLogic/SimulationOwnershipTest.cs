@@ -185,5 +185,26 @@ public sealed class SimulationOwnershipTest
         packetSender.DidNotReceive().Send(Arg.Is<SimulationOwnershipRelease>(release => release.Id == spawnedId));
     }
 
+    [TestMethod]
+    public void EntityGivenLaterWithoutItsObjectHereIsReportedMissingUnlessItMayStillSpawn()
+    {
+        IMultiplayerSession multiplayerSession = Substitute.For<IMultiplayerSession>();
+        multiplayerSession.Reservation.Returns(new MultiplayerSessionReservation(localSession));
+        IPacketSender packetSender = Substitute.For<IPacketSender>();
+        SimulationOwnership ownership = new(multiplayerSession, packetSender);
+        NitroxId queuedId = new();
+        NitroxId presentId = new();
+
+        ownership.TreatSimulationChange(Simulated(localSession), false, false);
+        ownership.TreatSimulationChange(new SimulatedEntity(queuedId, localSession, false, SimulationLockType.TRANSIENT), false, true);
+        ownership.TreatSimulationChange(new SimulatedEntity(presentId, localSession, false, SimulationLockType.TRANSIENT), true, false);
+
+        Assert.IsFalse(ownership.HasAnyLockType(sourceId));
+        packetSender.Received(1).Send(Arg.Is<SimulationOwnershipRelease>(release => release.Id == sourceId));
+        Assert.IsTrue(ownership.IsAwaitingSpawn(queuedId));
+        Assert.IsTrue(ownership.HasAnyLockType(presentId));
+        packetSender.DidNotReceive().Send(Arg.Is<SimulationOwnershipRelease>(release => release.Id != sourceId));
+    }
+
     private SimulatedEntity Simulated(SessionId by, SimulationLockType lockType = SimulationLockType.TRANSIENT) => new(sourceId, by, false, lockType);
 }

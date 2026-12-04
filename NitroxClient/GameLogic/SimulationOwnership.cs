@@ -207,6 +207,39 @@ public class SimulationOwnership
         changedBeforeInitialList.Clear();
     }
 
+    /// <summary>
+    ///     Applies a change of simulation the server sent to every player, in a running game (not while joining or rebuilding
+    ///     bases, when objects are only missing until they are spawned). An entity given to the local player whose object does
+    ///     not exist here is reported missing at once, unless it may still come out of the spawn queue: its lock then waits like
+    ///     one that came with a spawn (<see cref="ClearNewerSimulations" />).
+    /// </summary>
+    public void TreatSimulationChange(SimulatedEntity simulatedEntity, bool objectExists, bool spawning)
+    {
+        bool missing = !objectExists && IsLocalPlayer(simulatedEntity.SessionId) && simulatedEntity.LockType == SimulationLockType.TRANSIENT &&
+                       !IsAwaitingSpawn(simulatedEntity.Id);
+        if (missing && !spawning)
+        {
+            ReportMissing(simulatedEntity.Id);
+            return;
+        }
+        if (missing)
+        {
+            RegisterNewerSimulation(simulatedEntity.Id, simulatedEntity);
+        }
+        TreatSimulatedEntity(simulatedEntity);
+    }
+
+    /// <summary>
+    ///     Tells the server that the object of an entity it counts the local player as seeing does not exist here
+    ///     (SimulationOwnershipRelease). It passes a lock held here to another player and sends the entity again.
+    /// </summary>
+    public void ReportMissing(NitroxId id)
+    {
+        Log.Info($"[MOB1] ev=reportMissing id={id} held={HasAnyLockType(id)}");
+        StopSimulatingEntity(id);
+        packetSender.Send(new SimulationOwnershipRelease(id));
+    }
+
     public void TreatSimulatedEntity(SimulatedEntity simulatedEntity)
     {
         RememberChangeBeforeInitialList(simulatedEntity.Id);
@@ -428,8 +461,7 @@ public class SimulationOwnership
     {
         foreach (NitroxId id in newerSimulationById.Keys)
         {
-            Log.Debug($"Giving back the simulation of {id}: it was not spawned here");
-            packetSender.Send(new SimulationOwnershipRelease(id));
+            ReportMissing(id);
         }
         newerSimulationById.Clear();
     }

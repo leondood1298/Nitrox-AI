@@ -1,5 +1,8 @@
 using System.Threading.Tasks;
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.DataStructures.Unity;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
@@ -68,5 +71,53 @@ public sealed class SimulationOwnershipReleaseProcessorTest
 
         Assert.AreEqual(releasingPlayer, scenario.Ownership.GetPlayerForLock(source.Id));
         Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
+    }
+
+    [TestMethod]
+    public async Task CreatureMissingInTheOnlyGameThatSeesItIsSentAgainWithItsSimulation()
+    {
+        WorldEntity creature = AddCreatureSeenBy(releasingPlayer);
+
+        await processor.Process(new AuthProcessorContext(releasingPlayer, packetSender), new SimulationOwnershipRelease(creature.Id));
+
+        // Its lock waits in that game for the object, which a second report says did not come
+        Assert.AreEqual(releasingPlayer, scenario.Ownership.GetPlayerForLock(creature.Id));
+        await packetSender.Received(1).SendPacketAsync(Arg.Is<SpawnEntities>(spawn => spawn.Entities.Single() == creature && spawn.SimulatedEntities.Single().SessionId == releasingPlayer.SessionId),
+                                                       releasingPlayer.SessionId);
+        Assert.AreEqual(0, ConnectedPlayers.SentToAll<DropSimulationOwnership>(packetSender).Count);
+
+        packetSender.ClearReceivedCalls();
+        await processor.Process(new AuthProcessorContext(releasingPlayer, packetSender), new SimulationOwnershipRelease(creature.Id));
+
+        Assert.IsNull(scenario.Ownership.GetPlayerForLock(creature.Id));
+        await packetSender.Received(1).SendPacketAsync(Arg.Is<SpawnEntities>(spawn => spawn.SimulatedEntities.Count == 0), releasingPlayer.SessionId);
+        Assert.AreEqual(1, ConnectedPlayers.SentToAll<DropSimulationOwnership>(packetSender).Count);
+    }
+
+    [TestMethod]
+    public async Task CreatureMissingInTwoGamesIsNotHandedBackAndForth()
+    {
+        Player otherPlayer = players.Connect("Other");
+        WorldEntity creature = AddCreatureSeenBy(releasingPlayer);
+        otherPlayer.AddCells([creature.AbsoluteEntityCell]);
+
+        await processor.Process(new AuthProcessorContext(releasingPlayer, packetSender), new SimulationOwnershipRelease(creature.Id));
+        Assert.AreEqual(otherPlayer, scenario.Ownership.GetPlayerForLock(creature.Id));
+        await packetSender.Received(1).SendPacketAsync(Arg.Is<SpawnEntities>(spawn => spawn.SimulatedEntities.Count == 0), releasingPlayer.SessionId);
+
+        await processor.Process(new AuthProcessorContext(otherPlayer, packetSender), new SimulationOwnershipRelease(creature.Id));
+
+        // The first player reported it missing too: the other one gets it again, with its object
+        Assert.AreEqual(otherPlayer, scenario.Ownership.GetPlayerForLock(creature.Id));
+        await packetSender.Received(1).SendPacketAsync(Arg.Is<SpawnEntities>(spawn => spawn.SimulatedEntities.Count == 1), otherPlayer.SessionId);
+    }
+
+    private WorldEntity AddCreatureSeenBy(Player player)
+    {
+        WorldEntity creature = new(new NitroxVector3(-200, -30, 120), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Stalker"), 1, "stalker", false, new NitroxId(), null);
+        scenario.EntityRegistry.AddEntity(creature);
+        player.AddCells([creature.AbsoluteEntityCell]);
+        Assert.IsTrue(scenario.Ownership.TryAcquire(creature.Id, player, SimulationLockType.TRANSIENT));
+        return creature;
     }
 }

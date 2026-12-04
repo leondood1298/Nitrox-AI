@@ -244,9 +244,36 @@ internal sealed partial class EntitySimulation : ISessionCleaner
             return false;
         }
 
-        if (TryAssignEntityToPlayers(PreferPlayersInTheWorld(otherPlayers), entity, false, out List<SimulatedEntity>? simulatedEntities))
+        // A player who reported missing it too would hand it back again
+        List<Player> candidates = [.. otherPlayers.Where(other => !other.HasReportedMissingHere(entity.Id))];
+        if (TryAssignEntityToPlayers(PreferPlayersInTheWorld(candidates), entity, false, out List<SimulatedEntity>? simulatedEntities))
         {
             takenOver = simulatedEntities;
+        }
+        return true;
+    }
+
+    /// <summary>
+    ///     Decides how an entity is sent again to a player whose game reported having no object for it. Only an entity of a cell
+    ///     comes with that cell's entities; one the player cannot see is not missing there.
+    /// </summary>
+    /// <param name="offerSimulation">
+    ///     False when the player already reported it since its cells last changed: its spawn failed again, and the lock would only
+    ///     come back.
+    /// </param>
+    /// <param name="simulations">The player's simulation of the entity and its children, when nobody else holds it.</param>
+    /// <returns>False if the entity is not to be sent to the player.</returns>
+    public bool TryResendMissingEntity(Player player, Entity entity, bool offerSimulation, out List<SimulatedEntity> simulations)
+    {
+        simulations = [];
+        if (entity is not WorldEntity { ParentId: null } worldEntity || worldEntity is GlobalRootEntity ||
+            !player.HasCellLoaded(worldEntity.AbsoluteEntityCell))
+        {
+            return false;
+        }
+        if (offerSimulation && SimulationWhitelist.ShouldSimulateEntity(entity))
+        {
+            simulations.AddRange(TryAcquireEntity(player, entity, true));
         }
         return true;
     }

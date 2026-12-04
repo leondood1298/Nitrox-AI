@@ -36,6 +36,7 @@ internal sealed class WorldEntitySpawner(EntityMetadataManager entityMetadataMan
         // No place to spawn the entity
         if (!foundParentCell && !parent.HasValue)
         {
+            LogNoPlace(entity, parentCell);
             return null;
         }
 
@@ -68,12 +69,19 @@ internal sealed class WorldEntitySpawner(EntityMetadataManager entityMetadataMan
         // No place to spawn the entity
         if (!foundParentCell && !parent.HasValue)
         {
+            LogNoPlace(entity, parentCell);
             return true;
         }
 
         IWorldEntitySpawner entitySpawner = worldEntitySpawnResolver.ResolveEntitySpawner(entity);
 
         return entitySpawner is IWorldEntitySyncSpawner syncSpawner && syncSpawner.SpawnSync(entity, parent, parentCell, result);
+    }
+
+    private static void LogNoPlace(WorldEntity entity, EntityCell cell)
+    {
+        string state = cell != null ? cell.state.ToString() : "none";
+        Log.Info($"[MOB1] ev=noPlaceToSpawn id={entity.Id} type={entity.TechType?.Name} cell={entity.AbsoluteEntityCell} state={state} parent={entity.ParentId}");
     }
 
     public bool TryFindAwakeParentCell(WorldEntity entity, out EntityCell parentCell)

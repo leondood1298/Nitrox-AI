@@ -61,9 +61,15 @@ public sealed partial class LargeWorldEntity_UpdateCell_Patch : NitroxPatch, IDy
 
         // A cell waking up puts its waiters back when it is awake. Its entity list may have come from the server before this
         // entity got there, so destroying it would lose it for this game until the cell is loaded again.
-        if (EntityCells.TryGetCellOf(largeWorldEntity, out EntityCell entityCell) && EntityCells.IsWakingAfterLoadWasReported(entityCell.state))
+        bool foundCell = EntityCells.TryGetCellOf(largeWorldEntity, out EntityCell entityCell);
+        if (foundCell && EntityCells.IsWakingAfterLoadWasReported(entityCell.state))
         {
             return;
+        }
+        // A cell about to wake near the player: the server may still have the entity in a cell loaded here (MissingEntities)
+        if (foundCell && entityCell.state == EntityCell.State.QueuedForAwake && largeWorldEntity.TryGetNitroxId(out NitroxId queuedId))
+        {
+            Log.Info($"[MOB1] ev=removedIntoWakingCell id={queuedId} level={(int)largeWorldEntity.cellLevel} at={entityObject.transform.position}");
         }
 
         // The server keeps the entity where it came into the sleeping cell, not where it sank to since, maybe under the
