@@ -42,6 +42,7 @@ public class CreatureHealthManager
     private readonly List<(DamageAction Packet, float ReceivedTime)> pendingHits = [];
     private readonly DamageInfo cosmeticDamageInfo = new();
     private readonly Dictionary<NitroxId, CreatureHealthChanged> healthForSpawn = [];
+    private readonly HashSet<NitroxId> killedWhileSimulated = [];
 
     /// <summary>
     ///     Creature currently taking a hit from <see cref="TryApplyForwardedHit" />.
@@ -292,6 +293,7 @@ public class CreatureHealthManager
     /// </summary>
     public void Update()
     {
+        killedWhileSimulated.Clear();
         float now = Time.time;
         FlushOutgoingHits(now);
         RetryPendingHits(now);
@@ -393,21 +395,49 @@ public class CreatureHealthManager
         hit.PendingLocalPosition = position == default(Vector3) ? Vector3.zero : liveMixin.transform.InverseTransformPoint(position);
         hit.PendingDealerId = dealerId;
 
-        // The first hit goes immediately, the next ones within HIT_BATCH_INTERVAL are summed (e.g. the drill) and sent by FlushOutgoingHits
-        float now = Time.time;
-        if (now >= hit.LastSendTime + HIT_BATCH_INTERVAL)
+        // Sent by FlushOutgoingHits in this frame's update, which leaves a creature's attack the time to mark it (OnCreatureAttack).
+        // The hits that follow within HIT_BATCH_INTERVAL are summed (e.g. the drill).
+    }
+
+    /// <summary>
+    ///     Called before LiveMixin.NotifyCreatureDeathsOfCreatureAttack, which a creature's attack calls on its target right after the
+    ///     hit. On a copy the hit was forwarded: the simulating player calls it after applying the hit (see <see cref="DamageAction.ByCreatureAttack" />).
+    /// </summary>
+    public void OnCreatureAttack(LiveMixin liveMixin)
+    {
+        if (!liveMixin.IsAlive() || !IsHealthSynced(liveMixin, out NitroxId creatureId) || simulationOwnership.HasAnyLockType(creatureId))
         {
-            SendHit(creatureId, type, hit, now);
+            return;
+        }
+        foreach (KeyValuePair<(NitroxId CreatureId, DamageType Type), OutgoingHit> pair in outgoingHits)
+        {
+            if (pair.Key.CreatureId == creatureId && pair.Value.PendingDamage > 0f)
+            {
+                pair.Value.PendingCreatureAttack = true;
+            }
         }
     }
+
+    /// <summary>
+    ///     Called when a creature dies while this player simulates it, as its lock is released (CreatureDeath_OnKillAsync_Patch).
+    /// </summary>
+    public void OnKilledWhileSimulated(NitroxId creatureId) => killedWhileSimulated.Add(creatureId);
+
+    /// <summary>
+    ///     Whether this player decides what follows a creature's death: it simulates the creature, or it did when the creature
+    ///     died in this frame. CreatureDeath.OnAttackByCreature runs after the death released the lock.
+    /// </summary>
+    public bool DecidesDeath(NitroxId creatureId) => simulationOwnership.HasAnyLockType(creatureId) || killedWhileSimulated.Contains(creatureId);
 
     private void SendHit(NitroxId creatureId, DamageType type, OutgoingHit hit, float now)
     {
         Log.Debug($"[{nameof(CreatureHealthManager)}] Sending a hit of {hit.PendingDamage} ({type}) on {creatureId} to its simulating player");
-        packetSender.Send(new DamageAction(creatureId, hit.PendingDamage, type, hit.PendingLocalPosition.ToDto(), Optional.OfNullable(hit.PendingDealerId), 0));
+        packetSender.Send(new DamageAction(creatureId, hit.PendingDamage, type, hit.PendingLocalPosition.ToDto(), Optional.OfNullable(hit.PendingDealerId), 0,
+                                           hit.PendingCreatureAttack));
         hit.LastSendTime = now;
         hit.PendingDamage = 0f;
         hit.PendingDealerId = null;
+        hit.PendingCreatureAttack = false;
     }
 
     private void FlushOutgoingHits(float now)
@@ -463,7 +493,8 @@ public class CreatureHealthManager
         }
 
         // We don't have the target (anymore): the server sends the hit to whoever simulates it now
-        packetSender.Send(new DamageAction(packet.TargetId, packet.OriginalDamage, packet.Type, packet.LocalPosition, packet.DealerId, (byte)(packet.Hops + 1)));
+        packetSender.Send(new DamageAction(packet.TargetId, packet.OriginalDamage, packet.Type, packet.LocalPosition, packet.DealerId, (byte)(packet.Hops + 1),
+                                           packet.ByCreatureAttack));
     }
 
     /// <returns>False if the target isn't loaded (yet), true if the hit was applied, dropped or sent on</returns>
@@ -514,6 +545,12 @@ public class CreatureHealthManager
             // A vehicle plays its damage effects and shares its health (LiveMixin_TakeDamage_Patch), a Cyclops also runs its own
             // damage handling (SubRoot.OnTakeDamage: voice, damage points, the shield's shock on the dealer), and a death is broadcast.
             liveMixin.TakeDamage(packet.OriginalDamage, liveMixin.transform.TransformPoint(packet.LocalPosition.ToUnity()), packet.Type, dealer);
+            // As the attack does after its hit (MeleeAttack.OnTouch): CreatureDeath.OnAttackByCreature spawns the respawner of a
+            // creature that only comes back when a creature killed it
+            if (packet.ByCreatureAttack && !isVehicle)
+            {
+                liveMixin.NotifyCreatureDeathsOfCreatureAttack();
+            }
         }
         finally
         {
@@ -617,5 +654,6 @@ public class CreatureHealthManager
         public float PendingDamage;
         public Vector3 PendingLocalPosition;
         public NitroxId? PendingDealerId;
+        public bool PendingCreatureAttack;
     }
 }

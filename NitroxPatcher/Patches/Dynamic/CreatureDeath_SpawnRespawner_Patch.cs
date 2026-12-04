@@ -17,8 +17,9 @@ public sealed partial class CreatureDeath_SpawnRespawner_Patch : NitroxPatch, ID
 
     public static bool Prefix(CreatureDeath __instance)
     {
+        // Also right after a death released the lock: CreatureDeath.OnAttackByCreature spawns it then
         if (__instance.TryGetNitroxId(out NitroxId creatureId) &&
-            Resolve<SimulationOwnership>().HasAnyLockType(creatureId) &&
+            Resolve<CreatureHealthManager>().DecidesDeath(creatureId) &&
             !Resolve<LiveMixinManager>().IsRemoteHealthChanging)
         {
             return true;

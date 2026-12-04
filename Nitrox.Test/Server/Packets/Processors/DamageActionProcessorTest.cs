@@ -125,7 +125,7 @@ public class DamageActionProcessorTest
 
     private static DamageAction CreateHit(NitroxId creatureId, float damage, int hops)
     {
-        return new DamageAction(creatureId, damage, DamageType.Normal, NitroxVector3.Zero, Optional.Empty, (byte)hops);
+        return new DamageAction(creatureId, damage, DamageType.Normal, NitroxVector3.Zero, Optional.Empty, (byte)hops, false);
     }
 
     private static Player CreatePlayer(ushort sessionId)

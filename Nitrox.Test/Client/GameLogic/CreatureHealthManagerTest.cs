@@ -1,4 +1,9 @@
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic;
+using NitroxClient.Helpers;
+using NSubstitute;
 using static NitroxClient.GameLogic.CreatureHealthManager;
 
 namespace Nitrox.Test.Client.GameLogic;
@@ -77,5 +82,23 @@ public sealed class CreatureHealthManagerTest
         Route(HitSource.Local, targetSimulatedHere: false, targetSimulatedElsewhere: true, changesWithoutSimulator: true).Should().Be(HitOutcome.Forward);
         Route(HitSource.Local, targetSimulatedHere: false, targetSimulatedElsewhere: false, changesWithoutSimulator: true)
             .Should().Be(HitOutcome.Forward, "the server sends it back when nobody simulates the creature");
+    }
+
+    [TestMethod]
+    public void OnlyTheGameThatSimulatedACreatureWhenItDiedDecidesWhatFollowsItsDeath()
+    {
+        // A creature's attack tells the death of its target after the hit, when the death has already released the lock
+        IPacketSender packetSender = Substitute.For<IPacketSender>();
+        SimulationOwnership simulationOwnership = new(Substitute.For<IMultiplayerSession>(), packetSender);
+        CreatureHealthManager manager = new(packetSender, new ThrottledPacketSender(packetSender), simulationOwnership);
+        NitroxId simulated = new();
+        NitroxId killedHere = new();
+
+        simulationOwnership.SimulateEntity(simulated, SimulationLockType.TRANSIENT);
+        manager.OnKilledWhileSimulated(killedHere);
+
+        manager.DecidesDeath(simulated).Should().BeTrue();
+        manager.DecidesDeath(killedHere).Should().BeTrue();
+        manager.DecidesDeath(new NitroxId()).Should().BeFalse("another player simulates it, or nobody does and every client would spawn a respawner");
     }
 }
