@@ -28,6 +28,7 @@ namespace NitroxClient.GameLogic;
 public class CreatureHealthManager
 {
     private const float HEALTH_BROADCAST_INTERVAL = 0.2f;
+    private const float HEALING_BROADCAST_INTERVAL = 1f;
     private const float HIT_BATCH_INTERVAL = 0.1f;
     private const float OUTGOING_HIT_IDLE_TIME = 5f;
     private const float FORWARDED_HIT_WAIT_TIME = 1f;
@@ -185,7 +186,17 @@ public class CreatureHealthManager
     /// <summary>
     ///     Called after a creature's local health changed (LiveMixin.TakeDamage and LiveMixin.AddHealth postfixes).
     /// </summary>
-    public void OnHealthChanged(LiveMixin liveMixin)
+    public void OnHealthChanged(LiveMixin liveMixin) => ReportHealth(liveMixin, HEALTH_BROADCAST_INTERVAL);
+
+    /// <summary>
+    ///     Called while a creature's poison or cold damage heals back (LiveMixin.HealTempDamage postfix).
+    /// </summary>
+    /// <remarks>
+    ///     The copies heal in step by themselves; the reports keep the health the server stores for later spawns current.
+    /// </remarks>
+    public void OnTempDamageHealed(LiveMixin liveMixin) => ReportHealth(liveMixin, HEALING_BROADCAST_INTERVAL);
+
+    private void ReportHealth(LiveMixin liveMixin, float interval)
     {
         if (!IsHealthSynced(liveMixin, out NitroxId creatureId))
         {
@@ -205,7 +216,7 @@ public class CreatureHealthManager
         {
             // A fresh LiveMixin holds -1 (LiveMixin.defaultTempDamage)
             float tempDamage = Mathf.Max(0f, liveMixin.tempDamage);
-            throttledPacketSender.SendThrottled(new CreatureHealthChanged(creatureId, liveMixin.health, tempDamage), _ => dedupeKey, HEALTH_BROADCAST_INTERVAL);
+            throttledPacketSender.SendThrottled(new CreatureHealthChanged(creatureId, liveMixin.health, tempDamage), _ => dedupeKey, interval);
         }
     }
 
