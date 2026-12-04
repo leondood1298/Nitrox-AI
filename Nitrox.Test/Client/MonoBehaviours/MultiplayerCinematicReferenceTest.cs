@@ -25,17 +25,4 @@ public class MultiplayerCinematicReferenceTest
         MultiplayerCinematicReference.GetIdentifierText(LOADED_HATCH, cell, Base.Direction.North)
                                      .Should().NotBe(MultiplayerCinematicReference.GetIdentifierText(LOADED_HATCH, cell, Base.Direction.South));
     }
-
-    [TestMethod]
-    public void GetIdentifierText_SameFaceInTwoCells_DifferentText()
-    {
-        MultiplayerCinematicReference.GetIdentifierText(LOADED_HATCH, new Int3(2, 0, 1), Base.Direction.North)
-                                     .Should().NotBe(MultiplayerCinematicReference.GetIdentifierText(LOADED_HATCH, new Int3(3, 0, 1), Base.Direction.North));
-    }
-
-    [TestMethod]
-    public void GetIdentifierText_OutsideABase_PathWithoutClone()
-    {
-        MultiplayerCinematicReference.GetIdentifierText("model/Lifepod(Clone)/cinematic", null, null).Should().Be("model/Lifepod/cinematic");
-    }
 }

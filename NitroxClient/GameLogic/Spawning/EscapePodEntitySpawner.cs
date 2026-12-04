@@ -5,7 +5,6 @@ using NitroxClient.GameLogic.FMOD;
 using NitroxClient.GameLogic.Spawning.Abstract;
 using NitroxClient.GameLogic.Spawning.Metadata.Processor;
 using NitroxClient.MonoBehaviours;
-using NitroxClient.MonoBehaviours.CinematicController;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
@@ -133,12 +132,6 @@ public class EscapePodEntitySpawner : SyncEntitySpawner<EscapePodEntity>
         foreach (FMOD_StudioEventEmitter studioEventEmitter in escapePod.GetComponentsInChildren<FMOD_StudioEventEmitter>(true))
         {
             studioEventEmitter.Start();
-        }
-
-        MultiplayerCinematicReference reference = escapePod.EnsureComponent<MultiplayerCinematicReference>();
-        foreach (PlayerCinematicController controller in escapePod.GetComponentsInChildren<PlayerCinematicController>(true))
-        {
-            reference.AddController(controller);
         }
     }
 }

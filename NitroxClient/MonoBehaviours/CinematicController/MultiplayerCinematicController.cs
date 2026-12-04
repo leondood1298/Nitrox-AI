@@ -9,11 +9,6 @@ public class MultiplayerCinematicController : MonoBehaviour
 {
     private readonly Dictionary<SessionId, RemotePlayerCinematicController> controllerBySessionId = new();
 
-    /// <summary>
-    ///     MCCs with the same Animator to reset state if needed.
-    /// </summary>
-    private readonly List<MultiplayerCinematicController> multiplayerControllerSameAnimator = new();
-
     private CinematicControllerPrefab controllerPrefab;
     private PlayerCinematicController playerController;
 
@@ -35,12 +30,7 @@ public class MultiplayerCinematicController : MonoBehaviour
 
     public void CallAllCinematicModeEnd()
     {
-        foreach (RemotePlayerCinematicController remoteController in controllerBySessionId.Values)
-        {
-            remoteController.EndCinematicMode(true);
-        }
-
-        foreach (MultiplayerCinematicController controller in multiplayerControllerSameAnimator)
+        foreach (MultiplayerCinematicController controller in GetSameAnimatorControllers())
         {
             foreach (RemotePlayerCinematicController remoteController in controller.controllerBySessionId.Values)
             {
@@ -54,15 +44,7 @@ public class MultiplayerCinematicController : MonoBehaviour
     /// </summary>
     public bool IsRemoteCinematicActive()
     {
-        foreach (RemotePlayerCinematicController remoteController in controllerBySessionId.Values)
-        {
-            if (remoteController.cinematicModeActive)
-            {
-                return true;
-            }
-        }
-
-        foreach (MultiplayerCinematicController controller in multiplayerControllerSameAnimator)
+        foreach (MultiplayerCinematicController controller in GetSameAnimatorControllers())
         {
             foreach (RemotePlayerCinematicController remoteController in controller.controllerBySessionId.Values)
             {
@@ -107,23 +89,25 @@ public class MultiplayerCinematicController : MonoBehaviour
         return controller;
     }
 
-    public void AddOtherControllers(IEnumerable<MultiplayerCinematicController> otherControllers)
+    /// <summary>
+    ///     This one and the others made under the same entity that play on its animator (a hatch's way in and out).
+    /// </summary>
+    private IEnumerable<MultiplayerCinematicController> GetSameAnimatorControllers()
     {
-        // Controllers of pieces a base made again are destroyed; this one may outlive them
-        multiplayerControllerSameAnimator.RemoveAll(controller => !controller);
-        foreach (MultiplayerCinematicController controller in otherControllers)
+        Transform root = playerController.TryGetComponentInParent(out NitroxEntity entity, true) ? entity.transform : transform;
+        foreach (MultiplayerCinematicController controller in root.GetComponentsInChildren<MultiplayerCinematicController>(true))
         {
             if (controller.playerController.animator == playerController.animator)
             {
-                multiplayerControllerSameAnimator.Add(controller);
+                yield return controller;
             }
         }
     }
 
-    public PlayerCinematicController PlayerController => playerController;
-
-    /// <returns>The controller made for <paramref name="playerController" />, or null.</returns>
-    public static MultiplayerCinematicController FindFor(PlayerCinematicController playerController)
+    /// <summary>
+    ///     An object can hold several cinematics (a bulkhead's four), each with a controller of its own.
+    /// </summary>
+    public static MultiplayerCinematicController EnsureFor(PlayerCinematicController playerController)
     {
         foreach (MultiplayerCinematicController controller in playerController.GetComponents<MultiplayerCinematicController>())
         {
@@ -132,10 +116,10 @@ public class MultiplayerCinematicController : MonoBehaviour
                 return controller;
             }
         }
-        return null;
+        return Initialize(playerController);
     }
 
-    public static MultiplayerCinematicController Initialize(PlayerCinematicController playerController)
+    private static MultiplayerCinematicController Initialize(PlayerCinematicController playerController)
     {
         MultiplayerCinematicController mcp = playerController.gameObject.AddComponent<MultiplayerCinematicController>();
         mcp.controllerPrefab = new CinematicControllerPrefab(playerController);

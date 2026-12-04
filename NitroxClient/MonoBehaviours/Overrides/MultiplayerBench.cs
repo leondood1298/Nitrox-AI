@@ -43,9 +43,8 @@ public class MultiplayerBench : Bench
     }
 
     /// <summary>
-    ///     Whether <paramref name="controller" /> is a bench's sitting or standing up, which BenchChanged syncs. Its
-    ///     bench_animation is beside the places, not under them, so once SetupBench has replaced the root Bench only the
-    ///     places name it.
+    ///     Whether <paramref name="controller" /> is a bench's sitting or standing up, which BenchChanged syncs. Once
+    ///     SetupBench has replaced the root Bench, only the places beside it, children of the bench's entity, name it.
     /// </summary>
     public static bool IsBenchCinematic(PlayerCinematicController controller)
     {
@@ -57,9 +56,9 @@ public class MultiplayerBench : Bench
         {
             return false;
         }
-        foreach (Bench bench in entity.GetComponentsInChildren<Bench>(true))
+        foreach (Transform child in entity.transform)
         {
-            if (bench.cinematicController == controller || bench.standUpCinematicController == controller)
+            if (child.TryGetComponent(out Bench bench) && (bench.cinematicController == controller || bench.standUpCinematicController == controller))
             {
                 return true;
             }

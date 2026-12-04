@@ -3,7 +3,6 @@ using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.Helpers;
 using NitroxClient.MonoBehaviours;
-using NitroxClient.MonoBehaviours.CinematicController;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
@@ -54,13 +53,6 @@ public class EnzymeBalls
 
         // Gives the ball its id and makes this player simulate its movement
         items.Dropped(ball, TechType.EnzymeCureBall);
-
-        // The ball was made on the baby, so its cure cinematic may have been registered under the baby's id already.
-        // Registering it under the ball as well lets this player see another player's cure on it.
-        foreach (PlayerCinematicController controller in ball.GetComponentsInChildren<PlayerCinematicController>(true))
-        {
-            ball.EnsureComponent<MultiplayerCinematicReference>().AddController(controller);
-        }
     }
 
     /// <summary>
