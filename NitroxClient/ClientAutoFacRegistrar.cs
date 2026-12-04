@@ -98,6 +98,7 @@ namespace NitroxClient
             containerBuilder.RegisterType<SignLabels>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<PictureFrames>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<GameLogic.Bases.RoomOccupancy>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<BasePowerClientDiagnostics>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<BasePowerRelayAudioSuppressor>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<FiltrationMachines>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<BaseHullDamages>().InstancePerLifetimeScope();
@@ -163,6 +164,7 @@ namespace NitroxClient
             containerBuilder.RegisterType<MapRoomCameraStates>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<MapRoomCameraDocks>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<StalkerCameraGrabs>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<ScannerRoomClientDiagnostics>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<MapRoomScans>().InstancePerLifetimeScope();
             containerBuilder.Register(_ => FMODWhitelist.Load(GameInfo.Subnautica)).InstancePerLifetimeScope();
             containerBuilder.RegisterType<FMODSystem>().InstancePerLifetimeScope();

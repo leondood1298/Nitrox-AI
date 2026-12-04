@@ -29,8 +29,8 @@ public sealed partial class MapRoomCameraStates
     private long nextCameraBatteryInitializationGeneration;
 
     public MapRoomCameraStates(IPacketSender packetSender, SimulationOwnership simulationOwnership, LiveMixinManager liveMixinManager,
-        BasePowerConsumptionForwarder powerConsumptionForwarder, FMODWhitelist fmodWhitelist)
-        : this(packetSender, simulationOwnership)
+        BasePowerConsumptionForwarder powerConsumptionForwarder, FMODWhitelist fmodWhitelist, ScannerRoomClientDiagnostics diagnostics)
+        : this(packetSender, simulationOwnership, diagnostics)
     {
         this.liveMixinManager = liveMixinManager;
         this.powerConsumptionForwarder = powerConsumptionForwarder;
@@ -66,6 +66,7 @@ public sealed partial class MapRoomCameraStates
             }
         }
         camera.TryGetNitroxId(out NitroxId cameraId);
+        diagnostics.Record("death_show", "ok", cameraId, reason: $"sound_{sound}_effect_{(liveMixin.deathEffect ? "spawned" : "none")}");
     }
 
     /// <inheritdoc cref="Apply{TCamera}(TCamera, MapRoomCameraMetadata)" />
@@ -166,11 +167,13 @@ public sealed partial class MapRoomCameraStates
             if (populationFailed && IsCurrentCameraBatteryInitialization(cameraId, camera, generation))
             {
                 Log.Error(populationException, $"[MapRoomCameraStates] Failed to request a restored battery for camera {cameraId}; authoritative component broadcasts remain suppressed");
+                diagnostics.Record("component_apply", "pending", cameraId, reason: "battery_spawn_exception");
             }
             else if (camera && camera.energyMixin.battery == null &&
                 IsCurrentCameraBatteryInitialization(cameraId, camera, generation))
             {
                 Log.Warn($"[MapRoomCameraStates] Restored camera {cameraId} battery is still unavailable after {CAMERA_BATTERY_WAIT_SECONDS} seconds; authoritative component broadcasts remain suppressed");
+                diagnostics.Record("component_apply", "pending", cameraId, reason: "battery_wait_timeout");
             }
 
             if (camera && camera.energyMixin.battery == null &&

@@ -17,7 +17,7 @@ namespace NitroxClient.GameLogic;
 ///     Which Scanner Room camera sits in which dock. On the server a docked camera is a child entity of its room; in the
 ///     game it is an object of its own that the dock holds on to.
 /// </summary>
-public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwnership simulationOwnership)
+public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwnership simulationOwnership, ScannerRoomClientDiagnostics diagnostics)
 {
     // Far less than the docks of a room are apart, and assumed to be more than a dock's position differs by between clients
     private const float DOCK_POSITION_SORT_TOLERANCE = 0.01f;
@@ -96,6 +96,7 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         }
         lastDockByCameraId.Remove(cameraId);
         packetSender.Send(new MapRoomCameraDocked(cameraId, mapRoomId, dockingIndex));
+        diagnostics.Record("dock_publish", "ok", cameraId, mapRoomId, slot: dockingIndex);
     }
 
     public void CameraUndocked(MapRoomCameraDocking dockingPoint, MapRoomCamera camera)
@@ -115,6 +116,7 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         }
         lastDockByCameraId[cameraId] = dockingPoint;
         packetSender.Send(new MapRoomCameraUndocked(cameraId, mapRoomId));
+        diagnostics.Record("undock_publish", "ok", cameraId, mapRoomId, slot: dockingIndex);
     }
 
     public void ProcessDocked(MapRoomCameraDocked packet)
@@ -123,10 +125,12 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
             !NitroxEntity.TryGetComponentFrom(packet.MapRoomId, out MapRoomFunctionality mapRoom))
         {
             pendingDocks[packet.CameraId] = packet;
+            diagnostics.Record("dock_apply", "pending", packet.CameraId, packet.MapRoomId, slot: packet.DockingIndex, reason: "waiting_object");
             return;
         }
         pendingDocks.Remove(packet.CameraId);
         Dock(camera, mapRoom, packet.DockingIndex);
+        diagnostics.Record("dock_apply", "ok", packet.CameraId, packet.MapRoomId, slot: packet.DockingIndex);
     }
 
     public void ProcessUndocked(MapRoomCameraUndocked packet)
@@ -135,6 +139,7 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         if (NitroxEntity.TryGetComponentFrom(packet.CameraId, out MapRoomCamera camera))
         {
             Undock(camera);
+            diagnostics.Record("undock_apply", "ok", packet.CameraId, packet.MapRoomId);
         }
     }
 

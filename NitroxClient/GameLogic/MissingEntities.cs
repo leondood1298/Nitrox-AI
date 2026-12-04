@@ -69,6 +69,7 @@ public class MissingEntities(SimulationOwnership simulationOwnership)
             int reports = simulationOwnership.TakeMissingReportCount();
             if (reports > 0)
             {
+                Log.Info($"[MOB1] ev=summary reports={reports} seconds={SUMMARY_INTERVAL}");
             }
         }
     }

@@ -321,6 +321,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
                 ownershipChanges.Add(new SimulatedEntity(held.EntityId, SessionId.SERVER_ID, false, SimulationLockType.TRANSIENT));
             }
             string place = entity is WorldEntity { Transform: not null } inWorld ? inWorld.Transform.Position.ToString() : "-";
+            logger.ZLogInformation($"[OWN1] {entity.Id} {entity.GetType().Name} {entity.TechType?.Name} from={holder.Name} to={candidate?.Name ?? "-"} trigger=AUDIT entityAt={place} holderAt={holder.Position}");
         }
         unableHolderSinceById = stillUnable;
     }

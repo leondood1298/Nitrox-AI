@@ -92,6 +92,7 @@ internal sealed class WorldEntitySpawner(EntityMetadataManager entityMetadataMan
             return;
         }
         string state = cell != null ? cell.state.ToString() : "none";
+        Log.Info($"[MOB1] ev=noPlaceToSpawn id={entity.Id} type={entity.TechType?.Name} cell={entity.AbsoluteEntityCell} state={state} parent={entity.ParentId}");
     }
 
     public bool TryFindAwakeParentCell(WorldEntity entity, out EntityCell parentCell)

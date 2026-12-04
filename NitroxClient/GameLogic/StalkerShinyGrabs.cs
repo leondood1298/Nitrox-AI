@@ -68,6 +68,7 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
             return;
         }
         target.TryGetNitroxId(out NitroxId itemId);
+        Log.Info($"[SSG1] ev=interpolationOff item={itemId} was={rigidbody.interpolation}");
         rigidbody.interpolation = RigidbodyInterpolation.None;
     }
 
@@ -93,6 +94,7 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
     }
 
     /// <summary>
+    ///     Diagnostics [SSG1]. CollectShiny.ManagedLateUpdate moves the attach point to the mouth each frame while carrying:
     ///     far from the mouth at the drop means it did not run (lateUpdate=-1) or something moved the point afterwards.
     /// </summary>
     private static void LogCarry(string ev, CollectShiny collectShiny, GameObject item)
@@ -112,6 +114,7 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         item.TryGetNitroxId(out NitroxId itemId);
         collectShiny.TryGetNitroxId(out NitroxId stalkerId);
         string remote = $"remote={(bool)item.GetComponent<RemotelyControlled>()} stalkerRemote={(bool)collectShiny.GetComponent<RemotelyControlled>()}";
+        Log.Info($"[SSG1] ev={ev} item={itemId} stalker={stalkerId} pickedUp={collectShiny.targetPickedUp} lateUpdate={collectShiny.managedLateUpdateIndex} parent={parentText} attachToMouth={attachToMouth:0.00} itemToAttach={itemToAttach:0.00} {body} {remote}");
     }
 
     public void LockLost(NitroxId itemId)

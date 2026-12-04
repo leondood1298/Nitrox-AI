@@ -30,12 +30,14 @@ internal sealed partial class ScannerRoomManager
                           camera.WorldCamera == null ? "unknown_camera" : null;
         if (refusal == null && camera.DockedRoom == room && camera.State.DockingIndex == packet.DockingIndex)
         {
+            diagnostics.RecordAccepted("dock", room, packet.CameraId, sender.SessionId, packet.DockingIndex, "idempotent");
             return true;
         }
         refusal ??= simulationOwnershipData.GetPlayerForLock(packet.CameraId) != sender ? "non_owner" :
                     camera.DockedRoom != null || GetDockedCamera(room!, packet.DockingIndex) != null ? "slot_conflict" : null;
         if (refusal != null || room == null || camera.WorldCamera is not { } worldCamera)
         {
+            diagnostics.RecordRejected("dock", room, packet.CameraId, sender.SessionId, packet.DockingIndex, refusal);
             await CorrectDockingAsync(sender, camera);
             return false;
         }
@@ -43,6 +45,7 @@ internal sealed partial class ScannerRoomManager
         knownCameraIds.TryAdd(worldCamera.Id, 0);
         SetParent(worldCamera, room);
         SetState(worldCamera, EnsureCameraNumber(camera.State).WithDockingIndex(packet.DockingIndex));
+        diagnostics.RecordAccepted("dock", room, worldCamera.Id, sender.SessionId, packet.DockingIndex, "changed");
 
         // The player who flew the camera in keeps control while it is docked, as in the game. Any other exclusive
         // lock (a Stalker carrying the camera) ended with the dock and becomes plain simulation
@@ -62,6 +65,7 @@ internal sealed partial class ScannerRoomManager
         TryGetRoom(packet.MapRoomId, out MapRoomEntity? room);
         if (camera.WorldCamera is { } looseCamera && camera.DockedRoom == null)
         {
+            diagnostics.RecordAccepted("undock", room, looseCamera.Id, sender.SessionId, reason: "idempotent");
             return true;
         }
         string? refusal = camera.WorldCamera == null ? "unknown_camera" :
@@ -69,11 +73,13 @@ internal sealed partial class ScannerRoomManager
                           simulationOwnershipData.GetPlayerForLock(packet.CameraId) != sender ? "non_owner" : null;
         if (refusal != null || camera.WorldCamera is not { } worldCamera)
         {
+            diagnostics.RecordRejected("undock", room, packet.CameraId, sender.SessionId, camera.DockedSlot, refusal);
             await CorrectDockingAsync(sender, camera);
             return false;
         }
 
         Undock(worldCamera, camera.State);
+        diagnostics.RecordAccepted("undock", room, worldCamera.Id, sender.SessionId, camera.DockedSlot, "changed");
         await SendToOthersAsync(sender, packet);
         return true;
     }
@@ -138,6 +144,7 @@ internal sealed partial class ScannerRoomManager
             camera.Transform.LocalRotation = NitroxQuaternion.Identity;
             camera.Transform.LocalScale = NitroxVector3.One;
             logger.ZLogWarning($"Scanner Room camera {camera.Id} (number {view.State.CameraNumber}) was saved without a valid place and {outcome}, at {place}");
+            diagnostics.RecordAccepted("heal_place", room, camera.Id, slot: room != null ? ReadState(camera).DockingIndex : null, reason: room != null ? "docked" : "placed");
         }
     }
 

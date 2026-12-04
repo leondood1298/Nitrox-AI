@@ -108,6 +108,7 @@ internal sealed partial class ScannerRoomManager
             }
             if (camera.DockedRoom != null)
             {
+                diagnostics.RecordAccepted("destroy", camera.DockedRoom, id, sender.SessionId, camera.DockedSlot, "docked_camera_removed");
             }
         }
 
@@ -144,6 +145,8 @@ internal sealed partial class ScannerRoomManager
         {
             if (camera.DockedRoom is { } room)
             {
+                // MapRoomCamera.OnPickedUp undocks the camera; the player's report of that can still be on its way
+                diagnostics.RecordAccepted("pickup", room, id, sender.SessionId, camera.DockedSlot, "undocked");
                 Undock(worldCamera, camera.State);
                 await SendToAllAsync(new MapRoomCameraUndocked(id, room.Id));
             }
@@ -156,6 +159,7 @@ internal sealed partial class ScannerRoomManager
         if (state.LightOn)
         {
             SetState(item, state.WithLight(false));
+            diagnostics.RecordAccepted("light", cameraId: id, sessionId: sender.SessionId, reason: "off_pickup");
         }
         entityRegistry.AddOrUpdate(item);
 
@@ -253,6 +257,7 @@ internal sealed partial class ScannerRoomManager
         {
             roomsById.Remove(mapRoom.Id);
         }
+        diagnostics.RecordAccepted("deconstruct", mapRoom, sessionId: sender.SessionId, reason: "locks_reconciled");
         logger.ZLogInformation($"Cleared results, subscriptions, room lock and {cameras.Length} docked camera(s) while deconstructing Scanner Room {mapRoom.Id}");
     }
 }

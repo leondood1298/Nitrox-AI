@@ -339,5 +339,6 @@ internal sealed partial class EntitySimulation
         float distance = SimulationSurroundings.Distance(holderPosition, position);
         float axis = SimulationSurroundings.AxisDistance(holderPosition, position);
         string loadedBy = SimulationSurroundings.DescribeLoaded(newHolder, root, position);
+        logger.ZLogInformation($"[OWN1] {root.Id} {root.GetType().Name} {root.TechType?.Name} from={oldHolderName ?? "-"} to={newHolder.Name} trigger={trigger} descendants={descendants} distance={distance:0.0} axis={axis:0.0} by={loadedBy} holderAt=({holderPosition.X:0.0},{holderPosition.Y:0.0},{holderPosition.Z:0.0}) entityAt=({position.X:0.0},{position.Y:0.0},{position.Z:0.0})");
     }
 }

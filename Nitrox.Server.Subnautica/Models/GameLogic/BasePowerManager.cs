@@ -13,7 +13,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 /// <summary>
 ///     Stored state of base power sources. Only the simulating player may set the level and fuel progress.
 /// </summary>
-internal sealed class BasePowerManager(EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, ILogger<BasePowerManager> logger)
+internal sealed class BasePowerManager(EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, BasePowerDiagnostics diagnostics, ILogger<BasePowerManager> logger)
 {
     // Slack for float rounding outside the range; the value is clamped
     private const float POWER_TOLERANCE = 0.01f;
@@ -31,16 +31,23 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
     {
         if (TryAccept(sender, source, requested, out PowerSourceMetadata? accepted, out string reason))
         {
+            diagnostics.RecordAccepted(source.Id, sender.SessionId, accepted);
+            if (diagnostics.TraceEnabled)
+            {
+                logger.ZLogInformation($"[BasePower] accepted {accepted.SourceType} source {source.Id}: {accepted.Power:F2}, fuel progress {accepted.FuelConsumed:F2}, simulated by {sender.Name} #{sender.SessionId}");
+            }
             return MetadataUpdateResult.Accept(accepted);
         }
 
         PowerSourceMetadata? stored = source.Metadata as PowerSourceMetadata;
+        diagnostics.RecordRejected(source.Id, sender.SessionId, stored ?? WithinLimits(requested), reason);
         return stored != null ? MetadataUpdateResult.RejectAndCorrect(stored) : MetadataUpdateResult.Reject;
     }
 
     // The source was destroyed while the state travelled, or only exists on that client
     public void RejectUnknownSource(Player sender, NitroxId sourceId)
     {
+        diagnostics.RecordRejected(sourceId, sender.SessionId, new PowerSourceMetadata(0f, 0f, BasePowerSourceType.UNKNOWN), "unknown source entity");
     }
 
     // Every player near the plant reports it. It only rises (ThermalPlant.QueryTemperature uses Mathf.Max), so only a rise is news.
@@ -149,6 +156,7 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
             stored = source.Metadata as PowerSourceMetadata;
         }
 
+        diagnostics.RecordConsumption(source.Id, consumer.SessionId, simulator?.SessionId, amount, route, stored, reason);
         return route;
     }
 

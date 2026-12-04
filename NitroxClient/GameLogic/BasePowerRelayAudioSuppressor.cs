@@ -8,7 +8,7 @@ namespace NitroxClient.GameLogic;
 /// <summary>
 ///     Silences the base power voice of relays created during the initial sync until the restored power has settled.
 /// </summary>
-public sealed class BasePowerRelayAudioSuppressor
+public sealed class BasePowerRelayAudioSuppressor(BasePowerClientDiagnostics diagnostics)
 {
     internal const float LOAD_SETTLE_SECONDS = 2f;
 
@@ -43,6 +43,8 @@ public sealed class BasePowerRelayAudioSuppressor
         {
             baseId = id;
         }
+        diagnostics.RecordAudioTransition(eventName, suppress, baseId,
+            relay.GetPower(), relay.GetMaxPower(), initialSyncCompleted, waitScreenWaiting, suppressionReason);
         return !suppress;
     }
 

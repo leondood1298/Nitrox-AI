@@ -56,6 +56,20 @@ public sealed class PlantMetadataAuthorityTest
         CollectionAssert.AreEqual(new[] { 0 }, PlantMetadataAuthority.NewlyPicked(null, new FruitPlantMetadata([true, false], 1f)).ToArray());
     }
 
+    [TestMethod]
+    public void GrowthsTheMergeRefusedAreNamedForTheDiagnostics()
+    {
+        // The deciding player's game grew fruit 2 while the server held fruit 0 and 1
+        FruitPlantMetadata stored = new([false, false, true], 13573f);
+        FruitPlantMetadata grown = new([false, false, false], 13723f);
+
+        FruitPlantMetadata refusedAsNotDeciding = PlantMetadataAuthority.MergeFruit(stored, grown, false, nothingPickedLately);
+        FruitPlantMetadata keptAsDeciding = PlantMetadataAuthority.MergeFruit(stored, grown, true, nothingPickedLately);
+
+        CollectionAssert.AreEqual(new[] { 2 }, PlantMetadataAuthority.RefusedGrowths(grown, refusedAsNotDeciding).ToArray());
+        Assert.AreEqual(13723f, refusedAsNotDeciding.TimeNextFruit, "The timer of a refused growth still moves on, as the live test's server did.");
+        CollectionAssert.AreEqual(Array.Empty<int>(), PlantMetadataAuthority.RefusedGrowths(grown, keptAsDeciding).ToArray());
+    }
 
     [TestMethod]
     public void PickOfTheOnlyFruitIsStoredWhoeverSendsIt()

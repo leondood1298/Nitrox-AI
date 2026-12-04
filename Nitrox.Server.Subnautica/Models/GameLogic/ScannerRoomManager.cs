@@ -23,7 +23,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 ///     inside it may call a method of this class that enters it.
 /// </remarks>
 internal sealed partial class ScannerRoomManager(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager,
-    SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager,
+    SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager, ScannerRoomDiagnostics diagnostics,
     ILogger<ScannerRoomManager> logger) : ISessionCleaner
 {
     private static readonly NitroxTechType MAP_ROOM_CAMERA_TECH_TYPE = new("MapRoomCamera");
@@ -60,6 +60,7 @@ internal sealed partial class ScannerRoomManager(IPacketSender packetSender, Ent
     {
         using Hold held = Enter();
         CameraView camera = GetCamera(target.Id);
+        diagnostics.RecordRejected("metadata", target as MapRoomEntity ?? camera.DockedRoom, camera.Exists ? target.Id : null, sender.SessionId, reason: $"replaced_by_{metadata.GetType().Name}");
         return MetadataUpdateResult.Reject;
     }
 
@@ -82,6 +83,7 @@ internal sealed partial class ScannerRoomManager(IPacketSender packetSender, Ent
         PlaceCamerasWithoutPlace();
         foreach (MapRoomEntity room in GetRooms())
         {
+            diagnostics.RecordCheckpoint("load", room);
         }
     }
 

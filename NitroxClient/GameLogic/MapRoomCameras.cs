@@ -21,6 +21,7 @@ public class MapRoomCameras
     private readonly IPacketSender packetSender;
     private readonly IMultiplayerSession multiplayerSession;
     private readonly SimulationOwnership simulationOwnership;
+    private readonly ScannerRoomClientDiagnostics diagnostics;
 
     // While control moves on to the next camera, the first is not given up yet.
     private readonly HashSet<NitroxId> locallyControlled = [];
@@ -34,11 +35,12 @@ public class MapRoomCameras
     // The game method held back until the lock was granted is running; it passes TryStartControl a second time.
     private bool runningGrantedStart;
 
-    public MapRoomCameras(IPacketSender packetSender, IMultiplayerSession multiplayerSession, SimulationOwnership simulationOwnership)
+    public MapRoomCameras(IPacketSender packetSender, IMultiplayerSession multiplayerSession, SimulationOwnership simulationOwnership, ScannerRoomClientDiagnostics diagnostics)
     {
         this.packetSender = packetSender;
         this.multiplayerSession = multiplayerSession;
         this.simulationOwnership = simulationOwnership;
+        this.diagnostics = diagnostics;
     }
 
     public static MapRoomCamera PeekCamera(MapRoomScreen screen, int direction)
@@ -68,6 +70,7 @@ public class MapRoomCameras
         {
             // Sent before the lock request so the server knows the lock is for a player's control, not a Stalker carrying the camera.
             packetSender.Send(new MapRoomCameraControlChanged(cameraId, multiplayerSession.Reservation.SessionId, true));
+            diagnostics.Record("control_publish", "ok", cameraId, reason: "lock_requested");
             simulationOwnership.RequestSimulationLock(new LockRequest<CameraControlStart>(cameraId, SimulationLockType.EXCLUSIVE, LockAnswered, new CameraControlStart(screen, runVanilla)));
         }
         return false;
@@ -103,6 +106,7 @@ public class MapRoomCameras
             packetSender.Send(new MapRoomCameraControlChanged(cameraId, multiplayerSession.Reservation.SessionId, true));
         }
         MovementBroadcaster.RegisterWatched(camera.gameObject, cameraId);
+        diagnostics.Record("control_publish", "ok", cameraId, reason: "control_taken");
     }
 
     /// <summary>
@@ -122,6 +126,7 @@ public class MapRoomCameras
             simulationOwnership.SimulateEntity(cameraId, SimulationLockType.TRANSIENT);
             simulationOwnership.RequestSimulationLock(cameraId, SimulationLockType.TRANSIENT);
         }
+        diagnostics.Record("control_publish", "ok", cameraId, reason: "control_given_up");
     }
 
     public void LockLost(NitroxId cameraId) => EndLocalControl(cameraId, "lock_lost");
@@ -131,6 +136,8 @@ public class MapRoomCameras
         if (!acquired)
         {
             pendingControl.Remove(cameraId);
+            // Another player took the camera before we heard of it.
+            diagnostics.Record("control_apply", "reject", cameraId, reason: "lock_denied");
             if (Language.main)
             {
                 ErrorMessage.AddMessage(Language.main.Get("Nitrox_DenyOwnershipHand"));
@@ -151,6 +158,8 @@ public class MapRoomCameras
         }
         if (pendingControl.Remove(cameraId))
         {
+            // The game did not take the camera after all, but the server has us as its controller since it granted the lock.
+            diagnostics.Record("control_apply", "reject", cameraId, reason: "not_taken");
             packetSender.Send(new MapRoomCameraControlChanged(cameraId, multiplayerSession.Reservation.SessionId, false));
             simulationOwnership.SimulateEntity(cameraId, SimulationLockType.TRANSIENT);
             simulationOwnership.RequestSimulationLock(cameraId, SimulationLockType.TRANSIENT);
@@ -165,6 +174,7 @@ public class MapRoomCameras
             return;
         }
         MovementBroadcaster.UnregisterWatched(cameraId);
+        diagnostics.Record("control_apply", "reject", cameraId, reason: reason);
         if (NitroxEntity.TryGetComponentFrom(cameraId, out MapRoomCamera camera))
         {
             // The game always pairs FreeCamera (drone sounds, screen effect) with ExitLockedMode (player position, view).
@@ -186,6 +196,7 @@ public class MapRoomCameras
             // If we thought we controlled it, we lost the lock on the way.
             EndLocalControl(packet.CameraId, $"taken_by_{packet.SessionId}");
             EnsureMovedByItsController(packet.CameraId);
+            diagnostics.Record("control_apply", "ok", packet.CameraId, reason: $"remote_pilot_{packet.SessionId}");
             return;
         }
         if (isLocalPlayer)
@@ -197,10 +208,12 @@ public class MapRoomCameras
         // The next player's control can arrive before the previous one's release.
         if (!remoteControllers.TryGetValue(packet.CameraId, out SessionId controller) || controller != packet.SessionId)
         {
+            diagnostics.Record("control_release_apply", "stale", packet.CameraId, reason: $"remote_pilot_{packet.SessionId}");
             return;
         }
         remoteControllers.Remove(packet.CameraId);
         StopBeingMovedByAController(packet.CameraId);
+        diagnostics.Record("control_release_apply", "ok", packet.CameraId, reason: $"remote_pilot_{packet.SessionId}");
     }
 
     private static void EnsureMovedByItsController(NitroxId cameraId)
@@ -260,6 +273,7 @@ public class MapRoomCameras
         StopBeingMovedByAController(cameraId);
         if (wasControlled)
         {
+            diagnostics.Record("ownership_clear", "ok", cameraId, reason: "canonical_drop");
         }
     }
 

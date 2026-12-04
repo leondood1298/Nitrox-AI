@@ -46,8 +46,8 @@ internal sealed class ItemClaimScenario
                                                         player.GameObjectId, NitroxTechType.None, null, null, []));
         }
         WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, Players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
-        ScannerRoomManager = new ScannerRoomManager(PacketSender, EntityRegistry, WorldEntityManager, Ownership, Players.PlayerManager,
-            NullLogger<ScannerRoomManager>.Instance);
+        ScannerRoomManager = ScannerRoomScenarioFixture.CreateManager(EntityRegistry, Ownership, new ScannerRoomDiagnostics(NullLogger<ScannerRoomDiagnostics>.Instance),
+            PacketSender, Players.PlayerManager, WorldEntityManager);
         ItemClaims = new ItemClaims(EntityRegistry, Players.PlayerManager, () => now);
         EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, Players.PlayerManager, ScannerRoomManager,
             NullLogger<EntitySimulation>.Instance);

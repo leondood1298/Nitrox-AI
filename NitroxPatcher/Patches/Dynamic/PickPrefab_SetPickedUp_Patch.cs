@@ -36,6 +36,7 @@ public sealed partial class PickPrefab_SetPickedUp_Patch : NitroxPatch, IDynamic
         {
             // TODO: Refer to the TODO in PlantableMetadata.
             // When TODO is done, change this to only update the FruitPlant metadata (like the above if)
+            PlantFruitDiagnostics.Report("pick", fruitPlant, plantable, System.Array.IndexOf(fruitPlant.fruits, __instance));
             PlantableMetadata metadata = Resolve<PlantableMetadataExtractor>().Extract(plantable, fruitPlant);
             Resolve<IPacketSender>().Send(new EntityMetadataUpdate(plantableId, metadata));
         }

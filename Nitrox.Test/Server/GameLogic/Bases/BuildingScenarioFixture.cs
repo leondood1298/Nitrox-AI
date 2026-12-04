@@ -44,8 +44,8 @@ internal sealed class BuildingScenarioFixture
     internal BuildingScenarioFixture()
     {
         WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
-        ScannerRoomManager = new ScannerRoomManager(PacketSender, EntityRegistry, WorldEntityManager, Ownership, PlayerManager,
-            NullLogger<ScannerRoomManager>.Instance);
+        ScannerRoomManager = ScannerRoomScenarioFixture.CreateManager(EntityRegistry, Ownership, new ScannerRoomDiagnostics(NullLogger<ScannerRoomDiagnostics>.Instance),
+            PacketSender, PlayerManager, WorldEntityManager);
         EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, PlayerManager, ScannerRoomManager, NullLogger<EntitySimulation>.Instance);
         BuildingManager = new BuildingManager(PacketSender, EntityRegistry, WorldEntityManager, Options.Create(new SubnauticaServerOptions()), ScannerRoomManager,
             NullLogger<BuildingManager>.Instance);

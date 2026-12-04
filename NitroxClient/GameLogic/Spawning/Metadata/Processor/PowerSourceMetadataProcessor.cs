@@ -29,6 +29,7 @@ public class PowerSourceMetadataProcessor : EntityMetadataProcessor<PowerSourceM
         }
     }
 
+    // Diagnostics: states applied while joining, and afterwards the server's answers to refused states
     private void RecordApply(NitroxId? sourceId, PowerSourceMetadata metadata, bool objectFound)
     {
         if (!Multiplayer.Active)
@@ -39,6 +40,12 @@ public class PowerSourceMetadataProcessor : EntityMetadataProcessor<PowerSourceM
         bool waitScreenWaiting = WaitScreen.IsWaiting;
         if (!initialSyncCompleted || waitScreenWaiting)
         {
+            Resolve<BasePowerClientDiagnostics>().RecordSourceApply(sourceId, metadata, objectFound, initialSyncCompleted, waitScreenWaiting, "metadata");
+            return;
+        }
+        if (sourceId != null && BasePowerSources.IsAnswerToRefusedState(Resolve<SimulationOwnership>().HasAnyLockType(sourceId), !BasePowerSources.IsRebuildingBases()))
+        {
+            Resolve<BasePowerClientDiagnostics>().RecordSourceRejected(sourceId, metadata, "server_restored_stored_state");
         }
     }
 }

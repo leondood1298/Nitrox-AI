@@ -199,6 +199,7 @@ public class SimulationOwnership
         // Once per id until its object is found: a spawn that keeps failing is reported again, not logged again
         if (loggedMissingIds.Count < MAX_LOGGED_MISSING && loggedMissingIds.Add(id))
         {
+            Log.Info($"[MOB1] ev=reportMissing id={id} held={HasAnyLockType(id)} reason={reason}");
         }
         StopSimulatingEntity(id);
         packetSender.Send(new SimulationOwnershipRelease(id));

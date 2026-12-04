@@ -11,7 +11,7 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 ///     A client's report that it has no object for an entity. The simulation moves away from it, or the entity stays
 ///     frozen for everyone; an entity of a cell it sees is sent to it again.
 /// </summary>
-internal sealed class SimulationOwnershipReleaseProcessor(PlayerManager playerManager, EntitySimulation entitySimulation, EntityRegistry entityRegistry = null)
+internal sealed class SimulationOwnershipReleaseProcessor(PlayerManager playerManager, EntitySimulation entitySimulation, EntityRegistry entityRegistry, BasePowerDiagnostics? basePowerDiagnostics = null)
     : IAuthPacketProcessor<SimulationOwnershipRelease>
 {
     public async Task Process(AuthProcessorContext context, SimulationOwnershipRelease packet)
@@ -22,6 +22,7 @@ internal sealed class SimulationOwnershipReleaseProcessor(PlayerManager playerMa
         }
         List<Player> otherPlayers = playerManager.GetConnectedPlayersExcept(context.Sender);
         EntitySimulation.MissingReportAnswer answer = entitySimulation.AnswerMissingReport(context.Sender, entity, otherPlayers, DateTimeOffset.UtcNow);
+        basePowerDiagnostics?.RecordHandBack(entity, context.Sender.SessionId, answer.Released, answer.TakenOver != null);
         if (answer.TakenOver != null)
         {
             await entitySimulation.BroadcastSimulationChanges(answer.TakenOver);

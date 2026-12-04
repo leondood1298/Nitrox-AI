@@ -18,14 +18,16 @@ public sealed partial class MapRoomCameraStates
 
     private readonly IPacketSender packetSender;
     private readonly SimulationOwnership simulationOwnership;
+    private readonly ScannerRoomClientDiagnostics diagnostics;
 
     // What the server and we last told each other; a camera picked up or dropped gets a new object with its prefab's values.
     private readonly Dictionary<NitroxId, Known> knownByCameraId = [];
 
-    internal MapRoomCameraStates(IPacketSender packetSender, SimulationOwnership simulationOwnership)
+    internal MapRoomCameraStates(IPacketSender packetSender, SimulationOwnership simulationOwnership, ScannerRoomClientDiagnostics diagnostics)
     {
         this.packetSender = packetSender;
         this.simulationOwnership = simulationOwnership;
+        this.diagnostics = diagnostics;
     }
 
     internal void Apply<TCamera>(TCamera camera, MapRoomCameraMetadata state) where TCamera : ICamera
@@ -37,11 +39,13 @@ public sealed partial class MapRoomCameraStates
         if (takeComponents)
         {
             camera.ApplyComponents(state.Energy, state.Health);
+            diagnostics.RecordComponentApplied(camera.Id, state.Energy, state.Health, true);
         }
         if (takeLight)
         {
             if (!known || previous.LightOn != state.LightOn)
             {
+                diagnostics.Record("light_apply", "ok", camera.Id, reason: state.LightOn ? "on" : "off");
             }
             camera.LightOn = state.LightOn;
         }

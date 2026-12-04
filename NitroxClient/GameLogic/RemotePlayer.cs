@@ -173,6 +173,7 @@ public class RemotePlayer : INitroxPlayer
             ResetStates();
         });
 
+        Body.AddComponent<RemoteBodyWatch>().Init(this);
     }
 
     public bool IsRemoved => removed;
@@ -197,6 +198,7 @@ public class RemotePlayer : INitroxPlayer
 
     private void RebuildBody()
     {
+        Log.Warn($"[RPB1] {PlayerName}'s body was destroyed while they are still in the game; making it again at {lastWorldPosition}");
         try
         {
             Pawn?.Unregister();
@@ -774,6 +776,7 @@ public class RemotePlayer : INitroxPlayer
             yield break;
         }
         string change = toolName != null ? $"drew {toolName}" : "put away their tool";
+        Log.Info($"[RPA1] {PlayerName} {change}, body at {Body.transform.position}: {RemoteArmsDiagnostic.Describe(ArmsController)}");
     }
 
     public void RequestArmsReconfigure()

@@ -67,6 +67,7 @@ internal sealed partial class ScannerRoomManager
             simulationOwnershipData.RevokeIfOwner(request.Id, heldLock.Player))
         {
             CameraView camera = GetCamera(request.Id);
+            diagnostics.RecordAccepted("control_preempt", camera.DockedRoom, request.Id, heldLock.Player.SessionId, camera.DockedSlot, $"exclusive_lock_taken_by_{requester.SessionId}");
         }
     }
 
@@ -88,6 +89,7 @@ internal sealed partial class ScannerRoomManager
             return;
         }
         CameraView camera = GetCamera(request.Id);
+        diagnostics.RecordRejected("control_acquire", camera.DockedRoom, request.Id, requester.SessionId, camera.DockedSlot, "locked");
     }
 
     /// <summary>
@@ -107,13 +109,16 @@ internal sealed partial class ScannerRoomManager
             {
                 if (switchedAway)
                 {
+                    diagnostics.RecordAccepted("control_release", camera.DockedRoom, packet.CameraId, sender.SessionId, camera.DockedSlot, "ended_by_switch");
                 }
                 else if (!hadSaidSo)
                 {
+                    diagnostics.RecordRejected("control_release", camera.DockedRoom, packet.CameraId, sender.SessionId, camera.DockedSlot, "not_controller");
                 }
                 return;
             }
             EndControl(packet.CameraId, sender.SessionId);
+            diagnostics.RecordAccepted("control_release", camera.DockedRoom, packet.CameraId, sender.SessionId, camera.DockedSlot);
             await SendToOthersAsync(sender, new MapRoomCameraControlChanged(packet.CameraId, sender.SessionId, false));
             return;
         }
@@ -137,6 +142,7 @@ internal sealed partial class ScannerRoomManager
         string? refusal = camera.WorldCamera == null ? "invalid_assoc" : GetUnusableReason(camera.State.Energy, camera.State.Health, holder.GameMode);
         if (refusal != null)
         {
+            diagnostics.RecordRejected("control_acquire", camera.DockedRoom, cameraId, holder.SessionId, camera.DockedSlot, refusal);
             // The lock was taken to control the camera; what is left of it is simulating the camera
             await GiveUpExclusiveLockAsync(cameraId, holder);
             await ReplyAsync(holder, new MapRoomCameraControlChanged(cameraId, holder.SessionId, false));
@@ -151,12 +157,14 @@ internal sealed partial class ScannerRoomManager
         // A controller on record who is not the simulating player has lost the lock without saying so
         if (controllers.TryRemove(cameraId, out ControlSession? stale))
         {
+            diagnostics.RecordAccepted("control_revoke", camera.DockedRoom, cameraId, stale.SessionId, camera.DockedSlot, "lock_lost");
             await SendToAllAsync(new MapRoomCameraControlChanged(cameraId, stale.SessionId, false));
         }
         // One camera at a time: the previous one's release may still be on its way or may never come
         NitroxId[] previousCameraIds = GetCamerasControlledBy(holder.SessionId).ToArray();
         controllers[cameraId] = new ControlSession(holder.SessionId);
         switchedAwayFrom.Remove((cameraId, holder.SessionId));
+        diagnostics.RecordAccepted("control_acquire", camera.DockedRoom, cameraId, holder.SessionId, camera.DockedSlot);
         await SendToOthersAsync(holder, new MapRoomCameraControlChanged(cameraId, holder.SessionId, true));
         foreach (NitroxId previousCameraId in previousCameraIds)
         {
@@ -182,9 +190,11 @@ internal sealed partial class ScannerRoomManager
                           !MapRoomCameraPreviewImage.TryValidate(packet.JpegBytes, out width, out height) ? "invalid_jpeg" : null;
         if (refusal != null)
         {
+            diagnostics.RecordRejected("preview", camera.DockedRoom, packet.CameraId, sender.SessionId, camera.State.CameraNumber, $"{refusal}_bytes_{packet.JpegBytes?.Length ?? 0}_{width}x{height}");
             return;
         }
         controllers[packet.CameraId].Preview = packet.JpegBytes;
+        diagnostics.RecordAccepted("preview", camera.DockedRoom, packet.CameraId, sender.SessionId, camera.State.CameraNumber, $"bytes_{packet.JpegBytes.Length}_{width}x{height}");
         await SendToOthersAsync(sender, packet);
     }
 
@@ -205,6 +215,7 @@ internal sealed partial class ScannerRoomManager
             {
                 continue;
             }
+            diagnostics.RecordAccepted("control_sync", camera.DockedRoom, cameraId, session.SessionId, camera.DockedSlot, "current_pilot_sent_to_joined_player");
             await packetSender.SendPacketAsync(new MapRoomCameraControlChanged(cameraId, session.SessionId, true), joinedSessionId);
             if (session.Preview != null)
             {
@@ -249,6 +260,7 @@ internal sealed partial class ScannerRoomManager
         }
         EndControl(cameraId, holder);
         CameraView camera = removedCamera ?? GetCamera(cameraId);
+        diagnostics.RecordAccepted("control_revoke", camera.DockedRoom, cameraId, holder, camera.DockedSlot, reason);
         return new MapRoomCameraControlChanged(cameraId, holder, false);
     }
 

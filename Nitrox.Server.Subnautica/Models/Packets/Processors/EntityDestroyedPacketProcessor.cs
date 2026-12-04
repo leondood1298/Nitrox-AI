@@ -31,8 +31,10 @@ internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager
             return;
         }
 
+        // Logged before its lock is released below; the reason is in the sender's log ([VDK1])
         if (held is VehicleEntity destroyedVehicle)
         {
+            logger.ZLogInformation($"[VDK1] {DescribeVehicleDestruction(destroyedVehicle, context.Sender.Name, simulationOwnershipData.GetPlayerForLock(destroyedVehicle.Id)?.Name)}");
         }
 
         // First, so players hear that a camera lost its controller and dock before they hear that it is gone.

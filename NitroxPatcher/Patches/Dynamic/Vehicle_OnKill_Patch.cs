@@ -19,6 +19,7 @@ public sealed partial class Vehicle_OnKill_Patch : NitroxPatch, IDynamicPatch
             string crushDepth = crushDamage ? crushDamage.crushDepth.ToString("0") : "-";
             bool pilotedHere = Player.main && Player.main.GetVehicle() == __instance;
             string broadcast = simulatedHere ? "broadcasting its destruction" : "not broadcast";
+            Log.Info($"[VDK1] Vehicle {id} {__instance.GetType().Name} killed in this game: simulated here {simulatedHere}, piloted here {pilotedHere}, at {__instance.transform.position} (depth {-__instance.transform.position.y:0}, crush depth {crushDepth}), health {__instance.liveMixin.health:0.#}, last hit applied here {Resolve<LiveMixinManager>().LastAppliedVehicleHit}, {broadcast}");
             if (simulatedHere)
             {
                 Resolve<SimulationOwnership>().StopSimulatingEntity(id);

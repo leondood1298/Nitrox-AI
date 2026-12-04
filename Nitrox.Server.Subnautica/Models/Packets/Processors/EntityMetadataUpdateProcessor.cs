@@ -31,12 +31,14 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         {
             if (packet.NewValue is PowerSourceMetadata)
             {
+                // Sent up to once a second; the base power diagnostics thin out the repeats
                 basePowerManager.RejectUnknownSource(context.Sender, packet.Id);
                 return;
             }
             if (packet.NewValue is MapRoomCameraMetadata)
             {
                 // A camera's battery can be reported once more while its removal is on its way
+                scannerRoomManager.RejectMetadataForUnknownCamera(context.Sender, packet.Id);
                 return;
             }
             logger.ZLogError($"Entity metadata {packet.NewValue.GetType()} updated on an entity unknown to the server {packet.Id}");
@@ -257,11 +259,13 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
                 FruitPlantMetadata? accepted = PlantMetadataAuthority.MergeFruit(stored, requested, senderDecides, index => itemClaims.PickedLately(entity.Id, index));
                 if (accepted == null)
                 {
+                    LogFruitReport(sender, entity.Id, entity.Id, decider, stored, requested, null, false);
                     return MetadataUpdateResult.Reject;
                 }
                 NotePicks(entity.Id, stored, accepted);
                 entity.Metadata = accepted;
                 bool echo = PlantMetadataAuthority.SenderIsBehind(requested, accepted);
+                LogFruitReport(sender, entity.Id, entity.Id, decider, stored, requested, accepted, echo);
                 return echo ? MetadataUpdateResult.AcceptAndEcho(accepted) : MetadataUpdateResult.Accept(accepted);
             }
             case PlantableMetadata requested:
@@ -273,15 +277,41 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
                 PlantableMetadata? accepted = PlantMetadataAuthority.MergePlantable(stored, requested, senderDecides, index => itemClaims.PickedLately(entity.Id, index));
                 if (accepted == null)
                 {
+                    LogFruitReport(sender, entity.Id, deciderId, decider, stored?.FruitPlantMetadata, requested.FruitPlantMetadata, null, false);
                     return MetadataUpdateResult.Reject;
                 }
                 NotePicks(entity.Id, stored?.FruitPlantMetadata, accepted.FruitPlantMetadata);
                 entity.Metadata = accepted;
                 bool echo = stored != null && PlantMetadataAuthority.SenderIsBehind(requested, accepted);
+                LogFruitReport(sender, entity.Id, deciderId, decider, stored?.FruitPlantMetadata, requested.FruitPlantMetadata, accepted.FruitPlantMetadata, echo);
                 return echo ? MetadataUpdateResult.AcceptAndEcho(accepted) : MetadataUpdateResult.Accept(accepted);
             }
             default:
                 return null;
+        }
+    }
+
+    private void LogFruitReport(Player sender, NitroxId plantId, NitroxId? deciderId, Player? decider, FruitPlantMetadata? stored, FruitPlantMetadata? requested, FruitPlantMetadata? accepted, bool echo)
+    {
+        if (requested == null && stored == null)
+        {
+            return;
+        }
+        string deciderText = deciderId == null ? "-" : $"{deciderId.ToString()[..8]}:{decider?.Name ?? "-"}";
+        if (accepted == null)
+        {
+            logger.ZLogWarning($"[PLD1] plant={plantId} from={sender.Name} decider={deciderText} out=reject reason=fruit_count stored={PlantMetadataAuthority.Describe(stored)} sent={PlantMetadataAuthority.Describe(requested)}");
+            return;
+        }
+        string refused = string.Join(",", PlantMetadataAuthority.RefusedGrowths(requested, accepted));
+        string line = $"[PLD1] plant={plantId} from={sender.Name} decides={decider == sender} decider={deciderText} stored={PlantMetadataAuthority.Describe(stored)} sent={PlantMetadataAuthority.Describe(requested)} kept={PlantMetadataAuthority.Describe(accepted)} refused=[{refused}] echo={echo}";
+        if (refused.Length > 0)
+        {
+            logger.ZLogWarning($"{line}");
+        }
+        else
+        {
+            logger.ZLogInformation($"{line}");
         }
     }
 

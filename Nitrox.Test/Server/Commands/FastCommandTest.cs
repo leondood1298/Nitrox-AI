@@ -4,6 +4,7 @@ using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.Commands;
 
 namespace Nitrox.Test.Server.Commands;
+
 /// <summary>
 ///     The players' games must get the state the server switched to, not the one it had before.
 /// </summary>

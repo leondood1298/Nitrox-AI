@@ -23,6 +23,8 @@ internal sealed partial class ScannerRoomManager
         CameraView camera = GetCamera(target.Id);
         if (camera.WorldCamera is not { } worldCamera)
         {
+            // In an inventory nothing happens to a camera, and the id may be of something that is no camera at all
+            diagnostics.RecordRejected("component", cameraId: target.Id, sessionId: sender.SessionId, reason: "invalid_assoc");
             return camera.Exists ? MetadataUpdateResult.RejectAndCorrect(camera.State) : MetadataUpdateResult.Reject;
         }
 
@@ -42,9 +44,11 @@ internal sealed partial class ScannerRoomManager
         bool componentsRefused = requested.Energy != accepted.Energy || requested.Health != accepted.Health;
         if (lightRefused)
         {
+            diagnostics.RecordRejected("light", camera.DockedRoom, worldCamera.Id, sender.SessionId, reason: simulates ? "control_required" : "non_owner");
         }
         if (componentsRefused)
         {
+            diagnostics.RecordRejected("component", camera.DockedRoom, worldCamera.Id, sender.SessionId, reason: simulates ? "invalid_value" : "non_owner");
         }
         RecordStateChange(camera, stored, accepted, sender);
 
@@ -56,6 +60,9 @@ internal sealed partial class ScannerRoomManager
         return changed ? MetadataUpdateResult.Accept(accepted) : MetadataUpdateResult.Reject;
     }
 
+    // The simulating player can report the battery once more while the camera's removal is on its way, which is no error
+    public void RejectMetadataForUnknownCamera(Player sender, NitroxId cameraId) =>
+        diagnostics.RecordRejected("component", cameraId: cameraId, sessionId: sender.SessionId, reason: "removed");
 
     /// <summary>
     ///     Called before a camera's entity is replaced by one with the same id (picked up, dropped) or first stored: the
@@ -108,13 +115,17 @@ internal sealed partial class ScannerRoomManager
         NitroxId cameraId = camera.Entity!.Id;
         if (previous.LightOn != stored.LightOn)
         {
+            diagnostics.RecordAccepted("light", camera.DockedRoom, cameraId, sender.SessionId,
+                reason: camera.DockedRoom == null ? stored.LightOn ? "on_loose" : "off_loose" : stored.LightOn ? "on" : "off");
         }
         if (camera.DockedRoom != null && GetEnergyBand(previous.Energy) != GetEnergyBand(stored.Energy))
         {
+            diagnostics.RecordAccepted("component_energy", camera.DockedRoom, cameraId, sender.SessionId, reason: $"band_{GetEnergyBand(stored.Energy)}");
         }
         if (GetHealthBand(previous.Health) != GetHealthBand(stored.Health))
         {
             string reason = previous.Health > 0f && stored.Health <= 0f ? "death" : previous.Health <= 0f && stored.Health > 0f ? "repair" : $"band_{GetHealthBand(stored.Health)}";
+            diagnostics.RecordAccepted("component_health", camera.DockedRoom, cameraId, sender.SessionId, reason: reason);
         }
     }
 

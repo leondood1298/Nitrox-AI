@@ -49,6 +49,7 @@ public class Beacons
         bool hasId = beacon && beacon.TryGetNitroxId(out id);
         if (oldLabel != newLabel)
         {
+            Log.Info($"[BCN1] beacon {(hasId ? id!.ToString() : "-")} label '{oldLabel}' -> '{newLabel}' naming={starting} fromServer={fromServer} sent={send && hasId}");
         }
         if (send && hasId)
         {

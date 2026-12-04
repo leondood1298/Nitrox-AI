@@ -51,11 +51,13 @@ internal sealed partial class ScannerRoomManager
         }
         if (IsScanProgress(previous, requested) && simulationOwnershipData.GetPlayerForLock(room.Id) != sender)
         {
+            diagnostics.RecordRejected("scan_progress", room, sessionId: sender.SessionId, reason: "non_owner");
             return MetadataUpdateResult.RejectAndCorrect(stored);
         }
         if (!TryApplyScanMetadata(room, requested, out MapRoomMetadata accepted))
         {
             logger.ZLogDebug($"Rejected stale or duplicate Map Room metadata for {room.Id}: requested {requested}, current {room.Metadata}");
+            diagnostics.RecordStaleScanRequest(room, sender.SessionId, requested);
             return MetadataUpdateResult.RejectAndCorrect(stored);
         }
 
@@ -67,6 +69,7 @@ internal sealed partial class ScannerRoomManager
         {
             scan.Begin(accepted.Generation);
         }
+        diagnostics.RecordAccepted("scan_target", room, sessionId: sender.SessionId, reason: accepted.TypeToScan?.Name ?? "none");
         return MetadataUpdateResult.AcceptAndEcho(accepted);
     }
 
@@ -79,6 +82,7 @@ internal sealed partial class ScannerRoomManager
         // Once per room: the client sends this with every craft
         if (roomsSentFabricatorState.Add(room.Id))
         {
+            diagnostics.RecordRejected("fabricator", room, sessionId: sender.SessionId, reason: "sent_for_room");
         }
         return MetadataUpdateResult.Reject;
     }
@@ -93,21 +97,26 @@ internal sealed partial class ScannerRoomManager
         using Hold held = await EnterAsync();
         if (!TryGetRoom(packet.MapRoomId, out MapRoomEntity? room))
         {
+            diagnostics.RecordRejected("scan_snapshot", sessionId: sender.SessionId, reason: "unknown_room");
             return;
         }
         if (worldEntities == null || !IsSimulatedBy(room.Id, sender))
         {
+            diagnostics.RecordRejected("scan_snapshot", room, sessionId: sender.SessionId, reason: "non_owner");
             return;
         }
         if (!TryResolveScanAnchor(entityRegistry, room, out NitroxVector3 scanAnchor))
         {
+            diagnostics.RecordRejected("scan_snapshot", room, sessionId: sender.SessionId, reason: "invalid_anchor");
             return;
         }
         RoomScan scan = GetScan(room);
         if (!TryApplyScanReport(room, scan, packet, worldEntities, scanAnchor, out bool changed))
         {
+            diagnostics.RecordRejected("scan_snapshot", room, sessionId: sender.SessionId, reason: $"stale_or_invalid_gen_{packet.Generation}_room_gen_{GetScanMetadata(room).Generation}");
             return;
         }
+        diagnostics.RecordAccepted("scan_snapshot", room, sessionId: sender.SessionId, reason: $"results_{scan.Results.Count}");
         MapRoomScanSnapshot snapshot = CreateSnapshot(room, scan);
         await ReplyAsync(sender, snapshot);
         if (changed)
@@ -124,6 +133,7 @@ internal sealed partial class ScannerRoomManager
         using Hold held = await EnterAsync();
         if (!TryGetRoom(packet.MapRoomId, out MapRoomEntity? room) || !IsSimulatedBy(room.Id, sender))
         {
+            diagnostics.RecordRejected("scan_snapshot", room, sessionId: sender.SessionId, reason: room == null ? "result_unknown_room" : "result_non_owner");
             return;
         }
         NitroxVector3? scanAnchor = TryResolveScanAnchor(entityRegistry, room, out NitroxVector3 resolvedAnchor) ? resolvedAnchor : null;
@@ -139,6 +149,7 @@ internal sealed partial class ScannerRoomManager
                 await ReplyAsync(sender, CreateSnapshot(room, scan));
                 break;
             case ScanResultOutcome.REFUSED:
+                diagnostics.RecordRejected("scan_snapshot", room, sessionId: sender.SessionId, reason: $"result_stale_or_invalid_gen_{packet.Generation}_room_gen_{GetScanMetadata(room).Generation}");
                 break;
         }
     }
@@ -150,26 +161,32 @@ internal sealed partial class ScannerRoomManager
         using Hold held = await EnterAsync();
         if (!TryGetRoom(packet.MapRoomId, out MapRoomEntity? room))
         {
+            diagnostics.RecordRejected("scan_types", sessionId: sender.SessionId, reason: "unknown_room");
             return;
         }
         if (worldEntities == null || !IsSimulatedBy(room.Id, sender))
         {
+            diagnostics.RecordRejected("scan_types", room, sessionId: sender.SessionId, reason: "non_owner");
             return;
         }
         if (!TryResolveScanAnchor(entityRegistry, room, out NitroxVector3 scanAnchor))
         {
+            diagnostics.RecordRejected("scan_types", room, sessionId: sender.SessionId, reason: "invalid_anchor");
             return;
         }
         RoomScan scan = GetScan(room);
         bool reporterHasSurroundings = HasRoomSurroundingsLoaded(entityRegistry, sender, room);
         if (!TryApplyScanTypesReport(room, scan, packet, worldEntities, scanAnchor, reporterHasSurroundings, out bool changed, out bool keptStored))
         {
+            diagnostics.RecordRejected("scan_types", room, sessionId: sender.SessionId, reason: "stale_or_invalid");
             return;
         }
         if (keptStored)
         {
+            diagnostics.RecordRejected("scan_types", room, sessionId: sender.SessionId, reason: $"far_holder_kept_types_{scan.AvailableTypes.Count}");
             return;
         }
+        diagnostics.RecordAccepted("scan_types", room, sessionId: sender.SessionId, reason: $"types_{scan.AvailableTypes.Count}", stateRevision: scan.AvailableTypesVersion);
         MapRoomScanTypesChanged types = new(room.Id, [.. scan.AvailableTypes]);
         await ReplyAsync(sender, types);
         if (changed)

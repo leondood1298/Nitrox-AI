@@ -94,6 +94,7 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
                 case SpawnView.SAW_IT_LEAVE:
                     // Forced, so that the client removes its old copy; it spawns again when the cell loads
                     goneFromView ??= new SpawnEntities(entity, simulatedEntities, true);
+                    logger.ZLogInformation($"[DDV1] {entity.TechType} {entity.Id} left {previous?.GetType().Name} under {previous?.ParentId} for a cell {player.Name} has not loaded; telling them to remove their copy");
                     await context.SendAsync(goneFromView, player.SessionId);
                     break;
             }

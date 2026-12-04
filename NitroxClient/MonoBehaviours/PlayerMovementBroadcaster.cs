@@ -15,6 +15,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
     private LocalPlayer localPlayer;
     private readonly PlayerMovementThrottle movementThrottle = new();
     private readonly PlayerMovementThrottle inCyclopsThrottle = new();
+    private ScannerRoomClientDiagnostics scannerRoomDiagnostics;
     private bool scannerAnchorActive;
     private MapRoomCamera scannerAnchorCamera;
     private NitroxId? scannerAnchorCameraId;
@@ -22,6 +23,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
     public void Awake()
     {
         localPlayer = this.Resolve<LocalPlayer>();
+        scannerRoomDiagnostics = this.Resolve<ScannerRoomClientDiagnostics>();
     }
 
     public void Update()
@@ -121,6 +123,13 @@ public class PlayerMovementBroadcaster : MonoBehaviour
         scannerAnchorActive = active;
         scannerAnchorCamera = scannerCamera;
         scannerAnchorCameraId = cameraId;
+        scannerRoomDiagnostics.Record("player_body_pin", "ok", diagnosticCameraId, reason: transition switch
+        {
+            ScannerAnchorTransition.ENTER => "enter_console",
+            ScannerAnchorTransition.SWITCH => "switch_console",
+            ScannerAnchorTransition.IDENTIFIED => "identify_console",
+            _ => "exit_console"
+        });
     }
 
     internal static ScannerAnchorTransition GetScannerAnchorTransition(bool wasActive, bool active,

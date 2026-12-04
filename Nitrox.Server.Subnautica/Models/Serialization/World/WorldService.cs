@@ -31,6 +31,7 @@ internal class WorldService : IHostedService
 
     private readonly TaskCompletionSource<bool> hasFinishedLoadingTcs = new();
     private readonly SaveService saveService;
+    private readonly ScannerRoomDiagnostics scannerRoomDiagnostics;
     private readonly ScannerRoomManager scannerRoomManager;
     private readonly IProgressReporter progressReporter;
     private readonly IOptions<ServerStartOptions> startOptions;
@@ -62,7 +63,7 @@ internal class WorldService : IHostedService
         PdaManager pdaManager,
         EscapePodManager escapePodManager,
         SaveService saveService,
-        
+        ScannerRoomDiagnostics scannerRoomDiagnostics,
         ScannerRoomManager scannerRoomManager,
         IProgressReporter progressReporter,
         IOptions<ServerStartOptions> startOptions,
@@ -83,6 +84,7 @@ internal class WorldService : IHostedService
         this.pdaManager = pdaManager;
         this.escapePodManager = escapePodManager;
         this.saveService = saveService;
+        this.scannerRoomDiagnostics = scannerRoomDiagnostics;
         this.scannerRoomManager = scannerRoomManager;
         this.progressReporter = progressReporter;
         this.startOptions = startOptions;
@@ -126,6 +128,8 @@ internal class WorldService : IHostedService
         {
             foreach (ScannerRoomSnapshot savedRoom in savedRooms)
             {
+                scannerRoomDiagnostics.RecordCapturedCheckpoint("save", savedRoom.Room, ScannerRoomStateFingerprint.Create(savedRoom.Room),
+                    ScannerRoomStateFingerprint.Validate(savedRoom.Room), "serialized_snapshot");
             }
         }
         return saved;

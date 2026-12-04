@@ -13,7 +13,7 @@ namespace NitroxClient.GameLogic;
 ///     The picture of what a Scanner Room camera saw last, which the rooms' screens show. The game takes it only for the
 ///     player leaving the camera (MapRoomCamera.CaptureScreenAndExitLockedMode), so it is broadcast.
 /// </summary>
-public sealed class MapRoomCameraPreviews(IPacketSender packetSender)
+public sealed class MapRoomCameraPreviews(IPacketSender packetSender, ScannerRoomClientDiagnostics diagnostics)
 {
     // Its bytes have to stay below MapRoomCameraPreviewImage.MAX_ENCODED_BYTES or it is dropped
     private const int PREVIEW_JPEG_QUALITY = 55;
@@ -33,8 +33,10 @@ public sealed class MapRoomCameraPreviews(IPacketSender packetSender)
     {
         if (!MapRoomCameraPreviewImage.TryValidate(packet.JpegBytes, out int width, out int height))
         {
+            diagnostics.Record("preview_receive", "reject", packet.CameraId, reason: $"invalid_jpeg_bytes_{packet.JpegBytes?.Length ?? 0}");
             return;
         }
+        diagnostics.Record("preview_receive", "ok", packet.CameraId, reason: $"bytes_{packet.JpegBytes.Length}_{width}x{height}");
         pendingPreview = packet;
         pendingPreviewPixelsApplied = false;
         ShowPending();
@@ -54,15 +56,18 @@ public sealed class MapRoomCameraPreviews(IPacketSender packetSender)
             pendingPreviewPixelsApplied = TryApplyPreviewPixels(renderTexture, pendingPreview.JpegBytes);
             if (!pendingPreviewPixelsApplied)
             {
+                diagnostics.Record("preview_apply", "reject", pendingPreview.CameraId, reason: "decode_failed");
                 pendingPreview = null;
                 return;
             }
         }
         if (!pendingPreviewPixelsApplied || !camera)
         {
+            diagnostics.Record("preview_apply", "pending", pendingPreview.CameraId, reason: renderTexture ? "camera_missing" : "missing_texture");
             return;
         }
         ShowOnScreens(camera);
+        diagnostics.Record("preview_apply", "ok", pendingPreview.CameraId, slot: camera.GetCameraNumber());
         pendingPreview = null;
         pendingPreviewPixelsApplied = false;
     }
@@ -104,14 +109,20 @@ public sealed class MapRoomCameraPreviews(IPacketSender packetSender)
             if (MapRoomCameraPreviewImage.TryValidate(jpegBytes, out int width, out int height))
             {
                 packetSender.Send(new MapRoomCameraPreview(cameraId, jpegBytes));
+                diagnostics.Record("preview_publish", "ok", cameraId, slot: camera.GetCameraNumber(),
+                    reason: $"bytes_{jpegBytes.Length}_{width}x{height}");
             }
             else
             {
+                diagnostics.Record("preview_publish", "reject", cameraId, slot: camera.GetCameraNumber(),
+                    reason: $"invalid_jpeg_bytes_{jpegBytes?.Length ?? 0}");
                 Log.Warn($"[{nameof(MapRoomCameraPreviews)}] Dropped invalid or oversized local camera preview for {cameraId}");
             }
         }
         catch (Exception ex)
         {
+            diagnostics.Record("preview_publish", "reject", cameraId, slot: camera.GetCameraNumber(),
+                reason: "capture_exception");
             Log.Error(ex, $"[{nameof(MapRoomCameraPreviews)}] Failed to capture camera preview for {cameraId}");
         }
     }
