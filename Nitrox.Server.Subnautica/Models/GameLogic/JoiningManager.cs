@@ -284,6 +284,13 @@ internal sealed class JoiningManager(
         player.Entity = wasBrandNewPlayer ? SetupNewPlayerEntity(player) : RespawnExistingEntity(player);
         RebuildBodyEquipment(player);
 
+        // A Cyclops moves on after a player aboard stops sending, or quits; their place relative to it is still true
+        if (player.Entity.Transform.Parent != null && player.SubRootId.HasValue && entityRegistry.TryGetEntityById(player.SubRootId.Value, out VehicleEntity _))
+        {
+            player.Position = player.Entity.Transform.Position;
+            player.Rotation = player.Entity.Transform.Rotation;
+        }
+
         // With every Scanner Room, and the cameras in its docks, as a copy from one moment: the packet is serialized on
         // this thread while packet processors keep changing the live rooms on theirs.
         // And everything else copied whole, as players keep moving items between lockers while it is serialized
