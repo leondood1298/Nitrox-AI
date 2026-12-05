@@ -41,6 +41,9 @@ public sealed partial class CreatureDeath_OnKill_Patch : NitroxPatch, IDynamicPa
             return false;
         }
 
-        return !Resolve<LiveMixinManager>().IsRemoteHealthChanging;
+        // Only a death that is happening here is announced. CreatureDeath.Start also sends OnKill for a creature that
+        // was spawned dead, such as a dead fish another player dropped; announcing that would delete it for everyone.
+        LiveMixinManager liveMixinManager = Resolve<LiveMixinManager>();
+        return liveMixinManager.IsKillInProgress && !liveMixinManager.IsRemoteHealthChanging;
     }
 }

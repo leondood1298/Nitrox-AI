@@ -219,6 +219,8 @@ public static class BuildUtils
 
     public static Int3 GetMapRoomFunctionalityCell(BaseGhost baseGhost)
     {
+        // A remote player's ghost was built before it was moved into its base, so its bounds are stale
+        baseGhost.ghostBase.RecomputeOccupiedBounds();
         // Code found from Base.GetMapRoomFunctionalityForCell
         return baseGhost.targetBase.NormalizeCell(baseGhost.targetBase.WorldToGrid(baseGhost.ghostBase.occupiedBounds.center));
     }

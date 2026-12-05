@@ -352,6 +352,10 @@ public class SimulationOwnership
         {
             Object.Destroy(remotelyControlled);
         }
+        if (gameObject.TryGetComponent(out MapRoomCameraMovementReplicator cameraReplicator))
+        {
+            Object.Destroy(cameraReplicator);
+        }
     }
 
     public bool TryGetLockType(NitroxId nitroxId, out SimulationLockType simulationLockType)

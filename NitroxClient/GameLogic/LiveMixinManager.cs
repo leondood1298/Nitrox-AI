@@ -23,6 +23,14 @@ public class LiveMixinManager
     /// </summary>
     public bool IsReplayingRemoteKill { get; private set; }
 
+    // CreatureDeath.Start also sends OnKill, for a creature that was spawned already dead
+    public bool IsKillInProgress => killsInProgress > 0;
+
+    private int killsInProgress;
+
+    public void EnterKill() => killsInProgress++;
+
+    public void ExitKill() => killsInProgress = System.Math.Max(0, killsInProgress - 1);
     public LiveMixinManager(SimulationOwnership simulationOwnership)
     {
         this.simulationOwnership = simulationOwnership;

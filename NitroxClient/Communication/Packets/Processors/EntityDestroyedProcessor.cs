@@ -7,15 +7,21 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-public sealed class EntityDestroyedProcessor(Entities entities) : IClientPacketProcessor<EntityDestroyed>
+public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwnership simulationOwnership, BasePowerSources basePowerSources, MapRoomCameraStates mapRoomCameraStates)
+    : IClientPacketProcessor<EntityDestroyed>
 {
     public const DamageType DAMAGE_TYPE_RUN_ORIGINAL = (DamageType)100;
 
     private readonly Entities entities = entities;
+    private readonly SimulationOwnership simulationOwnership = simulationOwnership;
+    private readonly BasePowerSources basePowerSources = basePowerSources;
+    private readonly MapRoomCameraStates mapRoomCameraStates = mapRoomCameraStates;
 
     public Task Process(ClientProcessorContext context, EntityDestroyed packet)
     {
         entities.RemoveEntity(packet.Id);
+        simulationOwnership.DropSimulationFrom(packet.Id);
+        basePowerSources.Forget(packet.Id);
 
         if (entities.SpawningEntities)
         {
@@ -30,6 +36,12 @@ public sealed class EntityDestroyedProcessor(Entities entities) : IClientPacketP
 
         using (PacketSuppressor<EntityDestroyed>.Suppress())
         {
+            // A Scanner Room camera dies only on its simulating client
+            if (gameObject.TryGetComponent(out MapRoomCamera camera))
+            {
+                mapRoomCameraStates.ShowDestructionIfKilled(camera);
+            }
+
             // This type of check could get out of control if there are many types with custom destroy logic. If we get a couple more, move to separate processors.
             if (gameObject.TryGetComponent(out Vehicle vehicle))
             {

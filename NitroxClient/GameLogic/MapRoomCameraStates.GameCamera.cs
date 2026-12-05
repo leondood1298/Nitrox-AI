@@ -1,0 +1,234 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.GameLogic.FMOD;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic.FMOD;
+using NitroxClient.GameLogic.Helper;
+using UnityEngine;
+
+namespace NitroxClient.GameLogic;
+
+/// <summary>
+///     The part that reads and writes the game's cameras.
+/// </summary>
+public sealed partial class MapRoomCameraStates
+{
+    // After this long without a battery the log says so; the wait itself goes on
+    private const float CAMERA_BATTERY_WAIT_SECONDS = 10f;
+
+    // The radius LiveMixin.Kill passes with a death sound
+    private const float DEATH_SOUND_RADIUS = 25f;
+
+    private readonly LiveMixinManager liveMixinManager;
+    private readonly FMODWhitelist fmodWhitelist;
+    private readonly Dictionary<NitroxId, float> pendingCameraEnergy = [];
+    private readonly Dictionary<NitroxId, CameraBatteryInitialization> initializingCameraBatteries = [];
+    private long nextCameraBatteryInitializationGeneration;
+
+    public MapRoomCameraStates(IPacketSender packetSender, SimulationOwnership simulationOwnership, LiveMixinManager liveMixinManager,
+        BasePowerConsumptionForwarder powerConsumptionForwarder, FMODWhitelist fmodWhitelist)
+        : this(packetSender, simulationOwnership)
+    {
+        this.liveMixinManager = liveMixinManager;
+        this.powerConsumptionForwarder = powerConsumptionForwarder;
+        this.fmodWhitelist = fmodWhitelist;
+    }
+
+    /// <summary>
+    ///     A camera is killed only on its simulating client, where LiveMixin.Kill plays its death sound and effect; the
+    ///     other clients play them here when the server says it is gone.
+    /// </summary>
+    public void ShowDestructionIfKilled(MapRoomCamera camera)
+    {
+        LiveMixin liveMixin = camera ? camera.liveMixin : null;
+        if (!liveMixin || !WasKilled(liveMixin.health))
+        {
+            return;
+        }
+        string sound = "none";
+        if (liveMixin.deathClip)
+        {
+            // A whitelisted sound was already sent by the killing client (FMODUWE_PlayOneShotImpl_Patch)
+            sound = fmodWhitelist.IsWhitelisted(liveMixin.deathClip.path) ? "synced" : "played";
+        }
+        using (FMODSystem.SuppressSendingSounds())
+        {
+            if (sound == "played")
+            {
+                Utils.PlayEnvSound(liveMixin.deathClip, liveMixin.deathClip.transform.position, DEATH_SOUND_RADIUS);
+            }
+            if (liveMixin.deathEffect)
+            {
+                UWE.Utils.InstantiateWrap(liveMixin.deathEffect, liveMixin.transform.position, Quaternion.identity);
+            }
+        }
+        camera.TryGetNitroxId(out NitroxId cameraId);
+    }
+
+    /// <inheritdoc cref="Apply{TCamera}(TCamera, MapRoomCameraMetadata)" />
+    public void Apply(MapRoomCamera camera, NitroxId cameraId, MapRoomCameraMetadata state) => Apply(new GameCamera(this, camera, cameraId), state);
+
+    /// <inheritdoc cref="ReportIfChanged{TCamera}(TCamera)" />
+    public void ReportIfChanged(MapRoomCamera camera)
+    {
+        if (camera && camera.TryGetNitroxId(out NitroxId cameraId))
+        {
+            ReportIfChanged(new GameCamera(this, camera, cameraId));
+        }
+    }
+
+    /// <inheritdoc cref="ChangesHealthHere(NitroxId, bool)" />
+    public bool ChangesHealthHere(MapRoomCamera camera) =>
+        !camera.TryGetNitroxId(out NitroxId cameraId) || ChangesHealthHere(cameraId, liveMixinManager.IsRemoteHealthChanging);
+
+    // The server keeps its own state for a camera it knows and takes nothing from here
+    public static MapRoomCameraMetadata Extract(MapRoomCamera camera, int dockingIndex) =>
+        new(IsLightOn(camera), camera.energyMixin.charge, camera.liveMixin.health, camera.cameraNumber, dockingIndex);
+
+    // Without it, the game numbers a camera by its place in this client's own list of cameras
+    public static bool SetCameraNumber(MapRoomCamera camera, int cameraNumber)
+    {
+        if (camera.cameraNumber == cameraNumber)
+        {
+            return false;
+        }
+        camera.cameraNumber = cameraNumber;
+        camera.UpdatePingLabel();
+        return true;
+    }
+
+    internal static void SetLight(MapRoomCamera camera, bool on)
+    {
+        if (!camera)
+        {
+            return;
+        }
+        // MapRoomCamera.Start restores lightsParent from this field, which may run after the state arrived
+        camera.lightState = on;
+        if (camera.lightsParent && camera.lightsParent.activeSelf != on)
+        {
+            camera.lightsParent.SetActive(on);
+        }
+    }
+
+    private static bool IsLightOn(MapRoomCamera camera) => camera.lightsParent ? camera.lightsParent.activeSelf : camera.lightState;
+
+    // A camera that has just spawned has no battery yet: the energy is kept until it has
+    private void SetEnergy(MapRoomCamera camera, NitroxId cameraId, float energy)
+    {
+        if (camera.energyMixin.battery != null)
+        {
+            camera.energyMixin.battery.charge = energy;
+            pendingCameraEnergy.Remove(cameraId);
+            // An older instance's wait may still run; its coroutine sees it is stale and exits
+            initializingCameraBatteries.Remove(cameraId);
+            return;
+        }
+        pendingCameraEnergy[cameraId] = energy;
+        if (!initializingCameraBatteries.TryGetValue(cameraId, out CameraBatteryInitialization initialization) || !ReferenceEquals(initialization.Camera, camera))
+        {
+            long generation = ++nextCameraBatteryInitializationGeneration;
+            initializingCameraBatteries[cameraId] = new CameraBatteryInitialization(camera, generation);
+            UWE.CoroutineHost.StartCoroutine(InitializeCameraBattery(camera, cameraId, generation));
+        }
+    }
+
+    private IEnumerator InitializeCameraBattery(MapRoomCamera camera, NitroxId cameraId, long generation)
+    {
+        bool canonicalEnergyApplied = false;
+        bool populationFailed = false;
+        Exception populationException = null;
+        try
+        {
+            if (camera && camera.energyMixin.battery == null)
+            {
+                try
+                {
+                    BatteryChildEntityHelper.PopulateInstalledBattery(camera.energyMixin, [], cameraId);
+                }
+                catch (Exception ex)
+                {
+                    populationFailed = true;
+                    populationException = ex;
+                }
+
+                if (!populationFailed)
+                {
+                    float timeoutAt = Time.time + CAMERA_BATTERY_WAIT_SECONDS;
+                    yield return new WaitUntil(() => !camera || camera.energyMixin.battery != null ||
+                        !IsCurrentCameraBatteryInitialization(cameraId, camera, generation) || Time.time >= timeoutAt);
+                }
+            }
+
+            if (populationFailed && IsCurrentCameraBatteryInitialization(cameraId, camera, generation))
+            {
+                Log.Error(populationException, $"[MapRoomCameraStates] Failed to request a restored battery for camera {cameraId}; authoritative component broadcasts remain suppressed");
+            }
+            else if (camera && camera.energyMixin.battery == null &&
+                IsCurrentCameraBatteryInitialization(cameraId, camera, generation))
+            {
+                Log.Warn($"[MapRoomCameraStates] Restored camera {cameraId} battery is still unavailable after {CAMERA_BATTERY_WAIT_SECONDS} seconds; authoritative component broadcasts remain suppressed");
+            }
+
+            if (camera && camera.energyMixin.battery == null &&
+                IsCurrentCameraBatteryInitialization(cameraId, camera, generation))
+            {
+                yield return new WaitUntil(() => !camera || camera.energyMixin.battery != null ||
+                    !IsCurrentCameraBatteryInitialization(cameraId, camera, generation));
+            }
+
+            if (IsCurrentCameraBatteryInitialization(cameraId, camera, generation) && camera &&
+                camera.energyMixin.battery != null && pendingCameraEnergy.TryGetValue(cameraId, out float energy))
+            {
+                camera.energyMixin.battery.charge = energy;
+                canonicalEnergyApplied = true;
+                Log.Info($"[MapRoomCameraStates] Initialized restored camera {cameraId} battery with {energy:F2} energy");
+            }
+        }
+        finally
+        {
+            bool cameraAlive = camera;
+            bool batteryAvailable = cameraAlive && camera.energyMixin.battery != null;
+            bool currentGeneration = IsCurrentCameraBatteryInitialization(cameraId, camera, generation);
+            if (currentGeneration && (!cameraAlive || batteryAvailable && canonicalEnergyApplied))
+            {
+                pendingCameraEnergy.Remove(cameraId);
+                initializingCameraBatteries.Remove(cameraId);
+            }
+        }
+    }
+
+    private bool IsCurrentCameraBatteryInitialization(NitroxId cameraId, MapRoomCamera camera, long generation) =>
+        initializingCameraBatteries.TryGetValue(cameraId, out CameraBatteryInitialization initialization) &&
+        initialization.Generation == generation && ReferenceEquals(initialization.Camera, camera);
+
+    private readonly record struct CameraBatteryInitialization(MapRoomCamera Camera, long Generation);
+
+    // A struct, because one is made for every camera every frame
+    private readonly struct GameCamera(MapRoomCameraStates states, MapRoomCamera camera, NitroxId cameraId) : ICamera
+    {
+        public NitroxId Id => cameraId;
+        public object Body => camera;
+
+        public bool LightOn
+        {
+            get => IsLightOn(camera);
+            set => SetLight(camera, value);
+        }
+
+        public float Energy => camera.energyMixin.charge;
+        public float Health => camera.liveMixin.health;
+        public float EnergyCapacity => camera.energyMixin.capacity;
+        public float MaxHealth => camera.liveMixin.maxHealth;
+        public bool CanReport => !states.initializingCameraBatteries.ContainsKey(cameraId);
+
+        public void ApplyComponents(float energy, float health)
+        {
+            states.SetEnergy(camera, cameraId, energy);
+            states.liveMixinManager.SyncRemoteHealth(camera.liveMixin, health);
+        }
+    }
+}

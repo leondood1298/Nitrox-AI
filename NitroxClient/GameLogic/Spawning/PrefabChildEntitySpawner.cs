@@ -20,6 +20,11 @@ public class PrefabChildEntitySpawner : SyncEntitySpawner<PrefabChildEntity>
     protected override bool SpawnSync(PrefabChildEntity entity, TaskResult<Optional<GameObject>> result)
     {
         GameObject parent = NitroxEntity.RequireObjectFrom(entity.ParentId);
+        if (MapRoomCameraBatteryChildPolicy.IsRedundant(parent.GetComponent<MapRoomCamera>(), entity.Metadata))
+        {
+            result.Set(Optional.Empty);
+            return true;
+        }
         PrefabIdentifier? prefab = parent.GetAllComponentsInChildren<PrefabIdentifier>()
                                         .Where(prefab => prefab.classId == entity.ClassId)
                                         .ElementAtOrDefault(entity.ComponentIndex);

@@ -90,4 +90,34 @@ public sealed class EntityMetadataManagerTest
 
         Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false));
     }
+
+    /// <summary>
+    ///     Processors and extractors are single instances that outlive the session; a session service taken in the constructor
+    ///     would be a copy nothing else talks to. They Resolve services when needed.
+    /// </summary>
+    [TestMethod]
+    public void ProcessorsAndExtractorsTakeNoSessionServicesInTheirConstructors()
+    {
+        Type[] types;
+        try
+        {
+            types = typeof(EntityMetadataManager).Assembly.GetTypes();
+        }
+        catch (ReflectionTypeLoadException exception)
+        {
+            types = exception.Types.Where(type => type != null).ToArray()!;
+        }
+        Type[] metadataTypes = types.Where(type => !type.IsAbstract && (typeof(IEntityMetadataProcessor).IsAssignableFrom(type) || typeof(IEntityMetadataExtractor).IsAssignableFrom(type))).ToArray();
+
+        // The vehicle processors take these two. Nothing else is to follow them.
+        Type[] upstreamExceptions = [typeof(IPacketSender), typeof(LiveMixinManager)];
+
+        string[] offenders = metadataTypes.SelectMany(type => type.GetConstructors().SelectMany(constructor => constructor.GetParameters())
+                                                                  .Where(parameter => !metadataTypes.Contains(parameter.ParameterType) && !upstreamExceptions.Contains(parameter.ParameterType))
+                                                                  .Select(parameter => $"{type.Name}({parameter.ParameterType.Name})"))
+                                          .ToArray();
+
+        Assert.IsTrue(metadataTypes.Length > 20, "The processors and extractors were not found.");
+        Assert.AreEqual(0, offenders.Length, string.Join(", ", offenders));
+    }
 }

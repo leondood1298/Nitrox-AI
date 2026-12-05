@@ -3,6 +3,7 @@ using NitroxClient.Communication.Abstract;
 using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -19,6 +20,9 @@ public sealed partial class BreakableResource_BreakIntoResources_Patch : NitroxP
         }
 
         // Two players who break the same outcrop at the same moment would both get its resources
+
+        // The server does not echo EntityDestroyed to its sender, so the local Scanner Room result is removed here
+        Resolve<MapRoomScans>().RemoveResource(destroyedId, CraftData.GetTechType(__instance.gameObject), __instance.transform.position);
 
         // Case by case handling
 

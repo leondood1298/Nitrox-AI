@@ -23,6 +23,7 @@ public class Items
     public static GameObject? PickingUpObject { get; private set; }
     private readonly EntityMetadataManager entityMetadataManager;
     private readonly SimulationOwnership simulationOwnership;
+    private readonly MapRoomScans mapRoomScans;
     private readonly ItemSources itemSources;
 
     /// <summary>
@@ -33,8 +34,9 @@ public class Items
     public int PickingUpCount;
 
     public Items(IPacketSender packetSender, Entities entities, EntityMetadataManager entityMetadataManager, SimulationOwnership simulationOwnership,
-        ItemSources itemSources)
+        MapRoomScans mapRoomScans, ItemSources itemSources)
     {
+        this.mapRoomScans = mapRoomScans;
         this.itemSources = itemSources;
         this.packetSender = packetSender;
         this.entities = entities;
@@ -60,6 +62,7 @@ public class Items
     public void PickedUp(GameObject gameObject, TechType techType, NitroxId containerId)
     {
         PickingUpObject = gameObject;
+        Vector3 pickupPosition = gameObject.transform.position;
 
         // Try catch to avoid blocking PickingUpObject with a non-null value outside the current context
         try
@@ -76,6 +79,7 @@ public class Items
 
             if (packetSender.Send(pickupItem))
             {
+                mapRoomScans.RemoveResource(inventoryItemEntity.Id, techType, pickupPosition);
                 Log.Debug($"Picked up item {inventoryItemEntity}");
             }
         }
@@ -128,7 +132,11 @@ public class Items
         WorldEntity droppedItem;
         List<Entity> childrenEntities = GetPrefabChildren(gameObject, id, entityMetadataManager).ToList();
         // Reflects the tool's actual current battery state (if any); never assumes a default one, since a dropped item always already exists.
-        BatteryChildEntityHelper.TryPopulateInstalledBattery(gameObject, childrenEntities, id, entityMetadataManager, allowDefaultBattery: false);
+        // A Scanner Room camera's battery energy is synced with the camera itself (see Battery_charge_set_Patch)
+        if (!gameObject.GetComponent<MapRoomCamera>())
+        {
+            BatteryChildEntityHelper.TryPopulateInstalledBattery(gameObject, childrenEntities, id, entityMetadataManager, allowDefaultBattery: false);
+        }
 
         // If the item is dropped in a WaterPark we need to handle it differently
         NitroxId parentId = null;
@@ -234,6 +242,10 @@ public class Items
 
                 if (metadata.HasValue)
                 {
+                    if (MapRoomCameraBatteryChildPolicy.IsRedundant(gameObject.GetComponent<MapRoomCamera>(), metadata.Value))
+                    {
+                        continue;
+                    }
                     TechTag techTag = prefab.gameObject.GetComponent<TechTag>();
                     TechType techType = techTag ? techTag.type : TechType.None;
 
