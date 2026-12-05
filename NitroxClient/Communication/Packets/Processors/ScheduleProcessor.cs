@@ -24,6 +24,8 @@ internal sealed class ScheduleProcessor : IClientPacketProcessor<Schedule>
         };
         if (ShouldSchedule(goal))
         {
+            // A goal scheduled again for an earlier time moves to that time
+            StoryGoalScheduler.main.schedule.RemoveAll(g => string.Equals(g.goalKey, goal.goalKey, StringComparison.OrdinalIgnoreCase));
             StoryGoalScheduler.main.schedule.Add(goal);
         }
         Log.Debug($"Processed a Schedule packet [Key: {goal.goalKey}, Type: {goal.goalType}, TimeExecute: {goal.timeExecute}]");
@@ -33,12 +35,12 @@ internal sealed class ScheduleProcessor : IClientPacketProcessor<Schedule>
     private bool ShouldSchedule(ScheduledGoal goal)
     {
         // The sender's game picked this Sunbeam line from its player's position, this game schedules its own pick
-        return goal.timeExecute >= DayNightCycle.main.timePassedAsDouble && !IsAlreadyKnown(goal.goalKey) && !StoryManager.IsSunbeamDestroyEventPickedByPosition(goal.goalKey);
+        return goal.timeExecute >= DayNightCycle.main.timePassedAsDouble && !IsAlreadyKnown(goal) && !StoryManager.IsSunbeamDestroyEventPickedByPosition(goal.goalKey);
     }
 
-    private bool IsAlreadyKnown(string goalKey)
+    private bool IsAlreadyKnown(ScheduledGoal goal)
     {
-        return StoryGoalScheduler.main.schedule.Any(g => string.Equals(g.goalKey, goalKey, StringComparison.OrdinalIgnoreCase)) || //  Scheduled
-               StoryGoalManager.main.completedGoals.Contains(goalKey); // Completed
+        return StoryGoalScheduler.main.schedule.Any(g => string.Equals(g.goalKey, goal.goalKey, StringComparison.OrdinalIgnoreCase) && g.timeExecute <= goal.timeExecute) || //  Scheduled, and not later
+               StoryGoalManager.main.completedGoals.Contains(goal.goalKey); // Completed
     }
 }
