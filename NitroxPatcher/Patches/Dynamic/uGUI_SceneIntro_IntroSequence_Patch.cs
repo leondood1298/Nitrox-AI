@@ -155,7 +155,16 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
     // ReSharper disable once UnusedMethodReturnValue.Local
     private static bool IsWorldSettledAndInitialSyncCompleted()
     {
-        return LargeWorldStreamer.main.IsWorldSettled() && Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted;
+        bool ready = LargeWorldStreamer.main.IsWorldSettled() && Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted;
+        if (!ready)
+        {
+            // Clear an earlier session's intro: with packetSend still set, a new player would never tell the server they wait
+            partner = null;
+            callbackRun = false;
+            packetSend = false;
+            IsWaitingForPartner = false;
+        }
+        return ready;
     }
 
     // ReSharper disable once UnusedMethodReturnValue.Local
