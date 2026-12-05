@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Nitrox.Model.Core;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Server.Subnautica.Models.AppEvents;
@@ -14,11 +16,18 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 /// </summary>
 internal sealed class StoryManager : ISummarize
 {
+    // StoryGoalCustomEventHandler.gunDeactivate
+    public const string GUN_DISABLED_GOAL = "Goal_Disable_Gun";
+
+    public const string SUNBEAM_LAST_RADIO_MESSAGE = "RadioSunbeam4";
+
     private readonly ILogger<StoryManager> logger;
     private readonly IOptions<SubnauticaServerOptions> options;
     private readonly PdaManager pdaManager;
     private readonly IPacketSender packetSender;
     private readonly TimeService timeService;
+    private readonly Lock auroraFollowUpsLock = new();
+    private SessionId? auroraRestoredBy;
 
     /// <summary>
     ///     Time at which the Aurora explosion countdown will start (last warning is sent).
@@ -47,6 +56,8 @@ internal sealed class StoryManager : ISummarize
         this.logger = logger;
 
         timeService.TimeSkipped += ReadjustAuroraRealExplosionTime;
+        // A skip moves AuroraRealExplosionTime, which only AuroraAndTimeUpdate carries to the connected players
+        timeService.MakeTimeSkipPacket = () => new AuroraAndTimeUpdate(GetTimeData(), false);
     }
 
     public void ReadjustAuroraRealExplosionTime(TimeSpan skippedTime)
@@ -93,7 +104,8 @@ internal sealed class StoryManager : ISummarize
         await packetSender.SendPacketToAllAsync(new AuroraAndTimeUpdate(GetTimeData(), false));
     }
 
-    public async Task BroadcastRestoreAurora()
+    /// <param name="storyScheduler">Passed in because the scheduler depends on this class.</param>
+    public async Task BroadcastRestoreAurora(StoryScheduler storyScheduler)
     {
         AuroraWarningTimeMs = timeService.GameTime.TotalMilliseconds;
         AuroraCountdownTimeMs = GenerateDeterministicAuroraTime(options.Value.Seed);
@@ -105,10 +117,43 @@ internal sealed class StoryManager : ISummarize
         {
             pdaManager.RemovePdaLogsByKey(eventKey);
             StoryGoalData.CompletedGoals.Remove(eventKey);
+            // A warning of the previous run still waiting would play right away
+            await storyScheduler.UnscheduleStory(eventKey);
         }
 
         await packetSender.SendPacketToAllAsync(new AuroraAndTimeUpdate(GetTimeData(), true));
         logger.ZLogInformation($"Restored Aurora, will explode again in {GetMinutesBeforeAuroraExplosion():@minutes} minutes");
+    }
+
+    // The restoring client reports which goals followed from the Aurora's: only the clients have the story's data
+    public void ExpectAuroraFollowUps(SessionId restoredBy)
+    {
+        lock (auroraFollowUpsLock)
+        {
+            auroraRestoredBy = restoredBy;
+        }
+    }
+
+    /// <returns>False when the report is not the one expected.</returns>
+    public async Task<bool> ClearAuroraFollowUpsAsync(SessionId reportedBy, IEnumerable<string> goalKeys, StoryScheduler storyScheduler)
+    {
+        lock (auroraFollowUpsLock)
+        {
+            if (auroraRestoredBy != reportedBy)
+            {
+                return false;
+            }
+            auroraRestoredBy = null;
+        }
+
+        foreach (string goalKey in goalKeys)
+        {
+            pdaManager.RemovePdaLogsByKey(goalKey);
+            StoryGoalData.CompletedGoals.Remove(goalKey);
+            await storyScheduler.UnscheduleStory(goalKey);
+            StoryGoalData.RadioQueue.RemoveWhere(queuedKey => string.Equals(queuedKey, goalKey, StringComparison.OrdinalIgnoreCase));
+        }
+        return true;
     }
 
     /// <summary>
@@ -128,9 +173,9 @@ internal sealed class StoryManager : ISummarize
     ///     Clears the already completed sunbeam events to come and broadcasts it to all players along with the rescheduling of
     ///     the specified sunbeam event.
     /// </summary>
-    public async Task StartSunbeamEvent(string sunbeamEventKey)
+    public async Task StartSunbeamEvent(string sunbeamEventKey, StoryScheduler storyScheduler)
     {
-        int beginIndex = PlaySunbeamEvent.SunbeamGoals.GetIndex(sunbeamEventKey);
+        int beginIndex = PlaySunbeamEvent.GetSunbeamGoalIndex(sunbeamEventKey);
         if (beginIndex == -1)
         {
             logger.ZLogError($"Couldn't find the corresponding sunbeam event in {nameof(PlaySunbeamEvent.SunbeamGoals)} for key {sunbeamEventKey}");
@@ -138,7 +183,11 @@ internal sealed class StoryManager : ISummarize
         }
         for (int i = beginIndex; i < PlaySunbeamEvent.SunbeamGoals.Length; i++)
         {
-            StoryGoalData.CompletedGoals.Remove(PlaySunbeamEvent.SunbeamGoals[i]);
+            string goalKey = PlaySunbeamEvent.SunbeamGoals[i];
+            StoryGoalData.CompletedGoals.Remove(goalKey);
+            // Goals and radio messages of the previous run would otherwise play in the middle of the new one
+            await storyScheduler.UnscheduleStory(goalKey);
+            RemoveQueuedRadioMessage(goalKey);
         }
         await packetSender.SendPacketToAllAsync(new PlaySunbeamEvent(sunbeamEventKey));
     }
@@ -153,18 +202,42 @@ internal sealed class StoryManager : ISummarize
         return new(timeService.MakeTimePacket(), MakeAuroraData());
     }
 
-    public bool RemovedLatestRadioMessage()
+    public bool RemovePlayedRadioMessage(string messageKey)
     {
-        if (StoryGoalData.RadioQueue.Count <= 0)
+        if (!RemoveQueuedRadioMessage(messageKey))
         {
             return false;
         }
-
-        string message = StoryGoalData.RadioQueue.Dequeue();
-        // Just like StoryGoalManager.ExecutePendingRadioMessage
-        StoryGoalData.CompletedGoals.Add($"OnPlay{message}");
-
+        StoryGoalData.CompletedGoals.Add(GetPlayedRadioMessageGoal(messageKey));
         return true;
+    }
+
+    // The goal StoryGoalManager.ExecutePendingRadioMessage completes when it plays a radio message
+    public static string GetPlayedRadioMessageGoal(string messageKey) => $"OnPlay{messageKey}";
+
+    public void OnGoalCompleted(string goalKey)
+    {
+        // Like StoryGoalCustomEventHandler.NotifyGoalComplete on every client: playing it would start a Sunbeam countdown
+        // for a gun that is already disabled
+        if (string.Equals(goalKey, GUN_DISABLED_GOAL, StringComparison.OrdinalIgnoreCase))
+        {
+            RemoveQueuedRadioMessage(SUNBEAM_LAST_RADIO_MESSAGE);
+        }
+    }
+
+    private bool RemoveQueuedRadioMessage(string messageKey)
+    {
+        bool removed = false;
+        StoryGoalData.RadioQueue.RemoveWhere(queuedKey =>
+        {
+            if (removed || !string.Equals(queuedKey, messageKey, StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+            removed = true;
+            return true;
+        });
+        return removed;
     }
 
     public InitialStoryGoalData GetInitialStoryGoalData(StoryScheduler storyScheduler, Player player)
@@ -195,7 +268,6 @@ internal sealed class StoryManager : ISummarize
     Task IEvent<ISummarize.Args>.OnEventAsync(ISummarize.Args args)
     {
         logger.ZLogInformation($"Aurora's state: {GetAuroraStateSummary()}");
-        logger.ZLogInformation($"Scheduled goals stored: {StoryGoalData.ScheduledGoals.Count}");
         logger.ZLogInformation($"Story goals completed: {StoryGoalData.CompletedGoals.Count}");
         logger.ZLogInformation($"Unplayed radio messages: {StoryGoalData.RadioQueue.Count}");
         logger.ZLogInformation($"Players' infection: {GetSharedInfectionAmount()}, revealed: {SharedInfection.IsRevealed(StoryGoalData.CompletedGoals.Contains)}, cured: {StoryGoalData.CompletedGoals.Contains(SharedInfection.CURED_GOAL)}");

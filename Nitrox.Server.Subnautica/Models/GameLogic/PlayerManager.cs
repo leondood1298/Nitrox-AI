@@ -151,7 +151,7 @@ internal sealed partial class PlayerManager(SessionManager sessionManager, BanSe
         string playerName = authenticationContext.Username;
 
         allPlayersByName.TryGetValue(playerName, out Player? player);
-        if (player?.IsPermaDeath == true && options.Value.IsHardcore())
+        if (player?.IsPermaDeath == true && PlayerDeaths.IsPermanent(player))
         {
             MultiplayerSessionReservationState rejectedState = MultiplayerSessionReservationState.REJECTED | MultiplayerSessionReservationState.HARDCORE_PLAYER_DEAD;
             return new MultiplayerSessionReservation(sessionId, rejectedState);
@@ -296,6 +296,7 @@ internal sealed partial class PlayerManager(SessionManager sessionManager, BanSe
     public bool IsReserved(SessionId sessionId) => reservations.ContainsKey(sessionId);
 
     public List<SessionId> GetReservedSessions() => [.. reservations.Keys];
+
     /// <summary>
     ///     The next player to join with that name ties it to their key.
     /// </summary>

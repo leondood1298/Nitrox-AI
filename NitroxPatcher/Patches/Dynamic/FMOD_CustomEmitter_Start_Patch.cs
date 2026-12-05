@@ -1,6 +1,5 @@
 using System.Reflection;
 using NitroxClient.MonoBehaviours;
-using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Model.GameLogic.FMOD;
 
 namespace NitroxPatcher.Patches.Dynamic;
@@ -12,18 +11,16 @@ public sealed partial class FMOD_CustomEmitter_Start_Patch : NitroxPatch, IDynam
 
     public static void Prefix(FMOD_CustomEmitter __instance)
     {
-        if (!Resolve<FMODWhitelist>().IsWhitelisted(__instance.asset.path, out float radius))
+        // The game allows an emitter without an asset; a crash here would also skip the emitter's own Start
+        if (!__instance.asset || !Resolve<FMODWhitelist>().IsWhitelisted(__instance.asset.path, out float radius))
         {
             return;
         }
 
+        // Nothing is lost without an id: an entity given its id later is registered then (RemoteEntitySounds), and the
+        // local player's sounds are played by the remote body's emitters (RemotePlayer.SetupPlayerSounds)
         if (!__instance.TryGetComponentInParent(out NitroxEntity entity, true))
         {
-            if (__instance.GetRootParent().gameObject.name != SubnauticaConstants.LIGHTMAPPED_PREFAB_NAME) // ignore calls from "blueprint prefabs"
-            {
-                Log.Warn($"[{nameof(FMOD_CustomEmitter_Start_Patch)}] - No NitroxEntity found for {__instance.asset.path} at {__instance.gameObject.GetFullHierarchyPath()}");
-            }
-
             return;
         }
 

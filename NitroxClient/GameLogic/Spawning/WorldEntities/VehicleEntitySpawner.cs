@@ -2,7 +2,6 @@ using System.Collections;
 using Nitrox.Model.DataStructures;
 using NitroxClient.GameLogic.Spawning.Abstract;
 using NitroxClient.MonoBehaviours;
-using NitroxClient.MonoBehaviours.CinematicController;
 using NitroxClient.Unity.Helper;
 using Nitrox.Model.Helper;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
@@ -79,8 +78,6 @@ public class VehicleEntitySpawner(MobileVehicleBay mobileVehicleBay, LavaLarvae 
             }
         }
 
-        AddCinematicControllers(gameObject);
-
         gameObject.transform.position = vehicleEntity.Transform.Position.ToUnity();
         gameObject.transform.rotation = vehicleEntity.Transform.Rotation.ToUnity();
         gameObject.SetActive(true);
@@ -99,6 +96,9 @@ public class VehicleEntitySpawner(MobileVehicleBay mobileVehicleBay, LavaLarvae 
         Vehicles.RemoveNitroxEntitiesTagging(gameObject);
 
         NitroxEntity.SetNewId(gameObject, vehicleEntity.Id);
+
+        // Its sounds started (FMOD_CustomEmitter_Start_Patch) before it had an id
+        gameObject.EnsureComponent<FMODEmitterController>().LateRegisterEmitter();
 
         if (vehicleEntity.Metadata is CyclopsMetadata cyclopsMetadata && cyclopsMetadata.IsDestroyed)
         {
@@ -148,37 +148,8 @@ public class VehicleEntitySpawner(MobileVehicleBay mobileVehicleBay, LavaLarvae 
         }
         Validate.IsTrue(constructedObject, $"Could not find constructed object from MobileVehicleBay {constructor.gameObject.name}");
 
-        NitroxEntity.SetNewId(constructedObject, vehicleEntity.Id);
-
-        AddCinematicControllers(constructedObject);
-
         result.Set(constructedObject);
         yield break;
-    }
-
-    /// <summary>
-    ///   For scene objects like cyclops, PlayerCinematicController Start() will not be called to add Cinematic reference.
-    /// </summary>
-    private void AddCinematicControllers(GameObject gameObject)
-    {
-        if (gameObject.GetComponent<MultiplayerCinematicReference>())
-        {
-            return;
-        }
-
-        PlayerCinematicController[] controllers = gameObject.GetComponentsInChildren<PlayerCinematicController>(true);
-
-        if (controllers.Length == 0)
-        {
-            return;
-        }
-
-        MultiplayerCinematicReference reference = gameObject.AddComponent<MultiplayerCinematicReference>();
-
-        foreach (PlayerCinematicController controller in controllers)
-        {
-            reference.AddController(controller);
-        }
     }
 
     /// <summary>

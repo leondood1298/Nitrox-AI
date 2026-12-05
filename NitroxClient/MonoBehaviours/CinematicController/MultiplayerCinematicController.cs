@@ -9,11 +9,6 @@ public class MultiplayerCinematicController : MonoBehaviour
 {
     private readonly Dictionary<SessionId, RemotePlayerCinematicController> controllerBySessionId = new();
 
-    /// <summary>
-    ///     MCCs with the same Animator to reset state if needed.
-    /// </summary>
-    private readonly List<MultiplayerCinematicController> multiplayerControllerSameAnimator = new();
-
     private CinematicControllerPrefab controllerPrefab;
     private PlayerCinematicController playerController;
 
@@ -35,18 +30,29 @@ public class MultiplayerCinematicController : MonoBehaviour
 
     public void CallAllCinematicModeEnd()
     {
-        foreach (RemotePlayerCinematicController remoteController in controllerBySessionId.Values)
-        {
-            remoteController.EndCinematicMode(true);
-        }
-
-        foreach (MultiplayerCinematicController controller in multiplayerControllerSameAnimator)
+        foreach (MultiplayerCinematicController controller in GetSameAnimatorControllers())
         {
             foreach (RemotePlayerCinematicController remoteController in controller.controllerBySessionId.Values)
             {
                 remoteController.EndCinematicMode(true);
             }
         }
+    }
+
+    public bool IsRemoteCinematicActive()
+    {
+        foreach (MultiplayerCinematicController controller in GetSameAnimatorControllers())
+        {
+            foreach (RemotePlayerCinematicController remoteController in controller.controllerBySessionId.Values)
+            {
+                if (remoteController.cinematicModeActive)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private RemotePlayerCinematicController GetController(RemotePlayer player)
@@ -80,18 +86,33 @@ public class MultiplayerCinematicController : MonoBehaviour
         return controller;
     }
 
-    public void AddOtherControllers(IEnumerable<MultiplayerCinematicController> otherControllers)
+    // Controllers under the same entity that play on this animator (a hatch's way in and out)
+    private IEnumerable<MultiplayerCinematicController> GetSameAnimatorControllers()
     {
-        foreach (MultiplayerCinematicController controller in otherControllers)
+        Transform root = playerController.TryGetComponentInParent(out NitroxEntity entity, true) ? entity.transform : transform;
+        foreach (MultiplayerCinematicController controller in root.GetComponentsInChildren<MultiplayerCinematicController>(true))
         {
             if (controller.playerController.animator == playerController.animator)
             {
-                multiplayerControllerSameAnimator.Add(controller);
+                yield return controller;
             }
         }
     }
 
-    public static MultiplayerCinematicController Initialize(PlayerCinematicController playerController)
+    // An object can hold several cinematics (a bulkhead's four), each with its own controller
+    public static MultiplayerCinematicController EnsureFor(PlayerCinematicController playerController)
+    {
+        foreach (MultiplayerCinematicController controller in playerController.GetComponents<MultiplayerCinematicController>())
+        {
+            if (controller.playerController == playerController)
+            {
+                return controller;
+            }
+        }
+        return Initialize(playerController);
+    }
+
+    private static MultiplayerCinematicController Initialize(PlayerCinematicController playerController)
     {
         MultiplayerCinematicController mcp = playerController.gameObject.AddComponent<MultiplayerCinematicController>();
         mcp.controllerPrefab = new CinematicControllerPrefab(playerController);

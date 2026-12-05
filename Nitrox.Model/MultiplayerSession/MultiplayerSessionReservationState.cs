@@ -20,10 +20,10 @@ namespace Nitrox.Model.MultiplayerSession
         [Description("The password that you provided for the server is incorrect.")]
         AUTHENTICATION_FAILED = 1 << 3,
 
-        [Description("The server is using hardcore gamemode, player is dead.")]
+        [Description("This player died in hardcore mode and can no longer join this world.")]
         HARDCORE_PLAYER_DEAD = 1 << 4,
 
-        [Description("The player name is invalid, It must not contain any space or doubtful characters\n Allowed characters : A-Z a-z 0-9 _ . -\nLength : [3, 25]")]
+        [Description("The player name is invalid. It may hold letters A-Z and a-z, digits, spaces and the characters _ . -\nLength: 3 to 25")]
         INCORRECT_USERNAME = 1 << 5,
 
         [Description("You have been banned from this server.")]

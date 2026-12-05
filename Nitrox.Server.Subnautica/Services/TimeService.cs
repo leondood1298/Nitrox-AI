@@ -45,6 +45,9 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
 
     public TimeSkippedEventHandler? TimeSkipped;
 
+    // Set by StoryManager: a skip moves the Aurora's explosion time, which the players need along with the new time
+    public Func<Packet>? MakeTimeSkipPacket;
+
     /// <summary>
     ///     Gets the total game time. Includes time skips but excludes time during <see cref="HibernateService.IsSleeping" />.
     /// </summary>
@@ -108,7 +111,7 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
             GameTime += skippedTime;
             TimeSkipped?.Invoke(skippedTime);
 
-            await packetSender.SendPacketToAllAsync(MakeTimePacket());
+            await SendTimeSkipPacketAsync();
         }
     }
 
@@ -129,7 +132,13 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
 
         GameTime += skipAmount;
         TimeSkipped?.Invoke(skipAmount);
-        await packetSender.SendPacketToAllAsync(MakeTimePacket());
+        await SendTimeSkipPacketAsync();
+    }
+
+    private async Task SendTimeSkipPacketAsync()
+    {
+        Packet packet = MakeTimeSkipPacket != null ? MakeTimeSkipPacket() : MakeTimePacket();
+        await packetSender.SendPacketToAllAsync(packet);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

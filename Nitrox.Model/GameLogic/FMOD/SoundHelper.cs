@@ -15,4 +15,9 @@ public static class SoundHelper
         }
         return 0f;
     }
+
+    /// <summary>
+    ///     A replayed non-positional sound would play at full volume anywhere, so it is faded over its whitelist radius.
+    /// </summary>
+    public static bool FadesByReplayDistance(bool eventExists, bool is3D, float whitelistRadius) => eventExists && !is3D && whitelistRadius > 0f;
 }

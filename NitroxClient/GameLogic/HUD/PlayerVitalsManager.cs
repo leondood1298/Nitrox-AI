@@ -11,7 +11,8 @@ public class PlayerVitalsManager
 
     public RemotePlayerVitals CreateOrFindForPlayer(RemotePlayer remotePlayer)
     {
-        if (!vitalsBySessionId.TryGetValue(remotePlayer.SessionId, out RemotePlayerVitals vitals))
+        // A body made again (RemotePlayer.EnsureBody) took the bars of the lost one with it
+        if (!vitalsBySessionId.TryGetValue(remotePlayer.SessionId, out RemotePlayerVitals vitals) || !vitals)
         {
             vitalsBySessionId[remotePlayer.SessionId] = vitals = RemotePlayerVitals.CreateForPlayer(remotePlayer);
         }
@@ -23,7 +24,11 @@ public class PlayerVitalsManager
         if (vitalsBySessionId.TryGetValue(sessionId, out RemotePlayerVitals vitals))
         {
             vitalsBySessionId.Remove(sessionId);
-            Object.Destroy(vitals.gameObject);
+            // The bars hang under the body: gone with it if something else destroyed it, or never made
+            if (vitals)
+            {
+                Object.Destroy(vitals.gameObject);
+            }
         }
     }
 

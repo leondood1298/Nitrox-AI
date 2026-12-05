@@ -11,10 +11,14 @@ public class FMODCustomEmitterPacket : Packet
     public string AssetPath { get; }
     public bool Play { get; }
 
-    public FMODCustomEmitterPacket(NitroxId id, string assetPath, bool play)
+    // Kept by the server for players who arrive or join while it plays
+    public bool Looping { get; }
+
+    public FMODCustomEmitterPacket(NitroxId id, string assetPath, bool play, bool looping)
     {
         Id = id;
         AssetPath = assetPath;
         Play = play;
+        Looping = looping;
     }
 }

@@ -9,9 +9,16 @@ public sealed partial class PDAEncyclopedia_Add_Patch : NitroxPatch, IDynamicPat
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method(() => PDAEncyclopedia.Add(default, default, default));
 
-    public static void Postfix(string key, bool verbose, PDAEncyclopedia.EntryData __result)
+    public static void Postfix(string key, PDAEncyclopedia.Entry entry, bool verbose, PDAEncyclopedia.EntryData __result)
     {
-        if (!Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted)
+        // Single player saves nothing after the launch, so neither does the server while this client plays the ending
+        if (!Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted || LaunchRocket.launchStarted)
+        {
+            return;
+        }
+
+        // A found time capsule's entry travels with its content in TimeCapsuleCollected
+        if (entry != null && !string.IsNullOrEmpty(entry.timeCapsuleId))
         {
             return;
         }

@@ -36,15 +36,17 @@ internal class EscapePodManager(RandomFactory randomFactory, EntityRegistry enti
             return (podEntity.Id, null);
         }
 
+        // Only a pod made here is new to the players already in the game
+        EscapePodEntity? newlyCreatedPod = null;
         if (!HasEmptySlot(podForNextPlayer))
         {
-            podForNextPlayer = await CreateNewEscapePodAsync();
+            podForNextPlayer = newlyCreatedPod = await CreateNewEscapePodAsync();
         }
 
         podForNextPlayer.Players.Add(playerId);
         escapePodsByPlayerId[playerId] = podForNextPlayer;
 
-        return (podForNextPlayer.Id, podForNextPlayer);
+        return (podForNextPlayer.Id, newlyCreatedPod);
     }
 
     private async Task<EscapePodEntity> CreateNewEscapePodAsync()

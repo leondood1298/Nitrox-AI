@@ -1,20 +1,17 @@
-﻿using System.Reflection;
-using NitroxClient.GameLogic;
-using Nitrox.Model.DataStructures;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using System.Reflection;
+using NitroxClient.GameLogic.PlayerLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
+/// <summary>
+///     Until the inserting player's cinematic ends, another player's click would take their tablet for nothing.
+/// </summary>
 public sealed partial class PrecursorKeyTerminal_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {
-    private static readonly MethodInfo TARGET_METHOD = Reflect.Method((PrecursorKeyTerminal t) => t.OnHandClick(default(GUIHand)));
+    private static readonly MethodInfo TARGET_METHOD = Reflect.Method((PrecursorKeyTerminal t) => t.OnHandClick(default));
 
-    public static void Postfix(PrecursorKeyTerminal __instance)
+    public static bool Prefix(PrecursorKeyTerminal __instance)
     {
-        if (__instance.slotted && __instance.TryGetIdOrWarn(out NitroxId id))
-        {
-            PrecursorKeyTerminalMetadata precursorKeyTerminalMetadata = new(__instance.slotted);
-            Resolve<Entities>().BroadcastMetadataUpdate(id, precursorKeyTerminalMetadata);
-        }
+        return !Resolve<PlayerCinematics>().IsUsedByOtherPlayer(__instance.cinematicController);
     }
 }

@@ -11,6 +11,12 @@ internal sealed class WelderUseProcessor(PlayerManager playerManager) : IClientP
 
     public Task Process(ClientProcessorContext context, WelderUse packet)
     {
+        // Kept even before the welder is in the hand: a joiner is told about the welding just after the drawing,
+        // which may take a few frames to show
+        if (playerManager.TryFind(packet.PlayerId, out RemotePlayer remotePlayer))
+        {
+            remotePlayer.SetWelding(packet.Welding);
+        }
         return Task.CompletedTask;
     }
 }

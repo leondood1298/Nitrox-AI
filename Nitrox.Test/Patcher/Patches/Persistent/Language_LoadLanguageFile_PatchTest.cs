@@ -1,6 +1,8 @@
-using System.Linq;
+﻿using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Nitrox.Model.Helper;
+using NitroxClient.Communication.MultiplayerSession;
 
 namespace Nitrox.Test.Patcher.Patches.Persistent;
 
@@ -26,5 +28,52 @@ public class Language_LoadLanguageFile_PatchTest
         {
             Assert.Fail($"Unable to map default json file : {ex.Message}");
         }
+    }
+
+    [TestMethod]
+    public void EveryJoinRefusalAndNewMenuTextHasAnEnglishText()
+    {
+        Dictionary<string, string> english = ReadLanguage("en");
+        IEnumerable<string> keys = ReservationRefusalText.Keys.Concat(["Nitrox_Refused_Unknown", "Nitrox_Settings_Keybind_Ping", "Nitrox_Yes", "Nitrox_No", "Nitrox_OK", "Nitrox_Confirm", "Nitrox_Cancel", "Nitrox_LanServer", "Nitrox_ChatServerName", "Nitrox_JoinTimedOut", "Nitrox_JoinUnexpectedError", "Nitrox_LostConnection", "Nitrox_ServerStopped"]);
+
+        keys.Where(key => !english.ContainsKey(key)).Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void TranslationsUseOnlyPlaceholdersTheEnglishTextHas()
+    {
+        // A renamed placeholder is never filled in: the player would read "{JUGADOR}" instead of a name
+        Dictionary<string, string> english = ReadLanguage("en");
+        Regex placeholder = new(@"\{[A-Za-z_]+\}");
+        List<string> wrong = [];
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(NitroxUser.AssetsPath, "LanguageFiles"), "*.json"))
+        {
+            string language = Path.GetFileNameWithoutExtension(file);
+            foreach ((string key, string text) in ReadLanguage(language))
+            {
+                if (!english.TryGetValue(key, out string englishText))
+                {
+                    continue;
+                }
+                HashSet<string> allowed = placeholder.Matches(englishText).Cast<Match>().Select(m => m.Value).ToHashSet();
+                wrong.AddRange(placeholder.Matches(text).Cast<Match>().Select(m => m.Value).Where(token => !allowed.Contains(token)).Select(token => $"{language} {key} {token}"));
+            }
+        }
+
+        wrong.Should().BeEmpty();
+    }
+
+    private static Dictionary<string, string> ReadLanguage(string language)
+    {
+        using JsonDocument json = JsonDocument.Parse(File.ReadAllText(Path.Combine(NitroxUser.AssetsPath, "LanguageFiles", $"{language}.json")));
+        Dictionary<string, string> texts = [];
+        foreach (JsonProperty property in json.RootElement.EnumerateObject())
+        {
+            if (property.Value.ValueKind == JsonValueKind.String)
+            {
+                texts[property.Name] = property.Value.GetString();
+            }
+        }
+        return texts;
     }
 }

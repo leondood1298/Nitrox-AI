@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using Nitrox.Model.Core;
 using NitroxClient.Communication;
 using NitroxClient.GameLogic.InitialSync.Abstract;
 using NitroxClient.MonoBehaviours;
@@ -38,27 +39,46 @@ public sealed class PlayerPreferencesInitialSyncProcessor : InitialSyncProcessor
         yield break;
     }
 
+    // PingManager.onAdd is static and outlives the session
+    private static bool subscribed;
+
     private static IEnumerator UpdatePingInstancePreferences(InitialPlayerSync packet)
     {
-        Dictionary<string, PingInstancePreference> pingPreferences = packet.Preferences.PingPreferences;
-        void UpdateInstance(PingInstance instance)
-        {
-            ModifyPingInstanceIfPossible(instance, pingPreferences, () => UpdateInstance(instance));
-            RefreshPingEntryInPDA(instance);
-        }
+        NitroxServiceLocator.LocateService<PingPreferences>().Load(packet.Preferences.PingPreferences);
 
-        PingManager.onAdd += UpdateInstance;
-        UnityEngine.Object.FindObjectsOfType<PingInstance>().ForEach(UpdateInstance);
+        Unsubscribe();
+        PingManager.onAdd += OnPingAdded;
+        Multiplayer.OnAfterMultiplayerEnd += Unsubscribe;
+        subscribed = true;
+        UnityEngine.Object.FindObjectsOfType<PingInstance>().ForEach(OnPingAdded);
         yield break;
+    }
+
+    private static void Unsubscribe()
+    {
+        PingManager.onAdd -= OnPingAdded;
+        Multiplayer.OnAfterMultiplayerEnd -= Unsubscribe;
+        subscribed = false;
+    }
+
+    // Called whenever a ping is enabled again, not only once; a delayed retry can come after the session ended
+    private static void OnPingAdded(PingInstance instance)
+    {
+        if (!subscribed || !instance)
+        {
+            return;
+        }
+        ModifyPingInstanceIfPossible(instance, NitroxServiceLocator.LocateService<PingPreferences>(), () => OnPingAdded(instance));
+        RefreshPingEntryInPDA(instance);
     }
 
     /// <summary>
     /// Updates the given pingInstance if it has a specified preference
     /// </summary>
-    private static void ModifyPingInstanceIfPossible(PingInstance pingInstance, Dictionary<string, PingInstancePreference> preferences, Action callback)
+    private static void ModifyPingInstanceIfPossible(PingInstance pingInstance, PingPreferences preferences, Action callback)
     {
         if (!TryGetKeyForPingInstance(pingInstance, out string pingKey, out bool isRemotePlayerPing, callback) ||
-            !preferences.TryGetValue(pingKey, out PingInstancePreference preference))
+            !preferences.TryGet(pingKey, out PingInstancePreference preference))
         {
             return;
         }

@@ -21,14 +21,10 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic
     [ProtoInclude(57, typeof(BaseLeakEntity))]
     [ProtoInclude(58, typeof(CyclopsFireEntity))]
     [ProtoInclude(59, typeof(CyclopsDamagePointEntity))]
+    // Numbers from 200 on are kept apart from the ones official Nitrox hands out next, so that they cannot collide.
+    [ProtoInclude(200, typeof(PlayerTimeCapsuleEntity))]
     public abstract class Entity
     {
-        [IgnoreConstructor]
-        protected Entity()
-        {
-            // Constructor for serialization. Has to be "protected" for json serialization.
-        }
-
         [DataMember(Order = 1)]
         public NitroxId Id { get; set; }
 
@@ -43,6 +39,12 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic
 
         [DataMember(Order = 5)]
         public List<Entity> ChildEntities { get; set; } = [];
+
+        [IgnoreConstructor]
+        protected Entity()
+        {
+            // Constructor for serialization. Has to be "protected" for json serialization.
+        }
 
         public override string ToString()
         {

@@ -49,13 +49,18 @@ namespace Nitrox.Server.Subnautica.Models
         }
 
         public string Name { get; }
+
         public string? IdentityPublicKey { get; set; }
+
         /// <summary>
         ///     Only then is <see cref="GrantedPermissions" /> trusted (see <see cref="GameLogic.PlayerRanks" />).
         /// </summary>
         public bool IdentityVerifiedThisSession { get; set; }
+
         public Perms? GrantedPermissions { get; set; }
+
         public bool IsMuted { get; set; }
+
         public bool IsPermaDeath { get; set; }
         public NitroxVector3 Position { get; set; }
         public NitroxQuaternion Rotation { get; set; }
@@ -64,6 +69,7 @@ namespace Nitrox.Server.Subnautica.Models
         public Perms Permissions { get; set; }
         public PlayerStatsData Stats { get; set; }
         public SubnauticaGameMode GameMode { get; set; }
+
         public void SetGameMode(SubnauticaGameMode gameMode)
         {
             GameMode = gameMode;
@@ -79,13 +85,19 @@ namespace Nitrox.Server.Subnautica.Models
         public ThreadSafeList<int> PinnedRecipePreferences { get; set; }
         public ThreadSafeDictionary<string, NitroxId> EquippedItems { get; set; }
         public ThreadSafeSet<NitroxId> OutOfCellVisibleEntities { get; set; } = [];
+        public ThreadSafeSet<PdaNotification> UnreadPdaNotifications { get; set; } = [];
         public bool HasFinishedInitialSync { get; set; }
+
         public NitroxVector3? LastSurroundingsCheckPosition { get; set; }
+
         /// <summary>
         ///     Until then <see cref="Position" /> is the world's origin, which is a real place others can be near.
         /// </summary>
         public bool HasReportedPosition { get; set; }
+
         public GameLogic.Entities.ReportedVehicleSurroundings ReportedVehicleSurroundings { get; } = new();
+
+        public ThreadSafeList<NitroxVector3> DeathMarkers { get; } = new();
         public bool InPrecursor { get; set; }
         public bool DisplaySurfaceWater { get; set; }
 
@@ -158,7 +170,10 @@ namespace Nitrox.Server.Subnautica.Models
         {
             foreach (AbsoluteEntityCell cell in cells)
             {
-                visibleCells.Add(cell);
+                if (visibleCells.Add(cell))
+                {
+                    ForgetMissingReports();
+                }
             }
         }
 
@@ -166,7 +181,10 @@ namespace Nitrox.Server.Subnautica.Models
         {
             foreach (AbsoluteEntityCell cell in cells)
             {
-                visibleCells.Remove(cell);
+                if (visibleCells.Remove(cell))
+                {
+                    ForgetMissingReports();
+                }
             }
         }
 
@@ -174,12 +192,23 @@ namespace Nitrox.Server.Subnautica.Models
         ///     How long a client's report that it has no object for an entity counts, and how long after a resend a new report is taken as the spawn failing again.
         /// </summary>
         public static readonly TimeSpan MISSING_REPORT_SPAN = TimeSpan.FromSeconds(5);
+
         public void RememberMissing(NitroxId id, DateTimeOffset now) => missingReportedAtById[id] = now;
+
         public bool ReportedMissingRecently(NitroxId id, DateTimeOffset now) =>
             missingReportedAtById.TryGetValue(id, out DateTimeOffset reportedAt) && now - reportedAt < MISSING_REPORT_SPAN;
+
         public void RememberSentAgain(NitroxId id, DateTimeOffset now) => sentAgainAtById[id] = now;
+
         public bool WasSentAgainRecently(NitroxId id, DateTimeOffset now) =>
             sentAgainAtById.TryGetValue(id, out DateTimeOffset sentAt) && now - sentAt < MISSING_REPORT_SPAN;
+
+        private void ForgetMissingReports()
+        {
+            missingReportedAtById.Clear();
+            sentAgainAtById.Clear();
+        }
+
         public bool HasCellLoaded(AbsoluteEntityCell cell)
         {
             return visibleCells.Contains(cell);
@@ -188,6 +217,7 @@ namespace Nitrox.Server.Subnautica.Models
         public void ClearVisibleCells()
         {
             visibleCells.Clear();
+            ForgetMissingReports();
         }
 
         public bool CanSee(Entity entity)
@@ -208,10 +238,12 @@ namespace Nitrox.Server.Subnautica.Models
         {
             return CanSee(entity) || (previousCell != null && HasCellLoaded(previousCell));
         }
+
         /// <summary>
         ///     Inside a moving Cyclops this differs from <see cref="Position" />, which only changes when the player moves.
         /// </summary>
         public NitroxVector3 CurrentPosition => Entity?.Transform is { Parent: not null } transform ? transform.Position : Position;
+
         public void Teleport(NitroxVector3 destination, Optional<NitroxId> subRootID, IPacketSender packetSender)
         {
             PlayerTeleported playerTeleported = new(Name, Position, destination, subRootID);

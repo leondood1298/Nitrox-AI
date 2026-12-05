@@ -36,7 +36,8 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
 
         storyGoalManager.completedGoals.AddRange(completedGoals);
 
-        storyGoalManager.pendingRadioMessages.AddRange(radioQueue);
+        // A message may already be pending, or played by a remote player, from packets processed during loading
+        PendingRadioMessages.Merge(storyGoalManager.pendingRadioMessages, radioQueue, storyGoalManager.completedGoals.Contains);
         storyGoalManager.PulsePendingMessages();
 
         // Restore states of GoalManager and the (tutorial) arrow system
@@ -67,7 +68,8 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
 
     private static void SetupTrackers(InitialPlayerSync packet)
     {
-        List<string> completedGoals = packet.StoryGoalData.CompletedGoals;
+        // Goal keys ignore case in the game (StoryGoalManager.completedGoals)
+        HashSet<string> completedGoals = new(packet.StoryGoalData.CompletedGoals, StringComparer.OrdinalIgnoreCase);
         StoryGoalManager storyGoalManager = StoryGoalManager.main;
         OnGoalUnlockTracker onGoalUnlockTracker = storyGoalManager.onGoalUnlockTracker;
         CompoundGoalTracker compoundGoalTracker = storyGoalManager.compoundGoalTracker;
@@ -150,13 +152,12 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
         CrashedShipExploder.main.timeSerialized = DayNightCycle.main.timePassedAsFloat;
         CrashedShipExploder.main.OnProtoDeserialize(null);
 
-        // Sunbeam countdown is deducted from the scheduled goal PrecursorGunAimCheck
-        NitroxScheduledGoal sunbeamCountdownGoal = packet.StoryGoalData.ScheduledGoals.Find(goal => string.Equals(goal.GoalKey, "PrecursorGunAimCheck", StringComparison.OrdinalIgnoreCase));
-        if (sunbeamCountdownGoal != null)
+        // The Sunbeam countdown is deduced from whichever of its goals is still scheduled
+        StoryGoalCustomEventHandler handler = StoryGoalCustomEventHandler.main;
+        if (SunbeamTimeline.TryGetCountdownStart(packet.StoryGoalData.ScheduledGoals, out float countdownStart))
         {
-            StoryGoalCustomEventHandler.main.countdownActive = true;
-            StoryGoalCustomEventHandler.main.countdownStartingTime = sunbeamCountdownGoal.TimeExecute - 2370;
-            // See StoryGoalCustomEventHandler.endTime for calculation (endTime - 30 seconds)
+            handler.countdownActive = true;
+            handler.countdownStartingTime = countdownStart;
         }
     }
 
@@ -167,12 +168,18 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
 
         // We don't want any scheduled goal we add now to be executed before initial sync has finished, else they might not get broadcasted
         StoryGoalScheduler.main.paused = true;
-        Multiplayer.OnLoadingComplete += () => StoryGoalScheduler.main.paused = false;
+        Multiplayer.OnLoadingComplete += OnLoadingComplete;
 
         foreach (NitroxScheduledGoal scheduledGoal in scheduledGoals)
         {
             // Clear duplicated goals that might have appeared during loading and before sync
-            StoryGoalScheduler.main.schedule.RemoveAll(goal => goal.goalKey == scheduledGoal.GoalKey);
+            StoryGoalScheduler.main.schedule.RemoveAll(goal => string.Equals(goal.goalKey, scheduledGoal.GoalKey, StringComparison.OrdinalIgnoreCase));
+
+            // We get only our own shoot-down line, once the local player's position is restored
+            if (StoryManager.IsSunbeamDestroyEventPickedByPosition(scheduledGoal.GoalKey))
+            {
+                continue;
+            }
 
             ScheduledGoal goal = new()
             {
@@ -187,6 +194,35 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
         }
 
         RefreshStoryWithLatestData();
+
+        void OnLoadingComplete()
+        {
+            Multiplayer.OnLoadingComplete -= OnLoadingComplete;
+            ScheduleOwnSunbeamDestroyLine(scheduledGoals);
+            StoryGoalScheduler.main.paused = false;
+        }
+    }
+
+    // A player joining after the range check gets the line for their position, at the time they would have had it
+    private static void ScheduleOwnSunbeamDestroyLine(List<NitroxScheduledGoal> scheduledGoals)
+    {
+        StoryGoalCustomEventHandler handler = StoryGoalCustomEventHandler.main;
+        StoryGoalManager storyGoalManager = StoryGoalManager.main;
+        // Until the range check runs, the game picks the line itself
+        if (!handler || !storyGoalManager || !storyGoalManager.IsGoalComplete(SunbeamTimeline.RANGE_CHECK_GOAL))
+        {
+            return;
+        }
+
+        bool inRange = handler.IsPlayerAtLandingSite();
+        StoryGoal ownLine = inRange ? handler.sunbeamDestroyEventInRange : handler.sunbeamDestroyEventOutOfRange;
+        StoryGoal otherLine = inRange ? handler.sunbeamDestroyEventOutOfRange : handler.sunbeamDestroyEventInRange;
+        if (storyGoalManager.IsGoalComplete(ownLine.key) ||
+            !SunbeamTimeline.TryGetOwnDestroyLineTime(ownLine.key, ownLine.delay, otherLine.key, otherLine.delay, scheduledGoals, DayNightCycle.main.timePassedAsDouble, out float timeExecute))
+        {
+            return;
+        }
+        StoryGoalScheduler.main.schedule.Add(new ScheduledGoal { goalKey = ownLine.key, goalType = ownLine.goalType, timeExecute = timeExecute });
     }
 
     // Must happen after CompletedGoals

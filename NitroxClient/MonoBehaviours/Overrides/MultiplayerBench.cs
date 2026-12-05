@@ -42,6 +42,29 @@ public class MultiplayerBench : Bench
         return bench;
     }
 
+    /// <summary>
+    ///     Whether <paramref name="controller" /> is a bench's sitting or standing up, which BenchChanged syncs.
+    /// </summary>
+    public static bool IsBenchCinematic(PlayerCinematicController controller)
+    {
+        if (controller.GetComponentInParent<Bench>())
+        {
+            return true;
+        }
+        if (!controller.TryGetComponentInParent(out NitroxEntity entity, true))
+        {
+            return false;
+        }
+        foreach (Transform child in entity.transform)
+        {
+            if (child.TryGetComponent(out Bench bench) && (bench.cinematicController == controller || bench.standUpCinematicController == controller))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public override void OnHandClick(GUIHand hand)
     {
         // Prevent users from sitting on a not fully-constructed bench

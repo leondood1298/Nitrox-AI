@@ -1,12 +1,16 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.Helper;
 using NitroxClient.GameLogic.InitialSync.Abstract;
+using Nitrox.Model.DataStructures.Unity;
 using NitroxClient.MonoBehaviours;
+using NitroxClient.MonoBehaviours.Gui.InGame;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.InitialSync;
@@ -42,6 +46,15 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
         AddStep(sync => SetUsedItems(sync.UsedItems));
         AddStep(sync => SetPlayerGameMode(sync.GameMode));
         AddStep(sync => ApplySettings(sync.KeepInventoryOnDeath, sync.SessionSettings.FastHatch, sync.SessionSettings.FastGrow, sync.MarkDeathPointsWithBeacon));
+        AddStep(sync => RestoreDeathBeacons(sync.DeathMarkers));
+    }
+
+    private void RestoreDeathBeacons(List<NitroxVector3> deathMarkers)
+    {
+        foreach (NitroxVector3 marker in deathMarkers)
+        {
+            DeathBeacon.SpawnDeathBeacon(marker, localPlayer.PlayerName);
+        }
     }
 
     private void SetPlayerPermissions(Perms permissions)
@@ -123,6 +136,7 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
             survivalComponent.water = statsData.Water;
             // The infection is shared (SharedInfection); the hand is revealed as on loading a save, without the cinematic
             Player.main.infectedMixin.SetInfectedAmount(statsData.InfectionAmount);
+            Player.main.infectionRevealed = SharedInfection.IsRevealed(goal => completedGoals.Contains(goal, StringComparer.OrdinalIgnoreCase));
             Log.Info($"Received the world's infection: {statsData.InfectionAmount}, revealed: {Player.main.infectionRevealed}");
 
             // We need to make the player invincible before he finishes loading because in some cases he will eventually die before loading

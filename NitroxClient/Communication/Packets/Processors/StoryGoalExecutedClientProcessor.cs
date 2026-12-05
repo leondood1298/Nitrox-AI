@@ -1,6 +1,8 @@
+using System;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.Communication.Packets.Processors.Core;
+using NitroxClient.GameLogic;
 using Story;
 
 namespace NitroxClient.Communication.Packets.Processors;
@@ -11,7 +13,18 @@ internal sealed class StoryGoalExecutedClientProcessor(IPacketSender packetSende
 
     public Task Process(ClientProcessorContext context, StoryGoalExecuted packet)
     {
-        StoryGoalScheduler.main.schedule.RemoveAllFast(packet.Key, static (goal, packetGoalKey) => goal.goalKey == packetGoalKey);
+        if (!StoryManager.IsStoryLoaded())
+        {
+            return Task.CompletedTask;
+        }
+
+        // The sender picked this line from its player's position; we pick our own, so the schedule is left alone too
+        if (StoryManager.IsSunbeamDestroyEventPickedByPosition(packet.Key))
+        {
+            return Task.CompletedTask;
+        }
+
+        StoryGoalScheduler.main.schedule.RemoveAllFast(packet.Key, static (goal, packetGoalKey) => string.Equals(goal.goalKey, packetGoalKey, StringComparison.OrdinalIgnoreCase));
 
         using (PacketSuppressor<StoryGoalExecuted>.Suppress())
         using (PacketSuppressor<PDALogEntryAdd>.Suppress())

@@ -17,6 +17,9 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
 
     private readonly Lock pdaStateLock = new();
 
+    // Not saved: a destroyed fragment can only be scanned again by a client that had not heard of the scan yet
+    private readonly HashSet<NitroxId> scannedDestroyedFragments = [];
+
     /// <summary>
     ///     Any access to this state must use the same thread-safe lock to avoid one list being updated based on the invalid
     ///     state of another.
@@ -41,14 +44,18 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
         }
     }
 
-    public void AddKnownTechType(NitroxTechType techType, List<NitroxTechType> partialTechTypesToRemove)
+    public void AddKnownTechType(NitroxTechType techType, List<NitroxTechType> completedScannerEntries)
     {
         bool duplicateAttempt = false;
         try
         {
             lock (pdaStateLock)
             {
-                PdaState.ScannerPartial.RemoveAllFast(partialTechTypesToRemove, static (entry, list) => list.Contains(entry.TechType));
+                PdaState.ScannerPartial.RemoveAllFast(completedScannerEntries, static (entry, list) => list.Contains(entry.TechType));
+                foreach (NitroxTechType scannerEntry in completedScannerEntries)
+                {
+                    PdaState.ScannerComplete.Add(scannerEntry);
+                }
                 if (PdaState.KnownTechTypes.Contains(techType))
                 {
                     duplicateAttempt = true;
@@ -121,7 +128,7 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
         {
             lock (pdaStateLock)
             {
-                if (PdaState.PdaLog.Any(logEntry => logEntry.Key == entry.Key))
+                if (PdaState.PdaLog.Any(logEntry => string.Equals(logEntry.Key, entry.Key, StringComparison.OrdinalIgnoreCase)))
                 {
                     duplicateAttempt = true;
                     return;
@@ -138,34 +145,67 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
         }
     }
 
-    public void AddScannerFragment(NitroxId id)
+    /// <summary>
+    ///     Counts a scan of one fragment once: when two players finish it at the same moment, the first to tell the server counts.
+    /// </summary>
+    /// <param name="fragmentId">Null for an object without an id (always counted).</param>
+    public bool TryAddScannedFragment(NitroxId? fragmentId, bool destroyed, NitroxTechType techType, int totalFragments, out int unlocked, out bool fullyResearched)
     {
         lock (pdaStateLock)
         {
-            PdaState.ScannerFragments.Add(id);
+            if (fragmentId != null)
+            {
+                bool firstScan = destroyed ? scannedDestroyedFragments.Add(fragmentId) : PdaState.ScannerFragments.Add(fragmentId);
+                if (!firstScan)
+                {
+                    unlocked = GetScannedFragmentCount(techType, Math.Max(1, totalFragments), out fullyResearched);
+                    return false;
+                }
+            }
+            unlocked = AddScannedFragment(techType, totalFragments, out fullyResearched);
+            return true;
         }
     }
 
-    public void UpdateEntryUnlockedProgress(NitroxTechType techType, int unlockedAmount, bool fullyResearched)
+    private int GetScannedFragmentCount(NitroxTechType techType, int totalFragments, out bool fullyResearched)
     {
+        fullyResearched = PdaState.ScannerComplete.Contains(techType);
+        if (fullyResearched)
+        {
+            return totalFragments;
+        }
+        return PdaState.ScannerPartial.FirstOrDefault(e => e.TechType.Equals(techType))?.Unlocked ?? 0;
+    }
+
+    // Counted here and not by the clients so that two players finishing a scan of the same tech at once both count
+    public int AddScannedFragment(NitroxTechType techType, int totalFragments, out bool fullyResearched)
+    {
+        totalFragments = Math.Max(1, totalFragments);
         lock (pdaStateLock)
         {
+            if (PdaState.ScannerComplete.Contains(techType))
+            {
+                fullyResearched = true;
+                return totalFragments;
+            }
+
+            PDAEntry entry = PdaState.ScannerPartial.FirstOrDefault(e => e.TechType.Equals(techType));
+            int unlocked = Math.Min((entry?.Unlocked ?? 0) + 1, totalFragments);
+            fullyResearched = unlocked >= totalFragments;
             if (fullyResearched)
             {
-                PdaState.ScannerPartial.RemoveAllFast(techType, static (entry, toRemove) => entry.TechType.Equals(toRemove));
+                PdaState.ScannerPartial.RemoveAllFast(techType, static (partialEntry, toRemove) => partialEntry.TechType.Equals(toRemove));
                 PdaState.ScannerComplete.Add(techType);
+            }
+            else if (entry != null)
+            {
+                entry.Unlocked = unlocked;
             }
             else
             {
-                if (PdaState.ScannerPartial.FirstOrDefault(e => e.TechType.Equals(techType)) is { } entry)
-                {
-                    entry.Unlocked = unlockedAmount;
-                }
-                else
-                {
-                    PdaState.ScannerPartial.Add(new(techType, unlockedAmount));
-                }
+                PdaState.ScannerPartial.Add(new PDAEntry(techType, unlocked));
             }
+            return unlocked;
         }
     }
 
@@ -187,7 +227,7 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
     {
         lock (pdaStateLock)
         {
-            PdaState.PdaLog.RemoveAllFast(eventKey, static (entry, keyToRemove) => entry.Key == keyToRemove);
+            PdaState.PdaLog.RemoveAllFast(eventKey, static (entry, keyToRemove) => string.Equals(entry.Key, keyToRemove, StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -203,7 +243,7 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
     {
         lock (pdaStateLock)
         {
-            return PdaState.PdaLog.Any(entry => entry.Key == pdaEntryId);
+            return PdaState.PdaLog.Any(entry => string.Equals(entry.Key, pdaEntryId, StringComparison.OrdinalIgnoreCase));
         }
     }
 

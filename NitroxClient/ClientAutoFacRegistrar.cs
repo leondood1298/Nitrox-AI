@@ -120,7 +120,9 @@ namespace NitroxClient
             containerBuilder.RegisterType<StalkerFriendships>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<CreatureBites>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Entities>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<MedkitFabricator>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<MedicalCabinets>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<PdaNotifications>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<EscapePodRepairState>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Items>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<ItemSources>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<ItemClaims>().InstancePerLifetimeScope();
@@ -129,7 +131,9 @@ namespace NitroxClient
             containerBuilder.RegisterType<BatteryCharges>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<OxygenTanks>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Trashcans>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<PingPreferences>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Beacons>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<SealedCuts>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<BaseSpotLights>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Repulsions>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<GravityTraps>().InstancePerLifetimeScope();
@@ -141,6 +145,9 @@ namespace NitroxClient
             containerBuilder.RegisterType<LavaLarvae>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<CrashHomes>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Rockets>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<TimeCapsules>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<PrecursorTeleporters>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<PrecursorProximityTriggers>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<MobileVehicleBay>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Interior>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<NitroxConsole>().InstancePerLifetimeScope();
@@ -149,7 +156,9 @@ namespace NitroxClient
             containerBuilder.RegisterType<SeamothModulesEvent>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Fires>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<FireExtinguishers>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<RemoteHeldItems>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<FireExtinguisherHolders>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<MapRoomCameras>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<MapRoomCameraPreviews>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<MapRoomCameraStates>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<MapRoomCameraDocks>().InstancePerLifetimeScope();
@@ -157,6 +166,9 @@ namespace NitroxClient
             containerBuilder.RegisterType<MapRoomScans>().InstancePerLifetimeScope();
             containerBuilder.Register(_ => FMODWhitelist.Load(GameInfo.Subnautica)).InstancePerLifetimeScope();
             containerBuilder.RegisterType<FMODSystem>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<PlayerPainSounds>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<RemoteSoundLoops>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<RemoteEntitySounds>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<NitroxSettingsManager>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<ThrottledPacketSender>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<PlayerCinematics>().InstancePerLifetimeScope();

@@ -9,10 +9,11 @@ public sealed partial class MedicalCabinet_OnHandClick_Patch : NitroxPatch, IDyn
 
     public static void Prefix(MedicalCabinet __instance)
     {
+        Resolve<MedicalCabinets>().Clicking(__instance);
     }
 
     public static void Postfix(MedicalCabinet __instance)
     {
-        Resolve<MedkitFabricator>().Clicked(__instance);
+        Resolve<MedicalCabinets>().BroadcastState(__instance);
     }
 }

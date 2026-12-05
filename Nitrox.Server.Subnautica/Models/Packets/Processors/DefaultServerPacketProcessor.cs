@@ -6,15 +6,6 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 // Relays only packets in PacketRelayPolicy.RELAYED and drops the others
 internal sealed class DefaultServerPacketProcessor(ILogger<DefaultServerPacketProcessor> logger) : IAuthPacketProcessor<Packet>
 {
-    /// <summary>
-    ///     Packet types which don't have a server packet processor but should not be transmitted
-    /// </summary>
-    private readonly HashSet<Type> defaultPacketProcessorBlacklist =
-    [
-        typeof(GameModeChanged),
-        typeof(DropSimulationOwnership)
-    ];
-
     private readonly ILogger<DefaultServerPacketProcessor> logger = logger;
 
     private readonly HashSet<Type> loggingPacketBlackList =
@@ -24,10 +15,6 @@ internal sealed class DefaultServerPacketProcessor(ILogger<DefaultServerPacketPr
         typeof(ItemPosition),
         typeof(PlayerStats),
         typeof(StoryGoalExecuted),
-        typeof(FMODAssetPacket),
-        typeof(FMODCustomEmitterPacket),
-        typeof(FMODCustomLoopingEmitterPacket),
-        typeof(FMODStudioEmitterPacket),
         typeof(PlayerCinematicControllerCall),
         typeof(TorpedoShot),
         typeof(TorpedoHit),

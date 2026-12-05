@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Reflection;
 using NitroxClient.Communication.Abstract;
@@ -11,11 +12,14 @@ public sealed partial class StoryGoalScheduler_Schedule_Patch : NitroxPatch, IDy
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((StoryGoalScheduler t) => t.Schedule(default));
 
-    // __state is true if the entry was already scheduled before, in which case we cancel the scheduling
+    // __state is true if the entry was already scheduled for this time or earlier, in which case we cancel the scheduling
     public static bool Prefix(StoryGoal goal, out bool __state)
     {
-        __state = StoryGoalScheduler.main.schedule.Any(scheduledGoal => scheduledGoal.goalKey == goal.key) ||
-                  (goal.goalType == Story.GoalType.Radio && StoryGoalManager.main.pendingRadioMessages.Contains(goal.key)) ||
+        float timeExecute = (DayNightCycle.main ? DayNightCycle.main.timePassedAsFloat : 0f) + goal.delay;
+        bool isSameGoal(ScheduledGoal scheduledGoal) => string.Equals(scheduledGoal.goalKey, goal.key, StringComparison.OrdinalIgnoreCase);
+
+        __state = StoryGoalScheduler.main.schedule.Any(scheduledGoal => isSameGoal(scheduledGoal) && scheduledGoal.timeExecute <= timeExecute) ||
+                  (goal.goalType == Story.GoalType.Radio && StoryGoalManager.main.pendingRadioMessages.Contains(goal.key, StringComparer.OrdinalIgnoreCase)) ||
                   StoryGoalManager.main.completedGoals.Contains(goal.key);
 
         if (__state)
@@ -24,6 +28,7 @@ public sealed partial class StoryGoalScheduler_Schedule_Patch : NitroxPatch, IDy
         }
         else
         {
+            StoryGoalScheduler.main.schedule.RemoveAll(isSameGoal);
             Log.Debug($"A goal was scheduled: {goal}");
         }
 
@@ -32,7 +37,8 @@ public sealed partial class StoryGoalScheduler_Schedule_Patch : NitroxPatch, IDy
 
     public static void Postfix(StoryGoal goal, bool __state)
     {
-        if (__state || goal.delay == 0f || !Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted)
+        // The ending schedules the launch goal and pauses the scheduler; the server must not run and save that goal
+        if (__state || goal.delay == 0f || !Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted || LaunchRocket.launchStarted)
         {
             return;
         }

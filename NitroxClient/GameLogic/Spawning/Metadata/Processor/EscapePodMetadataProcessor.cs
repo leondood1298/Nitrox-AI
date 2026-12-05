@@ -1,5 +1,9 @@
+using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using NitroxClient.GameLogic.Spawning.Metadata.Processor.Abstract;
+using NitroxClient.Communication;
+using NitroxClient.MonoBehaviours;
+using Nitrox.Model.Subnautica.Packets;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
@@ -9,10 +13,17 @@ public class EscapePodMetadataProcessor : EntityMetadataProcessor<EscapePodMetad
     // For metadata changes outside initial sync we only care about broken -> repaired
     public override void ProcessMetadata(GameObject gameObject, EscapePodMetadata metadata)
     {
+        using PacketSuppressor<EntityMetadataUpdate> packetSuppressor = PacketSuppressor<EntityMetadataUpdate>.Suppress();
         if (!gameObject.TryGetComponent(out EscapePod pod))
         {
             Log.Error($"[{nameof(EscapePodMetadataProcessor)}] Could not get the EscapePod component from the provided gameobject.");
             return;
+        }
+
+        // Kept for the end of the intro, which damages the pod and radio locally once more (EscapePod.StopIntroCinematic).
+        if (pod.TryGetNitroxId(out NitroxId podId))
+        {
+            Resolve<EscapePodRepairState>().Remember(podId, metadata);
         }
 
         if (!pod.liveMixin.IsFullHealth() && metadata.PodRepaired)
@@ -21,7 +32,11 @@ public class EscapePodMetadataProcessor : EntityMetadataProcessor<EscapePodMetad
             pod.healthScalar = 1;
             pod.damageEffectsShowing = true;
             pod.UpdateDamagedEffects();
-            pod.OnRepair();
+            // Not EscapePod.OnRepair: the repairing client triggers the repair goal, which reaches every client
+            if (EscapePodRepairState.IsRepairToAnnounce(Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted, Resolve<LocalPlayer>().IntroCinematicMode))
+            {
+                pod.fixPanelPowerUp.Play();
+            }
         }
 
         if (!pod.radioSpawner.spawnedObj.TryGetComponent(out Radio radio))

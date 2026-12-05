@@ -15,5 +15,9 @@ public sealed partial class DiveReel_ResetNodes_Patch : NitroxPatch, IDynamicPat
     public static void Postfix(DiveReel __instance)
     {
         Resolve<DiveReels>().TrailChanged(__instance);
+        if (Player.main && __instance.usingPlayer == Player.main)
+        {
+            Resolve<LocalPlayer>().AnimationChange(AnimChangeType.DIVE_REEL_RESET, AnimChangeState.ON);
+        }
     }
 }

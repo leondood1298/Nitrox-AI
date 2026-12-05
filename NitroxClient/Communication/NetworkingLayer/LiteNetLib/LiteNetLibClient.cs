@@ -275,6 +275,15 @@ public class LiteNetLibClient : IClient
 
         if (showLostConnection)
         {
+            // Before the world loads there is no in-game menu to show the modal in; the main menu says it instead
+            if (JoinServerBackend.IsJoiningFromMenu)
+            {
+                JoinServerBackend.OnConnectionLost();
+            }
+            else
+            {
+                Modal.Get<LostConnectionModal>()?.Show();
+            }
         }
         Log.Info("Disconnected from server");
     }

@@ -5,7 +5,16 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Unlockables;
 
 internal sealed class StoryGoalData
 {
-    public ThreadSafeSet<string> CompletedGoals { get; } = [];
+    // As the game's StoryGoalManager.completedGoals, which ignores case
+    public static readonly StringComparer GoalKeyComparer = StringComparer.OrdinalIgnoreCase;
+
+    private ThreadSafeSet<string> completedGoals = new([], GoalKeyComparer);
+
+    public ThreadSafeSet<string> CompletedGoals
+    {
+        get => completedGoals;
+        set => completedGoals = new ThreadSafeSet<string>(value, GoalKeyComparer);
+    }
 
     public ThreadSafeQueue<string> RadioQueue { get; } = [];
 

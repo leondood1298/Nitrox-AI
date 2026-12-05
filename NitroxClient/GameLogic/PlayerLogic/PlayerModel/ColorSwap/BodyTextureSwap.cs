@@ -1,0 +1,58 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace NitroxClient.GameLogic.PlayerLogic.PlayerModel.ColorSwap;
+
+/// <summary>
+///     One texture of a body that takes the player's colour.
+/// </summary>
+public class BodyTextureSwap
+{
+    private readonly List<Material> sharedWith = [];
+    private readonly string[] alsoAs;
+
+    public Material Material { get; }
+    public Texture2D? Source { get; }
+    public ColorRegions Regions { get; }
+
+    /// <param name="alsoAs">Texture properties of the material that are also set to the coloured texture.</param>
+    public BodyTextureSwap(Material material, ColorRegions regions, params string[] alsoAs)
+    {
+        Material = material;
+        Source = material.mainTexture as Texture2D;
+        Regions = regions;
+        this.alsoAs = alsoAs;
+    }
+
+    public BodyTextureSwap SharedWith(Material material)
+    {
+        sharedWith.Add(material);
+        return this;
+    }
+
+    public void Apply(Texture2D coloured)
+    {
+        SetOn(Material, coloured);
+        foreach (Material other in sharedWith)
+        {
+            // Another size would put the pixels on the wrong places of its model
+            if (other && other.mainTexture && other.mainTexture.width == coloured.width && other.mainTexture.height == coloured.height)
+            {
+                SetOn(other, coloured);
+            }
+            else
+            {
+                Log.Warn($"[{nameof(BodyTextureSwap)}] {(other ? other.name : "A destroyed material")} does not have the size of {coloured.name}; it keeps its own colours");
+            }
+        }
+    }
+
+    private void SetOn(Material material, Texture2D coloured)
+    {
+        material.mainTexture = coloured;
+        foreach (string property in alsoAs)
+        {
+            material.SetTexture(property, coloured);
+        }
+    }
+}

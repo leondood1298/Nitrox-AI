@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using NitroxClient.MonoBehaviours;
+using NitroxClient.MonoBehaviours.BedSync;
 using NitroxClient.MonoBehaviours.Overrides;
 using Nitrox.Model.DataStructures;
 using UnityEngine;
@@ -110,5 +111,9 @@ public static class BuildingPostSpawner
 
     public static void SetupBed(GameObject bedObject)
     {
+        if (!bedObject.GetComponent<RemoteBedController>())
+        {
+            bedObject.AddComponent<RemoteBedController>();
+        }
     }
 }

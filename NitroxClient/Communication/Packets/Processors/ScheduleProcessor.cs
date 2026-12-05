@@ -1,6 +1,8 @@
+using System;
 using System.Linq;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
+using NitroxClient.GameLogic;
 using Story;
 
 namespace NitroxClient.Communication.Packets.Processors;
@@ -9,6 +11,11 @@ internal sealed class ScheduleProcessor : IClientPacketProcessor<Schedule>
 {
     public Task Process(ClientProcessorContext context, Schedule schedulePacket)
     {
+        if (!StoryManager.IsStoryLoaded())
+        {
+            return Task.CompletedTask;
+        }
+
         ScheduledGoal goal = new()
         {
             goalKey = schedulePacket.Key,
@@ -17,6 +24,8 @@ internal sealed class ScheduleProcessor : IClientPacketProcessor<Schedule>
         };
         if (ShouldSchedule(goal))
         {
+            // A goal scheduled again for an earlier time moves to that time
+            StoryGoalScheduler.main.schedule.RemoveAll(g => string.Equals(g.goalKey, goal.goalKey, StringComparison.OrdinalIgnoreCase));
             StoryGoalScheduler.main.schedule.Add(goal);
         }
         Log.Debug($"Processed a Schedule packet [Key: {goal.goalKey}, Type: {goal.goalType}, TimeExecute: {goal.timeExecute}]");
@@ -25,12 +34,13 @@ internal sealed class ScheduleProcessor : IClientPacketProcessor<Schedule>
 
     private bool ShouldSchedule(ScheduledGoal goal)
     {
-        return goal.timeExecute >= DayNightCycle.main.timePassedAsDouble && !IsAlreadyKnown(goal.goalKey);
+        // The sender picked this Sunbeam line from its player's position; we schedule our own pick
+        return goal.timeExecute >= DayNightCycle.main.timePassedAsDouble && !IsAlreadyKnown(goal) && !StoryManager.IsSunbeamDestroyEventPickedByPosition(goal.goalKey);
     }
 
-    private bool IsAlreadyKnown(string goalKey)
+    private bool IsAlreadyKnown(ScheduledGoal goal)
     {
-        return StoryGoalScheduler.main.schedule.Any(g => g.goalKey == goalKey) || //  Scheduled
-               StoryGoalManager.main.completedGoals.Contains(goalKey); // Completed
+        return StoryGoalScheduler.main.schedule.Any(g => string.Equals(g.goalKey, goal.goalKey, StringComparison.OrdinalIgnoreCase) && g.timeExecute <= goal.timeExecute) || //  Scheduled, and not later
+               StoryGoalManager.main.completedGoals.Contains(goal.goalKey); // Completed
     }
 }

@@ -4,6 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
+///     Every client that takes a fabricator's result makes its own: the server gives it to one player (see <see cref="Fabricators" />).
 /// </summary>
 public sealed partial class CrafterLogic_TryPickup_Patch : NitroxPatch, IDynamicPatch
 {
@@ -11,5 +12,6 @@ public sealed partial class CrafterLogic_TryPickup_Patch : NitroxPatch, IDynamic
 
     public static void Prefix(CrafterLogic __instance)
     {
+        Resolve<Fabricators>().TakingResult(__instance);
     }
 }

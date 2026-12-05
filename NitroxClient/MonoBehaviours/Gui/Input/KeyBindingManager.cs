@@ -14,4 +14,11 @@ public static class KeyBindingManager
         new DiscordFocusBindingAction(),
         new PingKeyBindingAction()
     ];
+
+    // Nitrox bindings are numbered from NITROX_BASE_ID in list order
+    public static GameInput.Button GetButton<T>() where T : KeyBinding
+    {
+        int index = KeyBindings.FindIndex(binding => binding is T);
+        return (GameInput.Button)(NITROX_BASE_ID + index);
+    }
 }

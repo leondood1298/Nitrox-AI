@@ -1,83 +1,61 @@
-﻿using System.Collections.Generic;
-using System.Linq;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic;
-using NitroxClient.GameLogic;
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace NitroxClient.MonoBehaviours.CinematicController;
 
-public class MultiplayerCinematicReference : MonoBehaviour
+/// <summary>
+///     Finds a cinematic controller by its nearest entity, its key and an identifier every client computes alike.
+/// </summary>
+public static class MultiplayerCinematicReference
 {
-    private readonly Dictionary<string, Dictionary<int, MultiplayerCinematicController>> controllerByKey = [];
-
-    private bool isEscapePod;
-
-    private void Start()
+    public static bool TryFindController(GameObject entityObject, string key, int identifier, out PlayerCinematicController found)
     {
-        // TODO: Currently only single EscapePod is supported, therefor EscapePod.main. Can probably be removed after we use one pod per intro sequence
-        isEscapePod = gameObject == EscapePod.main.gameObject;
+        foreach (PlayerCinematicController controller in entityObject.GetComponentsInChildren<PlayerCinematicController>(true))
+        {
+            if (controller.playerViewAnimationName == key && GetIdentifier(controller.gameObject, entityObject) == identifier &&
+                controller.TryGetComponentInParent(out NitroxEntity entity, true) && entity.gameObject == entityObject)
+            {
+                found = controller;
+                return true;
+            }
+        }
+        found = null;
+        return false;
     }
 
-    public void CallStartCinematicMode(string key, int identifier, RemotePlayer player)
+    /// <summary>
+    ///     Base.CachePiece takes "(Clone)" off a reused piece, so names differ between clients; in a base, the piece's place tells them apart.
+    /// </summary>
+    public static int GetIdentifier(GameObject controller, GameObject entityObject)
     {
-        if(isEscapePod && this.Resolve<LocalPlayer>().IntroCinematicMode is IntroCinematicMode.PLAYING or IntroCinematicMode.SINGLEPLAYER) return;
-
-        if (!controllerByKey.TryGetValue(key, out Dictionary<int, MultiplayerCinematicController> controllers))
+        Int3? cell = null;
+        Base.Direction? direction = null;
+        if (entityObject.TryGetComponent(out Base @base))
         {
-            throw new KeyNotFoundException($"There was no entry for the key {key} at {gameObject.GetFullHierarchyPath()}");
+            if (controller.TryGetComponentInParent(out BaseDeconstructable deconstructable, true))
+            {
+                cell = deconstructable.face?.cell ?? deconstructable.bounds.mins;
+                direction = deconstructable.face?.direction;
+            }
+            else if (controller.TryGetComponentInParent(out BaseExplicitFace explicitFace, true) && explicitFace.face.HasValue)
+            {
+                cell = explicitFace.face.Value.cell;
+                direction = explicitFace.face.Value.direction;
+            }
+            else if (controller.TryGetComponentInParent(out BaseCell baseCell, true))
+            {
+                cell = @base.NormalizeCell(baseCell.cell);
+            }
         }
-
-        if (!controllers.TryGetValue(identifier, out MultiplayerCinematicController controller))
-        {
-            throw new KeyNotFoundException($"There was no entry for the identifier {identifier} at {gameObject.GetFullHierarchyPath()}");
-        }
-
-        controller.CallStartCinematicMode(player);
+        return GetIdentifierText(controller.GetHierarchyPath(entityObject), cell, direction).GetHashCode();
     }
 
-    public void CallCinematicModeEnd(string key, int identifier, RemotePlayer player)
+    internal static string GetIdentifierText(string hierarchyPath, Int3? cell, Base.Direction? direction)
     {
-        if(isEscapePod && this.Resolve<LocalPlayer>().IntroCinematicMode is IntroCinematicMode.PLAYING or IntroCinematicMode.SINGLEPLAYER) return;
-
-        if (!controllerByKey.TryGetValue(key, out Dictionary<int, MultiplayerCinematicController> controllers))
+        string path = hierarchyPath.Replace("(Clone)", "");
+        if (!cell.HasValue)
         {
-            throw new KeyNotFoundException($"There was no entry for the key {key} at {gameObject.GetFullHierarchyPath()}");
+            return path;
         }
-
-        if (!controllers.TryGetValue(identifier, out MultiplayerCinematicController controller))
-        {
-            throw new KeyNotFoundException($"There was no entry for the identifier {identifier} at {gameObject.GetFullHierarchyPath()}");
-        }
-
-        controller.CallCinematicModeEnd(player);
-    }
-
-    private static int GetCinematicControllerIdentifier(GameObject controller, GameObject reference) => controller.gameObject.GetHierarchyPath(reference).GetHashCode();
-
-    public void AddController(PlayerCinematicController playerController)
-    {
-        MultiplayerCinematicController[] allControllers = controllerByKey.SelectMany(n => n.Value.Select(x => x.Value)).ToArray();
-
-        if (!controllerByKey.TryGetValue(playerController.playerViewAnimationName, out Dictionary<int, MultiplayerCinematicController> controllers))
-        {
-            controllers = new Dictionary<int, MultiplayerCinematicController>();
-            controllerByKey.Add(playerController.playerViewAnimationName, controllers);
-        }
-
-        int identifier = GetCinematicControllerIdentifier(playerController.gameObject, gameObject);
-
-        if (controllers.ContainsKey(identifier))
-        {
-            return;
-        }
-
-        MultiplayerCinematicController controller = MultiplayerCinematicController.Initialize(playerController);
-        controller.AddOtherControllers(allControllers);
-        foreach (MultiplayerCinematicController? x in allControllers)
-        {
-            x.AddOtherControllers([controller]);
-        }
-
-        controllers.Add(identifier, controller);
+        return $"{cell.Value.x},{cell.Value.y},{cell.Value.z},{(direction.HasValue ? (int)direction.Value : -1)}/{path}";
     }
 }

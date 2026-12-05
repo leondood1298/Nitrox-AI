@@ -28,7 +28,7 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [ProtoInclude(69, typeof(FireExtinguisherHolderMetadata))]
 [ProtoInclude(70, typeof(PlayerMetadata))]
 [ProtoInclude(71, typeof(GhostMetadata))]
-[ProtoInclude(72, typeof(WaterParkCreatureMetadata))]
+// 72 (WaterParkCreatureMetadata), 79 (SeaTreaderMetadata) and 80 (StayAtLeashPositionMetadata) are included by CreatureMetadata
 [ProtoInclude(73, typeof(NamedColoredMetadata))]
 [ProtoInclude(74, typeof(BeaconMetadata))]
 [ProtoInclude(75, typeof(FlareMetadata))]
@@ -46,7 +46,24 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [ProtoInclude(89, typeof(OxygenMetadata))]
 [ProtoInclude(90, typeof(BulkheadDoorMetadata))]
 [ProtoInclude(91, typeof(ThermalPlantMetadata))]
+// Numbers from 200 on stay apart from the next ones Nitrox hands out, so that they cannot collide.
+[ProtoInclude(200, typeof(PowerSourceMetadata))]
+[ProtoInclude(201, typeof(MapRoomMetadata))]
+[ProtoInclude(202, typeof(MapRoomCameraMetadata))]
+[ProtoInclude(203, typeof(CyclopsDamagePointMetadata))]
+[ProtoInclude(204, typeof(MedicalCabinetMetadata))]
+[ProtoInclude(205, typeof(SupplyCrateMetadata))]
+[ProtoInclude(206, typeof(CreatureMetadata))]
+[ProtoInclude(207, typeof(PlayerTimeCapsuleMetadata))]
+[ProtoInclude(208, typeof(FiltrationMachineMetadata))]
+[ProtoInclude(212, typeof(FireMetadata))]
+[ProtoInclude(213, typeof(TimeCapsuleMetadata))]
+[ProtoInclude(217, typeof(BaseFloodMetadata))]
+[ProtoInclude(218, typeof(PictureFrameMetadata))]
+[ProtoInclude(223, typeof(DiveReelMetadata))]
+[ProtoInclude(224, typeof(AirBladderMetadata))]
+[ProtoInclude(230, typeof(OpenableMetadata))]
+[ProtoInclude(231, typeof(FireExtinguisherMetadata))]
 public abstract class EntityMetadata
 {
-
 }

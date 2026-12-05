@@ -63,6 +63,8 @@ public class CrafterMetadataProcessor : EntityMetadataProcessor<CrafterMetadata>
         if (metadata.LinkedIndex == -1)
         {
             crafterLogic.Craft(metadata.TechType.ToUnity(), duration);
+            // The same start on every client: the result is named by it (see Fabricators.TakingResult)
+            crafterLogic.timeCraftingBegin = metadata.StartTime;
             SetCrafterState(gameObject, true);
         }
         else

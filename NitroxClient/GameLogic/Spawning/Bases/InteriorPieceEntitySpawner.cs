@@ -5,6 +5,7 @@ using NitroxClient.GameLogic.Spawning.Abstract;
 using NitroxClient.GameLogic.Spawning.Metadata;
 using NitroxClient.GameLogic.Spawning.WorldEntities;
 using NitroxClient.MonoBehaviours;
+using NitroxClient.MonoBehaviours.BedSync;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
@@ -108,6 +109,10 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
         if (moduleObject)
         {
             NitroxEntity.SetNewId(moduleObject, interiorPiece.Id);
+            if (moduleObject.GetComponent<Bed>() && !moduleObject.GetComponent<RemoteBedController>())
+            {
+                moduleObject.AddComponent<RemoteBedController>();
+            }
             yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, interiorPiece.Id);
             entityMetadataManager.ApplyMetadata(moduleObject, interiorPiece.Metadata, spawnContinues: true);
             result.Set(moduleObject);

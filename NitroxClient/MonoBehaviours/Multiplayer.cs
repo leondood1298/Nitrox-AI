@@ -8,7 +8,7 @@ using NitroxClient.GameLogic;
 using NitroxClient.GameLogic.Bases;
 using NitroxClient.GameLogic.ChatUI;
 using NitroxClient.GameLogic.PlayerLogic.PlayerModel.Abstract;
-using NitroxClient.GameLogic.PlayerLogic.PlayerModel.ColorSwap;
+using NitroxClient.GameLogic.PlayerLogic.PlayerModel;
 using NitroxClient.MonoBehaviours.Cyclops;
 using NitroxClient.MonoBehaviours.Discord;
 using NitroxClient.MonoBehaviours.Gui.InGame;
@@ -176,7 +176,6 @@ namespace NitroxClient.MonoBehaviours
             gameObject.AddComponent<BuildingHandler>();
             gameObject.AddComponent<MovementBroadcaster>();
             gameObject.AddComponent<PlayerPingManager>();
-            gameObject.AddComponent<InvokeHelper>();
             VirtualCyclops.Initialize();
         }
 
@@ -205,15 +204,13 @@ namespace NitroxClient.MonoBehaviours
         private IEnumerator InitializeLocalPlayerState()
         {
             ILocalNitroxPlayer localPlayer = NitroxServiceLocator.LocateService<ILocalNitroxPlayer>();
-            IEnumerable<IColorSwapManager> colorSwapManagers = NitroxServiceLocator.LocateService<IEnumerable<IColorSwapManager>>();
+            PlayerModelManager playerModelManager = NitroxServiceLocator.LocateService<PlayerModelManager>();
 
             // This is used to init the lazy GameObject in order to create a real default Body Prototype for other players
             GameObject body = localPlayer.BodyPrototype;
             Log.Info($"Init body prototype {body.name}");
 
-            ColorSwapAsyncOperation swapOperation = new ColorSwapAsyncOperation(localPlayer, colorSwapManagers).BeginColorSwap();
-            yield return new WaitUntil(() => swapOperation.IsColorSwapComplete());
-            swapOperation.ApplySwappedColors();
+            yield return playerModelManager.ApplyPlayerColor(localPlayer);
 
             // UWE developers added noisy logging for non-whitelisted components during serialization.
             // We add NitroxEntiy in here to avoid a large amount of log spam.

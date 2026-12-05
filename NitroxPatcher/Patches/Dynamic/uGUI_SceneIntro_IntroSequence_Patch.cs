@@ -100,6 +100,8 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
     {
         LiveMixin radioLiveMixin = EscapePod.main.radioSpawner.spawnedObj.GetComponent<Radio>().liveMixin;
         float radioHealthBefore = radioLiveMixin.health;
+        float playerHealthBefore = Player.main.liveMixin.health;
+
         // EscapePod.StopIntroCinematic also spawns the birds that greet a new arrival. PrefabSpawnBase.SpawnManual
         // spawns only while the spawner has no object, so it is given one for the call.
         PrefabSpawnBase birdsSpawner = EscapePod.main.birdsSpawner;
@@ -118,8 +120,9 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
 
         if (!wasNewPlayer)
         {
-            // EscapePod.DamageRadio() is called by GuiSceneIntro.Stop(true) but is undesired. We revert it here
+            // EscapePod.StopIntroCinematic(true) damages the radio and the player: the crash of a new arrival only
             radioLiveMixin.health = radioHealthBefore;
+            Player.main.liveMixin.health = playerHealthBefore;
         }
 
         if (radioLiveMixin.IsFullHealth())
@@ -148,6 +151,9 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
         {
             Object.Destroy(gameObject2);
         }
+
+        // Stop(true) also showed the pod's damaged effects and set its emergency lighting.
+        Resolve<EscapePodRepairState>().ApplyAfterIntro();
 
         Resolve<PlayerCinematics>().SetLocalIntroCinematicMode(IntroCinematicMode.COMPLETED);
     }
@@ -218,8 +224,10 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
 
         SessionId? opPartnerId = Resolve<PlayerCinematics>().IntroCinematicPartnerId;
 
+        // A partner who chose to play alone is not taken; the server lets us wait again
         if (Resolve<LocalPlayer>().IntroCinematicMode == IntroCinematicMode.START &&
-            opPartnerId.HasValue && Resolve<PlayerManager>().TryFind(opPartnerId.Value, out RemotePlayer newPartner))
+            opPartnerId.HasValue && Resolve<PlayerManager>().TryFind(opPartnerId.Value, out RemotePlayer newPartner) &&
+            newPartner.PlayerContext.IntroCinematicMode != IntroCinematicMode.SINGLEPLAYER)
         {
             partner = newPartner;
             EnqueueStartCinematic(uGuiSceneIntro);
@@ -238,33 +246,19 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
     {
         if (IsPartnerValid()) // Is null when RunCinematicSingleplayer() is called
         {
-            partner.PlayerModel.transform.localScale = new Vector3(-1, 1, 1);
-            partner.ArmsController.enabled = false;
-            partner.AnimationController.UpdatePlayerAnimations = false;
-            partner.AnimationController["cinematics_enabled"] = true;
-            partner.AnimationController["escapepod_intro"] = true;
-
-            IntroCinematicUpdater.Partner = partner;
-            partner.Body.AddComponent<IntroCinematicUpdater>();
+            Resolve<PlayerCinematics>().StartIntroWithPartner(partner);
         }
     }
 
     private static void EndRemoteCinematic()
     {
-        if (IsPartnerValid())
-        {
-            IntroCinematicUpdater introCinematicUpdater = partner.Body.GetComponent<IntroCinematicUpdater>();
-            if (introCinematicUpdater)
-            {
-                Object.DestroyImmediate(introCinematicUpdater);
-                IntroCinematicUpdater.Partner = null;
-            }
+        partner = null;
+        Resolve<PlayerCinematics>().EndIntroWithPartner();
 
-            partner.PlayerModel.transform.localScale = new Vector3(1, 1, 1);
-            partner.AnimationController["cinematics_enabled"] = false;
-            partner.AnimationController["escapepod_intro"] = false;
-            partner.ArmsController.enabled = true;
-            partner.AnimationController.UpdatePlayerAnimations = true;
+        // While the intro fire burns, IntroLifepodDirector.ConcludeIntroSequence sets the lighting once it is put out; the stored state follows that
+        if (!IntroLifepodDirector.IsActive)
+        {
+            Resolve<EscapePodRepairState>().ApplyAfterIntro();
         }
 
         Resolve<PlayerCinematics>().SetLocalIntroCinematicMode(IntroCinematicMode.COMPLETED);

@@ -20,6 +20,7 @@ public sealed partial class GhostCrafter_OnCraftingBegin_Patch : NitroxPatch, ID
         // Also for base upgrade console module, crafterLogic is nullified and never updated, so we use _logic instead for every crafter
         if (__instance._logic.TryGetIdOrWarn(out NitroxId crafterLogicId))
         {
+            // We keep the fabricator's exclusive lock (see Fabricators.MayCraft) until the craft is done
             Resolve<Entities>().BroadcastMetadataUpdate(crafterLogicId, new CrafterMetadata(techType.ToDto(), __instance._logic.timeCraftingBegin, duration, __instance._logic.numCrafted, __instance._logic.linkedIndex));
         }
     }

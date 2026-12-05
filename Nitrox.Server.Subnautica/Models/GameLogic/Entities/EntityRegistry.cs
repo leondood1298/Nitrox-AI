@@ -73,6 +73,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
         /// </summary>
         public void AddOrUpdate(Entity entity)
         {
+            KeepLastChildPerId(entity);
             if (!entitiesById.TryAdd(entity.Id, entity))
             {
                 Entity current = entitiesById[entity.Id];
@@ -106,6 +107,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
         {
             foreach (Entity entity in entities)
             {
+                KeepLastChildPerId(entity);
                 if (entitiesById.TryGetValue(entity.Id, out Entity currentEntity))
                 {
                     entitiesById.TryUpdate(entity.Id, entity, currentEntity);
@@ -122,6 +124,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
         ///     Raised for every entity that leaves the registry, its children included, whatever removed it.
         /// </summary>
         public event Action<Entity>? EntityRemoved;
+
         public Optional<Entity> RemoveEntity(NitroxId id)
         {
             if (entitiesById.TryRemove(id, out Entity entity))
@@ -147,9 +150,36 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
 
                 if (parent.HasValue)
                 {
-                    parent.Value.ChildEntities.Add(entity);
+                    AddChildReplacingSameId(parent.Value, entity);
                 }
             }
+        }
+
+        // The id index holds one entity per id, so a second child with that id would get no update but still be sent and saved
+        private static void AddChildReplacingSameId(Entity parent, Entity child)
+        {
+            parent.ChildEntities.RemoveAll(existing => existing.Id.Equals(child.Id));
+            parent.ChildEntities.Add(child);
+        }
+
+        // The last one is the one the id index points at once the tree is registered
+        public static int KeepLastChildPerId(Entity entity)
+        {
+            int removed = 0;
+            HashSet<NitroxId> seen = [];
+            for (int i = entity.ChildEntities.Count - 1; i >= 0; i--)
+            {
+                if (!seen.Add(entity.ChildEntities[i].Id))
+                {
+                    entity.ChildEntities.RemoveAt(i);
+                    removed++;
+                }
+            }
+            foreach (Entity child in entity.ChildEntities)
+            {
+                removed += KeepLastChildPerId(child);
+            }
+            return removed;
         }
 
         public void RemoveFromParent(Entity? entity)
@@ -221,7 +251,26 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
                 worldEntity.Transform.SetParent(parentWorldEntity.Transform, true);
             }
             entity.ParentId = newParent.Id;
-            newParent.ChildEntities.Add(entity);
+            AddChildReplacingSameId(newParent, entity);
+        }
+
+        public bool IsSelfOrDescendantOf(Entity entity, NitroxId ancestorId)
+        {
+            HashSet<NitroxId> visited = [];
+            Entity? current = entity;
+            // Ends the walk should the stored parents already form a cycle
+            while (current != null && visited.Add(current.Id))
+            {
+                if (current.Id.Equals(ancestorId))
+                {
+                    return true;
+                }
+                if (current.ParentId == null || !TryGetEntityById(current.ParentId, out current))
+                {
+                    return false;
+                }
+            }
+            return false;
         }
 
         public void TransferChildren(NitroxId parentId, NitroxId newParentId, Func<Entity, bool> filter = null)
@@ -250,7 +299,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
             foreach (Entity childEntity in childrenToMove)
             {
                 childEntity.ParentId = newParent.Id;
-                newParent.ChildEntities.Add(childEntity);
+                AddChildReplacingSameId(newParent, childEntity);
             }
         }
     }

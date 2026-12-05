@@ -106,6 +106,9 @@ public partial class TimeManager
     /// </summary>
     public static readonly TimeSpan RECENTLY_PROCESSED_DELAY = TimeSpan.FromSeconds(3);
 
+    // LaunchRocket.StartEndCinematic sets the time for the launch's sky and pauses it
+    public bool IsTimeDecidedByEnding => LaunchRocket.launchStarted;
+
     public TimeManager(NtpSyncer ntpSyncer)
     {
         this.ntpSyncer = ntpSyncer;
@@ -135,7 +138,7 @@ public partial class TimeManager
             AttemptNtpSync();
         }
 
-        if (!DayNightCycle.main)
+        if (!DayNightCycle.main || IsTimeDecidedByEnding)
         {
             return;
         }

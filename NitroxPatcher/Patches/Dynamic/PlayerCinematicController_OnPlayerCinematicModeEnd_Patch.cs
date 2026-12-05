@@ -1,35 +1,26 @@
-// Disabled because these patches cause certain animations to break (such as https://github.com/SubnauticaNitrox/Nitrox/issues/2287)
-// TODO: reenable after the 1.8 release and fix animations
-#if false
 using System.Reflection;
-using NitroxClient.Communication.Abstract;
+using Nitrox.Model.Helper;
+using NitroxClient.Extensions;
+using NitroxClient.GameLogic;
 using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.CinematicController;
-using NitroxClient.Unity.Helper;
-using Nitrox.Model.Helper;
+using NitroxClient.MonoBehaviours.Overrides;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
 public sealed partial class PlayerCinematicController_OnPlayerCinematicModeEnd_Patch : NitroxPatch, IDynamicPatch
 {
-    private static readonly MethodInfo targetMethod = Reflect.Method((PlayerCinematicController t) => t.OnPlayerCinematicModeEnd());
+    private static readonly MethodInfo TARGET_METHOD = Reflect.Method((PlayerCinematicController t) => t.OnPlayerCinematicModeEnd());
 
     public static void Prefix(PlayerCinematicController __instance)
     {
-        if (!__instance.cinematicModeActive)
+        if (__instance.cinematicModeActive && __instance.TryGetComponentInParent(out NitroxEntity component, includeInactive: true) && !component.gameObject.GetComponent<Bed>() && !MultiplayerBench.IsBenchCinematic(__instance) && Resolve<LocalPlayer>().SessionId.HasValue)
         {
-            return;
+            int hashCode = MultiplayerCinematicReference.GetIdentifier(__instance.gameObject, component.gameObject);
+            Resolve<PlayerCinematics>().EndCinematicMode(Resolve<LocalPlayer>().SessionId.Value, component.Id, hashCode, __instance.playerViewAnimationName);
+            // The game calls EndCinematicMode after this; that call must not announce the same end again.
+            PlayerCinematicController_EndCinematicMode_Patch.MarkEndAnnounced(__instance);
         }
-
-        if (!__instance.TryGetComponentInParent(out NitroxEntity entity, true))
-        {
-            Log.Warn($"[{nameof(PlayerCinematicController_OnPlayerCinematicModeEnd_Patch)}] - No NitroxEntity for \"{__instance.gameObject.GetFullHierarchyPath()}\" found!");
-            return;
-        }
-
-        int identifier = MultiplayerCinematicReference.GetCinematicControllerIdentifier(__instance.gameObject, entity.gameObject);
-        Resolve<PlayerCinematics>().EndCinematicMode(Resolve<IMultiplayerSession>().Reservation.PlayerId, entity.Id, identifier, __instance.playerViewAnimationName);
     }
 }
-#endif

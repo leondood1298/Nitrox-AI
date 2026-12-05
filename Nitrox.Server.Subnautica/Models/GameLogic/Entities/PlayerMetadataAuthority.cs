@@ -31,6 +31,28 @@ internal static class PlayerMetadataAuthority
         }
         return PlayerMetadataVerdict.ACCEPT;
     }
+
+    /// <summary>
+    ///     The body's list is what the other clients show; the player's own is what their client puts on at a join. Rebuilt at
+    ///     each join so the two never differ.
+    /// </summary>
+    public static PlayerMetadata FromEquippedItems(IEnumerable<KeyValuePair<string, NitroxId>> equippedItems, Func<NitroxId, NitroxTechType?> techTypeOf, out List<string> unknownSlots)
+    {
+        List<PlayerMetadata.EquippedItem> items = [];
+        unknownSlots = [];
+        foreach (KeyValuePair<string, NitroxId> slotWithItem in equippedItems)
+        {
+            if (techTypeOf(slotWithItem.Value) is { } techType)
+            {
+                items.Add(new PlayerMetadata.EquippedItem(slotWithItem.Value, slotWithItem.Key, techType));
+            }
+            else
+            {
+                unknownSlots.Add(slotWithItem.Key);
+            }
+        }
+        return new PlayerMetadata(items);
+    }
 }
 
 internal enum PlayerMetadataVerdict

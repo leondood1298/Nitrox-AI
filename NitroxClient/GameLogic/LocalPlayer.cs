@@ -6,6 +6,7 @@ using NitroxClient.GameLogic.PlayerLogic.PlayerModel.Abstract;
 using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.GameLogic;
+using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.GameLogic.PlayerAnimation;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.MultiplayerSession;
@@ -83,6 +84,7 @@ public class LocalPlayer : ILocalNitroxPlayer
             packetSender.Send(new WelderUse(SessionId.Value, welding));
         }
     }
+
     public void InPrecursorChange(bool inPrecursor)
     {
         if (SessionId.HasValue)
@@ -113,6 +115,11 @@ public class LocalPlayer : ILocalNitroxPlayer
         {
             packetSender.Send(new PlayerDeathEvent(SessionId.Value, deathPosition.ToDto()));
         }
+    }
+
+    public void DeathMarkerReached(NitroxVector3 position)
+    {
+        packetSender.Send(new DeathMarkerReached(position));
     }
 
     public void BroadcastSubrootChange(Optional<NitroxId> subrootId)

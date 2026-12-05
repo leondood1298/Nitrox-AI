@@ -52,6 +52,10 @@ internal sealed class PersistedPlayerData
 
     public bool DisplaySurfaceWater { get; set; }
 
+    public List<PdaNotification> UnreadPdaNotifications { get; set; } = [];
+
+    public List<NitroxVector3> DeathMarkers { get; set; } = [];
+
     public Player ToPlayer()
     {
         Player player = new(Id,
@@ -74,9 +78,17 @@ internal sealed class PersistedPlayerData
                           PlayerPreferences.PinnedTechTypes,
                           InPrecursor,
                           DisplaySurfaceWater);
+        foreach (PdaNotification notification in UnreadPdaNotifications ?? [])
+        {
+            player.UnreadPdaNotifications.Add(notification);
+        }
         player.IdentityPublicKey = IdentityPublicKey;
         player.GrantedPermissions = GrantedPermissions;
         player.IsMuted = IsMuted;
+        foreach (NitroxVector3 marker in DeathMarkers ?? [])
+        {
+            player.DeathMarkers.Add(marker);
+        }
         return player;
     }
 
@@ -103,6 +115,8 @@ internal sealed class PersistedPlayerData
             PlayerPreferences = new(player.PingInstancePreferences.ToDictionary(m => m.Key, m => m.Value), player.PinnedRecipePreferences.ToList()),
             InPrecursor = player.InPrecursor,
             DisplaySurfaceWater = player.DisplaySurfaceWater,
+            UnreadPdaNotifications = player.UnreadPdaNotifications.ToList(),
+            DeathMarkers = player.DeathMarkers.ToList()
         };
     }
 }

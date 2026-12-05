@@ -19,6 +19,7 @@ public sealed partial class Drillable_OnDrill_Patch : NitroxPatch, IDynamicPatch
     public static void Prefix(Drillable __instance, Vector3 position)
     {
         // Two Prawn Suits that break the same chunk at the same moment would both get its resources
+        Resolve<ItemSources>().Drilling(__instance, position);
     }
 
     public static void Postfix(Drillable __instance)

@@ -6,7 +6,7 @@ using Nitrox.Model.DataStructures;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// Broadcast the escape pod and sub root changes of a player respawning.
+/// Broadcast the sub root change of a player respawning.
 /// </summary>
 public sealed partial class Player_MovePlayerToRespawnPoint_Patch : NitroxPatch, IDynamicPatch
 {
@@ -20,6 +20,12 @@ public sealed partial class Player_MovePlayerToRespawnPoint_Patch : NitroxPatch,
             cyclopsMotor.Pawn.SetReference();
         }
 
+        // A respawn in the pod was already sent by the pod patches: an empty sub root sent after them would take the player out of it again
+        if (!__instance.currentSub && __instance.currentEscapePod)
+        {
+            return;
+        }
+
         Optional<NitroxId> currentSubId = Optional.Empty;
         if (__instance.currentSub)
         {
@@ -27,7 +33,5 @@ public sealed partial class Player_MovePlayerToRespawnPoint_Patch : NitroxPatch,
         }
 
         Resolve<LocalPlayer>().BroadcastSubrootChange(currentSubId);
-        
-        // BroadcastEscapePodChange() is handled by EscapePod_RespawnPlayer_Patch for cross-functionality with the warpme command 
     }
 }

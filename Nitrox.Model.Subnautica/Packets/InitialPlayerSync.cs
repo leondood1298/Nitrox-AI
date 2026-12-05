@@ -43,6 +43,13 @@ namespace Nitrox.Model.Subnautica.Packets
         public bool InPrecursor { get; }
         public bool DisplaySurfaceWater { get; }
         public bool MarkDeathPointsWithBeacon { get; }
+        public List<string> ActiveTeleporters { get; }
+        // Includes the ones others unlocked since this player left
+        public List<PdaNotification> UnreadPdaNotifications { get; }
+        public List<CollectedTimeCapsule> CollectedTimeCapsules { get; }
+
+        // Where the player died and has not been back since; each gets a beacon only they see
+        public List<NitroxVector3> DeathMarkers { get; }
 
         public InitialPlayerSync(NitroxId playerGameObjectId,
             bool firstTimeConnecting,
@@ -70,8 +77,13 @@ namespace Nitrox.Model.Subnautica.Packets
             SessionSettings sessionSettings,
             bool inPrecursor,
             bool displaySurfaceWater,
-            bool markDeathPointsWithBeacon)
+            bool markDeathPointsWithBeacon,
+            IEnumerable<string> activeTeleporters,
+            IEnumerable<PdaNotification> unreadPdaNotifications,
+            IEnumerable<CollectedTimeCapsule> collectedTimeCapsules,
+            IEnumerable<NitroxVector3> deathMarkers)
         {
+            DeathMarkers = deathMarkers.ToList();
             AssignedEscapePodId = assignedEscapePodId;
             PlayerGameObjectId = playerGameObjectId;
             FirstTimeConnecting = firstTimeConnecting;
@@ -99,6 +111,9 @@ namespace Nitrox.Model.Subnautica.Packets
             InPrecursor = inPrecursor;
             DisplaySurfaceWater = displaySurfaceWater;
             MarkDeathPointsWithBeacon = markDeathPointsWithBeacon;
+            ActiveTeleporters = activeTeleporters.ToList();
+            UnreadPdaNotifications = unreadPdaNotifications.ToList();
+            CollectedTimeCapsules = collectedTimeCapsules.ToList();
         }
 
         /// <remarks>Used for deserialization</remarks>
@@ -129,8 +144,13 @@ namespace Nitrox.Model.Subnautica.Packets
             SessionSettings sessionSettings,
             bool inPrecursor,
             bool displaySurfaceWater,
-            bool markDeathPointsWithBeacon)
+            bool markDeathPointsWithBeacon,
+            List<string> activeTeleporters,
+            List<PdaNotification> unreadPdaNotifications,
+            List<CollectedTimeCapsule> collectedTimeCapsules,
+            List<NitroxVector3> deathMarkers)
         {
+            DeathMarkers = deathMarkers;
             AssignedEscapePodId = assignedEscapePodId;
             PlayerGameObjectId = playerGameObjectId;
             FirstTimeConnecting = firstTimeConnecting;
@@ -158,6 +178,9 @@ namespace Nitrox.Model.Subnautica.Packets
             InPrecursor = inPrecursor;
             DisplaySurfaceWater = displaySurfaceWater;
             MarkDeathPointsWithBeacon = markDeathPointsWithBeacon;
+            ActiveTeleporters = activeTeleporters;
+            UnreadPdaNotifications = unreadPdaNotifications;
+            CollectedTimeCapsules = collectedTimeCapsules;
         }
     }
 }

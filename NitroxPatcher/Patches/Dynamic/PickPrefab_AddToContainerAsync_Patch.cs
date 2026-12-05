@@ -12,6 +12,7 @@ namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
 ///     An item a Prawn Suit's claw picks is reported before it goes into storage, as <see cref="Inventory.Pickup" /> does
+///     for a hand, naming what it was picked from (see <see cref="ItemSources" />).
 /// </summary>
 public sealed partial class PickPrefab_AddToContainerAsync_Patch : NitroxPatch, IDynamicPatch
 {
@@ -43,6 +44,7 @@ public sealed partial class PickPrefab_AddToContainerAsync_Patch : NitroxPatch, 
         {
             return;
         }
+        Resolve<ItemSources>().Picking(pickPrefab);
         Resolve<Items>().PickedUp(pickupable.gameObject, pickupable.GetTechType(), ownerId);
     }
 }

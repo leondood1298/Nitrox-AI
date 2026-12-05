@@ -51,7 +51,7 @@ public abstract class Modal
     // Is useful for calling IngameMenu::OnDeselect() from a modal class (in Hide() for example)
     public bool IsAvoidableBypass = false;
 
-    public Modal(string yesButtonText = "YES", bool hideNoButton = true, string noButtonText = "NO", string modalText = "", bool isAvoidable = false, bool freezeGame = false, float transparency = 0.392f, float height = 195f)
+    public Modal(string yesButtonText = "Nitrox_Yes", bool hideNoButton = true, string noButtonText = "Nitrox_No", string modalText = "", bool isAvoidable = false, bool freezeGame = false, float transparency = 0.392f, float height = 195f)
     {
         Type type = GetType();
         if (Modals.ContainsKey(type))
@@ -83,9 +83,20 @@ public abstract class Modal
 
     public IEnumerator ShowAsync()
     {
+        // A modal recorded as current without the in-game menu would block closing it in the next world
+        if (!IngameMenu.main)
+        {
+            Log.Warn($"Not showing {SubWindowName}: the in-game menu does not exist");
+            yield break;
+        }
         CurrentModal?.Hide();
         CurrentModal = this;
         yield return ShowImplementation();
+    }
+
+    public static void ClearCurrent()
+    {
+        CurrentModal = null;
     }
 
     /// <summary>
@@ -160,7 +171,7 @@ public abstract class Modal
     private void UpdateModal()
     {
         text = modalSubWindow.FindChild("Header").GetComponent<TextMeshProUGUI>();
-        text.text = ModalText;
+        text.text = Language.main.Get(ModalText);
 
         GameObject buttonYesObject = modalSubWindow.FindChild("ButtonYes");
         GameObject buttonNoObject = modalSubWindow.FindChild("ButtonNo");
@@ -169,10 +180,7 @@ public abstract class Modal
         // We need to reinitialize onClick to avoid keeping Persisted Events (which are set manually inside Unity's Editor)
         yesButton.onClick = new Button.ButtonClickedEvent();
         yesButton.onClick.AddListener(ClickYes);
-        buttonYesObject.GetComponentInChildren<TextMeshProUGUI>().text = YesButtonText;
-        RectTransform yesButtonTransform = buttonYesObject.GetComponent<RectTransform>();
-        yesButtonTransform.anchoredPosition = new Vector2(yesButtonTransform.anchoredPosition.x, 50f - Height);
-
+        buttonYesObject.GetComponentInChildren<TextMeshProUGUI>().text = Language.main.Get(YesButtonText);
 
         // TODO: fix yes and no button positions
         if (HideNoButton)
@@ -187,9 +195,7 @@ public abstract class Modal
             Button noButton = buttonNoObject.GetComponent<Button>();
             noButton.onClick = new Button.ButtonClickedEvent();
             noButton.onClick.AddListener(ClickNo);
-            buttonNoObject.GetComponentInChildren<TextMeshProUGUI>().text = NoButtonText;
-            RectTransform noButtonTransform = buttonNoObject.GetComponent<RectTransform>();
-            noButtonTransform.anchoredPosition = new Vector2(noButtonTransform.anchoredPosition.x, 50f - Height);
+            buttonNoObject.GetComponentInChildren<TextMeshProUGUI>().text = Language.main.Get(NoButtonText);
         }
     }
 

@@ -12,5 +12,6 @@ public sealed partial class GhostCrafter_OnOpenedChanged_Patch : NitroxPatch, ID
 
     public static void Postfix(GhostCrafter __instance, bool opened)
     {
+        Resolve<Fabricators>().MenuOpenedChanged(__instance, opened);
     }
 }
