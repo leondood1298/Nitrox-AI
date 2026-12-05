@@ -1,8 +1,6 @@
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
-using NitroxClient.MonoBehaviours;
-using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
@@ -36,27 +34,13 @@ internal sealed class PDAScanFinishedProcessor : IClientPacketProcessor<PDAScanF
             }
             return Task.CompletedTask;
         }
-        // PDAScanner.Add only raises an existing entry's count, the server's count is set as it is
-        bool hadEntry = PDAScanner.GetPartialEntryByKey(packetTechType, out PDAScanner.Entry updatedEntry);
-        int previousUnlocked = hadEntry ? updatedEntry.unlocked : 0;
-        if (hadEntry)
+        if (PDAScanner.GetPartialEntryByKey(packetTechType, out PDAScanner.Entry entry))
         {
-            updatedEntry.unlocked = packet.UnlockedAmount;
+            entry.unlocked = packet.UnlockedAmount;
         }
         else
         {
-            updatedEntry = PDAScanner.Add(packetTechType, packet.UnlockedAmount);
-        }
-        if (updatedEntry != null)
-        {
-            int totalFragments = PDAScanner.GetEntryData(packetTechType)?.totalFragments ?? 1;
-            bool multiplayerActive = Multiplayer.Main;
-            bool initialSyncCompleted = multiplayerActive && Multiplayer.Main.InitialSyncCompleted;
-            if (ScannerProgressPopupPolicy.ShouldShow(packet.WasAlreadyResearched, packet.FullyResearched, previousUnlocked, updatedEntry.unlocked, totalFragments, multiplayerActive, initialSyncCompleted))
-            {
-                float percentage = Mathf.RoundToInt((float)updatedEntry.unlocked / totalFragments * 100f);
-                ErrorMessage.AddError(Language.main.GetFormat("ScannerInstanceScanned", Language.main.Get(packetTechType.AsString()), percentage, updatedEntry.unlocked, totalFragments));
-            }
+            PDAScanner.Add(packetTechType, packet.UnlockedAmount);
         }
         return Task.CompletedTask;
     }
