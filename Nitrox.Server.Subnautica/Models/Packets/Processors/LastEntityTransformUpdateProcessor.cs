@@ -10,16 +10,21 @@ using static Nitrox.Model.Subnautica.Packets.EntityTransformUpdates;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class LastEntityTransformUpdateProcessor(WorldEntityManager worldEntityManager, SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager, EntitySimulation entitySimulation) : IAuthPacketProcessor<LastEntityTransformUpdate>
+internal sealed class LastEntityTransformUpdateProcessor(WorldEntityManager worldEntityManager, SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager, EntitySimulation entitySimulation, ScannerRoomManager scannerRoomManager) : IAuthPacketProcessor<LastEntityTransformUpdate>
 {
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
+    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
 
     public async Task Process(AuthProcessorContext context, LastEntityTransformUpdate packet)
     {
         EntityTransformUpdate lastUpdate = packet.LastUpdate;
+        if (scannerRoomManager.IsControlledBy(lastUpdate.Id, context.Sender))
+        {
+            return;
+        }
         if (!simulationOwnershipData.RevokeIfOwner(lastUpdate.Id, context.Sender))
         {
             return;

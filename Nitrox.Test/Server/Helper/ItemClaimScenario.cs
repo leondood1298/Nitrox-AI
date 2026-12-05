@@ -27,6 +27,7 @@ internal sealed class ItemClaimScenario
     public EntityRegistry EntityRegistry { get; } = new(NullLogger<EntityRegistry>.Instance);
     public SimulationOwnershipData Ownership { get; } = new();
     public WorldEntityManager WorldEntityManager { get; }
+    public ScannerRoomManager ScannerRoomManager { get; }
     public ItemClaims ItemClaims { get; }
     public EntitySimulation EntitySimulation { get; }
     public ServerPlayer PlayerA { get; }
@@ -45,8 +46,10 @@ internal sealed class ItemClaimScenario
                                                         player.GameObjectId, NitroxTechType.None, null, null, []));
         }
         WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, Players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
+        ScannerRoomManager = new ScannerRoomManager(PacketSender, EntityRegistry, WorldEntityManager, Ownership, Players.PlayerManager,
+            NullLogger<ScannerRoomManager>.Instance);
         ItemClaims = new ItemClaims(EntityRegistry, Players.PlayerManager, () => now);
-        EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, Players.PlayerManager,
+        EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, Players.PlayerManager, ScannerRoomManager,
             NullLogger<EntitySimulation>.Instance);
         Locker = new WorldEntity(new NitroxVector3(5, -5, 5), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("SmallLocker"), 0, "locker", false, new NitroxId(), null);
         EntityRegistry.AddOrUpdate(Locker);

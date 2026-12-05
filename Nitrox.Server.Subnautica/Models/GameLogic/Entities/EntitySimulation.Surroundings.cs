@@ -271,8 +271,8 @@ internal sealed partial class EntitySimulation
         {
             childHolder = childLock.Player;
             return childLock.LockType == SimulationLockType.TRANSIENT && childHolder != newHolder &&
-                   !SimulationSurroundings.HasLoaded(childHolder, root, rootPosition);
-
+                   !SimulationSurroundings.HasLoaded(childHolder, root, rootPosition) &&
+                   !scannerRoomManager.IsControlledBy(child.Id, childHolder);
         }
         return child is GlobalRootEntity ||
                (SimulationWhitelist.ShouldPropagateSimulation(parent) && SimulationWhitelist.ShouldSimulateEntity(child));

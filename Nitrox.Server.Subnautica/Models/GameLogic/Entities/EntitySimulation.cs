@@ -16,19 +16,23 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     private const SimulationLockType DEFAULT_ENTITY_SIMULATION_LOCKTYPE = SimulationLockType.TRANSIENT;
     private readonly EntityRegistry entityRegistry;
     private readonly ILogger<EntitySimulation> logger;
+    private readonly ScannerRoomManager scannerRoomManager;
 
     private readonly IPacketSender packetSender;
     private readonly PlayerManager playerManager;
     private readonly SimulationOwnershipData simulationOwnershipData;
     private readonly WorldEntityManager worldEntityManager;
 
-    public EntitySimulation(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager, ILogger<EntitySimulation> logger)
+    public EntitySimulation(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager,
+        SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager,
+        ScannerRoomManager scannerRoomManager, ILogger<EntitySimulation> logger)
     {
         this.packetSender = packetSender;
         this.entityRegistry = entityRegistry;
         this.worldEntityManager = worldEntityManager;
         this.simulationOwnershipData = simulationOwnershipData;
         this.playerManager = playerManager;
+        this.scannerRoomManager = scannerRoomManager;
         this.logger = logger;
     }
 
@@ -59,15 +63,28 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         }
     }
 
-    public IEnumerable<SimulatedEntity> TryAcquireEntity(Player player, Entity entity, bool propagate, SimulationLockType simulationLockType = DEFAULT_ENTITY_SIMULATION_LOCKTYPE)
+    /// <param name="explicitRequest">False for a refresh, which must not weaken an exclusive lock the player already has.</param>
+    public IEnumerable<SimulatedEntity> TryAcquireEntity(Player player, Entity entity, bool propagate, SimulationLockType simulationLockType = DEFAULT_ENTITY_SIMULATION_LOCKTYPE, bool explicitRequest = false)
     {
-        if (!simulationOwnershipData.TryAcquire(entity.Id, player, simulationLockType))
+        SimulationLockType acquiredLockType = simulationLockType;
+        if (explicitRequest)
         {
-            yield break;
+            if (!simulationOwnershipData.TryAcquire(entity.Id, player, simulationLockType))
+            {
+                yield break;
+            }
+        }
+        else
+        {
+            if (!simulationOwnershipData.TryAcquirePreservingExistingExclusive(entity.Id, player, simulationLockType, out SimulationOwnershipData.PlayerLock acquiredLock))
+            {
+                yield break;
+            }
+            acquiredLockType = acquiredLock.LockType;
         }
 
         bool doesEntityMove = entity is WorldEntity worldEntity && SimulationWhitelist.ShouldSimulateEntityMovement(worldEntity);
-        yield return new SimulatedEntity(entity.Id, player.SessionId, doesEntityMove, simulationLockType);
+        yield return new SimulatedEntity(entity.Id, player.SessionId, doesEntityMove, acquiredLockType);
 
         if (propagate && SimulationWhitelist.ShouldPropagateSimulation(entity))
         {
@@ -92,7 +109,8 @@ internal sealed partial class EntitySimulation : ISessionCleaner
             {
                 continue;
             }
-            if (simulationOwnershipData.RevokeIfOwner(worldEntity.Id, simulatingPlayer))
+            // A Scanner Room camera being controlled stays with its controller; control ends through its own lifecycle
+            if (!scannerRoomManager.IsControlledBy(worldEntity.Id, simulatingPlayer) && simulationOwnershipData.RevokeIfOwner(worldEntity.Id, simulatingPlayer))
             {
                 yield return worldEntity;
             }
@@ -132,7 +150,13 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     /// </summary>
     public IEnumerable<SimulatedEntity> AssignEntityToPlayer(WorldEntity worldEntity, Player player, bool propagate)
     {
-        simulationOwnershipData.ForceAcquire(worldEntity.Id, player, DEFAULT_ENTITY_SIMULATION_LOCKTYPE);
+        // An exclusive lock (piloting, controlling) is not taken away. A transient one is: the sender's version of the entity
+        // has just replaced the registry's, and its client already simulates it (Items.Dropped takes the lock before sending).
+        bool isLocked = simulationOwnershipData.TryGetLock(worldEntity.Id, out SimulationOwnershipData.PlayerLock currentLock);
+        if (!isLocked || currentLock.LockType != SimulationLockType.EXCLUSIVE)
+        {
+            simulationOwnershipData.ForceAcquire(worldEntity.Id, player, DEFAULT_ENTITY_SIMULATION_LOCKTYPE);
+        }
         return TryAcquireEntity(player, worldEntity, propagate);
     }
 
@@ -141,7 +165,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         List<SimulatedEntity> simulatedEntities = [];
         foreach (GlobalRootEntity entity in worldEntityManager.GetGlobalRootEntities())
         {
-            simulationOwnershipData.TryAcquire(entity.Id, player, SimulationLockType.TRANSIENT);
+            simulationOwnershipData.TryAcquirePreservingExistingExclusive(entity.Id, player, SimulationLockType.TRANSIENT, out _);
             if (!simulationOwnershipData.TryGetLock(entity.Id, out SimulationOwnershipData.PlayerLock playerLock))
             {
                 continue;
@@ -159,7 +183,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
 
         foreach (Player player in players)
         {
-            if (!player.CanSee(entity))
+            if (!CanHold(player, entity))
             {
                 continue;
             }
@@ -192,8 +216,10 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     {
         return [.. players.OrderByDescending(player => player.HasFinishedInitialSync)];
     }
+
     /// <param name="ResentWith">Null if the entity is not sent again to the reporter.</param>
     internal readonly record struct MissingReportAnswer(bool Released, List<SimulatedEntity>? TakenOver, List<SimulatedEntity>? ResentWith);
+
     /// <summary>
     ///     A client has no object for an entity: its lock goes to another player who did not just report it missing too, and
     ///     it is sent again, but not within <see cref="Player.MISSING_REPORT_SPAN" />. Vehicles are left to the surroundings rule.
@@ -229,6 +255,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         }
         return new MissingReportAnswer(released, takenOver, resentWith);
     }
+
     /// <summary>
     ///     Whether the player can have the entity's object, which it needs to simulate it: its cell loaded, or the entity seen out of its cell.
     /// </summary>
@@ -242,6 +269,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         }
         return root is not WorldEntity rootInWorld || player.CanSee(rootInWorld) || player.CanSee(entity);
     }
+
     // With nobody else, the simulating player keeps it: its client may simulate it out of its cells (OutOfCellEntity)
     public void HandOverIfHolderCannotHold(Player holder, WorldEntity entity, List<SimulatedEntity> ownershipChanges)
     {
@@ -255,9 +283,12 @@ internal sealed partial class EntitySimulation : ISessionCleaner
             TransferWithChildren(entity, holder, candidate, ownershipChanges);
         }
     }
+
     // A cell report or an out-of-cell report can be on its way
     internal static readonly TimeSpan AUDIT_GRACE = TimeSpan.FromSeconds(2);
+
     private Dictionary<NitroxId, (Player Holder, DateTimeOffset Since)> unableHolderSinceById = [];
+
     /// <summary>
     ///     Safety net: a transient lock whose simulating player cannot have the entity (<see cref="CanHold" />) for <see cref="AUDIT_GRACE" />
     ///     goes to a player who can, else to nobody.
@@ -293,6 +324,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         }
         unableHolderSinceById = stillUnable;
     }
+
     private void TransferWithChildren(Entity entity, Player from, Player to, List<SimulatedEntity> ownershipChanges)
     {
         if (!simulationOwnershipData.TryTransferTransient(entity.Id, from, to))
@@ -313,6 +345,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
             }
         }
     }
+
     public bool ShouldSimulateEntityMovement(NitroxId entityId)
     {
         return entityRegistry.TryGetEntityById(entityId, out WorldEntity worldEntity) && SimulationWhitelist.ShouldSimulateEntityMovement(worldEntity);
@@ -321,28 +354,31 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     public void EntityDestroyed(NitroxId id)
     {
         simulationOwnershipData.RevokeOwnerOfId(id);
+        ForgetRootCheck(id);
+        ForgetReportedSurroundings(id);
     }
 
     public async Task OnEventAsync(ISessionCleaner.Args args)
     {
-        List<SimulatedEntity> ownershipChanges = CalculateSimulationChangesFromPlayerDisconnect(args.Session.Id);
-        if (ownershipChanges.Count > 0)
-        {
-            SimulationOwnershipChange ownershipChange = new(ownershipChanges);
-            await packetSender.SendPacketToAllAsync(ownershipChange);
-        }
-    }
-
-    private List<SimulatedEntity> CalculateSimulationChangesFromPlayerDisconnect(SessionId sessionId)
-    {
-        List<SimulatedEntity> ownershipChanges = [];
-
-        List<NitroxId> revokedEntityIds = simulationOwnershipData.RevokeAllForOwner(sessionId);
+        // Scanner Room camera control ends first, with its own packet, before anything is reassigned
+        List<SimulationOwnershipData.RevokedLock> revokedLocks = await scannerRoomManager.RevokeLocksOfSessionAsync(args.Session.Id);
+        List<NitroxId> revokedEntityIds = revokedLocks.Select(revoked => revoked.EntityId).ToList();
         List<Entity> revokedEntities = entityRegistry.GetEntities(revokedEntityIds);
+        List<NitroxId> unregisteredRevokedIds = revokedEntityIds.Except(revokedEntities.Select(entity => entity.Id)).ToList();
 
-        AssignEntitiesToOtherPlayers(sessionId, revokedEntities, ownershipChanges, false);
+        List<SimulatedEntity> ownershipChanges = [];
+        Player? leaver = revokedLocks.Count > 0 ? revokedLocks[0].Lock.Player : null;
+        leaver?.ReportedVehicleSurroundings.Clear();
+        revokedEntities = HandOverGlobalEntitiesOfLeaver(args.Session.Id, leaver, revokedEntities, ownershipChanges);
+        AssignEntitiesToOtherPlayers(args.Session.Id, revokedEntities, ownershipChanges, false);
+        await BroadcastSimulationChanges(ownershipChanges);
 
-        return ownershipChanges;
+        // Locks on ids that are not registered entities cannot be reassigned; players are told to forget them.
+        if (unregisteredRevokedIds.Count > 0)
+        {
+            logger.ZLogInformation($"Dropping {unregisteredRevokedIds.Count} unregistered simulation lock(s) after session {args.Session.Id} disconnected");
+            await packetSender.SendPacketToAllAsync(new DropSimulationOwnership(unregisteredRevokedIds));
+        }
     }
 
     public void AssignEntitiesToOtherPlayers(SessionId oldSessionId, IEnumerable<Entity> entities, List<SimulatedEntity> ownershipChanges, bool propagate)
@@ -354,7 +390,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         }
 
         // TODO: (optional) Find out if ordering the otherPlayers by distance to the previous simulator improves performance (ascending)
-        List<Player> otherPlayers = playerManager.GetConnectedPlayersExcept(oldSessionId);
+        List<Player> otherPlayers = PreferPlayersInTheWorld(playerManager.GetConnectedPlayersExcept(oldSessionId));
         foreach (Entity entity in entities)
         {
             if (TryAssignEntityToPlayers(otherPlayers, entity, propagate, out List<SimulatedEntity> simulatedEntities))

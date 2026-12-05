@@ -37,6 +37,9 @@ internal sealed class PacketReadGate(PacketRegistryService packetRegistryService
         // Lists that grow with what a player sees or simulates
         [typeof(EntityTransformUpdates)] = MEDIUM_MAX_BYTES,
         [typeof(CellVisibilityChanged)] = MEDIUM_MAX_BYTES,
+        [typeof(MapRoomScanReport)] = MEDIUM_MAX_BYTES,
+        [typeof(MapRoomScanTypesReport)] = MEDIUM_MAX_BYTES,
+        [typeof(MapRoomCameraPreview)] = MapRoomCameraPreviewImage.MAX_ENCODED_BYTES + ENVELOPE_BYTES
     };
 
     private readonly ConcurrentDictionary<Type, bool> hasAnonymousProcessorByType = new();
