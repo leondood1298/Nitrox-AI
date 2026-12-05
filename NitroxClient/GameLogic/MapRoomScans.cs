@@ -22,6 +22,12 @@ public sealed partial class MapRoomScans
     /// </summary>
     private const float PROGRESS_THROTTLE_SECONDS = 0.2f;
 
+    /// <summary>
+    ///     How long a room has to be without power before its scan is stopped. The power of a base is gone for a moment
+    ///     right after this client joined, until the game has connected the base's sources. A guess, not measured.
+    /// </summary>
+    internal const float POWER_LOSS_SECONDS = 2f;
+
     private readonly IPacketSender packetSender;
     private readonly ThrottledPacketSender throttledPacketSender;
     private readonly SimulationOwnership simulationOwnership;
@@ -187,12 +193,20 @@ public sealed partial class MapRoomScans
                 Subscribe(room, state);
             }
         }
-        bool powered = room.Powered;
-        if (simulating && state.Powered && !powered)
+        float now = secondsSinceStartup();
+        if (room.Powered)
         {
-            PowerLost(room);
+            state.Powered = true;
+            state.PoweredTime = now;
         }
-        state.Powered = powered;
+        else if (state.Powered && now - state.PoweredTime >= POWER_LOSS_SECONDS)
+        {
+            state.Powered = false;
+            if (simulating)
+            {
+                PowerLost(room);
+            }
+        }
         // Results are found for a target the server has confirmed. A target this client has just chosen is on its
         // way to the server; a report for it would name the generation of the previous target and be dropped.
         if (simulating && state.ReportDue && room.Target == state.Target)
@@ -425,11 +439,16 @@ public sealed partial class MapRoomScans
         public bool Simulating;
 
         /// <summary>
-        ///     Whether the room had power when this client last looked. False for a room it has not looked at yet:
-        ///     power that is missing when a room starts existing was not lost, the game may just not have connected
-        ///     the room to its base yet.
+        ///     Whether the room has power, or had it until a moment ago. False for a room this client has not looked at
+        ///     yet: power that is missing when a room starts existing was not lost, the game may just not have
+        ///     connected the room to its base yet.
         /// </summary>
         public bool Powered;
+
+        /// <summary>
+        ///     When the room last had power.
+        /// </summary>
+        public float PoweredTime;
 
         /// <summary>
         ///     Whether the server has to be sent the room's full list of results.

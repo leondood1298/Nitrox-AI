@@ -358,6 +358,7 @@ public sealed class MapRoomScansTest
 
         room.Powered = false;
         scans.Update(room);
+        now += MapRoomScans.POWER_LOSS_SECONDS;
         scans.Update(room);
 
         Assert.AreEqual(TechType.None, room.Target);
@@ -378,6 +379,7 @@ public sealed class MapRoomScansTest
         scans.Update(room);
 
         room.Powered = false;
+        now += MapRoomScans.POWER_LOSS_SECONDS;
         scans.Update(room);
 
         Assert.AreEqual(TechType.Quartz, room.Target);
@@ -425,6 +427,7 @@ public sealed class MapRoomScansTest
         // anew. The game itself counts a base as powered while it loads.
         worldLoaded = false;
         room.Powered = false;
+        now += MapRoomScans.POWER_LOSS_SECONDS;
         scans.Update(room);
         worldLoaded = true;
         room.Powered = true;
@@ -434,8 +437,27 @@ public sealed class MapRoomScansTest
         Assert.AreEqual(0, Sent<EntityMetadataUpdate>().Count);
 
         room.Powered = false;
+        now += MapRoomScans.POWER_LOSS_SECONDS;
         scans.Update(room);
         Assert.AreEqual(TechType.None, room.Target, "A loss after that is a real one.");
+    }
+
+    [TestMethod]
+    public void PowerThatIsBackWithinAMomentWasNotLost()
+    {
+        // Right after this client joined, the power of a base is gone until the game has connected the base's sources.
+        simulationOwnership.SimulateEntity(room.Id, SimulationLockType.TRANSIENT);
+        scans.ApplyMetadata(room, new MapRoomMetadata(quartz, 5, 6));
+        scans.Update(room);
+
+        room.Powered = false;
+        now += MapRoomScans.POWER_LOSS_SECONDS / 2;
+        scans.Update(room);
+        room.Powered = true;
+        scans.Update(room);
+
+        Assert.AreEqual(TechType.Quartz, room.Target);
+        Assert.AreEqual(0, Sent<EntityMetadataUpdate>().Count);
     }
 
     [TestMethod]
@@ -447,6 +469,7 @@ public sealed class MapRoomScansTest
         int startedBefore = room.ScansStarted;
 
         room.Powered = false;
+        now += MapRoomScans.POWER_LOSS_SECONDS;
         scans.Update(room);
 
         Assert.AreEqual(startedBefore, room.ScansStarted);
