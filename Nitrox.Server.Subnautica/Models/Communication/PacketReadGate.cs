@@ -10,7 +10,7 @@ namespace Nitrox.Server.Subnautica.Models.Communication;
 ///     Decides from a packet's type and size alone whether the server reads it: anything on the open port can send
 ///     anything before a password is checked. A session that has not joined may send only small anonymous packets.
 /// </summary>
-internal sealed class PacketReadGate(PacketRegistryService packetRegistryService)
+internal sealed class PacketReadGate(PacketRegistryService packetRegistryService, IOptions<SubnauticaServerOptions> options)
 {
     public const int DEFAULT_MAX_BYTES = 64 * 1024;
 
@@ -63,6 +63,11 @@ internal sealed class PacketReadGate(PacketRegistryService packetRegistryService
 
     public int MaxBytesOf(Type packetType)
     {
+        if (packetType == typeof(PictureFrameUpload))
+        {
+            // The store refuses a picture over its own limit with a message the player sees
+            return (int)Math.Min(int.MaxValue, options.Value.PictureFrameMaxKilobytes * 1024L + ENVELOPE_BYTES);
+        }
         return maxBytesByType.GetValueOrDefault(packetType, DEFAULT_MAX_BYTES);
     }
 

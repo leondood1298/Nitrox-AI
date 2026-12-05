@@ -95,8 +95,11 @@ namespace NitroxClient
             containerBuilder.RegisterType<VehicleSurroundingsReports>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<BasePowerConsumptionForwarder>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<BaseFloodBroadcaster>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<SignLabels>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<PictureFrames>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<GameLogic.Bases.RoomOccupancy>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<BasePowerRelayAudioSuppressor>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<FiltrationMachines>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<BaseHullDamages>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<LiveMixinManager>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<CreatureHealthManager>().InstancePerLifetimeScope();
@@ -122,6 +125,8 @@ namespace NitroxClient
             containerBuilder.RegisterType<ItemSources>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<ItemClaims>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Fabricators>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<Beacons>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<BaseSpotLights>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<EquipmentSlots>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<ItemContainers>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Cyclops>().InstancePerLifetimeScope();
@@ -137,6 +142,7 @@ namespace NitroxClient
             containerBuilder.RegisterType<SeamothModulesEvent>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Fires>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<FireExtinguishers>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<FireExtinguisherHolders>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<MapRoomCameraPreviews>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<MapRoomCameraStates>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<MapRoomCameraDocks>().InstancePerLifetimeScope();

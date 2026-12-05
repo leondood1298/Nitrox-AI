@@ -8,6 +8,11 @@ public sealed partial class Charger_OnUnequip_Patch : NitroxPatch, IDynamicPatch
 
     public static void Postfix(Charger __instance)
     {
+        // For the player using the charger, the game closes the lid in Charger.OnCloseCallback when the PDA closes.
+        if (Inventory.main.usedStorage.Contains(__instance.equipment))
+        {
+            return;
+        }
         if (__instance.opened && !__instance.HasChargables())
         {
             __instance.opened = false;

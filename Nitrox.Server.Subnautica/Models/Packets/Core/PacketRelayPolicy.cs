@@ -23,12 +23,15 @@ internal static class PacketRelayPolicy
         typeof(GrapplingHookMovement),
         typeof(SeamothModulesAction),
         typeof(SeaTreaderChunkPickedUp),
+        typeof(SmallStorageLidChanged),
+        typeof(SpotLightTargetChanged),
         typeof(StasisSphereHit),
         typeof(StasisSphereShot),
         typeof(Nitrox.Model.Subnautica.Packets.ToggleLights),
         typeof(TorpedoHit),
         typeof(TorpedoShot),
         typeof(TorpedoTargetAcquired),
+        typeof(VendingMachineUse)
     }.ToFrozenSet();
 
     /// <summary>
@@ -58,6 +61,8 @@ internal static class PacketRelayPolicy
         typeof(MultiplayerSessionReservation),
         typeof(MutePlayer),
         typeof(PermsChanged),
+        typeof(PictureFrameImage),
+        typeof(PictureFrameRefused),
         typeof(PlayerJoinedMultiplayerSession),
         typeof(PlayerKicked),
         typeof(PlayerTeleported),

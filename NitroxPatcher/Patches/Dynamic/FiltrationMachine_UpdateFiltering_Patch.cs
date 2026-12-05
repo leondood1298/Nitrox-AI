@@ -13,6 +13,11 @@ public sealed partial class FiltrationMachine_UpdateFiltering_Patch : NitroxPatc
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((FiltrationMachine t) => t.UpdateFiltering());
 
+    public static bool Prefix(FiltrationMachine __instance)
+    {
+        return Resolve<FiltrationMachines>().FiltersHere(__instance);
+    }
+
     /*
      * PowerSystem.ConsumeEnergy(...)  =>  FiltrationMachine_UpdateFiltering_Patch.ConsumeEnergy(powerRelay, 0.85f * dayNightSpeed, out float _, this);
      */
@@ -28,5 +33,10 @@ public sealed partial class FiltrationMachine_UpdateFiltering_Patch : NitroxPatc
     public static bool ConsumeEnergy(IPowerInterface powerInterface, float amount, out float amountConsumed, FiltrationMachine filtrationMachine)
     {
         return Resolve<BasePowerConsumptionForwarder>().ConsumeEnergy(filtrationMachine, powerInterface, amount, out amountConsumed);
+    }
+
+    public static void Postfix(FiltrationMachine __instance)
+    {
+        Resolve<FiltrationMachines>().BroadcastIfSimulated(__instance);
     }
 }
