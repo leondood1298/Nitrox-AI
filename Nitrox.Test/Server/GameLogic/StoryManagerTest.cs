@@ -106,6 +106,18 @@ public sealed class StoryManagerTest
     }
 
     [TestMethod]
+    public void ScheduleStory_ScheduledAgainEarlier_MovesToTheEarlierTime()
+    {
+        StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance);
+        storyScheduler.ScheduleStory(NitroxScheduledGoal.From(10000f, "Goal_Later", 0)).Should().BeTrue();
+
+        storyScheduler.ScheduleStory(NitroxScheduledGoal.From(20000f, "Goal_Later", 0)).Should().BeFalse();
+        storyScheduler.ScheduleStory(NitroxScheduledGoal.From(5000f, "goal_later", 0)).Should().BeTrue();
+
+        storyScheduler.GetScheduledStories().Should().ContainSingle().Which.TimeExecute.Should().Be(5000f);
+    }
+
+    [TestMethod]
     public void ScheduleStory_GoalCompletedInLowerCase_IsNotScheduled()
     {
         StoryScheduler storyScheduler = new(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance);

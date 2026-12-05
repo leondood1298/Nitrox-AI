@@ -118,9 +118,11 @@ public sealed class BasePowerConsumptionForwarder(IPacketSender packetSender, Si
         {
             return;
         }
-        if (IsConsumerActive && source.TryGetNitroxId(out NitroxId sourceId))
+        if (IsConsumerActive && source.TryGetNitroxId(out NitroxId sourceId) && !simulationOwnership.HasAnyLockType(sourceId))
         {
             RecordConsumption(sourceId, consumed);
+            // The copy keeps the owner's last level: the owner takes the draw off and sends what is left
+            source.power = levelBefore;
         }
     }
 

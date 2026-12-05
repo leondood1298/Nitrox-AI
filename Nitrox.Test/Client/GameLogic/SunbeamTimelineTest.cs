@@ -12,19 +12,10 @@ public sealed class SunbeamTimelineTest
     private const string IN_RANGE = "PDASunbeamDestroyEventInRange";
     private const string OUT_OF_RANGE = "PDASunbeamDestroyEventOutOfRange";
 
-    private static readonly (string Trigger, string Key, float Delay)[] steps =
-    [
-        ("OnPlayRadioSunbeam3", "RadioSunbeam4", 600f),
-        ("OnPlayRadioSunbeam4", "PrecursorGunAimCheck", 2370f),
-        ("PrecursorGunAimCheck", "PrecursorGunAim", 20f),
-        ("PrecursorGunAim", "SunbeamCheckPlayerRange", 10f),
-        ("SunbeamCheckPlayerRange", "SunbeamAfterTheCheck", 5f)
-    ];
-
     [TestMethod]
     public void TheCountdownStartsTheDelayOfItsFirstGoalBeforeThatGoal()
     {
-        SunbeamTimeline.TryGetCountdownStart(steps, [Scheduled("PrecursorGunAimCheck", 5000f)], out float start).Should().BeTrue();
+        SunbeamTimeline.TryGetCountdownStart([Scheduled("PrecursorGunAimCheck", 5000f)], out float start).Should().BeTrue();
 
         start.Should().Be(2630f);
     }
@@ -32,7 +23,7 @@ public sealed class SunbeamTimelineTest
     [TestMethod]
     public void InTheLastSecondsTheCountdownIsFoundFromTheGoalsAfterTheFirst()
     {
-        SunbeamTimeline.TryGetCountdownStart(steps, [Scheduled("SunbeamCheckPlayerRange", 5030f)], out float start).Should().BeTrue();
+        SunbeamTimeline.TryGetCountdownStart([Scheduled("SunbeamCheckPlayerRange", 5030f)], out float start).Should().BeTrue();
 
         start.Should().Be(2630f);
     }
@@ -40,8 +31,8 @@ public sealed class SunbeamTimelineTest
     [TestMethod]
     public void NoCountdownWithoutAScheduledGoalOfIt()
     {
-        // The radio message before the countdown and the goals after the range check do not belong to it
-        SunbeamTimeline.TryGetCountdownStart(steps, [Scheduled("RadioSunbeam4", 100f), Scheduled("SunbeamAfterTheCheck", 5035f)], out _).Should().BeFalse();
+        // The radio message before the countdown and the lines after the range check do not belong to it
+        SunbeamTimeline.TryGetCountdownStart([Scheduled("RadioSunbeam4", 100f), Scheduled(OUT_OF_RANGE, 5060f)], out _).Should().BeFalse();
     }
 
     [TestMethod]

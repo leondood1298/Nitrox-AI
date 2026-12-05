@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
+using NitroxClient.Communication.Abstract;
 using NitroxClient.MonoBehaviours.Gui.MainMenu.ServerJoin;
 
 namespace NitroxPatcher.Patches.Dynamic;
@@ -31,6 +32,8 @@ public sealed partial class EndCreditsManager_OnLateUpdate_Patch : NitroxPatch, 
     private static void OnCreditsEnd()
     {
         EndCreditsTriggered = true;
+        // The credits scene removed the multiplayer client object, and without it the stop below does not disconnect
+        Resolve<IMultiplayerSession>().Disconnect();
         JoinServerBackend.StopMultiplayerClient();
     }
 }

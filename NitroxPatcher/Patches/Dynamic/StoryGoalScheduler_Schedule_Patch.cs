@@ -12,10 +12,14 @@ public sealed partial class StoryGoalScheduler_Schedule_Patch : NitroxPatch, IDy
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((StoryGoalScheduler t) => t.Schedule(default));
 
-    // __state is true if the entry was already scheduled before, in which case we cancel the scheduling
+    // __state is true if the entry was already scheduled for this time or earlier, in which case we cancel the scheduling
     public static bool Prefix(StoryGoal goal, out bool __state)
     {
-        __state = StoryGoalScheduler.main.schedule.Any(scheduledGoal => string.Equals(scheduledGoal.goalKey, goal.key, StringComparison.OrdinalIgnoreCase)) ||
+        // A goal can have a second trigger with a shorter delay. As in the game, the earliest time counts
+        float timeExecute = (DayNightCycle.main ? DayNightCycle.main.timePassedAsFloat : 0f) + goal.delay;
+        bool isSameGoal(ScheduledGoal scheduledGoal) => string.Equals(scheduledGoal.goalKey, goal.key, StringComparison.OrdinalIgnoreCase);
+
+        __state = StoryGoalScheduler.main.schedule.Any(scheduledGoal => isSameGoal(scheduledGoal) && scheduledGoal.timeExecute <= timeExecute) ||
                   (goal.goalType == Story.GoalType.Radio && StoryGoalManager.main.pendingRadioMessages.Contains(goal.key, StringComparer.OrdinalIgnoreCase)) ||
                   StoryGoalManager.main.completedGoals.Contains(goal.key);
 
@@ -25,6 +29,7 @@ public sealed partial class StoryGoalScheduler_Schedule_Patch : NitroxPatch, IDy
         }
         else
         {
+            StoryGoalScheduler.main.schedule.RemoveAll(isSameGoal);
             Log.Debug($"A goal was scheduled: {goal}");
         }
 

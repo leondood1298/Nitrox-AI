@@ -43,7 +43,8 @@ public class CyclopsPawn
             isLocalPlayer = true;
             RealObject = Player.mainObject;
             CyclopsMotor cyclopsMotor = Player.mainObject.GetComponent<CyclopsMotor>();
-            MaintainPredicate = () => cyclopsMotor.canControl && !Player.main.isPiloting;
+            // A cinematic places the player itself; the pawn falls meanwhile, and Player.ValidateCurrentSub would see that fall
+            MaintainPredicate = () => cyclopsMotor.canControl && !Player.main.isPiloting && !Player.main.cinematicModeActive;
         }
         else if (player is RemotePlayer remotePlayer)
         {
