@@ -22,6 +22,9 @@ public class PlayerManager
     public OnCreateDelegate OnCreate;
     public OnRemoveDelegate OnRemove;
 
+    // Once the body exists and carries the player's id, some time after OnCreate.
+    public OnBodyCreatedDelegate OnBodyCreated;
+
     public PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist)
     {
         this.playerModelManager = playerModelManager;
@@ -83,6 +86,11 @@ public class PlayerManager
         return remotePlayer;
     }
 
+    public void BodyCreated(RemotePlayer remotePlayer)
+    {
+        OnBodyCreated?.Invoke(remotePlayer);
+    }
+
     private readonly HashSet<SessionId> departedSessions = [];
 
     public void Announced(SessionId sessionId) => departedSessions.Remove(sessionId);
@@ -108,4 +116,5 @@ public class PlayerManager
 
     public delegate void OnCreateDelegate(SessionId sessionId, RemotePlayer remotePlayer);
     public delegate void OnRemoveDelegate(SessionId sessionId, RemotePlayer remotePlayer);
+    public delegate void OnBodyCreatedDelegate(RemotePlayer remotePlayer);
 }

@@ -116,6 +116,7 @@ public class Items
             waterParkCreature.ManagedUpdate();
         }
 
+        // Before it is given an id: an object with an id is treated as shared, which only its simulating client runs
         PrefabIdentifier prefabIdentifier = gameObject.GetComponent<PrefabIdentifier>();
         if (!prefabIdentifier)
         {
@@ -184,6 +185,12 @@ public class Items
         {
             Log.Debug($"Dropping item: {droppedItem}");
         }
+
+        // Pickupable.Drop leaves the player's smell, which a Stalker that picks the item up befriends (see StalkerFriendships)
+        if (gameObject.TryGetComponent(out Smell smell) && Player.mainObject && smell.owner == Player.mainObject && Player.mainObject.TryGetNitroxId(out NitroxId playerId))
+        {
+            packetSender.Send(new DroppedItemSmell(id, playerId, smell.strength, smell.falloff));
+        }
     }
 
     /// <summary>
@@ -199,6 +206,7 @@ public class Items
         int level = gameObject.TryGetComponent(out LargeWorldEntity largeWorldEntity) ? (int)largeWorldEntity.cellLevel : 0;
 
         List<Entity> childrenEntities = GetPrefabChildren(gameObject, id, entityMetadataManager).ToList();
+        BatteryChildEntityHelper.TryPopulateInstalledBattery(gameObject, childrenEntities, id, entityMetadataManager, allowDefaultBattery: false);
         WorldEntity placedItem;
 
         // If the object is dropped in the water, it'll be parented to a CellRoot so we let it as WorldEntity (see Items.Dropped)

@@ -16,8 +16,12 @@ public class RemotelyControlled : MonoBehaviour
 
     private bool disabledWorldForces;
 
+    private RigidbodyInterpolation originalInterpolation;
+
     // Asked every frame for every creature around (SwimBehaviour.ManagedUpdate)
     private static readonly HashSet<SwimBehaviour> controlledSwimBehaviours = [];
+
+    public Vector3? LastReceivedPosition { get; private set; }
 
     public static bool Controls(SwimBehaviour swimBehaviour) => controlledSwimBehaviours.Contains(swimBehaviour);
 
@@ -34,6 +38,7 @@ public class RemotelyControlled : MonoBehaviour
         bool followsSpline = swimBehaviour && swimBehaviour.enabled;
         if (rigidbody)
         {
+            originalInterpolation = rigidbody.interpolation;
             rigidbody.interpolation = RigidbodyInterpolation.Interpolate;
             if (followsSpline)
             {
@@ -96,6 +101,11 @@ public class RemotelyControlled : MonoBehaviour
         {
             worldForces.enabled = true;
         }
+        // A Stalker may already have it in its mouth: like UWE.Utils.SetIsKinematicAndUpdateInterpolation, no interpolation when kinematic
+        if (rigidbody)
+        {
+            rigidbody.interpolation = rigidbody.isKinematic ? RigidbodyInterpolation.None : originalInterpolation;
+        }
     }
 
     public void UpdateOrientation(Vector3 position, Quaternion rotation)
@@ -106,6 +116,7 @@ public class RemotelyControlled : MonoBehaviour
             return;
         }
 
+        LastReceivedPosition = position;
         float velocity = rigidbody ? rigidbody.velocity.magnitude : 0f;
         float teleportThreshold = MovementHelper.GetTeleportThreshold(velocity);
         bool teleported = MovementHelper.TeleportIfTooFar(transform, rigidbody, position, rotation, teleportThreshold);
@@ -136,6 +147,7 @@ public class RemotelyControlled : MonoBehaviour
             return;
         }
 
+        LastReceivedPosition = remotePosition;
         float teleportThreshold = MovementHelper.GetTeleportThreshold(velocity);
         bool teleported = MovementHelper.TeleportIfTooFar(transform, rigidbody, remotePosition, remoteRotation, teleportThreshold);
 

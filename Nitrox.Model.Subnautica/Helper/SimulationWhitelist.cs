@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
 namespace Nitrox.Model.Subnautica.Helper;
 
@@ -15,6 +16,10 @@ public static class SimulationWhitelist
     private static readonly HashSet<NitroxTechType> movementTechTypeWhitelist =
     [
         TechType.Shocker.ToDto(),
+        // Without a simulating client a Bleeder never acts
+        TechType.Bleeder.ToDto(),
+        TechType.ReefbackBaby.ToDto(),
+        TechType.SkyrayNonRoosting.ToDto(),
         TechType.Biter.ToDto(),
         TechType.Blighter.ToDto(),
         TechType.BoneShark.ToDto(),
@@ -86,16 +91,25 @@ public static class SimulationWhitelist
     /// </summary>
     private static readonly HashSet<NitroxTechType> utilityWhitelist = [
         TechType.CrashHome.ToDto(),
+        // For its battery, health and dock recharge; only a player flying it moves it
+        TechType.MapRoomCamera.ToDto(),
     ];
 
     private static readonly HashSet<Type> propagateSimulationEntityTypes = [
         // Reefbacks host creatures as children. These creatures have their LargeWorldEntity disabled, which means they only dispawn when the parent Reefback dispawns.
         // Thus they're are so connected to it that we can assume taking ownership on a Reefback is equivalent to taking it on its children.
         typeof(ReefbackEntity),
+        // A Scanner Room hosts its docked cameras, which are recharged by whoever simulates them.
+        typeof(MapRoomEntity),
     ];
 
+    // A due respawner's client asks for its lock itself (CreatureRespawnEntitySpawner); a background lock would refuse it
     public static bool ShouldSimulateEntity(Entity entity)
     {
+        if (entity is CreatureRespawnEntity)
+        {
+            return false;
+        }
         return utilityWhitelist.Contains(entity.TechType) ||
             (entity is WorldEntity worldEntity && ShouldSimulateEntityMovement(worldEntity));
     }

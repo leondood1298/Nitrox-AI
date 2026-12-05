@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic.FMOD;
+using NitroxClient.GameLogic.PlayerLogic;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
@@ -12,15 +14,16 @@ namespace NitroxClient.GameLogic;
 /// <summary>
 ///     Makes the simulating player the only one to change a creature's health so that the damage of every player adds up:<br/>
 ///     - a player who doesn't simulate a creature doesn't change its health, the hits they cause are sent to the simulating player
-///     (<see cref="CreatureDamageAction" />) who applies them like its own<br/>
-///     - the simulating player shares the resulting health (<see cref="CreatureHealthChanged" />) so that the next simulating player continues from it
+///     (<see cref="DamageAction" />)<br/>
+///     - the simulating player shares the resulting health (<see cref="CreatureHealthChanged" />), which the server keeps for later spawns
 /// </summary>
 /// <remarks>
-///     Deaths are still replicated by RemoveCreatureCorpse (or EntityDestroyed). Vehicles and the Cyclops are handled by <see cref="LiveMixinManager" />.
+///     The same routing holds for a vehicle or a Cyclops (<see cref="ShouldApplyVehicleDamage" />).
 /// </remarks>
 public class CreatureHealthManager
 {
     private const float HEALTH_BROADCAST_INTERVAL = 0.2f;
+    private const float HEALING_BROADCAST_INTERVAL = 1f;
     private const float HIT_BATCH_INTERVAL = 0.1f;
     private const float OUTGOING_HIT_IDLE_TIME = 5f;
     private const float FORWARDED_HIT_WAIT_TIME = 1f;
@@ -31,8 +34,10 @@ public class CreatureHealthManager
 
     private readonly Dictionary<(NitroxId CreatureId, DamageType Type), OutgoingHit> outgoingHits = [];
     private readonly List<(NitroxId CreatureId, DamageType Type)> idleOutgoingHitKeys = [];
-    private readonly List<(CreatureDamageAction Packet, float ReceivedTime)> pendingHits = [];
+    private readonly List<(DamageAction Packet, float ReceivedTime)> pendingHits = [];
     private readonly DamageInfo cosmeticDamageInfo = new();
+    private readonly Dictionary<NitroxId, CreatureHealthChanged> healthForSpawn = [];
+    private readonly HashSet<NitroxId> killedWhileSimulated = [];
 
     /// <summary>
     ///     Creature currently taking a hit from <see cref="TryApplyForwardedHit" />.
@@ -40,7 +45,7 @@ public class CreatureHealthManager
     private LiveMixin remoteDamageTarget;
 
     /// <summary>
-    ///     Above 0 while a local player's attack which gives no dealer to LiveMixin.TakeDamage runs (Prawn suit claw and drill, punching a bleeder).
+    ///     Above 0 while a local attack that gives no dealer to LiveMixin.TakeDamage runs (Prawn suit claw and drill, a Reaper's hold).
     /// </summary>
     public int LocalAttackCount;
 
@@ -73,26 +78,22 @@ public class CreatureHealthManager
         }
 
         HitSource source = GetHitSource(dealer, type);
-
-        if (simulationOwnership.HasAnyLockType(creatureId))
+        bool simulatedHere = simulationOwnership.HasAnyLockType(creatureId);
+        // Not only RemotelyControlled: a creature that stays still sends no position
+        bool simulatedElsewhere = !simulatedHere && IsSimulatedRemotely(liveMixin.gameObject);
+        // A creature nobody simulates keeps being damaged locally instead of becoming immune
+        HitOutcome outcome = Route(source, simulatedHere, simulatedElsewhere, changesWithoutSimulator: true);
+        if (outcome == HitOutcome.Apply)
         {
-            // The player simulating the dealer computes this hit on its side and forwards it to us
-            return source != HitSource.RemoteCopy;
-        }
-
-        if (source == HitSource.World && !liveMixin.GetComponent<RemotelyControlled>())
-        {
-            // Nobody streams this creature to us so it's most likely not simulated at all (e.g. creatures the server doesn't simulate):
-            // it keeps being damaged locally like before instead of becoming immune to the environment and other creatures
             return true;
         }
 
-        if (!liveMixin.IsAlive() || liveMixin.invincible)
+        if (simulatedHere || !liveMixin.IsAlive() || liveMixin.invincible)
         {
             return false;
         }
 
-        if (source == HitSource.Local && originalDamage > 0f)
+        if (outcome == HitOutcome.Forward && originalDamage > 0f)
         {
             ForwardHit(liveMixin, creatureId, originalDamage, position, type, dealer);
         }
@@ -102,17 +103,56 @@ public class CreatureHealthManager
         return false;
     }
 
+    public bool ShouldApplyVehicleDamage(LiveMixin liveMixin, NitroxId vehicleId, float originalDamage, Vector3 position, DamageType type, GameObject dealer)
+    {
+        if (remoteDamageTarget == liveMixin)
+        {
+            return true;
+        }
+
+        // A vehicle's health only changes on its simulating client, whose health update plays the damage on every copy
+        HitOutcome outcome = Route(GetHitSource(dealer, type), simulationOwnership.HasAnyLockType(vehicleId), true, changesWithoutSimulator: false);
+        if (outcome == HitOutcome.Forward && originalDamage > 0f && liveMixin.IsAlive())
+        {
+            ForwardHit(liveMixin, vehicleId, originalDamage, position, type, dealer);
+        }
+        return outcome == HitOutcome.Apply;
+    }
+
+    public static HitOutcome Route(HitSource source, bool targetSimulatedHere, bool targetSimulatedElsewhere, bool changesWithoutSimulator)
+    {
+        if (targetSimulatedHere)
+        {
+            // The client simulating the dealer forwards this hit to us
+            return source == HitSource.RemoteCopy ? HitOutcome.Ignore : HitOutcome.Apply;
+        }
+        if (source == HitSource.Local)
+        {
+            return HitOutcome.Forward;
+        }
+        return source == HitSource.World && !targetSimulatedElsewhere && changesWithoutSimulator ? HitOutcome.Apply : HitOutcome.Ignore;
+    }
+
+    public static HitSource GetCreatureAttackSource(bool creatureSimulatedHere, bool creatureSimulatedElsewhere)
+    {
+        if (creatureSimulatedHere)
+        {
+            return HitSource.Local;
+        }
+        return creatureSimulatedElsewhere ? HitSource.RemoteCopy : HitSource.World;
+    }
+
     /// <returns>True if the heal must change the local health</returns>
     public bool ShouldApplyHeal(LiveMixin liveMixin, NitroxId creatureId)
     {
-        return simulationOwnership.HasAnyLockType(creatureId) || !liveMixin.GetComponent<RemotelyControlled>();
+        return simulationOwnership.HasAnyLockType(creatureId) || !IsSimulatedRemotely(liveMixin.gameObject);
     }
 
     /// <summary>
     ///     Applies a hit that the server routed to us, whether or not we hold the lock: the server's routing decides,
     ///     and our own hit comes back when nobody simulates the creature.
     /// </summary>
-    public void ReceiveForwardedHit(CreatureDamageAction packet)
+    public void ReceiveForwardedHit(DamageAction packet)
     {
         if (!TryApplyForwardedHit(packet))
         {
@@ -123,7 +163,12 @@ public class CreatureHealthManager
     /// <summary>
     ///     Called after a creature's local health changed (LiveMixin.TakeDamage and LiveMixin.AddHealth postfixes).
     /// </summary>
-    public void OnHealthChanged(LiveMixin liveMixin)
+    public void OnHealthChanged(LiveMixin liveMixin) => ReportHealth(liveMixin, HEALTH_BROADCAST_INTERVAL);
+
+    // The copies heal in step by themselves; this keeps the health the server stores for later spawns current
+    public void OnTempDamageHealed(LiveMixin liveMixin) => ReportHealth(liveMixin, HEALING_BROADCAST_INTERVAL);
+
+    private void ReportHealth(LiveMixin liveMixin, float interval)
     {
         if (!IsHealthSynced(liveMixin, out NitroxId creatureId))
         {
@@ -141,11 +186,13 @@ public class CreatureHealthManager
 
         if (simulationOwnership.HasAnyLockType(creatureId))
         {
-            throttledPacketSender.SendThrottled(new CreatureHealthChanged(creatureId, liveMixin.health), _ => dedupeKey, HEALTH_BROADCAST_INTERVAL);
+            // A fresh LiveMixin holds -1 (LiveMixin.defaultTempDamage)
+            float tempDamage = Mathf.Max(0f, liveMixin.tempDamage);
+            throttledPacketSender.SendThrottled(new CreatureHealthChanged(creatureId, liveMixin.health, tempDamage), _ => dedupeKey, interval);
         }
     }
 
-    public void ApplyRemoteHealth(CreatureHealthChanged packet)
+    public void ApplyRemoteHealth(CreatureHealthChanged packet, bool spawningEntities)
     {
         // The simulating player's own value is the real one, which also makes it ignore late reports of the previous simulating player
         if (!(packet.Health > 0f) || simulationOwnership.HasAnyLockType(packet.CreatureId))
@@ -153,18 +200,59 @@ public class CreatureHealthManager
             return;
         }
 
+        bool objectExists = NitroxEntity.TryGetComponentFrom(packet.CreatureId, out LiveMixin liveMixin);
+        // Reports come after the spawn packet, whose older health must not win (see EntityMetadataUpdateProcessor)
+        if (spawningEntities || !objectExists)
+        {
+            healthForSpawn[packet.CreatureId] = packet;
+        }
+
         // The id can belong to what the creature turned into (e.g. a cooked fish), and a dead creature only changes through RemoveCreatureCorpse
-        if (!NitroxEntity.TryGetComponentFrom(packet.CreatureId, out LiveMixin liveMixin) || !liveMixin.IsAlive() || !liveMixin.GetComponent<Creature>())
+        if (!objectExists || !liveMixin.IsAlive() || !liveMixin.GetComponent<Creature>())
+        {
+            return;
+        }
+        // Picked up here: an item is out of the world, as for a forwarded hit
+        if (liveMixin.TryGetComponent(out Pickupable pickupable) && pickupable.inventoryItem != null)
+        {
+            Log.Debug($"[{nameof(CreatureHealthManager)}] Dropped a health report of {packet.Health} on {packet.CreatureId}: it is held in an inventory here");
+            return;
+        }
+
+        WriteHealth(liveMixin, packet.Health, packet.TempDamage);
+    }
+
+    public void ApplyStoredHealth(GameObject gameObject, EntityMetadata metadata)
+    {
+        if (!gameObject.TryGetComponent(out LiveMixin liveMixin) || !IsHealthSynced(liveMixin, out NitroxId creatureId))
         {
             return;
         }
 
-        // Written directly so that no damage receiver, effect or death runs. Never 0, otherwise RemoveCreatureCorpseProcessor would skip the death replay
-        liveMixin.health = Mathf.Min(packet.Health, liveMixin.maxHealth);
-        // Cold and poison damage heal back over time on the simulating player's side, whose health is what we just received
-        if (liveMixin.tempDamage > 0f)
+        // Also when we already simulate it: we have no value of our own yet
+        if (healthForSpawn.TryGetValue(creatureId, out CreatureHealthChanged newer))
         {
-            liveMixin.tempDamage = 0f;
+            healthForSpawn.Remove(creatureId);
+            WriteHealth(liveMixin, newer.Health, newer.TempDamage);
+        }
+        else if (metadata is CreatureMetadata creatureMetadata && CreatureMetadata.IsKnownHealth(creatureMetadata.Health))
+        {
+            WriteHealth(liveMixin, creatureMetadata.Health, creatureMetadata.TempDamage);
+        }
+    }
+
+    public void ClearHealthForSpawn() => healthForSpawn.Clear();
+
+    private static void WriteHealth(LiveMixin liveMixin, float health, float tempDamage)
+    {
+        // Written directly so that no damage receiver, effect or death runs. Never 0, otherwise RemoveCreatureCorpseProcessor would skip the death replay.
+        liveMixin.health = Mathf.Min(health, liveMixin.maxHealth);
+        // LiveMixin.HealTempDamage heals it back at the simulating client's rate
+        liveMixin.tempDamage = tempDamage;
+        // LiveMixin.OnEnable does it for an inactive creature
+        if (liveMixin.isActiveAndEnabled)
+        {
+            liveMixin.SyncUpdatingState();
         }
     }
 
@@ -173,12 +261,13 @@ public class CreatureHealthManager
     /// </summary>
     public void Update()
     {
+        killedWhileSimulated.Clear();
         float now = Time.time;
         FlushOutgoingHits(now);
         RetryPendingHits(now);
     }
 
-    private HitSource GetHitSource(GameObject dealer, DamageType type)
+    public HitSource GetHitSource(GameObject dealer, DamageType type)
     {
         // Prawn suit claw and drill, punching a bleeder: no dealer (see the *_OnHit_Patch scopes)
         if (LocalAttackCount > 0)
@@ -202,15 +291,11 @@ public class CreatureHealthManager
         }
         if (dealer.GetComponent<Creature>())
         {
-            // Sea dragon attacks only run for the sea dragon's simulating player (SeaDragonMeleeAttack_*_Patch), other creatures' attacks run for everyone
-            if (dealer.GetComponent<SeaDragon>())
-            {
-                return IsSimulatedLocally(dealer) ? HitSource.Local : HitSource.RemoteCopy;
-            }
             // A creature thrown with a propulsion cannon deals impact damage (always Collide) like any thrown object, its other attacks don't change
             if (type != DamageType.Collide || !dealer.GetComponent<PropulseCannonAmmoHandler>())
             {
-                return HitSource.World;
+                bool simulatedHere = IsSimulatedLocally(dealer);
+                return GetCreatureAttackSource(simulatedHere, !simulatedHere && IsSimulatedRemotely(dealer));
             }
         }
         // Only the local player's repulsion cannon throws an object which we don't simulate (propulsion cannon grabs take the lock),
@@ -228,7 +313,11 @@ public class CreatureHealthManager
             }
             return IsSimulatedRemotely(dealer) ? HitSource.RemoteCopy : HitSource.World;
         }
-        return HitSource.World;
+        if (IsSimulatedLocally(dealer))
+        {
+            return HitSource.Local;
+        }
+        return IsSimulatedRemotely(dealer) ? HitSource.RemoteCopy : HitSource.World;
     }
 
     private bool IsSimulatedLocally(GameObject gameObject)
@@ -236,10 +325,11 @@ public class CreatureHealthManager
         return gameObject.TryGetNitroxId(out NitroxId id) && simulationOwnership.HasAnyLockType(id);
     }
 
-    private static bool IsSimulatedRemotely(GameObject gameObject)
+    private bool IsSimulatedRemotely(GameObject gameObject)
     {
         // Vehicles and the Cyclops simulated by another player are moved by a MovementReplicator, other entities by RemotelyControlled
-        return gameObject.GetComponent<MovementReplicator>() || gameObject.GetComponent<RemotelyControlled>();
+        return gameObject.GetComponent<MovementReplicator>() || gameObject.GetComponent<RemotelyControlled>() ||
+               (gameObject.TryGetNitroxId(out NitroxId id) && simulationOwnership.IsSimulatedByAnotherPlayer(id));
     }
 
     private void ForwardHit(LiveMixin liveMixin, NitroxId creatureId, float originalDamage, Vector3 position, DamageType type, GameObject dealer)
@@ -261,22 +351,38 @@ public class CreatureHealthManager
         // Like in LiveMixin.TakeDamage, no position means the creature's position
         hit.PendingLocalPosition = position == default(Vector3) ? Vector3.zero : liveMixin.transform.InverseTransformPoint(position);
         hit.PendingDealerId = dealerId;
+    }
 
-        // The first hit goes immediately, the next ones within HIT_BATCH_INTERVAL are summed (e.g. the drill) and sent by FlushOutgoingHits
-        float now = Time.time;
-        if (now >= hit.LastSendTime + HIT_BATCH_INTERVAL)
+    // Before LiveMixin.NotifyCreatureDeathsOfCreatureAttack: on a remote creature the simulating client calls it after applying the forwarded hit
+    public void OnCreatureAttack(LiveMixin liveMixin)
+    {
+        if (!liveMixin.IsAlive() || !IsHealthSynced(liveMixin, out NitroxId creatureId) || simulationOwnership.HasAnyLockType(creatureId))
         {
-            SendHit(creatureId, type, hit, now);
+            return;
+        }
+        foreach (KeyValuePair<(NitroxId CreatureId, DamageType Type), OutgoingHit> pair in outgoingHits)
+        {
+            if (pair.Key.CreatureId == creatureId && pair.Value.PendingDamage > 0f)
+            {
+                pair.Value.PendingCreatureAttack = true;
+            }
         }
     }
 
+    public void OnKilledWhileSimulated(NitroxId creatureId) => killedWhileSimulated.Add(creatureId);
+
+    // CreatureDeath.OnAttackByCreature runs after the death released the lock in this frame
+    public bool DecidesDeath(NitroxId creatureId) => simulationOwnership.HasAnyLockType(creatureId) || killedWhileSimulated.Contains(creatureId);
+
     private void SendHit(NitroxId creatureId, DamageType type, OutgoingHit hit, float now)
     {
-        Log.Debug($"[{nameof(CreatureHealthManager)}] Sending a hit of {hit.PendingDamage} ({type}) on creature {creatureId} to its simulating player");
-        packetSender.Send(new CreatureDamageAction(creatureId, hit.PendingDamage, type, hit.PendingLocalPosition.ToDto(), Optional.OfNullable(hit.PendingDealerId), 0));
+        Log.Debug($"[{nameof(CreatureHealthManager)}] Sending a hit of {hit.PendingDamage} ({type}) on {creatureId} to its simulating player");
+        packetSender.Send(new DamageAction(creatureId, hit.PendingDamage, type, hit.PendingLocalPosition.ToDto(), Optional.OfNullable(hit.PendingDealerId), 0,
+                                           hit.PendingCreatureAttack));
         hit.LastSendTime = now;
         hit.PendingDamage = 0f;
         hit.PendingDealerId = null;
+        hit.PendingCreatureAttack = false;
     }
 
     private void FlushOutgoingHits(float now)
@@ -308,13 +414,14 @@ public class CreatureHealthManager
     {
         for (int i = pendingHits.Count - 1; i >= 0; i--)
         {
-            (CreatureDamageAction packet, float receivedTime) = pendingHits[i];
+            (DamageAction packet, float receivedTime) = pendingHits[i];
             if (TryApplyForwardedHit(packet))
             {
                 pendingHits.RemoveAt(i);
                 continue;
             }
-            if (now < receivedTime + FORWARDED_HIT_WAIT_TIME)
+            // Its spawn may take longer than the wait; if it never comes, SimulationOwnership.ClearNewerSimulations gives the lock back
+            if (now < receivedTime + FORWARDED_HIT_WAIT_TIME || simulationOwnership.IsAwaitingSpawn(packet.TargetId))
             {
                 continue;
             }
@@ -323,30 +430,49 @@ public class CreatureHealthManager
         }
     }
 
-    private void Reroute(CreatureDamageAction packet)
+    private void Reroute(DamageAction packet)
     {
-        if (packet.Hops >= CreatureDamageAction.MAX_HOPS)
+        if (packet.Hops >= DamageAction.MAX_HOPS)
         {
-            Log.Debug($"[{nameof(CreatureHealthManager)}] Lost a hit of {packet.OriginalDamage} on creature {packet.CreatureId}: it isn't loaded here");
+            Log.Debug($"[{nameof(CreatureHealthManager)}] Lost a hit of {packet.OriginalDamage} on {packet.TargetId}: it isn't loaded or simulated here");
             return;
         }
 
-        // We don't have the creature (anymore): the server sends the hit to whoever simulates it now
-        packetSender.Send(new CreatureDamageAction(packet.CreatureId, packet.OriginalDamage, packet.Type, packet.LocalPosition, packet.DealerId, (byte)(packet.Hops + 1)));
+        packetSender.Send(new DamageAction(packet.TargetId, packet.OriginalDamage, packet.Type, packet.LocalPosition, packet.DealerId, (byte)(packet.Hops + 1),
+                                           packet.ByCreatureAttack));
     }
 
-    /// <returns>False if the creature isn't loaded (yet), true if the hit was applied or dropped</returns>
-    private bool TryApplyForwardedHit(CreatureDamageAction packet)
+    private bool TryApplyForwardedHit(DamageAction packet)
     {
         // Not spawned yet (the lock is deferred until SpawnEntities is done) or already unloaded
-        if (!NitroxEntity.TryGetComponentFrom(packet.CreatureId, out LiveMixin liveMixin))
+        if (!NitroxEntity.TryGetComponentFrom(packet.TargetId, out LiveMixin liveMixin))
         {
             return false;
         }
 
-        // Late hit on a dead creature, or the id now belongs to what the creature turned into (e.g. a cooked fish)
-        if (!liveMixin.IsAlive() || !liveMixin.GetComponent<Creature>())
+        if (!liveMixin.IsAlive())
         {
+            return true;
+        }
+        bool isVehicle = LiveMixinManager.IsVehicleOrCyclops(liveMixin);
+        if (!isVehicle && !liveMixin.GetComponent<Creature>())
+        {
+            return true;
+        }
+        // Picked up after the hit was sent: an item is out of the world, as in single player
+        if (!isVehicle && liveMixin.TryGetComponent(out Pickupable pickupable) && pickupable.inventoryItem != null)
+        {
+            Log.Debug($"[{nameof(CreatureHealthManager)}] Dropped a hit of {packet.OriginalDamage} on {packet.TargetId}: it is held in an inventory here");
+            return true;
+        }
+        if (isVehicle && !simulationOwnership.HasAnyLockType(packet.TargetId))
+        {
+            Reroute(packet);
+            return true;
+        }
+        if (!isVehicle && !simulationOwnership.HasAnyLockType(packet.TargetId) && IsSimulatedRemotely(liveMixin.gameObject))
+        {
+            Reroute(packet);
             return true;
         }
 
@@ -361,8 +487,13 @@ public class CreatureHealthManager
         try
         {
             // A regular TakeDamage, NOT inside LiveMixinManager.IsRemoteHealthChanging: the creature reacts (FleeOnDamage, AggressiveOnDamage),
-            // CreatureDeath.lastDamageWasHeat is set, and a death spawns the respawner and is broadcast (CreatureDeath_OnKillAsync_Patch)
+            // and a Cyclops runs SubRoot.OnTakeDamage (voice, damage points, the shield's shock on the dealer)
             liveMixin.TakeDamage(packet.OriginalDamage, liveMixin.transform.TransformPoint(packet.LocalPosition.ToUnity()), packet.Type, dealer);
+            // As MeleeAttack.OnTouch does after its hit: CreatureDeath.OnAttackByCreature spawns the respawner
+            if (packet.ByCreatureAttack && !isVehicle)
+            {
+                liveMixin.NotifyCreatureDeathsOfCreatureAttack();
+            }
         }
         finally
         {
@@ -424,15 +555,15 @@ public class CreatureHealthManager
         }
     }
 
-    private enum HitSource
+    public enum HitSource
     {
         /// <summary>
-        ///     Damage which the creature's simulating player also gets on its side (environment, creature attacks, replicated torpedoes...).
+        ///     Damage which the target's simulating player also gets on its side (environment, replicated torpedoes, creatures nobody simulates...).
         /// </summary>
         World,
 
         /// <summary>
-        ///     Damage computed on our side only (the local player's attacks, what we simulate): sent to the creature's simulating player.
+        ///     Damage computed on our side only (the local player's attacks, what we simulate): sent to the target's simulating player.
         /// </summary>
         Local,
 
@@ -442,11 +573,19 @@ public class CreatureHealthManager
         RemoteCopy
     }
 
+    public enum HitOutcome
+    {
+        Apply,
+        Forward,
+        Ignore
+    }
+
     private sealed class OutgoingHit
     {
         public float LastSendTime = float.MinValue;
         public float PendingDamage;
         public Vector3 PendingLocalPosition;
         public NitroxId? PendingDealerId;
+        public bool PendingCreatureAttack;
     }
 }

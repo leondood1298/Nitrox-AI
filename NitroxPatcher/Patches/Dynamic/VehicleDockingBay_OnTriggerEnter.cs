@@ -16,7 +16,10 @@ public sealed partial class VehicleDockingBay_OnTriggerEnter : NitroxPatch, IDyn
         Vehicle vehicle = other.GetComponentInParent<Vehicle>();
         __state = __instance.interpolatingVehicle;
         Optional<NitroxId> opVehicleId = vehicle.GetId();
-        return !vehicle || (opVehicleId.HasValue && Resolve<SimulationOwnership>().HasAnyLockType(opVehicleId.Value));
+        // A bay another player's vehicle is docking into is taken even before that docking shows here. A vehicle the server
+        // refused to dock here stays out until it has left the bay's area: it would otherwise be refused again every frame.
+        return !vehicle || (opVehicleId.HasValue && Resolve<SimulationOwnership>().HasAnyLockType(opVehicleId.Value) && !Resolve<Vehicles>().IsBayTakenByAnother(__instance, vehicle) &&
+                            !Resolve<Vehicles>().IsDockingRefused(vehicle, __instance));
     }
 
     public static void Postfix(VehicleDockingBay __instance, ref Vehicle __state)

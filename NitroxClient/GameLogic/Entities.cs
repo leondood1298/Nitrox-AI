@@ -27,6 +27,7 @@ namespace NitroxClient.GameLogic
         private readonly EntityMetadataManager entityMetadataManager;
         private readonly SimulationOwnership simulationOwnership;
         private readonly Terrain terrain;
+        private readonly CreatureHealthManager creatureHealthManager;
 
         private readonly Dictionary<NitroxId, Type> spawnedAsType = [];
 
@@ -45,13 +46,15 @@ namespace NitroxClient.GameLogic
         private float timeUntilNextYieldSeconds;
         public bool ShouldSkipFrame => Time.realtimeSinceStartup >= timeUntilNextYieldSeconds;
 
-        public Entities(IPacketSender packetSender, ThrottledPacketSender throttledPacketSender, EntityMetadataManager entityMetadataManager, PlayerManager playerManager, LocalPlayer localPlayer, LiveMixinManager liveMixinManager, TimeManager timeManager, SimulationOwnership simulationOwnership, Terrain terrain)
+        public Entities(IPacketSender packetSender, ThrottledPacketSender throttledPacketSender, EntityMetadataManager entityMetadataManager, PlayerManager playerManager, LocalPlayer localPlayer, LiveMixinManager liveMixinManager, TimeManager timeManager, SimulationOwnership simulationOwnership, Terrain terrain,
+                        MobileVehicleBay mobileVehicleBay, LavaLarvae lavaLarvae, CreatureHealthManager creatureHealthManager)
         {
             this.packetSender = packetSender;
             this.throttledPacketSender = throttledPacketSender;
             this.entityMetadataManager = entityMetadataManager;
             this.simulationOwnership = simulationOwnership;
             this.terrain = terrain;
+            this.creatureHealthManager = creatureHealthManager;
 
             EntitiesToSpawn = [];
             CellsToSpawn = [];
@@ -66,8 +69,9 @@ namespace NitroxClient.GameLogic
             entitySpawnersByType[typeof(PlaceholderGroupWorldEntity)] = entitySpawnersByType[typeof(WorldEntity)];
             entitySpawnersByType[typeof(PrefabPlaceholderEntity)] = entitySpawnersByType[typeof(WorldEntity)];
             entitySpawnersByType[typeof(EscapePodEntity)] = new EscapePodEntitySpawner(localPlayer);
+            entitySpawnersByType[typeof(EscapePodPowerCellEntity)] = new EscapePodPowerCellEntitySpawner(entityMetadataManager);
             entitySpawnersByType[typeof(PlayerEntity)] = new PlayerEntitySpawner(playerManager, localPlayer, this);
-            entitySpawnersByType[typeof(VehicleEntity)] = new VehicleEntitySpawner();
+            entitySpawnersByType[typeof(VehicleEntity)] = new VehicleEntitySpawner(mobileVehicleBay, lavaLarvae);
             entitySpawnersByType[typeof(SerializedWorldEntity)] = entitySpawnersByType[typeof(WorldEntity)];
             entitySpawnersByType[typeof(GlobalRootEntity)] = new GlobalRootEntitySpawner();
             entitySpawnersByType[typeof(BaseLeakEntity)] = new BaseLeakEntitySpawner(liveMixinManager);
@@ -124,7 +128,21 @@ namespace NitroxClient.GameLogic
 
         public void BroadcastMetadataUpdateThrottled(NitroxId id, EntityMetadata metadata, float throttleTime = 0.2f)
         {
-            throttledPacketSender.SendThrottled(new EntityMetadataUpdate(id, metadata), packet => packet.Id, throttleTime);
+            // A creature's infection, leash and size updates share this slot: they are merged, not replaced
+            throttledPacketSender.SendThrottled(new EntityMetadataUpdate(id, metadata), packet => packet.Id, throttleTime, CreatureMetadataUpdates.Merge);
+        }
+
+        /// <summary>
+        ///     Sends at once, taking the place of a throttled update for the same entity that would otherwise come after it and undo it.
+        /// </summary>
+        public void BroadcastMetadataUpdateNow(NitroxId id, EntityMetadata metadata)
+        {
+            EntityMetadataUpdate update = new(id, metadata);
+            if (throttledPacketSender.TryTakePendingPacket(id, out EntityMetadataUpdate pending))
+            {
+                update = CreatureMetadataUpdates.Merge(pending, update);
+            }
+            packetSender.Send(update);
         }
 
         public void BroadcastEntitySpawnedByClient(Entity entity, bool requireRespawn = false, bool requireSimulation = true)
@@ -148,6 +166,7 @@ namespace NitroxClient.GameLogic
             SpawningEntities = false;
 
             entityMetadataManager.ClearNewerMetadata();
+            creatureHealthManager.ClearHealthForSpawn();
             deletedEntitiesIds.Clear();
             simulationOwnership.ClearNewerSimulations();
             EntityPositionBroadcaster.Instance.ClearNotSpawnedEntities();
@@ -256,6 +275,8 @@ namespace NitroxClient.GameLogic
         public void OnEntitySpawned(Entity entity, GameObject gameObject)
         {
             entityMetadataManager.ApplyMetadata(gameObject, entity.Metadata);
+            // From the spawn packet only: afterwards CreatureHealthChanged is newer than the health in a creature's metadata update
+            creatureHealthManager.ApplyStoredHealth(gameObject, entity.Metadata);
             simulationOwnership.ApplyNewerSimulation(entity.Id);
             simulationOwnership.FollowHolderIfNotSimulatedHere(entity.Id, gameObject);
             simulationOwnership.ForgetLoggedMissing(entity.Id);

@@ -1,8 +1,14 @@
 using System.Reflection;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <inheritdoc cref="PickPrefab_AddToContainerAsync_Patch"/>
+/// <summary>
+///     Sync destruction of giver object when required. Only executed from local input, so no ownership check is needed.
+/// </summary>
 public sealed partial class PickPrefab_SetPickedState_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((PickPrefab t) => t.SetPickedState(default));
@@ -11,7 +17,15 @@ public sealed partial class PickPrefab_SetPickedState_Patch : NitroxPatch, IDyna
     {
         if (newPickedState && __instance.destroyOnPicked)
         {
-            PickPrefab_AddToContainerAsync_Patch.BroadcastDeletion(__instance);
+            BroadcastDeletion(__instance);
+        }
+    }
+
+    private static void BroadcastDeletion(PickPrefab pickPrefab)
+    {
+        if (pickPrefab.TryGetNitroxId(out NitroxId objectId) || ItemSources.TryGetPlantedSeedId(pickPrefab, out objectId))
+        {
+            Resolve<IPacketSender>().Send(new EntityDestroyed(objectId));
         }
     }
 }

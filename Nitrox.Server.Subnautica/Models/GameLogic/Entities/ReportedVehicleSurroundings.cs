@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Nitrox.Model.DataStructures;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+
 /// <summary>
 ///     Whether a client last reported the world around each Seamoth and Prawn Suit settled (built, so it can simulate the vehicle).
 /// </summary>

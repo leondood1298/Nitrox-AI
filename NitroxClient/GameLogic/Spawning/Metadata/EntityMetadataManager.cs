@@ -79,6 +79,8 @@ public class EntityMetadataManager
         // In case a metadata update was received while this entity was in the spawn queue
         if (gameObject.TryGetNitroxId(out NitroxId objectId))
         {
+            // A creature spawned without metadata may have been sent its infection, leash or size meanwhile
+            metadata ??= WaitingCreatureUpdate(objectId);
             if (metadata != null)
             {
                 metadata = TakeNewest(objectId, metadata, spawnContinues);
@@ -102,6 +104,13 @@ public class EntityMetadataManager
                 metadata = newMetadata;
                 newerByType.Remove(kind);
             }
+            // A creature's infection, leash and size come as CreatureInfectionMetadata whatever creature metadata it has
+            if (metadata is CreatureMetadata creatureMetadata and not CreatureInfectionMetadata &&
+                newerByType.TryGetValue(typeof(CreatureInfectionMetadata), out EntityMetadata creatureUpdate))
+            {
+                creatureMetadata.TakeDecidedFrom((CreatureInfectionMetadata)creatureUpdate);
+                newerByType.Remove(typeof(CreatureInfectionMetadata));
+            }
             if (newerByType.Count == 0)
             {
                 newerMetadataById.Remove(entityId);
@@ -114,6 +123,13 @@ public class EntityMetadataManager
         return metadata;
     }
 
+    internal EntityMetadata WaitingCreatureUpdate(NitroxId entityId)
+    {
+        return newerMetadataById.TryGetValue(entityId, out Dictionary<Type, EntityMetadata> newerByType) &&
+               newerByType.TryGetValue(typeof(CreatureInfectionMetadata), out EntityMetadata waiting)
+            ? waiting
+            : null;
+    }
 
     /// <summary>
     ///     True between a spawner's own application of metadata and the final one (see <see cref="ApplyMetadata" />).
@@ -130,6 +146,10 @@ public class EntityMetadataManager
             newerMetadataById[entityId] = newerByType = [];
         }
         // Each creature update decides only some fields: a later one (a leash) must not drop what an earlier one decided (a size)
+        if (metadata is CreatureInfectionMetadata newer && newerByType.TryGetValue(typeof(CreatureInfectionMetadata), out EntityMetadata waiting))
+        {
+            metadata = CreatureMetadataUpdates.Merge((CreatureInfectionMetadata)waiting, newer);
+        }
         newerByType[metadata.GetType()] = metadata;
     }
 

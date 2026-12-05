@@ -6,19 +6,17 @@ using Nitrox.Model.Packets;
 namespace Nitrox.Model.Subnautica.Packets;
 
 /// <summary>
-///     A hit on a creature by a player who doesn't simulate it. The server sends it to the creature's simulating player, the only one
-///     changing the creature's health, or back to the sender when nobody simulates the creature.
+///     A hit on a target another client simulates; sent to the simulating client, or back to the sender when nobody simulates it.
 /// </summary>
 [Serializable]
-public class CreatureDamageAction : Packet
+public class DamageAction : Packet
 {
     /// <summary>
-    ///     How many times a player who couldn't apply the hit (creature not loaded) can send it back to the server so that it reaches
-    ///     the current simulating player.
+    ///     How many times a client that couldn't apply the hit can send it back to reach the current simulating client.
     /// </summary>
     public const byte MAX_HOPS = 2;
 
-    public NitroxId CreatureId { get; }
+    public NitroxId TargetId { get; }
 
     /// <summary>
     ///     Damage before DamageSystem.CalculateDamage, which the receiver runs again through LiveMixin.TakeDamage.
@@ -29,13 +27,12 @@ public class CreatureDamageAction : Packet
     public DamageType Type { get; }
 
     /// <summary>
-    ///     Hit position in the creature's local space because the creature isn't at exactly the same place for every player.
-    ///     Zero means the creature's position, like when no position is given to LiveMixin.TakeDamage.
+    ///     In the target's local space, as it is not at the same place on every client. Zero means the target's position.
     /// </summary>
     public NitroxVector3 LocalPosition { get; }
 
     /// <summary>
-    ///     Id of the object given as dealer to LiveMixin.TakeDamage (the player, a vehicle, a thrown object), if it has one.
+    ///     Id of the object given as dealer to LiveMixin.TakeDamage (the player, a creature, a vehicle, a thrown object), if it has one.
     /// </summary>
     public Optional<NitroxId> DealerId { get; }
 
@@ -44,13 +41,17 @@ public class CreatureDamageAction : Packet
     /// </summary>
     public byte Hops { get; }
 
-    public CreatureDamageAction(NitroxId creatureId, float originalDamage, DamageType type, NitroxVector3 localPosition, Optional<NitroxId> dealerId, byte hops)
+    // The game then calls LiveMixin.NotifyCreatureDeathsOfCreatureAttack, which spawns a killed creature's respawner
+    public bool ByCreatureAttack { get; }
+
+    public DamageAction(NitroxId targetId, float originalDamage, DamageType type, NitroxVector3 localPosition, Optional<NitroxId> dealerId, byte hops, bool byCreatureAttack)
     {
-        CreatureId = creatureId;
+        TargetId = targetId;
         OriginalDamage = originalDamage;
         Type = type;
         LocalPosition = localPosition;
         DealerId = dealerId;
         Hops = hops;
+        ByCreatureAttack = byCreatureAttack;
     }
 }

@@ -56,6 +56,7 @@ public sealed class LoadingPacketGate
         typeof(FMODCustomEmitterPacket),
         typeof(FMODStudioEmitterPacket),
         typeof(FMODEventInstancePacket),
+        typeof(CreatureBitePlayed),
         typeof(TorpedoShot),
         typeof(TorpedoHit),
         typeof(TorpedoTargetAcquired),

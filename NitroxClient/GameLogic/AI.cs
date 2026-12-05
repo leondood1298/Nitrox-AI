@@ -14,6 +14,7 @@ namespace NitroxClient.GameLogic;
 public sealed class AI
 {
     private readonly IPacketSender packetSender;
+    private readonly SimulationOwnership simulationOwnership;
     private readonly Dictionary<Creature, CreatureAction> actions = [];
     private readonly Dictionary<string, Type> cachedCreatureActionTypeByFullName;
 
@@ -23,35 +24,36 @@ public sealed class AI
     /// </summary>
     private readonly HashSet<Type> creatureActionWhitelist =
     [
-        typeof(AttackLastTarget), typeof(RangedAttackLastTarget), typeof(AttackCyclops), typeof(Poop)
+        typeof(AttackLastTarget), typeof(RangedAttackLastTarget), typeof(AttackCyclops), typeof(Poop),
+        // Only for the "attacking" pose while swimming to the meat or the peeper
+        typeof(SwimToMeat), typeof(SwimToHeroPeeper)
     ];
 
-    /// <summary>
-    /// In the future, ensure all creatures are synced. We want each of them to be individually
-    /// checked (that all their actions are synced) before marking them as synced.
-    /// </summary>
-    private readonly HashSet<Type> syncedCreatureWhitelist =
-    [
-        typeof(ReaperLeviathan), typeof(SeaDragon), typeof(SeaTreader), typeof(GhostLeviathan)
-    ];
+    // Resent unchanged for clients that loaded the creature after it was last sent
+    private const float ACTION_RESEND_SECONDS = 5f;
 
-    public AI(IPacketSender packetSender)
+    private readonly CreatureActionBroadcastFilter actionBroadcastFilter = new(ACTION_RESEND_SECONDS);
+
+    public AI(IPacketSender packetSender, SimulationOwnership simulationOwnership)
     {
         this.packetSender = packetSender;
+        this.simulationOwnership = simulationOwnership;
         Assembly assembly = Assembly.GetAssembly(typeof(CreatureAction));
         cachedCreatureActionTypeByFullName = assembly.GetTypes()
                                                      .Where(type => typeof(CreatureAction).IsAssignableFrom(type))
                                                      .ToDictionary(t => t.FullName, t => t);
     }
 
+    /// <summary>
+    ///     An action that is not replayed on the other clients is sent as none.
+    /// </summary>
     public void BroadcastNewAction(NitroxId creatureId, Creature creature, CreatureAction newAction)
     {
-        if (!syncedCreatureWhitelist.Contains(creature.GetType()))
+        string actionTypeName = newAction && IsReplayedAction(newAction.GetType()) ? newAction.GetType().FullName : CreatureActionBroadcastFilter.NO_ACTION;
+        if (actionBroadcastFilter.ShouldSend(creatureId, actionTypeName, Time.realtimeSinceStartup))
         {
-            return;
+            packetSender.Send(new CreatureActionChanged(creatureId, actionTypeName));
         }
-
-        packetSender.Send(new CreatureActionChanged(creatureId, newAction.GetType().FullName));
     }
 
     public void CreatureActionChanged(NitroxId id, string creatureActionTypeName)
@@ -60,11 +62,45 @@ public sealed class AI
         {
             return;
         }
-        if (cachedCreatureActionTypeByFullName.TryGetValue(creatureActionTypeName, out Type creatureActionType) &&
+        if (cachedCreatureActionTypeByFullName.TryGetValue(creatureActionTypeName, out Type creatureActionType) && IsReplayedAction(creatureActionType) &&
             creature.TryGetComponent(creatureActionType, out Component component) && component is CreatureAction creatureAction)
         {
             actions[creature] = creatureAction;
         }
+        else
+        {
+            actions.Remove(creature);
+        }
+    }
+
+    public bool MayRunAction(Creature creature, CreatureAction action, bool isPerform)
+    {
+        bool hasId = creature.TryGetNitroxId(out NitroxId creatureId);
+        return MayRunActionHere(hasId, hasId && simulationOwnership.HasAnyLockType(creatureId), IsReplayedAction(action.GetType()), isPerform);
+    }
+
+    /// <summary>
+    ///     A remote creature only starts and stops replayed actions (its pose); performing one would steer it or make it attack on its own.
+    /// </summary>
+    public static bool MayRunActionHere(bool hasId, bool simulatedLocally, bool actionReplayed, bool isPerform)
+    {
+        return !hasId || simulatedLocally || (actionReplayed && !isPerform);
+    }
+
+    public bool MayChooseAction(Creature creature)
+    {
+        bool hasId = creature.TryGetNitroxId(out NitroxId creatureId);
+        return MayChooseActionHere(hasId, hasId && simulationOwnership.HasAnyLockType(creatureId));
+    }
+
+    public static bool MayChooseActionHere(bool hasId, bool simulatedLocally)
+    {
+        return !hasId || simulatedLocally;
+    }
+
+    internal bool IsReplayedAction(Type actionType)
+    {
+        return creatureActionWhitelist.Contains(actionType);
     }
 
     public static void AggressiveWhenSeeTargetChanged(NitroxId creatureId, NitroxId targetId, bool locked, float aggressionAmount)
@@ -161,16 +197,6 @@ public sealed class AI
             return false;
         }
         return true;
-    }
-
-    public bool IsCreatureActionWhitelisted(CreatureAction creatureAction)
-    {
-        return creatureActionWhitelist.Contains(creatureAction.GetType());
-    }
-
-    public bool IsCreatureWhitelisted(Creature creature)
-    {
-        return syncedCreatureWhitelist.Contains(creature.GetType());
     }
 
     /// <summary>

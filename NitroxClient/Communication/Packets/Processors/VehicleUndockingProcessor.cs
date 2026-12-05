@@ -1,5 +1,6 @@
 using System.Collections;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication.Abstract;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
@@ -8,18 +9,31 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager remotePlayerManager) : IClientPacketProcessor<VehicleUndocking>
+internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager remotePlayerManager, IMultiplayerSession multiplayerSession) : IClientPacketProcessor<VehicleUndocking>
 {
     private readonly PlayerManager remotePlayerManager = remotePlayerManager;
     private readonly Vehicles vehicles = vehicles;
+    private readonly IMultiplayerSession multiplayerSession = multiplayerSession;
 
     public Task Process(ClientProcessorContext context, VehicleUndocking packet)
     {
-        GameObject vehicleGo = NitroxEntity.RequireObjectFrom(packet.VehicleId);
-        GameObject vehicleDockingBayGo = NitroxEntity.RequireObjectFrom(packet.DockId);
+        // The vehicle or its base may not be loaded here (out of range, or no longer there when replayed after loading)
+        if (!NitroxEntity.TryGetComponentFrom(packet.VehicleId, out Vehicle vehicle) || !NitroxEntity.TryGetComponentFrom(packet.DockId, out VehicleDockingBay vehicleDockingBay))
+        {
+            Log.Warn($"[{nameof(VehicleUndockingProcessor)}] Vehicle {packet.VehicleId} or dock {packet.DockId} is not loaded here");
+            return Task.CompletedTask;
+        }
+        GameObject vehicleGo = vehicle.gameObject;
 
-        Vehicle vehicle = vehicleGo.RequireComponent<Vehicle>();
-        VehicleDockingBay vehicleDockingBay = vehicleDockingBayGo.RequireComponent<VehicleDockingBay>();
+        if (Vehicles.IsRefusedDocking(packet.SessionId, multiplayerSession.Reservation.SessionId, packet.UndockingStart))
+        {
+            // Another vehicle got the bay first; our docking, finished or not, must end outside the bay
+            Log.Info($"[{nameof(VehicleUndockingProcessor)}] The server gave bay {packet.DockId} to another vehicle; {packet.VehicleId} leaves it");
+            vehicles.EndRemoteDocking(vehicle);
+            Vehicles.SendOutOfBay(vehicleDockingBay, vehicle);
+            vehicles.DockingRefused(vehicle, vehicleDockingBay);
+            return Task.CompletedTask;
+        }
 
         using (PacketSuppressor<VehicleUndocking>.Suppress())
         {
@@ -43,6 +57,11 @@ internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager
 
     private void StartVehicleUndocking(VehicleUndocking packet, GameObject vehicleGo, Vehicle vehicle, VehicleDockingBay vehicleDockingBay)
     {
+        if (vehicles.EndRemoteDocking(vehicle) || vehicleDockingBay.GetDockedVehicle() != vehicle)
+        {
+            // Not docked here (e.g. replayed after loading a snapshot that shows it free): nothing to open
+            return;
+        }
         vehicleDockingBay.subRoot.BroadcastMessage("OnLaunchBayOpening", SendMessageOptions.DontRequireReceiver);
         SkyEnvironmentChanged.Broadcast(vehicleGo, (GameObject)null);
 
@@ -63,13 +82,21 @@ internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager
 
     private void FinishVehicleUndocking(VehicleUndocking packet, Vehicle vehicle, VehicleDockingBay vehicleDockingBay)
     {
-        if (vehicleDockingBay.GetSubRoot().isCyclops)
+        vehicles.EndRemoteDocking(vehicle);
+        // The bay may already hold the next vehicle here (docked while this undocking was still played)
+        if (vehicleDockingBay.GetDockedVehicle() == vehicle)
         {
-            vehicleDockingBay.SetVehicleUndocked();
+            if (vehicleDockingBay.GetSubRoot().isCyclops)
+            {
+                vehicleDockingBay.SetVehicleUndocked();
+            }
+            vehicleDockingBay.dockedVehicle = null;
+            vehicleDockingBay.CancelInvoke(nameof(VehicleDockingBay.RepairVehicle));
         }
-        vehicleDockingBay.dockedVehicle = null;
-        vehicleDockingBay.CancelInvoke(nameof(VehicleDockingBay.RepairVehicle));
-        vehicle.docked = false;
+        if (vehicle.docked)
+        {
+            vehicle.docked = false;
+        }
         if (remotePlayerManager.TryFind(packet.SessionId, out RemotePlayer player))
         {
             // Sometimes the player is not set accordingly which stretches the player's model instead of putting them in place

@@ -5,25 +5,24 @@ using Nitrox.Model.DataStructures.Unity;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
+// Given by the server to a creature it spawns that has no metadata of its own
 [Serializable, DataContract]
-public class StayAtLeashPositionMetadata : EntityMetadata
+public class StayAtLeashPositionMetadata : CreatureMetadata
 {
-    [DataMember(Order = 1)]
-    public NitroxVector3 LeashPosition { get; }
-
     [IgnoreConstructor]
     protected StayAtLeashPositionMetadata()
     {
         // Constructor for serialization. Has to be "protected" for json serialization.
     }
 
-    public StayAtLeashPositionMetadata(NitroxVector3 leashPosition)
+    public StayAtLeashPositionMetadata(NitroxVector3 leashPosition, float infectedAmount, float enzymeEndTime = NO_ENZYME, bool hasLeash = true, bool hasSize = false,
+                                       float size = 0f, float health = UNKNOWN_HEALTH, float tempDamage = 0f)
+        : base(infectedAmount, enzymeEndTime, hasLeash, leashPosition, hasSize, size, health, tempDamage)
     {
-        LeashPosition = leashPosition;
     }
 
     public override string ToString()
     {
-        return $"[{nameof(StayAtLeashPositionMetadata)} LeashPosition: {LeashPosition}]";
+        return $"[{nameof(StayAtLeashPositionMetadata)} {base.ToString()}]";
     }
 }

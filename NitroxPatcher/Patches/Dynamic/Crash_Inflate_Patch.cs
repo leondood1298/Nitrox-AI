@@ -1,0 +1,20 @@
+using System.Reflection;
+using NitroxClient.GameLogic;
+using static Nitrox.Model.Subnautica.Packets.CreatureEffectPlayed;
+
+namespace NitroxPatcher.Patches.Dynamic;
+
+public sealed partial class Crash_Inflate_Patch : NitroxPatch, IDynamicPatch
+{
+    private static readonly MethodInfo TARGET_METHOD = Reflect.Method((Crash t) => t.Inflate());
+
+    public static void Prefix(Crash __instance, out Crash.State __state)
+    {
+        __state = __instance.state;
+    }
+
+    public static void Postfix(Crash __instance, Crash.State __state)
+    {
+        Resolve<CreatureEffects>().CrashStateChanged(__instance, __instance.state != __state, CreatureEffect.CRASH_INFLATING);
+    }
+}

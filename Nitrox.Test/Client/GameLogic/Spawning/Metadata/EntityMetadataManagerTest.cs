@@ -43,6 +43,32 @@ public sealed class EntityMetadataManagerTest
         Assert.AreSame(laterUpdate, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false));
     }
 
+    [TestMethod]
+    public void ACreaturesSizeSentBeforeItSpawnedHereIsTakenIntoItsOwnKindOfMetadata()
+    {
+        // A Stalker another client just made: spawned with its friendship, then its size and leash came as separate updates
+        StalkerMetadata spawnedWith = new(Optional.Empty, 0d, CreatureMetadata.UNDECIDED);
+        manager.RegisterNewerMetadata(entityId, new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED).WithSize(0.1035f));
+        manager.RegisterNewerMetadata(entityId, new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED).WithLeash(new Nitrox.Model.DataStructures.Unity.NitroxVector3(1f, 2f, 3f)));
+
+        CreatureMetadata taken = (CreatureMetadata)manager.TakeNewest(entityId, spawnedWith, spawnContinues: false);
+
+        Assert.IsTrue(taken.HasSize);
+        Assert.AreEqual(0.1035f, taken.Size);
+        Assert.IsTrue(taken.HasLeash, "The later leash update must not have dropped the size, nor the size the leash.");
+        Assert.IsNull(manager.WaitingCreatureUpdate(entityId), "It is used for one spawn only.");
+    }
+
+    [TestMethod]
+    public void ACreatureSpawnedWithoutMetadataFindsTheUpdateSentMeanwhile()
+    {
+        CreatureMetadata update = new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED).WithSize(0.4f);
+        manager.RegisterNewerMetadata(entityId, update);
+
+        Assert.AreSame(update, manager.WaitingCreatureUpdate(entityId));
+    }
+
+    [TestMethod]
     public void OnlyAnUpdateOfTheSameKindStandsIn()
     {
         manager.RegisterNewerMetadata(entityId, new ThermalPlantMetadata(60f));

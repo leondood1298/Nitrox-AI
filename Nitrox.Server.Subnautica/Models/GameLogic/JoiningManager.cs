@@ -178,6 +178,11 @@ internal sealed class JoiningManager(
         List<GlobalRootEntity> globalRootEntities = worldEntityManager.GetGlobalRootEntities(true);
         bool isFirstPlayer = playerManager.GetConnectedPlayers().Count == 1;
 
+        // The infection is the world's, not the player's: stages and the cure that happened while they were away count
+        SubnauticaServerOptions serverOptions = options.Value;
+        player.Stats = storyManager.WithSharedInfection(player.Stats ?? new PlayerStatsData(serverOptions.DefaultOxygenValue, serverOptions.DefaultMaxOxygenValue, serverOptions.DefaultHealthValue,
+                                                                                            serverOptions.DefaultHungerValue, serverOptions.DefaultThirstValue, serverOptions.DefaultInfectionValue));
+
         InitialPlayerSync initialPlayerSync = new(
             player.GameObjectId,
             wasBrandNewPlayer,

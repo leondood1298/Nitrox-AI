@@ -13,6 +13,9 @@ namespace NitroxClient.Communication.Packets.Processors;
 
 internal sealed class VehicleDockingProcessor(Vehicles vehicles) : IClientPacketProcessor<VehicleDocking>
 {
+    // Longer than the game's undocking and than a refusal's way back from the server
+    private const float MAX_WAIT_FOR_BAY_SECONDS = 10f;
+
     private readonly Vehicles vehicles = vehicles;
 
     public Task Process(ClientProcessorContext context, VehicleDocking packet)
@@ -29,13 +32,21 @@ internal sealed class VehicleDockingProcessor(Vehicles vehicles) : IClientPacket
             return Task.CompletedTask;
         }
 
-        VehicleMovementReplicator vehicleMovementReplicator = vehicle.GetComponent<VehicleMovementReplicator>();
+        if (dockingBay.GetDockedVehicle() == vehicle)
+        {
+            // Already docked there, e.g. from the snapshot this packet was held for
+            vehicles.SetOnPilotMode(packet.VehicleId, packet.SessionId, false);
+            return Task.CompletedTask;
+        }
 
-        vehicle.StartCoroutine(DelayAnimationAndDisablePiloting(vehicle, vehicleMovementReplicator, dockingBay, packet.VehicleId, packet.SessionId));
+        int dockingNumber = vehicles.BeginRemoteDocking(vehicle, dockingBay);
+        VehicleMovementReplicator vehicleMovementReplicator = vehicle.GetComponent<VehicleMovementReplicator>();
+        vehicle.StartCoroutine(DelayAnimationAndDisablePiloting(vehicle, vehicleMovementReplicator, dockingBay, packet.VehicleId, packet.SessionId, dockingNumber));
         return Task.CompletedTask;
     }
 
-    private IEnumerator DelayAnimationAndDisablePiloting(Vehicle vehicle, VehicleMovementReplicator vehicleMovementReplicator, VehicleDockingBay vehicleDockingBay, NitroxId vehicleId, SessionId sessionId)
+    private IEnumerator DelayAnimationAndDisablePiloting(Vehicle vehicle, VehicleMovementReplicator vehicleMovementReplicator, VehicleDockingBay vehicleDockingBay, NitroxId vehicleId,
+                                                         SessionId sessionId, int dockingNumber)
     {
         // Consider the vehicle movement latency (we don't teleport the vehicle to the docking position)
         if (vehicleMovementReplicator)
@@ -49,31 +60,36 @@ internal sealed class VehicleDockingProcessor(Vehicles vehicles) : IClientPacket
             yield return Yielders.WaitFor1Second;
         }
 
+        // The server gave this vehicle the bay, so another vehicle in it is on its way out (our refused docking or an undocking).
+        // Docking over it would leave two vehicles marked docked in one bay.
+        float waited = 0f;
+        while (vehicleDockingBay && vehicles.IsRemoteDockingCurrent(vehicle, dockingNumber) && Vehicles.GetOtherVehicleInBay(vehicleDockingBay, vehicle) &&
+               waited < MAX_WAIT_FOR_BAY_SECONDS)
+        {
+            yield return null;
+            waited += Time.deltaTime;
+        }
+
+        // Undocked meanwhile (e.g. both were held during loading), or the bay was destroyed
+        if (!vehicles.IsRemoteDockingCurrent(vehicle, dockingNumber) || !vehicleDockingBay)
+        {
+            yield break;
+        }
+        vehicles.EndRemoteDocking(vehicle);
+
+        Vehicle stillInBay = Vehicles.GetOtherVehicleInBay(vehicleDockingBay, vehicle);
+        if (stillInBay)
+        {
+            Log.Warn($"[{nameof(VehicleDockingProcessor)}] Bay of {vehicleDockingBay.GetSubRoot().name} still held {stillInBay.name} when {vehicleId} docked there; sending it out");
+            Vehicles.SendOutOfBay(vehicleDockingBay, stillInBay);
+        }
+
         // DockVehicle sets the rigid body kinematic of the vehicle to true, we don't want that behaviour
         // Therefore disable kinematic (again) to remove the bouncing behavior
-        DockRemoteVehicle(vehicleDockingBay, vehicle);
+        Vehicles.DockWithoutPlayer(vehicleDockingBay, vehicle);
         vehicle.useRigidbody.isKinematic = false;
 
         yield return Yielders.WaitFor2Seconds;
         vehicles.SetOnPilotMode(vehicleId, sessionId, false);
-    }
-
-    /// Copy of
-    /// <see cref="VehicleDockingBay.DockVehicle" />
-    /// without the player centric bits
-    private void DockRemoteVehicle(VehicleDockingBay bay, Vehicle vehicle)
-    {
-        bay.dockedVehicle = vehicle;
-        LargeWorldStreamer.main.cellManager.UnregisterEntity(bay.dockedVehicle.gameObject);
-        bay.dockedVehicle.transform.parent = bay.GetSubRoot().transform;
-        vehicle.docked = true;
-        bay.vehicle_docked_param = true;
-        SkyEnvironmentChanged.Broadcast(vehicle.gameObject, bay.subRoot);
-        bay.GetSubRoot().BroadcastMessage("UnlockDoors", SendMessageOptions.DontRequireReceiver);
-
-        // We are only actually adding the health if we have a lock on the vehicle so we're fine to keep this routine going on.
-        // If vehicle ownership changes then it'll still be fine because the verification will still be on the vehicle ownership.
-        bay.CancelInvoke(nameof(VehicleDockingBay.RepairVehicle));
-        bay.InvokeRepeating(nameof(VehicleDockingBay.RepairVehicle), 0.0f, 5f);
     }
 }

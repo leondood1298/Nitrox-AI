@@ -35,8 +35,6 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [ProtoInclude(76, typeof(RadiationMetadata))]
 [ProtoInclude(77, typeof(CrashHomeMetadata))]
 [ProtoInclude(78, typeof(EatableMetadata))]
-[ProtoInclude(79, typeof(SeaTreaderMetadata))]
-[ProtoInclude(80, typeof(StayAtLeashPositionMetadata))]
 [ProtoInclude(81, typeof(EggMetadata))]
 [ProtoInclude(82, typeof(PlantableMetadata))]
 [ProtoInclude(83, typeof(FruitPlantMetadata))]

@@ -4,6 +4,7 @@ using System.Text;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.Helper;
 using NitroxClient.GameLogic.InitialSync.Abstract;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
@@ -37,7 +38,7 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
         AddStep(sync => SetPlayerIntroCinematicMode(sync.IntroCinematicMode));
         AddStep(sync => SetPlayerGameObjectId(sync.PlayerGameObjectId));
         AddStep(sync => AddStartingItemsToPlayer(sync.FirstTimeConnecting));
-        AddStep(sync => SetPlayerStats(sync.PlayerStatsData));
+        AddStep(sync => SetPlayerStats(sync.PlayerStatsData, sync.StoryGoalData.CompletedGoals));
         AddStep(sync => SetUsedItems(sync.UsedItems));
         AddStep(sync => SetPlayerGameMode(sync.GameMode));
         AddStep(sync => ApplySettings(sync.KeepInventoryOnDeath, sync.SessionSettings.FastHatch, sync.SessionSettings.FastGrow, sync.MarkDeathPointsWithBeacon));
@@ -108,24 +109,21 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
         }
     }
 
-    private static void SetPlayerStats(PlayerStatsData statsData)
+    private static void SetPlayerStats(PlayerStatsData statsData, List<string> completedGoals)
     {
         if (statsData != null)
         {
+            // AddOxygen only tops up and the fresh player's lungs are full, so the stored level is set rather than added
+            Player.main.oxygenMgr.RemoveOxygen(Player.main.oxygenMgr.GetOxygenAvailable());
             Player.main.oxygenMgr.AddOxygen(statsData.Oxygen);
             // Spawning a player with 0 health makes them invincible so we'd rather set it to 1 HP
             Player.main.liveMixin.health = Mathf.Max(1f, statsData.Health);
             Survival survivalComponent = Player.main.GetComponent<Survival>();
             survivalComponent.food = statsData.Food;
             survivalComponent.water = statsData.Water;
+            // The infection is shared (SharedInfection); the hand is revealed as on loading a save, without the cinematic
             Player.main.infectedMixin.SetInfectedAmount(statsData.InfectionAmount);
-
-            //If InfectionAmount is at least 1f then the infection reveal should have happened already.
-            //If InfectionAmount is below 1f then the reveal has not.
-            if (statsData.InfectionAmount >= 1f)
-            {
-                Player.main.infectionRevealed = true;
-            }
+            Log.Info($"Received the world's infection: {statsData.InfectionAmount}, revealed: {Player.main.infectionRevealed}");
 
             // We need to make the player invincible before he finishes loading because in some cases he will eventually die before loading
             Player.main.liveMixin.invincible = true;

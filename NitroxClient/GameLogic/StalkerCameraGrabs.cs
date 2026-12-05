@@ -39,6 +39,7 @@ public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership, 
         if (carriersByCameraId.TryGetValue(cameraId, out IStalker stalker))
         {
             carriersByCameraId.Remove(cameraId);
+            simulationOwnership.SetCarriedByCreature(cameraId, false);
             stalker.Drop();
         }
     }
@@ -82,19 +83,31 @@ public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership, 
             stalker.ForgetTarget();
             return;
         }
+        bool carries = false;
         try
         {
             applyingGrantedPickup = true;
+            carries = stalker.PickUp();
         }
         finally
         {
             applyingGrantedPickup = false;
+            // The game can still refuse: the camera went into a player's hands meanwhile, for example
+            if (carries)
+            {
+                Carry(stalker, cameraId);
+            }
+            else
+            {
+                GiveLockBack(cameraId);
+            }
         }
     }
 
     private void Carry(IStalker stalker, NitroxId cameraId)
     {
         carriersByCameraId[cameraId] = stalker;
+        simulationOwnership.SetCarriedByCreature(cameraId, true);
         // A camera only reports its position while a player flies it
         if (EntityPositionBroadcaster.Instance)
         {
@@ -104,6 +117,7 @@ public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership, 
 
     private void GiveLockBack(NitroxId cameraId)
     {
+        simulationOwnership.SetCarriedByCreature(cameraId, false);
         // Kept if the local player controls the camera with it
         if (simulationOwnership.HasExclusiveLock(cameraId) && !mapRoomCameras.HasLocalControl(cameraId) && !mapRoomCameras.HasPendingControl(cameraId))
         {
@@ -118,6 +132,8 @@ public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership, 
     {
         bool StillWantsTarget { get; }
 
+        /// <returns>Whether the Stalker carries the camera now.</returns>
+        bool PickUp();
         void Drop();
         void ForgetTarget();
     }
@@ -126,6 +142,11 @@ public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership, 
     {
         public bool StillWantsTarget => collectShiny && camera && collectShiny.shinyTarget == camera;
 
+        public bool PickUp()
+        {
+            collectShiny.TryPickupShinyTarget();
+            return StillWantsTarget && collectShiny.targetPickedUp;
+        }
 
         public void Drop()
         {

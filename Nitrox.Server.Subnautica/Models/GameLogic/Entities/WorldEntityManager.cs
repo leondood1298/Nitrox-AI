@@ -36,6 +36,9 @@ internal sealed class WorldEntityManager
 
     private readonly Lock worldEntitiesLock = new();
 
+    private const int MAX_RECENT_CORPSES = 64;
+    private readonly List<NitroxId> recentCorpseIds = [];
+
     /// <summary>
     ///     Global root entities that are always visible.
     /// </summary>
@@ -93,6 +96,11 @@ internal sealed class WorldEntityManager
         // TODO: refactor if there are more entities that should not be persisted
         return GetGlobalRootEntities(true).Where(entity =>
         {
+            if (!NitroxClassIds.IsSaved(entity))
+            {
+                return false;
+            }
+
             if (entity.Metadata is CyclopsMetadata cyclopsMetadata)
             {
                 // Do not save cyclops wrecks
@@ -418,6 +426,28 @@ internal sealed class WorldEntityManager
         }
 
         return true;
+    }
+
+    // A dead creature's corpse stays in the clients' worlds until its cell unloads. Only the last few are kept: a corpse is
+    // eaten, if at all, in the frame its predator killed it (MeleeAttack.OnTouch).
+    public void RememberCorpse(NitroxId creatureId)
+    {
+        lock (recentCorpseIds)
+        {
+            if (recentCorpseIds.Count >= MAX_RECENT_CORPSES)
+            {
+                recentCorpseIds.RemoveAt(0);
+            }
+            recentCorpseIds.Add(creatureId);
+        }
+    }
+
+    public bool TryForgetCorpse(NitroxId creatureId)
+    {
+        lock (recentCorpseIds)
+        {
+            return recentCorpseIds.Remove(creatureId);
+        }
     }
 
     /// <summary>

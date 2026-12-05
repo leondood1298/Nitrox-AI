@@ -19,6 +19,12 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
         // Persist the previous health value
         __state = __instance.health;
 
+        // A bite on the local player by a creature another client simulates is reported by that client
+        if (dealer && Resolve<CreatureAttacksOnPlayers>().IsLeftToSimulatingPlayer(__instance, dealer))
+        {
+            return false;
+        }
+
         // Only the simulating player changes a creature's health (see CreatureHealthManager)
         if (CreatureHealthManager.IsHealthSynced(__instance, out NitroxId creatureId))
         {
@@ -31,15 +37,33 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return Resolve<MapRoomCameraStates>().ChangesHealthHere(camera);
         }
 
-        if (!Resolve<LiveMixinManager>().IsWhitelistedUpdateType(__instance))
+        LiveMixinManager liveMixinManager = Resolve<LiveMixinManager>();
+        if (!liveMixinManager.IsWhitelistedUpdateType(__instance))
         {
             return true; // everyone should process this locally
         }
 
-        return Resolve<LiveMixinManager>().ShouldApplyNextHealthUpdate(__instance, dealer);
+        if (liveMixinManager.IsRemoteHealthChanging)
+        {
+            return true;
+        }
+
+        if (!__instance.TryGetNitroxId(out NitroxId vehicleId) || LiveMixinManager.IsDockedVehicleCollision(__instance, dealer))
+        {
+            return false;
+        }
+
+        // Only the simulating client changes a vehicle's or Cyclops' health; a hit only we deal is sent there
+        bool apply = Resolve<CreatureHealthManager>().ShouldApplyVehicleDamage(__instance, vehicleId, originalDamage, position, type, dealer);
+        if (apply)
+        {
+            // Read if this hit destroys the vehicle (Vehicle_OnKill_Patch)
+            liveMixinManager.LastAppliedVehicleHit = $"{originalDamage:0.#} {type} from {(dealer ? dealer.name : "no dealer")}";
+        }
+        return apply;
     }
 
-    public static void Postfix(float __state, LiveMixin __instance, float originalDamage, GameObject dealer, bool __runOriginal)
+    public static void Postfix(float __state, LiveMixin __instance, float originalDamage, DamageType type, GameObject dealer, bool __runOriginal)
     {
         if (!__runOriginal)
         {
@@ -49,6 +73,7 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
         // IsRemoteHealthChanging means we're replicating an action from the server and BaseCell is managed by BaseLeakManager
         if (Resolve<LiveMixinManager>().IsRemoteHealthChanging || __instance.GetComponent<BaseCell>())
         {
+
             return;
         }
 
@@ -57,6 +82,10 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
         {
             return;
         }
+
+        // Remote players' bodies take no damage here, so a creature's hit on one is passed on to that player (also an
+        // explosion of a local creature, which names no dealer)
+        Resolve<CreatureAttacksOnPlayers>().ReportIfHitOnRemotePlayer(__instance, dealer, originalDamage, type);
 
         // At this point, if the victim didn't take damage, there's no point in broadcasting it
         if (__state == __instance.health)

@@ -59,6 +59,11 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
             {
                 DestroyCyclopsDamagePoint(cyclopsDamagePoint);
             }
+            else if (gameObject.TryGetComponent(out SeaEmperorBaby seaEmperorBaby))
+            {
+                // A baby is removed when it leaves through the portal
+                seaEmperorBaby.Teleport();
+            }
             else
             {
                 Entities.DestroyObject(gameObject);

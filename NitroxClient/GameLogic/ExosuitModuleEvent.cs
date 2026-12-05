@@ -1,6 +1,8 @@
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication;
 using NitroxClient.Communication.Abstract;
+using NitroxClient.MonoBehaviours.Vehicles;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
@@ -59,6 +61,18 @@ public class ExosuitModuleEvent
                 drillArm.animator.SetBool(UseToolAnimation, false);
                 drillArm.StopEffects();
                 break;
+            case ExosuitArmAction.DRILL_HIT_START:
+                // What ExosuitDrillArm.OnHit shows, which runs for the pilot only
+                drillArm.loopHit.Play();
+                if (drillArm.fxControl && drillArm.fxControl.emitters.Length > 0 && drillArm.fxControl.emitters[0].fxPS &&
+                    !drillArm.fxControl.emitters[0].fxPS.emission.enabled)
+                {
+                    drillArm.fxControl.Play(0);
+                }
+                break;
+            case ExosuitArmAction.DRILL_HIT_END:
+                drillArm.StopEffects();
+                break;
             default:
                 Log.Error($"Drill arm got an arm action it should not get: {armAction}");
                 break;
@@ -75,25 +89,39 @@ public class ExosuitModuleEvent
                 break;
             case ExosuitArmAction.START_USE_TOOL:
                 grapplingArm.animator.SetBool(UseToolAnimation, true);
-                if (!grapplingArm.rope.isLaunching)
+                LaunchHookCopy(grapplingArm);
+                // Each client plays the shot itself; the pilot's client does not send it (ExosuitGrapplingArm_OnHit_Patch)
+                using (PacketSuppressor<FMODAssetPacket>.Suppress())
                 {
-                    grapplingArm.rope.LaunchHook(35f);
+                    Utils.PlayFMODAsset(grapplingArm.shootSound, grapplingArm.front, 15f);
                 }
-
-                GrapplingHook hook = grapplingArm.hook;
-
-                hook.transform.parent = null;
-                hook.transform.position = grapplingArm.front.transform.position;
-                hook.SetFlying(true);
-                Exosuit componentInParent = grapplingArm.GetComponentInParent<Exosuit>();
-
-                Utils.PlayFMODAsset(grapplingArm.shootSound, grapplingArm.front, 15f);
-                grapplingArm.grapplingStartPos = componentInParent.transform.position;
                 break;
             default:
                 Log.Error($"Grappling arm got an arm action it should not get: {armAction}");
                 break;
         }
+    }
+
+    /// <summary>
+    ///     Launches a remote player's hook as ExosuitGrapplingArm.OnHit does; its flight then follows GrapplingHookMovement.
+    ///     A hook still in its arm would ignore the movement.
+    /// </summary>
+    public static void LaunchHookCopy(ExosuitGrapplingArm grapplingArm)
+    {
+        GrapplingHookOwner.Mark(grapplingArm);
+        if (grapplingArm.hook.flying)
+        {
+            return;
+        }
+        if (!grapplingArm.rope.isLaunching)
+        {
+            grapplingArm.rope.LaunchHook(35f);
+        }
+        GrapplingHook hook = grapplingArm.hook;
+        hook.transform.parent = null;
+        hook.transform.position = grapplingArm.front.transform.position;
+        hook.SetFlying(true);
+        grapplingArm.grapplingStartPos = grapplingArm.GetComponentInParent<Exosuit>().transform.position;
     }
 
     public static void UsePropulsion(ExosuitPropulsionArm propulsionArm, ExosuitArmAction armAction)

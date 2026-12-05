@@ -12,10 +12,16 @@ public class TorpedoHit : Packet
     public NitroxVector3 Position { get; }
     public NitroxQuaternion Rotation { get; }
 
-    public TorpedoHit(NitroxId bulletId, NitroxVector3 position, NitroxQuaternion rotation)
+    /// <summary>
+    ///     A struck torpedo explodes twice in the game (Bullet.Update calls OnHit, then OnEnergyDepleted); one out of energy explodes once.
+    /// </summary>
+    public bool Collided { get; }
+
+    public TorpedoHit(NitroxId bulletId, NitroxVector3 position, NitroxQuaternion rotation, bool collided)
     {
         BulletId = bulletId;
         Position = position;
         Rotation = rotation;
+        Collided = collided;
     }
 }

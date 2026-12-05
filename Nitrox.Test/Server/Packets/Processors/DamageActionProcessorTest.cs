@@ -7,18 +7,21 @@ using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Packets;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.GameLogic;
+using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 [TestClass]
-public class CreatureDamageActionProcessorTest
+public class DamageActionProcessorTest
 {
     private RecordingPacketSender packetSender;
     private SimulationOwnershipData simulationOwnershipData;
-    private CreatureDamageActionProcessor processor;
+    private EntityRegistry entityRegistry;
+    private DamageActionProcessor processor;
     private Player attacker;
     private Player simulatingPlayer;
     private AuthProcessorContext context;
@@ -28,7 +31,8 @@ public class CreatureDamageActionProcessorTest
     {
         packetSender = new RecordingPacketSender();
         simulationOwnershipData = new SimulationOwnershipData();
-        processor = new CreatureDamageActionProcessor(simulationOwnershipData, NullLogger<CreatureDamageActionProcessor>.Instance);
+        entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
+        processor = new DamageActionProcessor(simulationOwnershipData, entityRegistry, NullLogger<DamageActionProcessor>.Instance);
         attacker = CreatePlayer(1);
         simulatingPlayer = CreatePlayer(2);
         context = new AuthProcessorContext(attacker, packetSender);
@@ -39,7 +43,7 @@ public class CreatureDamageActionProcessorTest
     {
         NitroxId creatureId = new();
         simulationOwnershipData.TryAcquire(creatureId, simulatingPlayer, SimulationLockType.TRANSIENT);
-        CreatureDamageAction hit = CreateHit(creatureId, 25f, 0);
+        DamageAction hit = CreateHit(creatureId, 25f, 0);
 
         await processor.Process(context, hit);
 
@@ -103,7 +107,7 @@ public class CreatureDamageActionProcessorTest
         NitroxId creatureId = new();
         simulationOwnershipData.TryAcquire(creatureId, simulatingPlayer, SimulationLockType.TRANSIENT);
 
-        await processor.Process(context, CreateHit(creatureId, 25f, CreatureDamageAction.MAX_HOPS + 1));
+        await processor.Process(context, CreateHit(creatureId, 25f, DamageAction.MAX_HOPS + 1));
 
         packetSender.Sent.Should().BeEmpty();
     }
@@ -123,9 +127,47 @@ public class CreatureDamageActionProcessorTest
         packetSender.Sent.Should().BeEmpty();
     }
 
-    private static CreatureDamageAction CreateHit(NitroxId creatureId, float damage, int hops)
+    [TestMethod]
+    [DataRow(DamageActionProcessor.MAX_DAMAGE * 2f, 0f)]
+    [DataRow(25f, float.NaN)]
+    [DataRow(25f, DamageActionProcessor.MAX_LOCAL_DISTANCE * 2f)]
+    public async Task Process_ValuesOutOfRange_DropsHit(float damage, float localX)
     {
-        return new CreatureDamageAction(creatureId, damage, DamageType.Normal, NitroxVector3.Zero, Optional.Empty, (byte)hops);
+        NitroxId creatureId = new();
+        simulationOwnershipData.TryAcquire(creatureId, simulatingPlayer, SimulationLockType.TRANSIENT);
+
+        await processor.Process(context, new DamageAction(creatureId, damage, DamageType.Normal, new NitroxVector3(localX, 0f, 0f), Optional.Empty, 0, false));
+
+        packetSender.Sent.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task Process_TargetIsAnItemInAnInventory_DropsHit()
+    {
+        InventoryItemEntity item = new(new NitroxId(), "classId", new NitroxTechType("Peeper"), null, new NitroxId(), []);
+        entityRegistry.AddOrUpdate(item);
+        simulationOwnershipData.TryAcquire(item.Id, simulatingPlayer, SimulationLockType.TRANSIENT);
+
+        await processor.Process(context, CreateHit(item.Id, 25f, 0));
+
+        packetSender.Sent.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public async Task Process_TargetIsAKnownCreature_SendsHitToSimulatingPlayer()
+    {
+        WorldEntity peeper = new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Peeper"), 0, "classId", true, new NitroxId(), null);
+        entityRegistry.AddOrUpdate(peeper);
+        simulationOwnershipData.TryAcquire(peeper.Id, simulatingPlayer, SimulationLockType.TRANSIENT);
+
+        await processor.Process(context, CreateHit(peeper.Id, 25f, 0));
+
+        packetSender.Sent.Should().ContainSingle().Which.SessionId.Should().Be(simulatingPlayer.SessionId);
+    }
+
+    private static DamageAction CreateHit(NitroxId creatureId, float damage, int hops)
+    {
+        return new DamageAction(creatureId, damage, DamageType.Normal, NitroxVector3.Zero, Optional.Empty, (byte)hops, false);
     }
 
     private static Player CreatePlayer(ushort sessionId)

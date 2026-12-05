@@ -10,4 +10,7 @@ public sealed partial class CollectShiny_TryPickupShinyTarget_Patch : NitroxPatc
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((CollectShiny t) => t.TryPickupShinyTarget());
 
+    public static bool Prefix(CollectShiny __instance) => Resolve<StalkerShinyGrabs>().MayPickUp(__instance);
+
+    public static void Postfix(CollectShiny __instance) => Resolve<StalkerShinyGrabs>().PickedUp(__instance);
 }

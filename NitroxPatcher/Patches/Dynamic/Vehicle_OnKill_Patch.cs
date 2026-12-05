@@ -11,10 +11,19 @@ public sealed partial class Vehicle_OnKill_Patch : NitroxPatch, IDynamicPatch
 
     public static void Prefix(Vehicle __instance)
     {
-        if (__instance.TryGetIdOrWarn(out NitroxId id) && Resolve<SimulationOwnership>().HasAnyLockType(id))
+        if (__instance.TryGetIdOrWarn(out NitroxId id))
         {
-            Resolve<SimulationOwnership>().StopSimulatingEntity(id);
-            Resolve<Vehicles>().BroadcastDestroyedVehicle(id);
+            bool simulatedHere = Resolve<SimulationOwnership>().HasAnyLockType(id);
+            // The server logs who removed the vehicle, we log why
+            CrushDamage crushDamage = __instance.GetComponent<CrushDamage>();
+            string crushDepth = crushDamage ? crushDamage.crushDepth.ToString("0") : "-";
+            bool pilotedHere = Player.main && Player.main.GetVehicle() == __instance;
+            string broadcast = simulatedHere ? "broadcasting its destruction" : "not broadcast";
+            if (simulatedHere)
+            {
+                Resolve<SimulationOwnership>().StopSimulatingEntity(id);
+                Resolve<Vehicles>().BroadcastDestroyedVehicle(id);
+            }
         }
         foreach (RemotePlayerIdentifier identifier in __instance.GetComponentsInChildren<RemotePlayerIdentifier>(true))
         {
