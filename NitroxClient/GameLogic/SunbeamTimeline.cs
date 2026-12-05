@@ -12,32 +12,28 @@ namespace NitroxClient.GameLogic;
 public static class SunbeamTimeline
 {
     /// <summary>
-    ///     The goal whose completion starts the countdown (StoryGoalCustomEventHandler.NotifyGoalComplete).
-    /// </summary>
-    public const string COUNTDOWN_TRIGGER = "OnPlayRadioSunbeam4";
-
-    /// <summary>
     ///     The goal that ends the countdown and makes each game pick its shoot-down line from its player's position.
     /// </summary>
     public const string RANGE_CHECK_GOAL = "SunbeamCheckPlayerRange";
 
     /// <summary>
-    ///     How long after the countdown starts the countdown display reaches zero (StoryGoalCustomEventHandler.endTime).
+    ///     How long after the start of the countdown its goals are due in the game: the gun takes aim 30 seconds before
+    ///     the range check, which comes when the countdown display reaches zero (StoryGoalCustomEventHandler.endTime).
     /// </summary>
-    public const float COUNTDOWN_DURATION = 2400f;
+    private static readonly Dictionary<string, float> offsetsFromCountdownStart = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["PrecursorGunAimCheck"] = 2370f,
+        [RANGE_CHECK_GOAL] = 2400f
+    };
 
     /// <summary>
-    ///     When the countdown started, from any goal of the countdown that is still scheduled. Each goal of the Sunbeam
-    ///     story schedules the next one with its delay (StoryGoalCustomEventHandler.sunbeamGoals): its time minus the
-    ///     delays back to the start of the countdown is the start.
+    ///     When the countdown started, from a goal of the countdown that is still scheduled.
     /// </summary>
-    /// <param name="steps">The game's sunbeamGoals: the goal that triggers a step, the step's goal and its delay.</param>
-    internal static bool TryGetCountdownStart(IEnumerable<(string Trigger, string Key, float Delay)> steps, IEnumerable<NitroxScheduledGoal> scheduled, out float countdownStart)
+    internal static bool TryGetCountdownStart(IEnumerable<NitroxScheduledGoal> scheduled, out float countdownStart)
     {
-        Dictionary<string, float> offsets = GetOffsetsFromCountdownStart(steps.ToList());
         foreach (NitroxScheduledGoal goal in scheduled)
         {
-            if (offsets.TryGetValue(goal.GoalKey, out float offset))
+            if (offsetsFromCountdownStart.TryGetValue(goal.GoalKey, out float offset))
             {
                 countdownStart = goal.TimeExecute - offset;
                 return true;
@@ -77,33 +73,5 @@ public static class SunbeamTimeline
             return false;
         }
         return timeExecute > now;
-    }
-
-    /// <summary>
-    ///     How long after the start of the countdown each of its goals is due, up to the range check that ends it.
-    /// </summary>
-    private static Dictionary<string, float> GetOffsetsFromCountdownStart(List<(string Trigger, string Key, float Delay)> steps)
-    {
-        Dictionary<string, float> offsets = new(StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, float> reached = new(StringComparer.OrdinalIgnoreCase) { [COUNTDOWN_TRIGGER] = 0 };
-        Queue<string> toFollow = new([COUNTDOWN_TRIGGER]);
-        while (toFollow.Count > 0)
-        {
-            string trigger = toFollow.Dequeue();
-            // The goals after the range check belong to the shoot-down, not to the countdown
-            if (string.Equals(trigger, RANGE_CHECK_GOAL, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-            foreach ((string stepTrigger, string key, float delay) in steps)
-            {
-                if (string.Equals(stepTrigger, trigger, StringComparison.OrdinalIgnoreCase) && !reached.ContainsKey(key))
-                {
-                    reached[key] = offsets[key] = reached[trigger] + delay;
-                    toFollow.Enqueue(key);
-                }
-            }
-        }
-        return offsets;
     }
 }

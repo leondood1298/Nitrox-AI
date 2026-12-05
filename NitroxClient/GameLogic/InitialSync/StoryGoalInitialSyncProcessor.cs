@@ -164,7 +164,7 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
         // The Sunbeam countdown is deduced from whichever of its goals is still scheduled: in its last 30 seconds the
         // first one (PrecursorGunAimCheck) has run already
         StoryGoalCustomEventHandler handler = StoryGoalCustomEventHandler.main;
-        if (SunbeamTimeline.TryGetCountdownStart(handler.sunbeamGoals.Select(step => (step.trigger, step.key, step.delay)), packet.StoryGoalData.ScheduledGoals, out float countdownStart))
+        if (SunbeamTimeline.TryGetCountdownStart(packet.StoryGoalData.ScheduledGoals, out float countdownStart))
         {
             handler.countdownActive = true;
             handler.countdownStartingTime = countdownStart;
