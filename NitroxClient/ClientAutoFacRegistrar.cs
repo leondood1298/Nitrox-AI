@@ -122,6 +122,7 @@ namespace NitroxClient
             containerBuilder.RegisterType<EquipmentSlots>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<ItemContainers>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Cyclops>().InstancePerLifetimeScope();
+            containerBuilder.RegisterType<CyclopsDecoys>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<LavaLarvae>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<CrashHomes>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Rockets>().InstancePerLifetimeScope();

@@ -62,6 +62,10 @@ public sealed class LoadingPacketGate
         typeof(TorpedoTargetAcquired),
         typeof(StasisSphereShot),
         typeof(StasisSphereHit),
+        typeof(CyclopsDecoyLaunch),
+        typeof(CyclopsDecoyUpdate),
+        // The hull's health is in the snapshot
+        typeof(CyclopsDamaged),
         typeof(PlayerStats),
         // A loading player is not in bed and must not get the sleep screen
         typeof(SleepStatusUpdate),

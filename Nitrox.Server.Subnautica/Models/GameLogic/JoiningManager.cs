@@ -175,6 +175,22 @@ internal sealed class JoiningManager(
 
         player.Entity = wasBrandNewPlayer ? SetupNewPlayerEntity(player) : RespawnExistingEntity(player);
 
+        // A Cyclops moves on after a player aboard stops sending, or quits; their place relative to it is still true
+        if (player.Entity.Transform.Parent != null && player.SubRootId.HasValue && entityRegistry.TryGetEntityById(player.SubRootId.Value, out VehicleEntity _))
+        {
+            player.Position = player.Entity.Transform.Position;
+            player.Rotation = player.Entity.Transform.Rotation;
+        }
+        // Their Cyclops or base was destroyed while they were away: no position makes the client use the Lifepod's spawn point
+        else if (player.SubRootId.HasValue && !entityRegistry.TryGetEntityById(player.SubRootId.Value, out Entity _))
+        {
+            logger.ZLogInformation($"{player.Name} was in {player.SubRootId.Value}, which is gone; they come back in their Lifepod");
+            player.SubRootId = assignedEscapePodId;
+            player.Position = NitroxVector3.Zero;
+            // Other clients drop a body whose parent they cannot find
+            entityRegistry.ReparentEntity(player.Entity, assignedEscapePodId);
+        }
+
         List<GlobalRootEntity> globalRootEntities = worldEntityManager.GetGlobalRootEntities(true);
         bool isFirstPlayer = playerManager.GetConnectedPlayers().Count == 1;
 

@@ -29,10 +29,10 @@ public class CyclopsDamagePointEntitySpawner : SyncEntitySpawner<CyclopsDamagePo
 
         if (!damagePoint.gameObject.activeSelf)
         {
-            // Copied from CyclopsExternalDamageManager.CreatePoint(), except without the random index pick.
+            // Copied from CyclopsExternalDamageManager.CreatePoint(), except without the random index and effect picks
             damagePoint.gameObject.SetActive(true);
             damagePoint.RestoreHealth();
-            GameObject prefabGo = damageManager.fxPrefabs[Random.Range(0, damageManager.fxPrefabs.Length)];
+            GameObject prefabGo = damageManager.fxPrefabs[Cyclops.GetDamagePointEffectIndex(entity.DamagePointIndex, damageManager.fxPrefabs.Length)];
             damagePoint.SpawnFx(prefabGo);
             damageManager.unusedDamagePoints.Remove(damagePoint);
         }

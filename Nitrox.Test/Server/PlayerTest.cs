@@ -27,4 +27,28 @@ public sealed class PlayerTest
         player.LastStoredSubRootID.Value.Should().Be(homeBase);
         player.Position.Should().Be(new NitroxVector3(10, 20, 30));
     }
+
+    [TestMethod]
+    public void APlayerInAMovingCyclopsIsWhereTheCyclopsTookThem()
+    {
+        ServerPlayer player = new ConnectedPlayers().Connect("Bob");
+        NitroxTransform cyclops = new(new NitroxVector3(100, -20, 100), NitroxQuaternion.Identity, NitroxVector3.One);
+        player.Entity = new PlayerEntity(new NitroxTransform(new NitroxVector3(100, -20, 105), NitroxQuaternion.Identity, NitroxVector3.One), 0, null, false, player.GameObjectId,
+                                         NitroxTechType.None, null, null, []);
+        player.Entity.Transform.SetParent(cyclops, true);
+        player.Position = new NitroxVector3(100, -20, 105);
+
+        cyclops.LocalPosition = new NitroxVector3(400, -20, 100);
+
+        player.CurrentPosition.Should().Be(new NitroxVector3(400, -20, 105));
+    }
+
+    [TestMethod]
+    public void APlayerOutsideIsWhereTheyLastMoved()
+    {
+        ServerPlayer player = new ConnectedPlayers().Connect("Bob");
+        player.Position = new NitroxVector3(1, 2, 3);
+
+        player.CurrentPosition.Should().Be(new NitroxVector3(1, 2, 3));
+    }
 }

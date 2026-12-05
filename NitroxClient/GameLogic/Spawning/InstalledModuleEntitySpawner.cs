@@ -84,6 +84,47 @@ public class InstalledModuleEntitySpawner : SyncEntitySpawner<InstalledModuleEnt
         };
         inventoryItem.item.Reparent(equipment.tr);
 
+        // A decoy tube opens its slots only after CyclopsDecoyLoadingTube.UnlockDefaultModuleSlots, so a decoy for a slot not open yet waits for it
+        if (parentObject.GetComponent<CyclopsDecoyLoadingTube>() && !equipment.equipment.ContainsKey(entity.Slot))
+        {
+            PlaceWhenSlotOpens(entity, gameObject, parentObject, equipment, inventoryItem);
+            return;
+        }
+
+        Place(entity, gameObject, parentObject, equipment, inventoryItem);
+    }
+
+    private static void PlaceWhenSlotOpens(InstalledModuleEntity entity, GameObject gameObject, GameObject parentObject, Equipment equipment, InventoryItem inventoryItem)
+    {
+        Equipment.OnAddSlot onAddSlot = null;
+        onAddSlot = slot =>
+        {
+            if (slot != entity.Slot)
+            {
+                return;
+            }
+            equipment.onAddSlot -= onAddSlot;
+            // Removed meanwhile
+            if (!gameObject)
+            {
+                return;
+            }
+            Place(entity, gameObject, parentObject, equipment, inventoryItem);
+        };
+        equipment.onAddSlot += onAddSlot;
+    }
+
+    private static void Place(InstalledModuleEntity entity, GameObject gameObject, GameObject parentObject, Equipment equipment, InventoryItem inventoryItem)
+    {
+        Pickupable pickupable = inventoryItem.item;
+
+        // Another item still in the slot is removed so that it is not left out of reach
+        if (equipment.equipment.TryGetValue(entity.Slot, out InventoryItem occupant) && occupant != null && occupant.item && occupant.item.gameObject != gameObject)
+        {
+            Log.Info($"Slot {entity.Slot} of {parentObject.GetFullHierarchyPath()} still held {occupant.item.GetTechType()}, removed for {pickupable.GetTechType()} ({entity.Id})");
+            Entities.DestroyObject(occupant.item.gameObject);
+        }
+
         equipment.equipment[entity.Slot] = inventoryItem;
 
         equipment.UpdateCount(pickupable.GetTechType(), true);

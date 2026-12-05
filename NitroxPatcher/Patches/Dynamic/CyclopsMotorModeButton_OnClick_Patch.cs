@@ -13,7 +13,7 @@ public sealed partial class CyclopsMotorModeButton_OnClick_Patch : NitroxPatch, 
         SubRoot cyclops = __instance.subRoot;
         if (cyclops != null && cyclops == Player.main.currentSub)
         {
-            CyclopsHelmHUDManager cyclops_HUD = cyclops.gameObject.RequireComponentInChildren<CyclopsHelmHUDManager>();
+            CyclopsHelmHUDManager cyclops_HUD = cyclops.gameObject.RequireComponentInChildren<CyclopsHelmHUDManager>(true);
             // To show the Cyclops HUD every time "hudActive" have to be true. "hornObject" is a good indicator to check if the player piloting the cyclops.
             if (cyclops_HUD.hudActive)
             {

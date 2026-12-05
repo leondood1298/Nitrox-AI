@@ -259,6 +259,8 @@ internal sealed class WorldEntityManager
             // Reparent the entity on top of GlobalRoot
             globalRootEntity.ChildEntities.Remove(childPlayerEntity);
             childPlayerEntity.ParentId = null;
+            // Its place was relative to the removed entity; without a parent it is saved and sent as a world place
+            childPlayerEntity.Transform.SetParent(null, true);
 
             // Make sure the PlayerEntity is correctly registered
             AddOrUpdateGlobalRootEntity(childPlayerEntity);

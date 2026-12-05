@@ -8,13 +8,14 @@ public sealed partial class CyclopsExternalDamageManager_UpdateOvershield_Patch 
 {
     public static readonly MethodInfo TARGET_METHOD = Reflect.Method((CyclopsExternalDamageManager t) => t.UpdateOvershield());
 
+    // The same order as the game's own CyclopsExternalDamageManager.OnTakeDamage: place a point, then set the leaks
     public static void Postfix(CyclopsExternalDamageManager __instance)
     {
-        __instance.ToggleLeakPointsBasedOnDamage();
-
         if (__instance.EvaluatePlaceNewPoint())
         {
             __instance.CreatePoint();
         }
+
+        __instance.ToggleLeakPointsBasedOnDamage();
     }
 }

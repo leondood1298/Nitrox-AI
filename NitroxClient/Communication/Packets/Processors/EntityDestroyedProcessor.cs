@@ -131,6 +131,7 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
 
     private void DestroyCyclopsDamagePoint(CyclopsDamagePoint cyclopsDamagePoint)
     {
-        cyclopsDamagePoint.liveMixin.AddHealth(999);
+        // Through CyclopsDamagePoint.OnRepair, which returns the point to its pool
+        cyclopsDamagePoint.liveMixin.AddHealth(cyclopsDamagePoint.liveMixin.maxHealth);
     }
 }

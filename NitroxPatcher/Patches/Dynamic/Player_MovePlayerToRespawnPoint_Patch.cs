@@ -1,5 +1,6 @@
 using System.Reflection;
 using NitroxClient.GameLogic;
+using NitroxClient.MonoBehaviours.Cyclops;
 using Nitrox.Model.DataStructures;
 
 namespace NitroxPatcher.Patches.Dynamic;
@@ -13,6 +14,12 @@ public sealed partial class Player_MovePlayerToRespawnPoint_Patch : NitroxPatch,
 
     public static void Postfix(Player __instance)
     {
+        // A player who respawns in the Cyclops they died in keeps their pawn (NitroxCyclops.MaintainPawns), which must start from the respawn point
+        if (__instance.TryGetComponent(out CyclopsMotor cyclopsMotor) && cyclopsMotor.Pawn != null)
+        {
+            cyclopsMotor.Pawn.SetReference();
+        }
+
         Optional<NitroxId> currentSubId = Optional.Empty;
         if (__instance.currentSub)
         {
