@@ -1,0 +1,10 @@
+using System.Reflection;
+using NitroxClient.GameLogic;
+
+namespace NitroxPatcher.Patches.Dynamic;
+public sealed partial class ThermalPlant_AddPower_Patch : NitroxPatch, IDynamicPatch
+{
+    private static readonly MethodInfo TARGET_METHOD = Reflect.Method((ThermalPlant t) => t.AddPower());
+
+
+}

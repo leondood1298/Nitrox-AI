@@ -236,6 +236,7 @@ internal sealed partial class PlayerManager(SessionManager sessionManager, BanSe
             player.IdentityVerifiedThisSession = pendingKey.WasTiedBefore && player.IdentityPublicKey == pendingKey.PublicKey;
         }
 
+        player.HasFinishedInitialSync = false;
         player.LastSurroundingsCheckPosition = null;
         player.HasReportedPosition = false;
         player.ReportedVehicleSurroundings.Clear();

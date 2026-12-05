@@ -8,6 +8,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Helper;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+
 /// <summary>
 ///     Background simulation of a global entity (vehicle, Cyclops, base) follows the players who have its surroundings loaded,
 ///     as a far client holds an unpiloted vehicle still. Its locked descendants go with it; only transient locks move.

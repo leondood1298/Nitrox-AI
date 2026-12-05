@@ -7,6 +7,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+
 /// <summary>
 ///     Whether a client has the world around a global entity loaded, and so can simulate it in the background. The game holds
 ///     an unpiloted vehicle still while LargeWorldStreamer.IsRangeActiveAndBuilt is false around it (Vehicle.ShouldSetKinematic),

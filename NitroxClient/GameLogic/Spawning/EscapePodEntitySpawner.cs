@@ -111,10 +111,17 @@ public class EscapePodEntitySpawner : SyncEntitySpawner<EscapePodEntity>
     }
 
     /// <summary>
-    /// Start() isn't executed for the EscapePod and children (Why? Idk, maybe because it's a scene...) so we call the components here where we have patches in Start.
+    ///     The pod's Start methods ran before Nitrox set it up, and the scene's deactivation (LightmappedPrefabs) stopped
+    ///     their coroutines. So the patched Starts are called here and the cells' refill is started again.
     /// </summary>
     private static void FixStartMethods(GameObject escapePod)
     {
+        foreach (RegeneratePowerSource regeneratePowerSource in escapePod.GetComponentsInChildren<RegeneratePowerSource>(true))
+        {
+            EscapePodCellRegeneration.EnsureOn(regeneratePowerSource);
+        }
+
+
         foreach (FMOD_CustomEmitter customEmitter in escapePod.GetComponentsInChildren<FMOD_CustomEmitter>(true))
         {
             customEmitter.Start();

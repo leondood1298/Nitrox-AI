@@ -12,6 +12,7 @@ public sealed partial class Battery_charge_set_Patch : NitroxPatch, IDynamicPatc
     public static void Prefix(Battery __instance, float value)
     {
         // Broadcast update only once per integer change
+
         if (Math.Abs(Math.Floor(__instance.charge) - Math.Floor(value)) > 0.0 &&
             __instance.TryGetIdOrWarn(out NitroxId id))
         {

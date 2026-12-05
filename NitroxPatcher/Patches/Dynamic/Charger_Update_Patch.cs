@@ -15,6 +15,22 @@ public sealed partial class Charger_Update_Patch : NitroxPatch, IDynamicPatch
 {
     public static readonly MethodInfo TARGET_METHOD = Reflect.Method((Charger t) => t.Update());
 
+    /// <summary>
+    ///     Charging only happens on the client simulating the base, so its power draw is reported to whoever simulates the power sources.
+    /// </summary>
+    public static void Prefix(Charger __instance, out bool __state)
+    {
+        __state = Resolve<BasePowerConsumptionForwarder>().EnterConsumerIfSimulated(__instance.transform.parent);
+    }
+
+    public static void Finalizer(bool __state)
+    {
+        if (__state)
+        {
+            Resolve<BasePowerConsumptionForwarder>().ExitConsumer();
+        }
+    }
+
     /*
      * bool flag = false;
      * Charger_Update_Patch.CheckSimulation(this); <--- [INSERTED LINE]
