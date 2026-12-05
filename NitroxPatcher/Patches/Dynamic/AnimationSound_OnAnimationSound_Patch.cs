@@ -1,7 +1,7 @@
 using System;
 using System.Reflection;
-using NitroxClient.GameLogic.FMOD;
 using Nitrox.Model.GameLogic.FMOD;
+using NitroxClient.GameLogic.FMOD;
 
 namespace NitroxPatcher.Patches.Dynamic;
 

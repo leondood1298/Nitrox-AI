@@ -1,8 +1,8 @@
 using System.Reflection;
-using NitroxClient.Communication.Abstract;
-using NitroxClient.GameLogic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
