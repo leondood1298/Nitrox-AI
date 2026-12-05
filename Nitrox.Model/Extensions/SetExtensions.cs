@@ -6,7 +6,8 @@ namespace Nitrox.Model.Extensions;
 
 public static class SetExtensions
 {
-    public static void RemoveWhere<TParam, T>(this ISet<T> self, TParam parameter, Func<TParam, T, bool> predicate)
+    // Entries are removed after the last visit; the visitor must not change the set.
+    public static void VisitAndRemoveWhere<TParam, T>(this ISet<T> self, TParam parameter, Func<TParam, T, bool> visitor)
     {
         int toRemoveIndex = 0;
         T[] toRemove = ArrayPool<T>.Shared.Rent(self.Count);
@@ -14,7 +15,7 @@ public static class SetExtensions
         {
             foreach (T item in self)
             {
-                if (predicate(parameter, item))
+                if (visitor(parameter, item))
                 {
                     toRemove[toRemoveIndex++] = item;
                 }

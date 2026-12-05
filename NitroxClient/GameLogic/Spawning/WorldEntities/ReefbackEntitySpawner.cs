@@ -51,6 +51,7 @@ public class ReefbackEntitySpawner(ReefbackChildEntitySpawner reefbackChildEntit
             }
         }
 
+        // The cell may have gone to sleep while the creatures and plants were spawned over several frames
         largeWorldEntity.enabled = true;
         LargeWorldEntity.Register(reefbackObject);
 

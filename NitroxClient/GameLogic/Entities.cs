@@ -121,9 +121,9 @@ namespace NitroxClient.GameLogic
             throttledPacketSender.SendThrottled(new EntityMetadataUpdate(id, metadata), packet => packet.Id, throttleTime);
         }
 
-        public void BroadcastEntitySpawnedByClient(Entity entity, bool requireRespawn = false)
+        public void BroadcastEntitySpawnedByClient(Entity entity, bool requireRespawn = false, bool requireSimulation = true)
         {
-            packetSender.Send(new EntitySpawnedByClient(entity, requireRespawn));
+            packetSender.Send(new EntitySpawnedByClient(entity, requireRespawn, requireSimulation));
         }
 
         private IEnumerator SpawnNewEntities(bool coldStart = false)
@@ -251,6 +251,9 @@ namespace NitroxClient.GameLogic
         {
             entityMetadataManager.ApplyMetadata(gameObject, entity.Metadata);
             simulationOwnership.ApplyNewerSimulation(entity.Id);
+            simulationOwnership.FollowHolderIfNotSimulatedHere(entity.Id, gameObject);
+            simulationOwnership.ForgetLoggedMissing(entity.Id);
+            WorldEntitySpawner.ForgetNoPlace(entity.Id);
             MarkAsSpawned(entity);
         }
 
@@ -267,9 +270,13 @@ namespace NitroxClient.GameLogic
 
                 Optional<GameObject> gameObject = NitroxEntity.GetObjectFrom(entity.Id);
 
-                if (gameObject.HasValue)
+                if (gameObject.HasValue && DestroyObject(gameObject.Value))
                 {
-                    DestroyObject(gameObject.Value);
+                    // Unity destroys it at the end of the frame, maybe after its replacement took the id
+                    foreach (NitroxEntity nitroxEntity in gameObject.Value.GetComponentsInChildren<NitroxEntity>(true))
+                    {
+                        nitroxEntity.Remove();
+                    }
                 }
             }
         }
@@ -277,25 +284,33 @@ namespace NitroxClient.GameLogic
         /// <summary>
         /// Either perform a special operation (e.g. for plants) or a simple <see cref="UnityEngine.Object.Destroy"/>
         /// </summary>
-        public static void DestroyObject(GameObject gameObject)
+        public static bool DestroyObject(GameObject gameObject)
         {
             if (gameObject.TryGetComponent(out Plantable plantable))
             {
                 plantable.FreeSpot();
-                return;
+                return false;
             }
             if (gameObject.TryGetComponent(out GrownPlant grownPlant))
             {
                 grownPlant.seed.AliveOrNull()?.FreeSpot();
-                return;
+                return false;
             }
             if (gameObject.TryGetComponent(out Pickupable pickupable))
             {
-                // Running this now means it won't get ran in OnDestroy() at the end of the frame, so no packets get sent
-                pickupable.SetInventoryItem(null);
+                // Running this now means it won't get ran in OnDestroy() at the end of the frame, so no packets get sent.
+                // The container's listeners would report the item as unequipped, moved or destroyed.
+                using (PacketSuppressor<EntityDestroyed>.Suppress())
+                using (PacketSuppressor<EntityReparented>.Suppress())
+                using (PacketSuppressor<EntitySpawnedByClient>.Suppress())
+                using (PacketSuppressor<PickupItem>.Suppress())
+                {
+                    pickupable.SetInventoryItem(null);
+                }
             }
 
             UnityEngine.Object.Destroy(gameObject);
+            return true;
         }
 
         // Entites can sometimes be spawned as one thing but need to be respawned later as another.  For example, a flare
@@ -309,6 +324,12 @@ namespace NitroxClient.GameLogic
             }
 
             return false;
+        }
+
+        // A respawner is gone once it has fired; a vehicle's lock is handled elsewhere
+        public bool NeedsNoMissingReport(NitroxId id)
+        {
+            return spawnedAsType.TryGetValue(id, out Type type) && (type == typeof(CreatureRespawnEntity) || typeof(VehicleEntity).IsAssignableFrom(type));
         }
 
         public bool IsKnownEntity(NitroxId id)
@@ -337,6 +358,13 @@ namespace NitroxClient.GameLogic
         }
 
         public void RemoveEntity(NitroxId id) => spawnedAsType.Remove(id);
+
+        // For an entity whose cell went to sleep while it spawned: it is spawned again when the cell is loaded
+        public void AbandonSpawn(Entity entity, GameObject gameObject)
+        {
+            RemoveEntityHierarchy(entity);
+            UnityEngine.Object.Destroy(gameObject);
+        }
 
         public void MarkForDeletion(NitroxId id)
         {

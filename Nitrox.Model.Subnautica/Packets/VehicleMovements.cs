@@ -10,6 +10,11 @@ namespace Nitrox.Model.Subnautica.Packets;
 [Serializable]
 public class VehicleMovements : Packet
 {
+    /// <summary>
+    ///     The most <see cref="ExosuitMovementData" /> that fit in <see cref="NitroxDeliveryMethod.MAX_UNRELIABLE_PACKET_BYTES" />.
+    /// </summary>
+    public const int MAX_MOVEMENTS_PER_PACKET = 12;
+
     public List<MovementData> Data { get; }
     public double RealTime { get; set; }
     

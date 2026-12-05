@@ -54,7 +54,8 @@ public static class DictionaryExtensions
         }
     }
 
-    public static void RemoveWhere<TParam, TKey, TValue>(this IDictionary<TKey, TValue> dictionary, TParam parameter, Func<TParam, KeyValuePair<TKey, TValue>, bool> predicate)
+    // Entries are removed after the last visit; the visitor must not change the dictionary.
+    public static void VisitAndRemoveWhere<TParam, TKey, TValue>(this IDictionary<TKey, TValue> dictionary, TParam parameter, Func<TParam, KeyValuePair<TKey, TValue>, bool> visitor)
     {
         int toRemoveIndex = 0;
         TKey[] toRemove = ArrayPool<TKey>.Shared.Rent(dictionary.Count);
@@ -62,7 +63,7 @@ public static class DictionaryExtensions
         {
             foreach (KeyValuePair<TKey, TValue> item in dictionary)
             {
-                if (predicate(parameter, item))
+                if (visitor(parameter, item))
                 {
                     toRemove[toRemoveIndex++] = item.Key;
                 }

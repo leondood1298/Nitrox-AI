@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
@@ -15,6 +16,8 @@ namespace Nitrox.Server.Subnautica.Models
         private const ushort OFFLINE_SESSION_ID = 0;
 
         private readonly ThreadSafeSet<AbsoluteEntityCell> visibleCells;
+        private readonly ConcurrentDictionary<NitroxId, DateTimeOffset> missingReportedAtById = new();
+        private readonly ConcurrentDictionary<NitroxId, DateTimeOffset> sentAgainAtById = new();
 
         private ushort sessionId;
 
@@ -77,6 +80,12 @@ namespace Nitrox.Server.Subnautica.Models
         public ThreadSafeDictionary<string, NitroxId> EquippedItems { get; set; }
         public ThreadSafeSet<NitroxId> OutOfCellVisibleEntities { get; set; } = [];
         public bool HasFinishedInitialSync { get; set; }
+        public NitroxVector3? LastSurroundingsCheckPosition { get; set; }
+        /// <summary>
+        ///     Until then <see cref="Position" /> is the world's origin, which is a real place others can be near.
+        /// </summary>
+        public bool HasReportedPosition { get; set; }
+        public GameLogic.Entities.ReportedVehicleSurroundings ReportedVehicleSurroundings { get; } = new();
         public bool InPrecursor { get; set; }
         public bool DisplaySurfaceWater { get; set; }
 
@@ -161,6 +170,16 @@ namespace Nitrox.Server.Subnautica.Models
             }
         }
 
+        /// <summary>
+        ///     How long a client's report that it has no object for an entity counts, and how long after a resend a new report is taken as the spawn failing again.
+        /// </summary>
+        public static readonly TimeSpan MISSING_REPORT_SPAN = TimeSpan.FromSeconds(5);
+        public void RememberMissing(NitroxId id, DateTimeOffset now) => missingReportedAtById[id] = now;
+        public bool ReportedMissingRecently(NitroxId id, DateTimeOffset now) =>
+            missingReportedAtById.TryGetValue(id, out DateTimeOffset reportedAt) && now - reportedAt < MISSING_REPORT_SPAN;
+        public void RememberSentAgain(NitroxId id, DateTimeOffset now) => sentAgainAtById[id] = now;
+        public bool WasSentAgainRecently(NitroxId id, DateTimeOffset now) =>
+            sentAgainAtById.TryGetValue(id, out DateTimeOffset sentAt) && now - sentAt < MISSING_REPORT_SPAN;
         public bool HasCellLoaded(AbsoluteEntityCell cell)
         {
             return visibleCells.Contains(cell);
@@ -182,6 +201,17 @@ namespace Nitrox.Server.Subnautica.Models
             return true;
         }
 
+        /// <summary>
+        ///     A player who saw the entity leave its cell has to hear of the move, or it stays frozen at the cell's edge.
+        /// </summary>
+        public bool SeesMove(WorldEntity entity, AbsoluteEntityCell? previousCell)
+        {
+            return CanSee(entity) || (previousCell != null && HasCellLoaded(previousCell));
+        }
+        /// <summary>
+        ///     Inside a moving Cyclops this differs from <see cref="Position" />, which only changes when the player moves.
+        /// </summary>
+        public NitroxVector3 CurrentPosition => Entity?.Transform is { Parent: not null } transform ? transform.Position : Position;
         public void Teleport(NitroxVector3 destination, Optional<NitroxId> subRootID, IPacketSender packetSender)
         {
             PlayerTeleported playerTeleported = new(Name, Position, destination, subRootID);

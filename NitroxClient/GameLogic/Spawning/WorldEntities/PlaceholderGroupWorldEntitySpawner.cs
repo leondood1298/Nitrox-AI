@@ -138,6 +138,7 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
 
         if (registersInCell)
         {
+            // A cell that went to sleep meanwhile would keep the group inactive with its ids taken until it woke
             largeWorldEntity.enabled = true;
             LargeWorldEntity.Register(groupObject);
         }

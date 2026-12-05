@@ -73,6 +73,21 @@ internal sealed class WorldEntityManager
         }
     }
 
+    public void FillTopLevelGlobalRootEntities(List<GlobalRootEntity> result)
+    {
+        result.Clear();
+        lock (globalRootEntitiesLock)
+        {
+            foreach (GlobalRootEntity entity in globalRootEntitiesById.Values)
+            {
+                if (entity.ParentId == null)
+                {
+                    result.Add(entity);
+                }
+            }
+        }
+    }
+
     public List<GlobalRootEntity> GetPersistentGlobalRootEntities()
     {
         // TODO: refactor if there are more entities that should not be persisted
@@ -133,8 +148,10 @@ internal sealed class WorldEntityManager
         }
     }
 
-    public bool TryUpdateEntityPosition(NitroxId id, NitroxVector3 position, NitroxQuaternion rotation, out AbsoluteEntityCell? newCell, out WorldEntity worldEntity)
+    public bool TryUpdateEntityPosition(NitroxId id, NitroxVector3 position, NitroxQuaternion rotation, out AbsoluteEntityCell? newCell, out WorldEntity worldEntity,
+        out AbsoluteEntityCell? previousCell)
     {
+        previousCell = null;
         lock (worldEntitiesLock)
         {
             if (!entityRegistry.TryGetEntityById(id, out worldEntity))
@@ -144,29 +161,66 @@ internal sealed class WorldEntityManager
                 return false;
             }
 
+            // A place that is not a number would break the entity on every client and be saved
+            if (!position.IsFinite() || !rotation.IsFinite())
+            {
+                logger.ZLogWarningOnce($"Refused a position update for {id} with a position or rotation that is not a finite number: {position} {rotation}");
+                newCell = null;
+                return false;
+            }
+            if (worldEntity.Transform == null)
+            {
+                newCell = null;
+                return false;
+            }
+
             // Return early because a GlobalRootEntity doesn't have an AbsoluteEntityCell, thus it would throw an exception
             if (worldEntity is GlobalRootEntity)
             {
-                worldEntity.Transform.Position = position;
-                worldEntity.Transform.Rotation = rotation;
+                if (!TrySetPlace(worldEntity, position, rotation))
+                {
+                    newCell = null;
+                    return false;
+                }
                 newCell = null;
                 return true;
             }
 
             AbsoluteEntityCell oldCell = worldEntity.AbsoluteEntityCell;
 
-            worldEntity.Transform.Position = position;
-            worldEntity.Transform.Rotation = rotation;
+            if (!TrySetPlace(worldEntity, position, rotation))
+            {
+                newCell = null;
+                return false;
+            }
 
             newCell = worldEntity.AbsoluteEntityCell;
 
             if (oldCell != newCell)
             {
+                previousCell = oldCell;
                 EntitySwitchedCells(worldEntity, oldCell, newCell);
             }
 
             return true;
         }
+    }
+
+    // Should the transform still turn the place into something that is not a number, the old one is kept
+    private bool TrySetPlace(WorldEntity worldEntity, NitroxVector3 position, NitroxQuaternion rotation)
+    {
+        NitroxVector3 previousPosition = worldEntity.Transform.LocalPosition;
+        NitroxQuaternion previousRotation = worldEntity.Transform.LocalRotation;
+        worldEntity.Transform.Position = position;
+        worldEntity.Transform.Rotation = rotation;
+        if (worldEntity.Transform.IsFinite())
+        {
+            return true;
+        }
+        worldEntity.Transform.LocalPosition = previousPosition;
+        worldEntity.Transform.LocalRotation = previousRotation;
+        logger.ZLogWarningOnce($"Refused a position update for {worldEntity.Id}: its transform turned {position} into a place that is not a finite number ({worldEntity.Transform})");
+        return false;
     }
 
     public Optional<Entity> RemoveGlobalRootEntity(NitroxId entityId, bool removeFromRegistry = true)

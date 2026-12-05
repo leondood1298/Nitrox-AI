@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.Packets;
@@ -17,7 +20,7 @@ internal sealed class SpawnEntitiesProcessor(Entities entities, SimulationOwners
     {
         if (packet.ForceRespawn)
         {
-            entities.CleanupExistingEntities(packet.Entities);
+            entities.CleanupExistingEntities(SelectForCleanup(packet, simulationOwnership.HasAnyLockType));
         }
 
         foreach (SimulatedEntity simulatedEntity in packet.SimulatedEntities)
@@ -48,5 +51,15 @@ internal sealed class SpawnEntitiesProcessor(Entities entities, SimulationOwners
             terrain.AddFullySpawnedCell(spawnedEntityCell);
         }
         return Task.CompletedTask;
+    }
+
+    // In an answer to cells we loaded, what we simulate is the newest copy and stays; any other forced respawn replaces everything
+    internal static List<Entity> SelectForCleanup(SpawnEntities packet, Func<NitroxId, bool> isSimulatedHere)
+    {
+        if (packet.SpawnedCells.Count == 0)
+        {
+            return packet.Entities;
+        }
+        return [.. packet.Entities.Where(entity => !isSimulatedHere(entity.Id))];
     }
 }

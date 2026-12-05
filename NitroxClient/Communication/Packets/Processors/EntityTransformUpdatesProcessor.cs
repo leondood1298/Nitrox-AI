@@ -7,17 +7,32 @@ using static Nitrox.Model.Subnautica.Packets.EntityTransformUpdates;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-internal sealed class EntityTransformUpdatesProcessor(SimulationOwnership simulationOwnership) : IClientPacketProcessor<EntityTransformUpdates>
+internal sealed class EntityTransformUpdatesProcessor(SimulationOwnership simulationOwnership, MissingEntities missingEntities, Entities entities)
+    : IClientPacketProcessor<EntityTransformUpdates>
 {
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
+    private readonly MissingEntities missingEntities = missingEntities;
+    private readonly Entities entities = entities;
 
     public Task Process(ClientProcessorContext context, EntityTransformUpdates packet)
     {
+        bool mayAskForMissing = Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted && !entities.SpawningEntities;
         foreach (EntityTransformUpdate update in packet.Updates)
         {
+            if (!NitroxEntity.TryGetObjectFrom(update.Id, out GameObject gameObject))
+            {
+                missingEntities.MovedWithoutObject(update.Id, Time.time, mayAskForMissing);
+                continue;
+            }
+            missingEntities.Found(update.Id);
             // We will cancel any position update attempt at one of our locked entities
-            if (!NitroxEntity.TryGetObjectFrom(update.Id, out GameObject gameObject) ||
-                simulationOwnership.HasAnyLockType(update.Id))
+            if (simulationOwnership.HasAnyLockType(update.Id))
+            {
+                continue;
+            }
+
+            // A place that is not a number breaks the object's colliders for good (Unity's transform matrix turns NaN).
+            if (!update.Position.IsFinite() || !update.Rotation.IsFinite())
             {
                 continue;
             }

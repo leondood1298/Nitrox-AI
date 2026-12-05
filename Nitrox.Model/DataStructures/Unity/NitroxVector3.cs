@@ -31,6 +31,10 @@ namespace Nitrox.Model.DataStructures.Unity
 
         public static NitroxVector3 One => new(1, 1, 1);
 
+        public bool IsFinite() => IsFinite(X) && IsFinite(Y) && IsFinite(Z);
+
+        internal static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
         public static bool operator ==(NitroxVector3 left, NitroxVector3 right) => left.Equals(right);
 
         public static bool operator !=(NitroxVector3 left, NitroxVector3 right) => !left.Equals(right);

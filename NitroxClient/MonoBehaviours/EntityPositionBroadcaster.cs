@@ -38,6 +38,8 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
     /// </summary>
     private readonly Dictionary<NitroxId, SplineTransformUpdate> splineUpdatesById = [];
 
+    private readonly Dictionary<NitroxId, LastSent> lastSplineSentById = [];
+
     /// <summary>
     ///     Reusable list of <see cref="EntityTransformUpdate" />s to avoid reallocating a new list at each broadcast.
     /// </summary>
@@ -77,9 +79,9 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
             ReassignEntitiesToLookups();
             BuildUpdates();
 
-            if (updates.Count > 0)
+            foreach (EntityTransformUpdates piece in EntityTransformUpdates.Split(updates))
             {
-                packetSender.Send(new EntityTransformUpdates(updates));
+                packetSender.Send(piece);
             }
         }
     }
@@ -104,11 +106,51 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
                 splineUpdate.Position = entityTransform.position.ToDto();
                 splineUpdate.Rotation = entityTransform.rotation.ToDto();
                 updates.Add(splineUpdate);
+                lastSplineSentById[splineUpdate.Id] = new LastSent(entityTransform.position, Time.time);
             }
         }
 
+        AddSplineRefreshes();
         splineUpdatesById.Clear();
     }
+
+    /// <summary>
+    ///     Spline movement is otherwise sent only on a new destination (SwimBehaviour.GoTo), missing a lunge, a push or being carried.
+    /// </summary>
+    private void AddSplineRefreshes()
+    {
+        float now = Time.time;
+        foreach (KeyValuePair<NitroxId, SwimBehaviour> splineEntity in splineEntities)
+        {
+            NitroxId id = splineEntity.Key;
+            SwimBehaviour swimBehaviour = splineEntity.Value;
+            if (!swimBehaviour || splineUpdatesById.ContainsKey(id) || !simulationOwnership.HasAnyLockType(id) ||
+                !swimBehaviour.TryGetComponent(out SplineFollowing splineFollowing))
+            {
+                continue;
+            }
+            Vector3 position = swimBehaviour.transform.position;
+            if (lastSplineSentById.TryGetValue(id, out LastSent lastSent) &&
+                !ShouldRefreshSpline(now - lastSent.Time, Vector3.Distance(position, lastSent.Position)))
+            {
+                continue;
+            }
+            updates.Add(new SplineTransformUpdate(id, position.ToDto(), swimBehaviour.transform.rotation.ToDto(), splineFollowing.targetPosition.ToDto(),
+                                                  splineFollowing.targetDirection.ToDto(), splineFollowing.medianSpeed));
+            lastSplineSentById[id] = new LastSent(position, now);
+        }
+    }
+
+    public const float SPLINE_REFRESH_SECONDS = 1f;
+
+    public const float SPLINE_REFRESH_DISTANCE = 1f;
+
+    public static bool ShouldRefreshSpline(float secondsSinceLastSent, float distanceMoved)
+    {
+        return secondsSinceLastSent >= SPLINE_REFRESH_SECONDS && distanceMoved >= SPLINE_REFRESH_DISTANCE;
+    }
+
+    private readonly record struct LastSent(Vector3 Position, float Time);
 
     public void WatchEntity(NitroxId id)
     {
@@ -152,7 +194,7 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
     private void ReassignEntitiesToLookups()
     {
         // when fishes die, they're only a corpse and their swim behaviour stops functioning
-        splineEntities.RemoveWhere(this, static (self, pair) =>
+        splineEntities.VisitAndRemoveWhere(this, static (self, pair) =>
         {
             SwimBehaviour swimBehaviour = pair.Value;
             if (!swimBehaviour)
@@ -168,7 +210,7 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
             return false;
         });
 
-        regularEntities.RemoveWhere(this, static (self, pair) =>
+        regularEntities.VisitAndRemoveWhere(this, static (self, pair) =>
         {
             if (!pair.Value)
             {
@@ -179,8 +221,8 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
         });
 
         // in case a fish was removed from splineEntities (from the above loop), it can be added back in here as a regular entity if required
-        // NB: keep this section below the other RemoveWhere sections so it can eventually collect fresh references from the NitroxIds
-        notSpawnedEntityIds.RemoveWhere(this, static (self, id) =>
+        // NB: keep this section below the other VisitAndRemoveWhere sections so it can eventually collect fresh references from the NitroxIds
+        notSpawnedEntityIds.VisitAndRemoveWhere(this, static (self, id) =>
         {
             if (NitroxEntity.TryGetObjectFrom(id, out GameObject entityObject))
             {
@@ -196,6 +238,7 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
         splineEntities.Remove(id);
         regularEntities.Remove(id);
         notSpawnedEntityIds.Remove(id);
+        lastSplineSentById.Remove(id);
     }
 
     public void ClearNotSpawnedEntities()

@@ -47,11 +47,19 @@ public class Terrain
 
         if (visibleCells.Remove(cell))
         {
-            removedCells.Add(cell);
+            // A cell that loaded and unloaded before the server heard of it is left out entirely
+            if (!addedCells.Remove(cell))
+            {
+                removedCells.Add(cell);
+            }
             cellsPendingSync = true;
             fullySpawnedCells.Remove((batchId, cellId, level));
         }
     }
+
+    internal IReadOnlyList<AbsoluteEntityCell> PendingAddedCells => addedCells;
+
+    internal IReadOnlyList<AbsoluteEntityCell> PendingRemovedCells => removedCells;
 
     public void AddFullySpawnedCell(AbsoluteEntityCell cell)
     {

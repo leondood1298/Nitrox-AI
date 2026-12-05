@@ -2,6 +2,11 @@ namespace Nitrox.Model.Networking;
 
 public static class NitroxDeliveryMethod
 {
+    /// <summary>
+    ///     An unreliable packet is sent as one datagram, which LiteNetLib refuses above its smallest MTU less its headers (1012 bytes).
+    /// </summary>
+    public const int MAX_UNRELIABLE_PACKET_BYTES = 1000;
+
     public enum DeliveryMethod : byte
     {
         /// <summary>

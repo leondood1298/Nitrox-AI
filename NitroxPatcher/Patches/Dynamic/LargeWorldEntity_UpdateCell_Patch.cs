@@ -3,6 +3,7 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using Nitrox.Model.DataStructures;
+using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
