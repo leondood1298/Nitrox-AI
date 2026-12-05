@@ -4,8 +4,7 @@ using NitroxClient.GameLogic.Bases;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Holds back deconstructing a piece of a base that another player just changed, that is out of sync, or that is a
-///     room with a player inside (see <see cref="RoomOccupancy" />).
+///     Holds back deconstructing a base piece that a remote player just changed, that is out of sync, or that is a room with a player inside.
 /// </summary>
 public sealed partial class BaseDeconstructable_DeconstructionAllowed_Patch : NitroxPatch, IDynamicPatch
 {

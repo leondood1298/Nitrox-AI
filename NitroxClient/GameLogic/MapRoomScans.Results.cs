@@ -8,42 +8,22 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     What a room's scan has found: the list the game keeps on the room. On the simulating player's client the game
-///     fills it and this class reports it; on every other client this class fills it with what the server sends.
+///     A room's scan results. The simulating client's game fills and reports them; other clients fill them from the server.
 /// </summary>
 public sealed partial class MapRoomScans
 {
-    /// <summary>
-    ///     The shortest time between two reports about one result that moves or leaves the range. A guess, not measured.
-    /// </summary>
     private const float RESULT_CHANGE_THROTTLE_SECONDS = 0.5f;
 
-    /// <summary>
-    ///     Ten centimetres, squared: a result of the same type this close to where a resource was picked up is taken
-    ///     for that resource. A guess, not measured.
-    /// </summary>
+    // Ten centimetres: a result of the same type this close to where a resource was picked up is taken for it.
     private const float PICKUP_POSITION_TOLERANCE_SQUARED = 0.01f;
 
-    /// <summary>
-    ///     One centimetre, squared: a resource the game registers again closer than this to where it was has not
-    ///     moved. A guess at more than float noise.
-    /// </summary>
+    // One centimetre: a resource registered again closer than this to where it was has not moved.
     private const float MOVED_SQR_DISTANCE_THRESHOLD = 0.0001f;
 
-    /// <summary>
-    ///     Whether the game may add to and remove from the room's list of results as resources load and unload in
-    ///     this client's game.
-    /// </summary>
     public bool ScansLocally(MapRoomFunctionality mapRoom) => !TryGetRoom(mapRoom, out IRoom? room) || ScansLocally(room);
 
-    /// <summary>
-    ///     Whether the game may replace the room's list of results with what this client's game has loaded in range.
-    /// </summary>
     public bool ObtainsResultsLocally(MapRoomFunctionality mapRoom, TechType target) => !TryGetRoom(mapRoom, out IRoom? room) || ObtainsResultsLocally(room, target);
 
-    /// <summary>
-    ///     Called after a resource was loaded in this client's game and the game had its chance to add it to the room's results.
-    /// </summary>
     public void ResourceDiscovered(MapRoomFunctionality mapRoom, ResourceTrackerDatabase.ResourceInfo info)
     {
         if (TryGetRoom(mapRoom, out IRoom? room))
@@ -52,9 +32,6 @@ public sealed partial class MapRoomScans
         }
     }
 
-    /// <summary>
-    ///     Called after a resource was unloaded in this client's game and the game had its chance to remove it from the room's results.
-    /// </summary>
     public void ResourceRemoved(MapRoomFunctionality mapRoom, ResourceTrackerDatabase.ResourceInfo info)
     {
         if (TryGetRoom(mapRoom, out IRoom? room))
@@ -64,8 +41,7 @@ public sealed partial class MapRoomScans
     }
 
     /// <summary>
-    ///     Where the game has a resource registered, or null if it has not. Asked before the game registers a
-    ///     resource: registering one it already has overwrites where it was.
+    ///     Asked before the game registers a resource: registering one it already has overwrites where it was.
     /// </summary>
     public static Vector3? FindRegisteredPosition(string uniqueId, TechType techType)
     {
@@ -74,10 +50,8 @@ public sealed partial class MapRoomScans
     }
 
     /// <summary>
-    ///     Called after the game registered a resource. For one it already had, the game only takes over where the
-    ///     resource is now and tells nobody. If that is somewhere else, the move is reported.
+    ///     For a resource it already had, the game only takes the new position and tells nobody, so a move is reported here.
     /// </summary>
-    /// <param name="previousPosition">What <see cref="FindRegisteredPosition" /> returned before the game registered it.</param>
     public void ResourceRegistered(string uniqueId, TechType techType, Vector3 position, Vector3? previousPosition)
     {
         if (!previousPosition.HasValue || (previousPosition.Value - position).sqrMagnitude < MOVED_SQR_DISTANCE_THRESHOLD)
@@ -98,9 +72,6 @@ public sealed partial class MapRoomScans
         }
     }
 
-    /// <summary>
-    ///     Called after the game had its chance to fill the room's list of results from this client's own game.
-    /// </summary>
     public void ResultsObtained(MapRoomFunctionality mapRoom)
     {
         if (TryGetRoom(mapRoom, out IRoom? room))
@@ -109,10 +80,7 @@ public sealed partial class MapRoomScans
         }
     }
 
-    /// <summary>
-    ///     Takes a resource the local player picked up or broke out of everything on this client that shows scan
-    ///     results. The server tells the other players, but not the one who did it.
-    /// </summary>
+    // The server tells the other players about a picked up resource, but not the one who picked it up.
     public void RemoveResource(NitroxId resourceId, TechType techType, Vector3 position)
     {
         string id = resourceId.ToString();
@@ -126,9 +94,7 @@ public sealed partial class MapRoomScans
         RemoveHudNode(id, techType, position);
     }
 
-    /// <summary>
-    ///     Empties the results of a room that is about to be deconstructed, so that nothing of it stays on the HUD.
-    /// </summary>
+    // For a room about to be deconstructed, so that nothing of it stays on the HUD.
     public void ClearResults(MapRoomFunctionality mapRoom)
     {
         mapRoom.resourceNodes.Clear();
@@ -152,10 +118,7 @@ public sealed partial class MapRoomScans
         }
     }
 
-    /// <summary>
-    ///     Only the player who simulates the room scans. Every client's game has other parts of the world loaded, so
-    ///     what another client's game finds is neither what the simulating player reports nor what the others see.
-    /// </summary>
+    // Only the simulating client scans: every client has other parts of the world loaded.
     internal bool ScansLocally(IRoom room) => simulationOwnership.HasAnyLockType(room.Id);
 
     internal bool ObtainsResultsLocally(IRoom room, TechType target)
@@ -164,16 +127,13 @@ public sealed partial class MapRoomScans
         {
             return true;
         }
-        // The game would have emptied the list first. What stays is what the server sent for this target: the game
-        // also asks when nothing but the scan range changed.
+        // The game would have emptied the list first. What the server sent for this target stays: the game
+        // also asks when only the scan range changed.
         room.Nodes.RemoveAll(info => info.techType != target);
         return false;
     }
 
-    /// <summary>
-    ///     The simulating player's game has replaced the room's list, which so far held what the server had added. The
-    ///     server is sent the new list and answers with the one everybody gets.
-    /// </summary>
+    // The server is sent the new list and answers with the one every client gets.
     internal void ResultsObtained(IRoom room)
     {
         if (simulationOwnership.HasAnyLockType(room.Id))
@@ -201,8 +161,7 @@ public sealed partial class MapRoomScans
             return;
         }
 
-        // The entry the game just added is the one it will later remove by reference. One the server added under the
-        // same id would stay behind.
+        // The game later removes its own entry by reference; one the server added under the same id would stay behind.
         if (UpsertLiveDiscoveredResource(room.Nodes, info))
         {
             ResultsChanged(room);
@@ -234,7 +193,7 @@ public sealed partial class MapRoomScans
     internal void ApplySnapshot(IRoom room, MapRoomScanSnapshot snapshot)
     {
         RoomState state = GetState(room);
-        // After a server start nobody has reported the types yet. Until then every client lists what its own game finds.
+        // After a server start nobody has reported the types yet; until then every client lists its own.
         if (snapshot.AvailableTypes.Count > 0 || state.TypesReceived)
         {
             SetAvailableTypes(room, state, snapshot.AvailableTypes);
@@ -289,8 +248,8 @@ public sealed partial class MapRoomScans
             return;
         }
 
-        // The entry is changed, not replaced: on the simulating player's client it is the one the game added and
-        // will later remove by reference. A copy in its place would stay behind as a ghost when its cell unloads.
+        // Changed, not replaced: on the simulating client the game later removes this entry by reference, and a
+        // copy would stay behind as a ghost when its cell unloads.
         ResourceTrackerDatabase.ResourceInfo existing = target[index];
         existing.techType = result.TechType.ToUnity();
         existing.position = result.Position.ToUnity();
@@ -303,9 +262,7 @@ public sealed partial class MapRoomScans
         }
     }
 
-    /// <summary>
-    ///     Makes the entry the game just added for a newly loaded resource the only one with its id.
-    /// </summary>
+    // Makes the entry the game just added the only one with its id.
     internal static bool UpsertLiveDiscoveredResource(List<ResourceTrackerDatabase.ResourceInfo> target, ResourceTrackerDatabase.ResourceInfo liveInfo)
     {
         if (target == null || liveInfo == null || string.IsNullOrEmpty(liveInfo.uniqueId))
@@ -361,10 +318,7 @@ public sealed partial class MapRoomScans
     internal static bool RemoveFromSet(HashSet<ResourceTrackerDatabase.ResourceInfo> target, string resourceId, TechType techType, Vector3? pickupPosition) =>
         target.RemoveWhere(info => MatchesPickup(info, resourceId, techType, pickupPosition)) > 0;
 
-    /// <summary>
-    ///     A picked up resource is found by its id, or, because the id of a resource can change when it is picked up,
-    ///     by its type at the place it was picked up from.
-    /// </summary>
+    // A resource's id can change when it is picked up, so it is also matched by type at the pickup place.
     internal static bool MatchesPickup(ResourceTrackerDatabase.ResourceInfo info, string resourceId, TechType techType, Vector3? pickupPosition) =>
         info.uniqueId == resourceId || pickupPosition.HasValue && techType != TechType.None && info.techType == techType &&
         (info.position - pickupPosition.Value).sqrMagnitude <= PICKUP_POSITION_TOLERANCE_SQUARED;
@@ -422,9 +376,7 @@ public sealed partial class MapRoomScans
         }
     }
 
-    /// <summary>
-    ///     The scan cannot have revealed more than there is to find.
-    /// </summary>
+    // The scan cannot have revealed more than there is to find.
     private static void ResultsChanged(IRoom room)
     {
         room.NodesScanned = Math.Min(room.NodesScanned, room.Nodes.Count);

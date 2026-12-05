@@ -86,14 +86,10 @@ public class MainMenuCreateServerPanel : MonoBehaviour, uGUI_INavigableIconGrid,
         legendChange.legendButtonConfiguration = confirmButtonButton.GetComponent<mGUI_Change_Legend_On_Select>().legendButtonConfiguration.Take(2).ToArray();
     }
 
-    /// <summary>
-    ///     The placeholder keeps its language key, so a change of language later also changes it.
-    /// </summary>
     public static void SetTranslatedPlaceholder(TMP_InputField inputField, string key)
     {
         TranslationLiveUpdate liveUpdate = inputField.placeholder.GetComponent<TranslationLiveUpdate>();
         liveUpdate.translationKey = key;
-        // The live update skips an empty text, so the text starts translated
         ((TMP_Text)inputField.placeholder).text = Language.main.Get(key);
     }
 

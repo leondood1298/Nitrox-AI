@@ -30,7 +30,7 @@ public sealed partial class LiveMixin_AddHealth_Patch : NitroxPatch, IDynamicPat
             return Resolve<CreatureHealthManager>().ShouldApplyHeal(__instance, creatureId);
         }
 
-        // Only the simulating player's game repairs a Scanner Room camera (see MapRoomCameraStates)
+        // Only the simulating client repairs a Scanner Room camera (see MapRoomCameraStates)
         if (__instance.TryGetComponent(out MapRoomCamera camera))
         {
             return Resolve<MapRoomCameraStates>().ChangesHealthHere(camera);
@@ -84,7 +84,7 @@ public sealed partial class LiveMixin_AddHealth_Patch : NitroxPatch, IDynamicPat
             return;
         }
 
-        // What the weld added, not the leak's health: two players welding one leak add up, as in one game
+        // What the weld added, not the leak's health: two players welding one leak add up
         Resolve<IPacketSender>().Send(new RadiationLeakRepair(leakId, repaired, radiationLeak.liveMixin.maxHealth));
     }
 
@@ -101,7 +101,7 @@ public sealed partial class LiveMixin_AddHealth_Patch : NitroxPatch, IDynamicPat
             return;
         }
 
-        // What the weld added, not the breach's health: two players welding one breach add up, as in one game
+        // What the weld added, not the breach's health: two players welding one breach add up
         Resolve<IPacketSender>().Send(new CyclopsDamagePointRepair(leakId, repaired, liveMixin.maxHealth));
     }
 

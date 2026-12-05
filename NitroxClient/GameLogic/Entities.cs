@@ -134,8 +134,7 @@ namespace NitroxClient.GameLogic
         }
 
         /// <summary>
-        ///     Sends an update at once, in place of one still waiting to be throttled for the same entity, which would
-        ///     otherwise come after it and undo it. What only the waiting one carried is kept (see <see cref="CreatureMetadataUpdates" />).
+        ///     Sends at once, taking the place of a throttled update for the same entity that would otherwise come after it and undo it.
         /// </summary>
         public void BroadcastMetadataUpdateNow(NitroxId id, EntityMetadata metadata)
         {
@@ -147,10 +146,6 @@ namespace NitroxClient.GameLogic
             packetSender.Send(update);
         }
 
-        /// <param name="requireSimulation">
-        ///     False for an entity nobody needs to simulate. The server then gives it to nobody; otherwise it gives it to
-        ///     this player and tells it so.
-        /// </param>
         public void BroadcastEntitySpawnedByClient(Entity entity, bool requireRespawn = false, bool requireSimulation = true)
         {
             packetSender.Send(new EntitySpawnedByClient(entity, requireRespawn, requireSimulation));
@@ -305,8 +300,7 @@ namespace NitroxClient.GameLogic
 
                 if (gameObject.HasValue && DestroyObject(gameObject.Value))
                 {
-                    // Unity destroys it at the end of the frame, maybe after its replacement took the id; it would then fail to
-                    // unregister it (UniqueIdentifier.Unregister logs an error) and be found by the id until then
+                    // Unity destroys it at the end of the frame, maybe after its replacement took the id
                     foreach (NitroxEntity nitroxEntity in gameObject.Value.GetComponentsInChildren<NitroxEntity>(true))
                     {
                         nitroxEntity.Remove();
@@ -318,7 +312,6 @@ namespace NitroxClient.GameLogic
         /// <summary>
         /// Either perform a special operation (e.g. for plants) or a simple <see cref="UnityEngine.Object.Destroy"/>
         /// </summary>
-        /// <returns>True if the object is destroyed at the end of the frame.</returns>
         public static bool DestroyObject(GameObject gameObject)
         {
             if (gameObject.TryGetComponent(out Plantable plantable))
@@ -334,9 +327,7 @@ namespace NitroxClient.GameLogic
             if (gameObject.TryGetComponent(out Pickupable pickupable))
             {
                 // Running this now means it won't get ran in OnDestroy() at the end of the frame, so no packets get sent.
-                // Taking the item out of its container tells the game's own listeners (an equipment's patch, a tool's
-                // battery slot), which would report the item as unequipped, moved or destroyed: what is destroyed here
-                // was already decided elsewhere.
+                // The container's listeners would report the item as unequipped, moved or destroyed.
                 using (PacketSuppressor<EntityDestroyed>.Suppress())
                 using (PacketSuppressor<EntityReparented>.Suppress())
                 using (PacketSuppressor<EntitySpawnedByClient>.Suppress())
@@ -363,10 +354,7 @@ namespace NitroxClient.GameLogic
             return false;
         }
 
-        /// <summary>
-        ///     Whether a lock on the entity is not to be given back for want of its object: a respawner is gone once it has
-        ///     fired, and a vehicle is left to the surroundings rule and the joins.
-        /// </summary>
+        // A respawner is gone once it has fired; a vehicle's lock is handled elsewhere
         public bool NeedsNoMissingReport(NitroxId id)
         {
             return spawnedAsType.TryGetValue(id, out Type type) && (type == typeof(CreatureRespawnEntity) || typeof(VehicleEntity).IsAssignableFrom(type));
@@ -399,10 +387,7 @@ namespace NitroxClient.GameLogic
 
         public void RemoveEntity(NitroxId id) => spawnedAsType.Remove(id);
 
-        /// <summary>
-        ///     Undoes an entity spawned over several frames whose cell went to sleep before it was done: its object and its
-        ///     children's are destroyed and none of them counts as spawned, so they are spawned again when the cell is loaded.
-        /// </summary>
+        // For an entity whose cell went to sleep while it spawned: it is spawned again when the cell is loaded
         public void AbandonSpawn(Entity entity, GameObject gameObject)
         {
             RemoveEntityHierarchy(entity);

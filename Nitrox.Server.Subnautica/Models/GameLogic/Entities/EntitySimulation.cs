@@ -63,11 +63,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         }
     }
 
-    /// <param name="explicitRequest">
-    ///     True when the player asked for exactly this lock type. Otherwise this is a refresh (a cell coming into view, a
-    ///     reassignment), which must not weaken an exclusive lock the player already holds: they may be piloting a
-    ///     vehicle or controlling a Scanner Room camera.
-    /// </param>
+    /// <param name="explicitRequest">False for a refresh, which must not weaken an exclusive lock the player already has.</param>
     public IEnumerable<SimulatedEntity> TryAcquireEntity(Player player, Entity entity, bool propagate, SimulationLockType simulationLockType = DEFAULT_ENTITY_SIMULATION_LOCKTYPE, bool explicitRequest = false)
     {
         SimulationLockType acquiredLockType = simulationLockType;
@@ -154,10 +150,8 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     /// </summary>
     public IEnumerable<SimulatedEntity> AssignEntityToPlayer(WorldEntity worldEntity, Player player, bool propagate)
     {
-        // An exclusive lock held by someone else means they are piloting or controlling the entity right now; that is
-        // not taken away. The player keeps an exclusive lock of their own. A transient lock is taken on purpose: the
-        // sender's version of the entity has just replaced the registry's, and its game already simulates it (Items.Dropped
-        // takes the lock before sending). An item another player holds was refused before (ItemClaims.TryGetOtherHolder).
+        // An exclusive lock (piloting, controlling) is not taken away. A transient one is: the sender's version of the entity
+        // has just replaced the registry's, and its client already simulates it (Items.Dropped takes the lock before sending).
         bool isLocked = simulationOwnershipData.TryGetLock(worldEntity.Id, out SimulationOwnershipData.PlayerLock currentLock);
         if (!isLocked || currentLock.LockType != SimulationLockType.EXCLUSIVE)
         {
@@ -217,33 +211,18 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         return false;
     }
 
-    /// <summary>
-    ///     Puts the players who finished loading first, keeping the order otherwise. A player who is still loading has
-    ///     not spawned the world yet: an entity given to it is simulated by nobody until it has, which for a base power
-    ///     source means no generation and other players' consumption being dropped.
-    /// </summary>
+    // A player still loading has not spawned the world, so an entity given to it would be simulated by nobody
     internal static List<Player> PreferPlayersInTheWorld(List<Player> players)
     {
         return [.. players.OrderByDescending(player => player.HasFinishedInitialSync)];
     }
 
-    /// <summary>
-    ///     The answer to a player's report that its client has no object for an entity (SimulationOwnershipRelease).
-    /// </summary>
-    /// <param name="Released">The reporter's transient lock was taken.</param>
-    /// <param name="TakenOver">The simulation another player took, or null.</param>
-    /// <param name="ResentWith">
-    ///     Null if the entity is not sent again to the reporter; else the simulations that come with it, none when someone
-    ///     else holds it.
-    /// </param>
+    /// <param name="ResentWith">Null if the entity is not sent again to the reporter.</param>
     internal readonly record struct MissingReportAnswer(bool Released, List<SimulatedEntity>? TakenOver, List<SimulatedEntity>? ResentWith);
 
     /// <summary>
-    ///     Answers a player's report that its client has no object for an entity. A lock it held goes to another player who
-    ///     can have the entity and did not just report it missing too; an entity nobody holds is offered the same way. An
-    ///     entity of a cell the reporter has loaded is sent to it again, with the lock when nobody else holds it, but not again
-    ///     within <see cref="Player.MISSING_REPORT_SPAN" />: its spawn failed again, and the lock would only come back.
-    ///     Vehicles and the Cyclops are left to the surroundings rule and the joins, which would hand the lock straight back.
+    ///     A client has no object for an entity: its lock goes to another player who did not just report it missing too, and
+    ///     it is sent again, but not within <see cref="Player.MISSING_REPORT_SPAN" />. Vehicles are left to the surroundings rule.
     /// </summary>
     public MissingReportAnswer AnswerMissingReport(Player reporter, Entity entity, List<Player> otherPlayers, DateTimeOffset now)
     {
@@ -255,7 +234,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
                       CanHold(reporter, entity) && !reporter.WasSentAgainRecently(entity.Id, now);
         reporter.RememberMissing(entity.Id, now);
 
-        // An exclusive lock is a player piloting or controlling the entity; that only ends through its own lifecycle
+        // An exclusive lock (piloting, controlling) only ends through its own lifecycle
         bool released = simulationOwnershipData.TryGetLock(entity.Id, out SimulationOwnershipData.PlayerLock heldLock) && heldLock.Player == reporter &&
                         heldLock.LockType == SimulationLockType.TRANSIENT && simulationOwnershipData.RevokeIfOwner(entity.Id, reporter);
         List<SimulatedEntity>? takenOver = null;
@@ -278,9 +257,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     }
 
     /// <summary>
-    ///     Whether the server counts <paramref name="player" /> as able to have the entity's object, which a player needs to
-    ///     simulate it: what lies in a cell needs that cell loaded, or the entity reported as seen out of its cell. A vehicle,
-    ///     a base and what they hold follow their surroundings instead, and what a player carries goes with the player.
+    ///     Whether the player can have the entity's object, which it needs to simulate it: its cell loaded, or the entity seen out of its cell.
     /// </summary>
     public bool CanHold(Player player, Entity entity)
     {
@@ -293,11 +270,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         return root is not WorldEntity rootInWorld || player.CanSee(rootInWorld) || player.CanSee(entity);
     }
 
-    /// <summary>
-    ///     Called when an entity's own movement took it to another cell. If its holder does not have that cell, a player who
-    ///     has it takes the entity over. With nobody, the holder keeps it: its client may go on simulating it out of its cells
-    ///     (OutOfCellEntity), or drops it when it goes to sleep there; <see cref="AuditLocks" /> ends what is left.
-    /// </summary>
+    // With nobody else, the simulating player keeps it: its client may simulate it out of its cells (OutOfCellEntity)
     public void HandOverIfHolderCannotHold(Player holder, WorldEntity entity, List<SimulatedEntity> ownershipChanges)
     {
         if (CanHold(holder, entity))
@@ -311,18 +284,14 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         }
     }
 
-    /// <summary>How long a holder may be unable to have an entity before <see cref="AuditLocks" /> takes it: a cell report or an
-    ///     out-of-cell report can be on its way.</summary>
+    // A cell report or an out-of-cell report can be on its way
     internal static readonly TimeSpan AUDIT_GRACE = TimeSpan.FromSeconds(2);
 
-    /// <summary>Holders seen unable to have the entity at the last audit, with when that was first seen. Only the audit uses it.</summary>
     private Dictionary<NitroxId, (Player Holder, DateTimeOffset Since)> unableHolderSinceById = [];
 
     /// <summary>
-    ///     A safety net under the rule that a player only holds the transient lock of an entity it can have
-    ///     (<see cref="CanHold" />), which the grants, the cell changes and the entity's movement keep. A lock that broke it for
-    ///     <see cref="AUDIT_GRACE" /> goes to a player who can have the entity, else to nobody. Exclusive locks (a pilot, a
-    ///     camera's controller) and whatever follows its surroundings are never touched.
+    ///     Safety net: a transient lock whose simulating player cannot have the entity (<see cref="CanHold" />) for <see cref="AUDIT_GRACE" />
+    ///     goes to a player who can, else to nobody.
     /// </summary>
     public void AuditLocks(DateTimeOffset now, List<SimulatedEntity> ownershipChanges)
     {
@@ -357,7 +326,6 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         unableHolderSinceById = stillUnable;
     }
 
-    /// <summary>Moves a transient lock and those of the children simulated with the entity, if <paramref name="from" /> still holds them.</summary>
     private void TransferWithChildren(Entity entity, Player from, Player to, List<SimulatedEntity> ownershipChanges)
     {
         if (!simulationOwnershipData.TryTransferTransient(entity.Id, from, to))
@@ -393,8 +361,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
 
     public async Task OnEventAsync(ISessionCleaner.Args args)
     {
-        // Control of Scanner Room cameras ends first, with its own packet; only then may another player be given
-        // ordinary simulation of what the session held.
+        // Scanner Room camera control ends first, with its own packet, before anything is reassigned
         List<SimulationOwnershipData.RevokedLock> revokedLocks = await scannerRoomManager.RevokeLocksOfSessionAsync(args.Session.Id);
         List<NitroxId> revokedEntityIds = revokedLocks.Select(revoked => revoked.EntityId).ToList();
         List<Entity> revokedEntities = entityRegistry.GetEntities(revokedEntityIds);

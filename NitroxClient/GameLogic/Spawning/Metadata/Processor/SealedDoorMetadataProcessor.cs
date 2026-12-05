@@ -13,9 +13,6 @@ public class SealedDoorMetadataProcessor : EntityMetadataProcessor<SealedDoorMet
         ApplySealedState(gameObject.GetComponent<Sealed>(), metadata.Sealed, metadata.OpenedAmount);
     }
 
-    /// <summary>
-    ///     Applies the cut state of an object that has to be laser cut open, alone or as part of a door's metadata.
-    /// </summary>
     public static void ApplySealedState(Sealed sealedObject, bool isSealed, float openedAmount)
     {
         sealedObject._sealed = isSealed;

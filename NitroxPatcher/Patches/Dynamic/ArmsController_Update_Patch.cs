@@ -9,9 +9,8 @@ public sealed partial class ArmsController_Update_Patch : NitroxPatch, IDynamicP
     public static readonly MethodInfo TARGET_METHOD = Reflect.Method((ArmsController t) => t.Update());
 
     /// <summary>
-    ///     Another player's body only keeps its IK up to date: everything else ArmsController.Update does reads the local
-    ///     player. Its IK is set up again, as the game does on a change of tool, PDA or world target, with that player's
-    ///     own tool so that a two-handed tool is held in both hands.
+    ///     A remote player's body only keeps its IK up to date (the rest of ArmsController.Update reads the local player),
+    ///     reconfigured with that player's own tool so that a two-handed tool is held in both hands.
     /// </summary>
     public static bool Prefix(ArmsController __instance)
     {

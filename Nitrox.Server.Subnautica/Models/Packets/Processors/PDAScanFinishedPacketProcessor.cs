@@ -17,13 +17,11 @@ internal sealed class PDAScanFinishedPacketProcessor(PdaManager pdaManager, Worl
         }
         else if (pdaManager.TryAddScannedFragment(packet.Id, packet.Destroy, packet.TechType, packet.TotalFragments, out int unlocked, out bool fullyResearched))
         {
-            // The scanning player gets the count too: its game counted only its own scan
+            // The scanning player gets the count too: its client counted only its own scan
             await context.SendToAllAsync(new PDAScanFinished(packet.Id, packet.TechType, unlocked, packet.TotalFragments, fullyResearched, packet.Destroy));
         }
         else
         {
-            // Another player finished the scan of this fragment first: as in the game, one fragment counts once. The
-            // sender's game counted its own scan as well, and gets the count as it is.
             await context.ReplyAsync(new PDAScanFinished(packet.Id, packet.TechType, unlocked, packet.TotalFragments, fullyResearched, packet.Destroy));
             return;
         }

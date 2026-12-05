@@ -3,8 +3,7 @@ using System.Reflection;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A door opened by a story goal marks its terminals as used when it is enabled, which is before its terminals are
-///     spawned. Without this they would offer an empty slot beside the open door and take a tablet for nothing.
+///     A door opened by a story goal marks its terminals as used before they are spawned, so they would offer an empty slot.
 /// </summary>
 public sealed partial class PrecursorKeyTerminal_Start_Patch : NitroxPatch, IDynamicPatch
 {

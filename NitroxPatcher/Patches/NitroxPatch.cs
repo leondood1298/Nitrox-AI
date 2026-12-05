@@ -30,8 +30,7 @@ public abstract class NitroxPatch : INitroxPatch
     ///     Removes the (previously applied) patches from the process.
     /// </summary>
     /// <remarks>
-    ///     Only this class's own patch methods come off: unpatching everything of the Nitrox Harmony id on a method would
-    ///     also remove a persistent patch on the same method.
+    ///     Only this class's own patch methods, so a persistent patch on the same method stays.
     /// </remarks>
     public void Restore(Harmony harmony)
     {

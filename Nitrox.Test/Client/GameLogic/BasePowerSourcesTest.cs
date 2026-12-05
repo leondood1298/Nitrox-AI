@@ -46,7 +46,7 @@ public sealed class BasePowerSourcesTest
     [DataRow(0f)]
     public void CreativePlayersOwnDrawsStayFree(float amount)
     {
-        // Nothing the Creative player's own game draws may cost power: that is what the mode means for them.
+        // Nothing the Creative player's own client draws may cost power: that is what the mode means for them.
         Assert.IsFalse(BasePowerSources.MustGenerateWithoutPowerRequirement(localModeRequiresPower: false, simulatedLocally: true, amount));
     }
 
@@ -152,7 +152,7 @@ public sealed class BasePowerSourcesTest
     [TestMethod]
     public void FullSolarPanelALampDrawsFromIsNotSentAtEveryRefill()
     {
-        // Measured with two bots: 75.00 and 74.74 in turn every second and a half, each sent because "full" changed
+        // The panel goes between 75.00 and 74.74; "full" changing must not send each of them
         const float SOLAR_CAPACITY = 75f;
         BasePowerSources.Broadcast sentFull = new(Time: 100f, Power: 75f, FuelConsumed: 0f);
         BasePowerSources.Broadcast sentJustUnder = new(Time: 100f, Power: 74.74f, FuelConsumed: 0f);
@@ -328,7 +328,7 @@ public sealed class BasePowerSourcesTest
     [TestMethod]
     public void ALifepodCellRegeneratesOnlyInTheGameOfThePlayerWhoSimulatesIt()
     {
-        // Regenerated in every game, each player would have energy of their own.
+        // Regenerated on every client, each player would have energy of their own.
         Assert.IsTrue(BasePowerSources.SetsPowerHere(isEscapePodCell: true, hasId: true, simulatedLocally: true));
         Assert.IsFalse(BasePowerSources.SetsPowerHere(isEscapePodCell: true, hasId: true, simulatedLocally: false));
     }

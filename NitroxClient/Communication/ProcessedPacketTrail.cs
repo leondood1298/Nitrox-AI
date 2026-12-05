@@ -4,8 +4,7 @@ using System.Linq;
 namespace NitroxClient.Communication;
 
 /// <summary>
-///     Diagnostic [RPB1]: the last packets this game acted on, with the frame they were acted on in, so that something
-///     destroyed at the end of a frame can be matched with what was received in it (see <c>RemoteBodyWatch</c>).
+///     Diagnostic: the last packets we processed with their frame, to match something destroyed at the end of a frame with what arrived in it.
 /// </summary>
 public static class ProcessedPacketTrail
 {
@@ -25,7 +24,6 @@ public static class ProcessedPacketTrail
         }
     }
 
-    /// <returns>The packets acted on from <paramref name="fromFrame" /> on, oldest first.</returns>
     public static List<string> Since(int fromFrame)
     {
         lock (trail)

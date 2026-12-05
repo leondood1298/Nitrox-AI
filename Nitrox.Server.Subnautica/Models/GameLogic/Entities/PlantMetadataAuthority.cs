@@ -6,22 +6,11 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
 /// <summary>
-///     Merges what players report about a plant: its picked fruit (or seeds, samples), its health and its slot. Every game
-///     reports the whole plant, so a report can carry a fruit as it was before another player picked it or before the
-///     plant grew it back. Taken as sent, a picked fruit came back to be picked again, or a fruit grown back vanished.
-///     <list type="bullet">
-///         <item>Anyone may pick a fruit: a fruit picked in any report stays picked.</item>
-///         <item>
-///             Only the player who decides the plant (who simulates its planter's base, containment or outdoor planter)
-///             grows fruit back, and not a fruit picked moments ago: that player's game had not heard of the pick yet.
-///         </item>
-///         <item>The plant's health only goes down, except when the deciding player reports it.</item>
-///         <item>The slot of a planted plant is the one it was planted in (see EntitySpawnedByClientProcessor).</item>
-///     </list>
+///     Every client reports the whole plant, which may be stale. A fruit picked in any report stays picked; only the player
+///     simulating the planter grows fruit back, and not one picked moments ago. Health only goes down, except from that player.
 /// </summary>
 internal static class PlantMetadataAuthority
 {
-    /// <param name="pickedLately">Whether the fruit at an index was picked moments ago.</param>
     /// <returns>Null when the report cannot be merged (another number of fruit).</returns>
     public static FruitPlantMetadata? MergeFruit(FruitPlantMetadata? stored, FruitPlantMetadata? requested, bool senderDecides, Func<int, bool> pickedLately)
     {
@@ -44,7 +33,7 @@ internal static class PlantMetadataAuthority
             bool grownBack = stored.PickedStates[i] && !requested.PickedStates[i];
             merged[i] = grownBack ? !(senderDecides && !pickedLately(i)) : stored.PickedStates[i] || requested.PickedStates[i];
         }
-        // The deciding player's timer is the one that grows fruit back; a pick of another player can only start it later
+        // Another player's pick can only start the timer later
         float timeNextFruit = senderDecides ? requested.TimeNextFruit : Math.Max(stored.TimeNextFruit, requested.TimeNextFruit);
         return new FruitPlantMetadata(merged, timeNextFruit);
     }
@@ -65,9 +54,7 @@ internal static class PlantMetadataAuthority
         return new PlantableMetadata(timeStartGrowth, stored.SlotID, fruit, MergeHealth(stored.Health, requested.Health, senderDecides));
     }
 
-    /// <summary>
-    ///     A health of zero or less is no report: a plant's death is its removal.
-    /// </summary>
+    // A health of zero or less is no report: a plant's death is its removal
     public static float MergeHealth(float stored, float requested, bool senderDecides)
     {
         if (requested <= 0f)
@@ -81,7 +68,6 @@ internal static class PlantMetadataAuthority
         return Math.Min(stored, requested);
     }
 
-    /// <returns>The fruit that <paramref name="accepted" /> has picked and <paramref name="stored" /> did not.</returns>
     public static IEnumerable<int> NewlyPicked(FruitPlantMetadata? stored, FruitPlantMetadata? accepted)
     {
         if (accepted?.PickedStates == null)
@@ -98,10 +84,7 @@ internal static class PlantMetadataAuthority
         }
     }
 
-    /// <returns>
-    ///     The fruit <paramref name="requested" /> has on the plant that <paramref name="accepted" /> keeps picked: a fruit
-    ///     the sender's game grew (or still showed) that the merge refused.
-    /// </returns>
+    /// <returns>Fruit the sender's client grew (or still showed) that the merge keeps picked.</returns>
     public static IEnumerable<int> RefusedGrowths(FruitPlantMetadata? requested, FruitPlantMetadata? accepted)
     {
         if (requested?.PickedStates == null || accepted?.PickedStates == null)
@@ -117,9 +100,6 @@ internal static class PlantMetadataAuthority
         }
     }
 
-    /// <summary>
-    ///     One line for the plant diagnostics: which fruit each state has on the plant, and when the next one grows.
-    /// </summary>
     public static string Describe(FruitPlantMetadata? fruit)
     {
         if (fruit?.PickedStates == null)

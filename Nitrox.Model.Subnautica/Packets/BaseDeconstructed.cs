@@ -4,10 +4,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     The last piece of a base was deconstructed: the base becomes a ghost. Ordered like the other changes of a base, so
-///     that it cannot take away a piece another player finished at the same moment.
-/// </summary>
+// The last piece of a base was deconstructed; ordered like other base changes so it cannot undo a piece finished at the same moment
 [Serializable]
 public sealed class BaseDeconstructed : OrderedBuildPacket
 {

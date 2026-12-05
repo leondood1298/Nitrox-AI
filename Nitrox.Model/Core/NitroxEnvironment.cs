@@ -71,9 +71,7 @@ public static class NitroxEnvironment
         }
     }
 
-    /// <summary>
-    ///     Newest game build Nitrox was tested against. Newer builds are allowed, with a warning.
-    /// </summary>
+    // Newer game builds are allowed, with a warning.
     public static int GameNewestTestedVersion
     {
         get

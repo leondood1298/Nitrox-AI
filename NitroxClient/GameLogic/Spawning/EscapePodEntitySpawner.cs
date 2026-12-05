@@ -51,8 +51,7 @@ public class EscapePodEntitySpawner : SyncEntitySpawner<EscapePodEntity>
             return false;
         }
 
-        // Left set by a failed spawn, the flag would keep every later Lifepod, a next session's included, from
-        // becoming EscapePod.main
+        // Left set by a failed spawn, the flag would keep every later Lifepod from becoming EscapePod.main
         bool wasSuppressed = SuppressEscapePodAwakeMethod;
         SuppressEscapePodAwakeMethod = true;
         try
@@ -111,10 +110,8 @@ public class EscapePodEntitySpawner : SyncEntitySpawner<EscapePodEntity>
     }
 
     /// <summary>
-    ///     The pod's Start methods ran while its scene loaded, before Nitrox had set it up, and are not run again: the pod
-    ///     is a lightmapped scene prefab, which LightmappedPrefabs.Update deactivates and ActivateLoadedPrefab activates
-    ///     right after the scene has loaded. That deactivation also stopped the coroutines those Starts began. So the
-    ///     components with patches in Start are called here, and the cells' refill is started again.
+    ///     The pod's Start methods ran before Nitrox set it up, and the scene's deactivation (LightmappedPrefabs) stopped
+    ///     their coroutines. So the patched Starts are called here and the cells' refill is started again.
     /// </summary>
     private static void FixStartMethods(GameObject escapePod)
     {

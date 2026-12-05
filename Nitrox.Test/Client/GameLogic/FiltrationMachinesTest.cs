@@ -139,7 +139,7 @@ public sealed class FiltrationMachinesTest
     [TestMethod]
     public void FollowingGameNeverFinishesATimer()
     {
-        // At zero the game makes the item; that is for the simulating player, or for this game once it takes over
+        // At zero the game makes the item; that is for the simulating player, or for this client once it takes over
         Assert.AreEqual(FiltrationMachines.FOLLOW_FLOOR, FiltrationMachines.FollowTimer(0.5f, 1f));
         Assert.AreEqual(FiltrationMachines.FOLLOW_FLOOR, FiltrationMachines.FollowTimer(FiltrationMachines.FOLLOW_FLOOR, 1f));
     }
@@ -164,7 +164,7 @@ public sealed class FiltrationMachinesTest
     [TestMethod]
     public void FollowingGameStopsCountingWhenReportsStayAway()
     {
-        // A running machine is reported every five or six updates; one that is not has stopped somewhere this game
+        // A running machine is reported every five or six updates; one that is not has stopped somewhere this client
         // cannot see, and counting on would give progress the machine never made
         NitroxId machineId = new();
         for (int update = 0; update < FiltrationMachines.FOLLOW_UPDATES_WITHOUT_REPORT; update++)

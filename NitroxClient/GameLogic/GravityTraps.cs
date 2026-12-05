@@ -5,9 +5,7 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     A deployed gravity trap pulls fish and resources toward itself. Every game that has it loaded runs one, and each
-///     would pull on its own, so the things it holds would be in different places for each player. Only the game that
-///     simulates the trap pulls; it takes over what it pulls, so the positions it gives them are sent to everybody.
+///     Only the client simulating a gravity trap pulls; it takes over what it pulls, so their positions are broadcast.
 /// </summary>
 public class GravityTraps
 {
@@ -18,10 +16,6 @@ public class GravityTraps
         this.simulationOwnership = simulationOwnership;
     }
 
-    /// <summary>
-    ///     Called before a gravity trap starts to pull what entered its range.
-    /// </summary>
-    /// <returns>True if this game pulls it.</returns>
     public bool MayAttract(Gravsphere gravsphere, Collider collider)
     {
         if (!Simulates(gravsphere))
@@ -47,10 +41,7 @@ public class GravityTraps
         return true;
     }
 
-    /// <summary>
-    ///     Called before a gravity trap pulls. A game that stopped simulating the trap lets go of what it held: the game
-    ///     that simulates it now pulls.
-    /// </summary>
+    // A client that stopped simulating the trap lets go of what it held
     public void Pulling(Gravsphere gravsphere)
     {
         if (gravsphere.attractableList.Count > 0 && !Simulates(gravsphere))
@@ -61,7 +52,7 @@ public class GravityTraps
 
     private bool Simulates(Gravsphere gravsphere)
     {
-        // A trap this game has not heard of from the server yet is this game's own, just thrown
+        // A trap without an id yet was just thrown here
         return !gravsphere.TryGetNitroxId(out NitroxId id) || simulationOwnership.HasAnyLockType(id);
     }
 }

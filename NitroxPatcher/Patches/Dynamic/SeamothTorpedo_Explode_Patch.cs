@@ -16,14 +16,10 @@ public sealed partial class SeamothTorpedo_Explode_Patch : NitroxPatch, IDynamic
 
     public static void Prefix(SeamothTorpedo __instance)
     {
-        // A torpedo that struck something was already broadcast by SeamothTorpedo_OnHit_Patch: this is one that ran out of energy
+        // A torpedo that struck something was already broadcast by SeamothTorpedo_OnHit_Patch
         BroadcastExplosion(__instance, false);
     }
 
-    /// <summary>
-    ///     Sends the torpedo's explosion once, with whether it struck something: the other games then explode their copy as many
-    ///     times as this game does (see <see cref="TorpedoHit.Collided" />).
-    /// </summary>
     public static void BroadcastExplosion(SeamothTorpedo torpedo, bool collided)
     {
         if (torpedo.GetComponent<BulletManager.RemotePlayerBullet>() || !torpedo.TryGetNitroxId(out NitroxId bulletId))

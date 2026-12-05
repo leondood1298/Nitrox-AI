@@ -5,19 +5,12 @@ using System.Linq;
 namespace Nitrox.Server.Subnautica.Models.Packets.Core;
 
 /// <summary>
-///     Which packets without a server processor of their own the server passes on from one player to the others. Only
-///     those in <see cref="RELAYED" /> are: every other one is dropped, so that a modified game cannot send everyone a
-///     packet that only the server should send (a rank, a setting, a story event).
+///     Of the packets without a server processor, only those in <see cref="RELAYED" /> are passed on, so that a modified
+///     client cannot send everyone a packet only the server should send (a rank, a setting, a story event).
+///     A test checks every packet type is in exactly one place: a processor, <see cref="RELAYED" /> or <see cref="SENT_ONLY_BY_SERVER" />.
 /// </summary>
-/// <remarks>
-///     Every packet type is in exactly one place: it has a server processor, or it is in <see cref="RELAYED" />, or it
-///     is in <see cref="SENT_ONLY_BY_SERVER" />. A test checks this, so a new packet type cannot be forgotten.
-/// </remarks>
 internal static class PacketRelayPolicy
 {
-    /// <summary>
-    ///     Packets games send to each other through the server, which only passes them on.
-    /// </summary>
     public static readonly FrozenSet<Type> RELAYED = new HashSet<Type>
     {
         typeof(CoffeeMachineUse),
@@ -42,7 +35,7 @@ internal static class PacketRelayPolicy
     }.ToFrozenSet();
 
     /// <summary>
-    ///     Packets only the server sends (or that no game sends any more). One received from a game is dropped.
+    ///     Packets only the server sends (or that no client sends any more). One received from a client is dropped.
     /// </summary>
     public static readonly FrozenSet<Type> SENT_ONLY_BY_SERVER = new HashSet<Type>
     {
@@ -92,9 +85,6 @@ internal static class PacketRelayPolicy
 
     public static bool IsRelayed(Type packetType) => RELAYED.Contains(packetType);
 
-    /// <summary>
-    ///     The packet types the server has a processor of its own for.
-    /// </summary>
     internal static HashSet<Type> GetTypesWithServerProcessor()
     {
         HashSet<Type> types = [];

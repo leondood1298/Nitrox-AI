@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Cycling takes the player from the camera they control to the next one. They stay with the first until the
-///     server grants the lock on the next; then the game changes over as it wrote it, which gives the first one up.
+///     The player stays with the current camera until the server grants the lock on the next one.
 /// </summary>
 public sealed partial class MapRoomScreen_CycleCamera_Patch : NitroxPatch, IDynamicPatch
 {

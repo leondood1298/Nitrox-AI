@@ -1,12 +1,11 @@
 using System.Reflection;
-using NitroxClient.GameLogic;
 using Nitrox.Model.DataStructures;
+using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Tells the others of a decoy launch (voice line, cooldown) only when the game launched one: an empty tube launches
-///     nothing.
+///     Sends a decoy launch only when the game launched one: an empty tube launches nothing.
 /// </summary>
 public sealed partial class CyclopsDecoyManager_TryLaunchDecoy_Patch : NitroxPatch, IDynamicPatch
 {

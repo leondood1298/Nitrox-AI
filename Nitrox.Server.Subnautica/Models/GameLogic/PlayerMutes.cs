@@ -1,9 +1,6 @@
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
-/// <summary>
-///     A mute lives with the player (saved, so rejoining keeps it) and is copied into the connection's context, which is
-///     what other games are told about a player.
-/// </summary>
+// Saved with the player and copied into the context, which is what the other clients are told
 internal static class PlayerMutes
 {
     public static void Set(Player player, bool muted)

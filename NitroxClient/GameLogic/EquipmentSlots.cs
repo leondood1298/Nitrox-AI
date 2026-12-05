@@ -45,7 +45,6 @@ public class EquipmentSlots
             NitroxTechType techType = pickupable.GetTechType().ToDto();
             EntityMetadata metadata = entityMetadataManager.Extract(pickupable.gameObject).OrNull();
 
-            // A torpedo module brings its torpedoes along
             InstalledModuleEntity moduleEntity = new(slot, classId, itemId, techType, metadata, ownerId, [.. Items.GetStoredItems(pickupable.gameObject, itemId, entityMetadataManager)]);
             entities.MarkAsSpawned(moduleEntity);
 
@@ -86,11 +85,7 @@ public class EquipmentSlots
         }
     }
 
-    /// <summary>
-    ///     The server keeps the list of what the player wears and hands it back on joining. Only an item the player puts
-    ///     on or takes off in a running game changes it, never the player being put together while joining or taken
-    ///     apart while leaving.
-    /// </summary>
+    // Not while the player is put together on joining or taken apart on leaving
     internal static bool IsPlayersOwnChange(bool sessionJoined, bool initialSyncCompleted) => sessionJoined && initialSyncCompleted;
 
     private static bool InRunningGame => IsPlayersOwnChange(Multiplayer.Joined, Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted);
@@ -104,15 +99,9 @@ public class EquipmentSlots
         entities.EntityMetadataChanged(player, playerId);
     }
 
-    /// <summary>
-    ///     Puts an item the server has as worn into a slot of the local player, the way the game restores a saved one:
-    ///     without the game's equip path and without telling the server, where this comes from.
-    /// </summary>
     public static void PutOnLocalPlayer(Equipment equipment, Pickupable pickupable, string slot)
     {
-        // Both the body's metadata (PlayerMetadataProcessor) and the join's list of worn items put the items on. A second
-        // time, the item would first be taken off (a new InventoryItem empties the item's old container), and that was
-        // reported to the server as the player taking it off.
+        // Both PlayerMetadataProcessor and the join's list of worn items put the items on; a second time would first take it off
         if (equipment.equipment.TryGetValue(slot, out InventoryItem worn) && worn != null && worn.item == pickupable)
         {
             return;

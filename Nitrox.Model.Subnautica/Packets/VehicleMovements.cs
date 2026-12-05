@@ -11,8 +11,7 @@ namespace Nitrox.Model.Subnautica.Packets;
 public class VehicleMovements : Packet
 {
     /// <summary>
-    ///     The most movements that fit in <see cref="NitroxDeliveryMethod.MAX_UNRELIABLE_PACKET_BYTES" />, counting the
-    ///     largest kind (<see cref="ExosuitMovementData" />). LiteNetLib refuses to send a larger packet.
+    ///     The most <see cref="ExosuitMovementData" /> that fit in <see cref="NitroxDeliveryMethod.MAX_UNRELIABLE_PACKET_BYTES" />.
     /// </summary>
     public const int MAX_MOVEMENTS_PER_PACKET = 12;
 

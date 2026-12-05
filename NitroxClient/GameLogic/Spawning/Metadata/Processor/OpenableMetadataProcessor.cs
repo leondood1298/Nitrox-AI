@@ -8,14 +8,9 @@ using UWE;
 
 namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
-/// <summary>
-///     Opens or closes a Cyclops door as the server keeps it, for a player who joins or whose Cyclops is spawned.
-/// </summary>
 public class OpenableMetadataProcessor : EntityMetadataProcessor<OpenableMetadata>
 {
-    /// <summary>
-    ///     A short swing rather than a jump, as the game has no way to set a door without animating it.
-    /// </summary>
+    // The game has no way to set a door without animating it
     private const float SWING_DURATION = 0.1f;
 
     public override void ProcessMetadata(GameObject gameObject, OpenableMetadata metadata)
@@ -28,10 +23,7 @@ public class OpenableMetadataProcessor : EntityMetadataProcessor<OpenableMetadat
         CoroutineHost.StartCoroutine(ApplyAfterStart(openable, metadata.IsOpen));
     }
 
-    /// <remarks>
-    ///     Openable.Start takes the door's open and closed rotations from where it is and from its open flag: the state is
-    ///     applied after it ran, as a swing.
-    /// </remarks>
+    // Openable.Start takes the door's rotations from where it is and its open flag, so the state is applied after it
     private static IEnumerator ApplyAfterStart(Openable openable, bool isOpen)
     {
         yield return null;

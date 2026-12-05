@@ -4,36 +4,22 @@ using Nitrox.Model.DataStructures.Unity;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Decides whether the local player's movement is worth a packet. A moving or turning player is sent every frame, up
-///     to <see cref="MAX_SENDS_PER_SECOND" />; a player standing still sends one last packet with no speed (on which the
-///     others' games put the body exactly in place) and then only a resync every few seconds, instead of a packet every
-///     frame. Used for walking in the world and for walking inside a Cyclops alike.
+///     A moving or turning player is sent every frame, up to <see cref="MAX_SENDS_PER_SECOND" />; a still one sends one
+///     packet with no speed, then only a resync every few seconds.
 /// </summary>
-/// <remarks>
-///     Capped at 60 Hz, so that remote players move as smoothly as on a 60 Hz screen. Positions stay in the world frame,
-///     which the receiver and the server expect. Unity-free, so that it can be tested.
-/// </remarks>
 public sealed class PlayerMovementThrottle
 {
-    /// <summary>Movement below this (in metres) since the last packet is not worth sending.</summary>
     public const float MINIMAL_MOVEMENT = 0.01f;
 
-    /// <summary>Turning below this (in degrees) since the last packet is not worth sending.</summary>
     public const float MINIMAL_ROTATION = 0.5f;
 
-    /// <summary>Below this speed (in metres per second) the player stands still.</summary>
     public const float STANDING_STILL_SPEED = 0.05f;
 
-    /// <summary>A still player is sent again this often (in seconds), in case a packet was lost.</summary>
     public const float RESYNC_PERIOD = 2f;
 
-    /// <summary>The most packets sent in a second, whatever the frame rate.</summary>
     public const int MAX_SENDS_PER_SECOND = 60;
 
-    /// <summary>
-    ///     How early (in seconds) a frame may come and still send: frame times wobble, and at 60 frames a second a strict
-    ///     limit would skip every frame that came a little early.
-    /// </summary>
+    // Frame times wobble: at 60 frames a second a strict limit would skip every frame that came a little early.
     private const float SEND_TIME_TOLERANCE = 0.002f;
 
     private bool hasSent;
@@ -69,7 +55,6 @@ public sealed class PlayerMovementThrottle
             send = now - lastSentTime >= RESYNC_PERIOD;
         }
 
-        // At a high frame rate a moving player was a packet per frame, for every other player: at most MAX_SENDS_PER_SECOND
         if (send && hasSent && now < nextSendTime - SEND_TIME_TOLERANCE)
         {
             return false;
@@ -87,20 +72,14 @@ public sealed class PlayerMovementThrottle
         return send;
     }
 
-    /// <summary>
-    ///     Forgets what was sent, so that the next call sends: for when the movement is sent another way for a while
-    ///     (walking in a Cyclops, then outside it), and the others last heard of it in that other way.
-    /// </summary>
+    // For when the movement was sent another way for a while (walking in a Cyclops, then outside it).
     public void Reset()
     {
         hasSent = false;
         sentStop = false;
     }
 
-    /// <summary>
-    ///     A player who stands still gets no further packet; the receiver places the body exactly instead of leaving it
-    ///     a speed that it would keep forever.
-    /// </summary>
+    // The receiver places a stopped body exactly instead of leaving it a speed it would keep forever.
     public static bool IsStop(float speed) => speed < STANDING_STILL_SPEED;
 
     internal static float AngleBetween(NitroxQuaternion a, NitroxQuaternion b)

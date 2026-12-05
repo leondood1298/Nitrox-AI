@@ -17,8 +17,7 @@ internal sealed class SetIntroCinematicModeProcessor(IntroCinematicPairing intro
             return;
         }
 
-        // A player whose intro is over could otherwise be paired with a new player, who would then wait for an intro
-        // that never starts on the other side.
+        // Otherwise a player whose intro is over could be paired with a new player, who would wait forever
         IntroCinematicMode current = context.Sender.PlayerContext.IntroCinematicMode;
         if (!IntroCinematicPairing.IsTransitionAllowed(current, packet.Mode))
         {
@@ -31,7 +30,6 @@ internal sealed class SetIntroCinematicModeProcessor(IntroCinematicPairing intro
         await context.SendToOthersAsync(packet);
         logger.ZLogDebug($"IntroCinematicMode set to {packet.Mode} for {context.Sender.PlayerContext.PlayerName}");
 
-        // The player chose to play alone at the moment the server paired it; its partner would start the intro with it
         if (current == IntroCinematicMode.START && packet.Mode == IntroCinematicMode.SINGLEPLAYER)
         {
             await introCinematicPairing.ReleasePartnerAsync(context.Sender.SessionId);

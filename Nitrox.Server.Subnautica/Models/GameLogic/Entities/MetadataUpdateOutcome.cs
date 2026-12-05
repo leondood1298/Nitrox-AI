@@ -1,8 +1,6 @@
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
-/// <summary>
-///     Who is sent what after an entity metadata update, see the members of <see cref="MetadataUpdateResult" />.
-/// </summary>
+// See the members of MetadataUpdateResult
 internal enum MetadataUpdateOutcome
 {
     ACCEPT,

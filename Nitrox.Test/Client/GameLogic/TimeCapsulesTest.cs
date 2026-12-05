@@ -3,10 +3,8 @@ using Nitrox.Model.DataStructures;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     The game has one time capsule, which takes the id of a rocket's capsule entity. A spawn of another rocket's capsule
-///     does not take it over, so that items put into it are not filed under another rocket; opening it from another rocket's
-///     cockpit swaps it to that rocket's capsule. A rocket whose capsule is not shown answers its preflight check from what
-///     its capsule held when last known.
+///     The game has one time capsule, which takes the id of a rocket's capsule entity. Only opening it from another
+///     rocket's cockpit swaps it to that rocket's capsule.
 /// </summary>
 [TestClass]
 public sealed class TimeCapsulesTest

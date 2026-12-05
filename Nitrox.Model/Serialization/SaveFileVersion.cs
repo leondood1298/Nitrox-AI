@@ -20,18 +20,13 @@ public class SaveFileVersion
     [DataMember(Order = 4)]
     public int Revision { get; }
 
-    /// <summary>
-    ///     <see cref="NitroxSaveFormat" /> of the world. Absent (0) in worlds from before the number existed.
-    /// </summary>
+    // 0 in worlds from before the save format existed.
     [DataMember(Order = 5)]
     public int SaveFormat { get; }
 
     [JsonIgnore]
     public Version Version => new(Major, Minor, Build, Revision);
 
-    /// <summary>
-    ///     The version this build writes.
-    /// </summary>
     public SaveFileVersion()
     {
         Major = NitroxEnvironment.Version.Major;

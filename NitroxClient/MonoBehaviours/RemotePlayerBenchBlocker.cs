@@ -8,16 +8,12 @@ public class RemotePlayerBenchBlocker : MonoBehaviour, IConstructable
 {
     private readonly HashSet<RemotePlayer> remoteSittingPlayer = [];
 
-    /// <summary>
-    ///     Players whose leaving or dying already frees this bench. Handlers are not removed again: that could happen
-    ///     while the event runs them.
-    /// </summary>
+    // Handlers are never removed, as that could happen while the event runs them
     private readonly HashSet<RemotePlayer> watchedPlayers = [];
 
     public void AddPlayerToBench(RemotePlayer remotePlayer)
     {
         remoteSittingPlayer.Add(remotePlayer);
-        // A player who leaves or dies while seated never stands up; the bench must not stay blocked
         if (watchedPlayers.Add(remotePlayer))
         {
             remotePlayer.PlayerDisconnectEvent.AddHandler(gameObject, RemovePlayerFromBench);

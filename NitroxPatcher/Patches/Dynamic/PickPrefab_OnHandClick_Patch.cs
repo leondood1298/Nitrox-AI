@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A picked fruit or sample is made anew by every game that picks it: the server gives it to the first player to pick
-///     it (see <see cref="ItemSources" />).
+///     Every client that picks a fruit or sample makes it anew: the server gives it to the first player (see <see cref="ItemSources" />).
 /// </summary>
 public sealed partial class PickPrefab_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {

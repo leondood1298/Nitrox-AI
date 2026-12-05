@@ -6,32 +6,15 @@ using Nitrox.Model.Subnautica.Packets;
 
 namespace NitroxClient.GameLogic;
 
-/// <summary>
-///     The types of resources a room's screen offers to scan for. The simulating player's game works them out from
-///     what it has loaded and reports them; the server adds the types of what else is in range.
-/// </summary>
 public sealed partial class MapRoomScans
 {
-    /// <summary>
-    ///     How long the same list of types is not reported again. The server is still sent it now and then, because
-    ///     what it adds changes with the world, not with this client's game. The number is a guess.
-    /// </summary>
+    // An unchanged list is still resent now and then: what the server adds changes with the world.
     internal const float UNCHANGED_TYPES_REFRESH_SECONDS = 5f;
 
-    /// <summary>
-    ///     A scan range changes in steps of 50, one upgrade (see <see cref="MapRoomUpgradeEffects" />). Anything below
-    ///     this is float noise. A guess.
-    /// </summary>
     private const float RANGE_EPSILON = 0.01f;
 
-    /// <summary>
-    ///     Whether the game may work out the room's list of types from what this client's game has loaded.
-    /// </summary>
     public bool ObtainsTypesLocally(uGUI_MapRoomScanner scanner) => !scanner || !TryGetRoom(scanner.mapRoom, out IRoom? room) || ObtainsTypesLocally(room);
 
-    /// <summary>
-    ///     Called after the game had its chance to change the room's list of types.
-    /// </summary>
     public void TypesObtained(uGUI_MapRoomScanner scanner)
     {
         if (scanner && TryGetRoom(scanner.mapRoom, out IRoom? room))
@@ -55,8 +38,7 @@ public sealed partial class MapRoomScans
         {
             return true;
         }
-        // The game asks for every resource registered anywhere in the world, so the screen is only rebuilt when it
-        // shows something else than the server's list.
+        // The game asks for every resource registered anywhere, so rebuild only when the screen differs from the server's list.
         if (room.ShownTypes is { } shown && !shown.SetEquals(state.AvailableTypes))
         {
             room.ShowTypes(state.AvailableTypes);
@@ -64,10 +46,6 @@ public sealed partial class MapRoomScans
         return false;
     }
 
-    /// <summary>
-    ///     Sends the list of types on the room's screen to the server if this client simulates the room and the list
-    ///     or the scan range changed, or the last report is a while ago.
-    /// </summary>
     internal void ReportTypes(IRoom room)
     {
         if (room.ShownTypes is not { } shown || !simulationOwnership.HasAnyLockType(room.Id))
@@ -91,12 +69,7 @@ public sealed partial class MapRoomScans
 
     internal void ApplyTypes(IRoom room, MapRoomScanTypesChanged change) => SetAvailableTypes(room, GetState(room), change.TechTypes);
 
-    /// <summary>
-    ///     Makes the room list the server's types. A type the server's list did not have before has just been found,
-    ///     and the game tells a player of such a find. The simulating player's own game does that when it finds the
-    ///     type. Everybody else's game is not asked what it finds (see <see cref="ObtainsTypesLocally(IRoom)" />), so
-    ///     they are told here.
-    /// </summary>
+    // A type new to the server's list was just found; only the simulating client's game shows that find itself.
     private void SetAvailableTypes(IRoom room, RoomState state, IEnumerable<NitroxTechType> types)
     {
         // The first list holds what the room could scan for all along.

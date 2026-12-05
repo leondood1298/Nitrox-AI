@@ -5,8 +5,8 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A cure ball that touches an infected creature cures it and is used up. Only the creature's simulating player may cure
-///     it, so the touch counts in that player's game, and the ball is then removed for everybody.
+///     Only the client simulating an infected creature may cure it, so a cure ball's touch counts there and the ball is
+///     then removed for everybody.
 /// </summary>
 public sealed partial class EnzymeBall_OnTriggerEnter_Patch : NitroxPatch, IDynamicPatch
 {

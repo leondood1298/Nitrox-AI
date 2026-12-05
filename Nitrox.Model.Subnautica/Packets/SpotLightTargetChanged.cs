@@ -4,9 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     The creature a base spotlight follows, chosen by the game that simulates the spotlight. Null: it sweeps.
-/// </summary>
+// Chosen by the spotlight's simulating client; a null target sweeps
 [Serializable]
 public sealed class SpotLightTargetChanged : Packet
 {

@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A vehicle bay builds for one player at a time: the build, and the taking of its resources, only start once the bay's
-///     exclusive lock is granted (see <see cref="MobileVehicleBay.MayStartBuild" />).
+///     A vehicle bay builds for one player at a time: the build and its resources only start once the bay's exclusive lock is granted.
 /// </summary>
 public sealed partial class ConstructorInput_Craft_Patch : NitroxPatch, IDynamicPatch
 {

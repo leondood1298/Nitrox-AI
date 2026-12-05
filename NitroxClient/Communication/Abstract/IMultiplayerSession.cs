@@ -13,8 +13,7 @@ namespace NitroxClient.Communication.Abstract
         IMultiplayerSessionConnectionState CurrentState { get; }
 
         /// <summary>
-        ///     Why the session ended the last connection itself (for example an incompatible version), for the player; null
-        ///     when it did not.
+        ///     Why the session ended the last connection itself (for example an incompatible version); null when it did not.
         /// </summary>
         string DisconnectReason { get; }
         event MultiplayerSessionConnectionStateChangedEventHandler ConnectionStateChanged;

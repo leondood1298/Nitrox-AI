@@ -45,9 +45,7 @@ public class FMODSystem
         return SoundHelper.CalculateVolume(distance, radius, volume);
     }
 
-    /// <summary>
-    ///     Whether the event is positional and whether it ends by itself, read once from the loaded banks.
-    /// </summary>
+    // Read once from the loaded banks
     public static EventKind GetEventKind(string path)
     {
         if (string.IsNullOrEmpty(path))
@@ -70,11 +68,8 @@ public class FMODSystem
         return kind;
     }
 
-    /// <summary>
-    ///     The volume of a sound this game plays because it repeats what another player did: a positional event already
-    ///     fades with distance, a non-positional one is faded over its whitelist radius, so that it is not heard at full
-    ///     volume across the world.
-    /// </summary>
+    // A positional event already fades with distance; a non-positional one is faded over its whitelist radius
+
     public static bool TryGetReplayedVolume(FMODWhitelist whitelist, string path, Vector3 soundPosition, float volume, out float replayedVolume)
     {
         replayedVolume = volume;
@@ -91,16 +86,9 @@ public class FMODSystem
         return true;
     }
 
-    /// <summary>
-    ///     A sound of another player's body or of what it holds, played by this game's copy: that player's game sends its
-    ///     own, so this one must not be sent in its name.
-    /// </summary>
+    // A remote player's client sends the sounds of its body and what it holds, so ours must not be sent
     public static bool IsOnRemotePlayer(Component source) => source && source.GetComponentInParent<RemotePlayerIdentifier>();
 
-    /// <summary>
-    ///     Sends that a studio emitter on an entity started (<see cref="FMOD_StudioEventEmitter.PlayUI" /> or
-    ///     <see cref="FMOD_StudioEventEmitter.StartEvent" />).
-    /// </summary>
     public void SendStudioEmitterStarted(FMOD_StudioEventEmitter emitter, FMODWhitelist whitelist)
     {
         if (!emitter.asset || !whitelist.IsWhitelisted(emitter.asset.path) || IsOnRemotePlayer(emitter))

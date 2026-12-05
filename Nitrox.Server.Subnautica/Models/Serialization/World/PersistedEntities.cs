@@ -9,36 +9,24 @@ using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 namespace Nitrox.Server.Subnautica.Models.Serialization.World;
 
 /// <summary>
-///     How the entities that are not under the global root are written to and read from <see cref="EntityData" />.
+///     Writes and reads the entities not under the global root in <see cref="EntityData" />: the top ones in the list,
+///     every other inside its parent. Entities under a global root entity go with it in <see cref="GlobalRootData" />.
 /// </summary>
-/// <remarks>
-///     Each entity is written once: the top ones in the list, every other inside its parent. Entities under a global root
-///     entity are written with it in <see cref="GlobalRootData" />. A world written before this also listed every child
-///     at the top and every child of a global root entity in both files; <see cref="PrepareLoaded" /> reads both.
-/// </remarks>
 internal static class PersistedEntities
 {
-    /// <param name="entitiesExceptGlobalRoot">All registered entities that are not global root entities.</param>
-    /// <returns>
-    ///     The top ones only, their children inside them. An entity whose parent is not saved (the contents of a destroyed
-    ///     Cyclops, which is not saved) is left out with it instead of being kept forever without a parent.
-    /// </returns>
+    // An entity whose parent is not saved (the contents of a destroyed Cyclops) is left out with it
     public static List<Entity> SelectForSave(IEnumerable<Entity> entitiesExceptGlobalRoot)
     {
         return [.. entitiesExceptGlobalRoot.Where(entity => entity.ParentId == null)];
     }
 
     /// <summary>
-    ///     Turns the entities read from <see cref="EntityData" /> into a flat list of each entity once, every child inside
-    ///     its parent again, without the entities that have no parent to belong to, and without exact copies of the
-    ///     game's serialized objects (an older build made every one twice).
+    ///     A flat list of each entity once, every child inside its parent again, without orphans or exact copies of the
+    ///     game's serialized objects.
     /// </summary>
-    /// <param name="topEntities">The entities read from the file.</param>
-    /// <param name="globalRootEntities">The entities read from <see cref="GlobalRootData" />, with their children.</param>
     public static LoadedEntities PrepareLoaded(List<Entity> topEntities, IEnumerable<GlobalRootEntity> globalRootEntities)
     {
-        // A dropped tool's battery was saved twice under the tool with one id, the first copy with the charge at the drop.
-        // The last one is kept, the one that received the charge (as the id index already did for global root entities).
+        // A dropped tool's battery could be saved twice under one id; the last copy holds the charge
         int duplicateChildren = 0;
         HashSet<NitroxId> globalRootTreeIds = [];
         foreach (GlobalRootEntity globalRootEntity in globalRootEntities)
@@ -51,7 +39,7 @@ internal static class PersistedEntities
             duplicateChildren += EntityRegistry.KeepLastChildPerId(topEntity);
         }
 
-        // An older world lists a child both at the top and inside its parent; the top copy is kept, as before
+        // A child listed both at the top and inside its parent: the top copy is kept
         Dictionary<NitroxId, Entity> entitiesById = [];
         int copiesOfGlobalRootChildren = 0;
         foreach (Entity entity in topEntities.Concat(topEntities.SelectMany(Descendants)))
@@ -102,11 +90,8 @@ internal static class PersistedEntities
     }
 
     /// <summary>
-    ///     Removes all but the first of the game's serialized objects (lights, a few colliders) that are exactly alike: same
-    ///     cell, level, position and component bytes. Such pairs were made by an older build which spawned every one of them
-    ///     twice, which doubled the light everywhere the game placed one.
+    ///     Keeps the first of the game's serialized objects that are alike: same cell, level, position and component bytes.
     /// </summary>
-    /// <returns>How many were removed.</returns>
     public static int RemoveSerializedDuplicates(List<Entity> entities)
     {
         HashSet<string> seen = [];
@@ -128,8 +113,7 @@ internal static class PersistedEntities
     }
 
     /// <summary>
-    ///     An entity belongs in the world if it is at the top or its parent belongs. A parent that is a global root entity
-    ///     does not count: its children are read from <see cref="GlobalRootData" />.
+    ///     An entity belongs if it is at the top or its parent belongs. A global root parent does not count: its children are read from <see cref="GlobalRootData" />.
     /// </summary>
     private static bool Belongs(Entity entity, Dictionary<NitroxId, Entity> entitiesById, Dictionary<NitroxId, bool> belongs)
     {
@@ -150,7 +134,7 @@ internal static class PersistedEntities
                 break;
             }
             chain.Add(current);
-            // A parent missing, or parents that loop, leave the whole chain without a place in the world
+            // A missing parent or a loop leaves the whole chain out
             if (!entitiesById.TryGetValue(current.ParentId, out Entity? parent) || chain.Contains(parent))
             {
                 result = false;
@@ -186,10 +170,5 @@ internal static class PersistedEntities
         }
     }
 
-    /// <param name="Entities">Every entity once, children inside their parents and also listed here.</param>
-    /// <param name="Orphans">Entities left out because no parent of theirs was saved.</param>
-    /// <param name="SerializedDuplicates">Exact copies of the game's serialized objects left out.</param>
-    /// <param name="CopiesOfGlobalRootChildren">Entities left out because they are read from <see cref="GlobalRootData" />.</param>
-    /// <param name="DuplicateChildren">Earlier children with the id of a later child under the same parent, left out.</param>
     public sealed record LoadedEntities(List<Entity> Entities, int Orphans, int SerializedDuplicates, int CopiesOfGlobalRootChildren, int DuplicateChildren);
 }

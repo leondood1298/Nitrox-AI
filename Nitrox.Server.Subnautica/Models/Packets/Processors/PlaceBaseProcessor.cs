@@ -18,8 +18,7 @@ internal sealed class PlaceBaseProcessor(BuildingManager buildingManager, Entity
         {
             BuildEntity builtBase = packet.BuildEntity;
             await TryClaimBuildPieceAsync(context, builtBase);
-            // A Scanner Room that starts a base is not a built piece of its own, but it needs a simulation owner like
-            // one: its scan state is only accepted from that owner.
+            // A Scanner Room that starts a base needs a simulation owner: its scan state is only accepted from that owner
             List<Entity> builtRooms = [];
             foreach (MapRoomEntity mapRoom in builtBase.ChildEntities.OfType<MapRoomEntity>())
             {

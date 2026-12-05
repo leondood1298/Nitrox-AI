@@ -17,16 +17,14 @@ namespace Nitrox.Server.Subnautica.Models.Commands;
 internal sealed class BasePowerCommand(BasePowerManager basePowerManager, BasePowerDiagnostics diagnostics) : ICommandHandler, ICommandHandler<bool>
 {
     /// <summary>
-    ///     A client reports a source it simulates at least every thirty seconds, even when nothing changes. Three
-    ///     missed reports are taken as its simulation not running.
+    ///     A client reports a source it simulates at least every thirty seconds; three missed reports mean its simulation is not running.
     /// </summary>
     internal static readonly TimeSpan OWNER_SILENCE_LIMIT = TimeSpan.FromSeconds(90);
 
     [Description("Lists base power totals and anomalies, then every power source with its owner, last update and consumers")]
     public async Task Execute(ICommandContext context)
     {
-        // The manager reads each source's state together with the player simulating it, so the level, fuel progress
-        // and owner on one line belong together.
+        // Each source's state is read together with its simulating player, so one line belongs together
         BasePowerManager.SourceSnapshot[] sources = basePowerManager.GetSources()
                                                                     .OrderBy(source => source.Source.ParentId?.ToString(), StringComparer.Ordinal)
                                                                     .ThenBy(source => source.State.SourceType)
@@ -44,8 +42,7 @@ internal sealed class BasePowerCommand(BasePowerManager basePowerManager, BasePo
             Entity source = snapshot.Source;
             PowerSourceMetadata metadata = snapshot.State;
             Player? owner = snapshot.Simulator;
-            // A Lifepod cell's capacity is prefab data the server does not know; its level is shown without one and is
-            // left out of the totals.
+            // A Lifepod cell's capacity is prefab data we do not know; it is left out of the totals
             bool capacityKnown = BasePowerSourceTypes.TryGetCapacity(metadata.SourceType, out float maxPower);
             if (capacityKnown)
             {
@@ -115,8 +112,7 @@ internal sealed class BasePowerCommand(BasePowerManager basePowerManager, BasePo
     }
 
     /// <summary>
-    ///     What each player reported as consumed from a source it does not simulate. Two players reporting the same
-    ///     consumer, or a consumer that reports nothing, shows up here.
+    ///     Two players reporting the same consumer, or a consumer that reports nothing, shows up here.
     /// </summary>
     private static string FormatConsumers(IReadOnlyList<BasePowerConsumerDiagnostics>? consumers)
     {

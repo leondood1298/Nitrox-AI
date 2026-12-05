@@ -139,8 +139,7 @@ public class LiteNetLibClient : IClient
         MultiplayerProtocolMismatchException connectionFailure = await completion.Task.ConfigureAwait(false);
         if (!IsConnected)
         {
-            // The attempt ended without a connection (rejected or unreachable). LiteNetLib keeps its threads and socket
-            // until stopped, so release them here like the timeout path does; the next attempt starts it again.
+            // LiteNetLib keeps its threads and socket until stopped; the next attempt starts it again
             Stop();
         }
         if (connectionFailure != null)

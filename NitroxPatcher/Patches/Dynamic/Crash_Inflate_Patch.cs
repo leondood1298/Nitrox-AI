@@ -4,9 +4,6 @@ using static Nitrox.Model.Subnautica.Packets.CreatureEffectPlayed;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A Crashfish swelling up is shown on the other games' copies (<see cref="CreatureEffects" />).
-/// </summary>
 public sealed partial class Crash_Inflate_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((Crash t) => t.Inflate());

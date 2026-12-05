@@ -210,9 +210,6 @@ public class DiscordClient : MonoBehaviour
         UpdateActivity();
     }
 
-    /// <summary>
-    ///     The request window is gone, whether it was answered or not, so the next request may open one.
-    /// </summary>
     public static void OnJoinRequestWindowClosed() => showingWindow = false;
 
     public static void RespondJoinRequest(long userID, ActivityJoinRequestReply reply)

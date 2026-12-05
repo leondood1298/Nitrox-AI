@@ -3,10 +3,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-/// <summary>
-///     Handles a packet the server has no processor of its own for: passes it on to the other players if it is one that
-///     games send each other (<see cref="PacketRelayPolicy.RELAYED" />), and drops it otherwise.
-/// </summary>
+// Relays only packets in PacketRelayPolicy.RELAYED and drops the others
 internal sealed class DefaultServerPacketProcessor(ILogger<DefaultServerPacketProcessor> logger) : IAuthPacketProcessor<Packet>
 {
     private readonly ILogger<DefaultServerPacketProcessor> logger = logger;

@@ -29,10 +29,8 @@ using ServerPlayer = Nitrox.Server.Subnautica.Models.Player;
 namespace Nitrox.Test.Server.GameLogic;
 
 /// <summary>
-///     Deterministic in-process Scanner Room server: the real <see cref="ScannerRoomManager" /> on a real entity
-///     registry and lock table, with only network delivery replaced by a substitute that records what was sent.
-///     Scanner Room requests go straight to the manager; the processors of other packets that reach into it (pickup,
-///     destruction, building, simulation requests, metadata) are the real ones.
+///     In-process Scanner Room server: the real <see cref="ScannerRoomManager" /> and packet processors on a real entity
+///     registry and lock table; what is sent is only recorded.
 /// </summary>
 internal sealed class ScannerRoomScenarioFixture
 {
@@ -51,9 +49,6 @@ internal sealed class ScannerRoomScenarioFixture
     private readonly EntityDestroyedPacketProcessor destroyProcessor;
     private readonly EntityMetadataUpdateProcessor metadataProcessor;
 
-    /// <summary>
-    ///     Records everything the server sends, to whomever, in the order it is sent.
-    /// </summary>
     internal IPacketSender PacketSender { get; }
     internal EntityRegistry EntityRegistry { get; }
     internal SimulationOwnershipData Ownership { get; } = new();
@@ -68,13 +63,7 @@ internal sealed class ScannerRoomScenarioFixture
     internal ServerPlayer PlayerB { get; }
     internal IReadOnlyList<NitroxId> CameraIds { get; } = [CameraAId, CameraBId, CameraCId];
 
-    /// <param name="packetSender">For tests that need the sender to do more than record.</param>
-    /// <param name="playerManager">For tests that need connected players; the default has none.</param>
-    /// <param name="diagnosticsLog">For tests that read the lines the diagnostics write; these diagnostics also know the lock table.</param>
-    /// <param name="connectedPlayers">
-    ///     For tests of what is passed on to the other players: the fixture's two players are then connected players
-    ///     of this manager, and more can be connected to it.
-    /// </param>
+    /// <param name="connectedPlayers">For tests of what is passed on to the other players: the fixture's two players are then connected.</param>
     internal ScannerRoomScenarioFixture(IPacketSender? packetSender = null, PlayerManager? playerManager = null, ILogger<ScannerRoomDiagnostics>? diagnosticsLog = null,
         ConnectedPlayers? connectedPlayers = null)
     {
@@ -114,9 +103,6 @@ internal sealed class ScannerRoomScenarioFixture
             NullLogger<EntitySpawnedByClientProcessor>.Instance);
     }
 
-    /// <summary>
-    ///     A manager on the given registry and lock table, for tests that bring their own.
-    /// </summary>
     internal static ScannerRoomManager CreateManager(EntityRegistry entityRegistry, SimulationOwnershipData ownership, ScannerRoomDiagnostics diagnostics,
         IPacketSender? packetSender = null, PlayerManager? playerManager = null, WorldEntityManager? worldEntityManager = null)
     {
@@ -126,9 +112,6 @@ internal sealed class ScannerRoomScenarioFixture
         return new ScannerRoomManager(packetSender, entityRegistry, worldEntityManager, ownership, playerManager, diagnostics, NullLogger<ScannerRoomManager>.Instance);
     }
 
-    /// <summary>
-    ///     Registers another room the way a finished construction does.
-    /// </summary>
     internal MapRoomEntity AddRoom(MapRoomEntity room)
     {
         Manager.RoomBuilt(room);
@@ -137,8 +120,7 @@ internal sealed class ScannerRoomScenarioFixture
     }
 
     /// <summary>
-    ///     Makes a room scan for a type, with a player who simulates the room. A scan is measured from the room's
-    ///     base, which is put at the origin.
+    ///     A scan is measured from the room's base, which is put at the origin.
     /// </summary>
     internal void StartScan(ServerPlayer simulator, MapRoomEntity room, NitroxTechType target, long generation = 5)
     {
@@ -155,37 +137,18 @@ internal sealed class ScannerRoomScenarioFixture
         }
     }
 
-    /// <summary>
-    ///     Reports the full list of what a room's scan has found, the way its simulating player's client does.
-    /// </summary>
-    /// <returns>The packets the report was answered with, to whomever.</returns>
     internal Task<IReadOnlyList<Packet>> ReportScanAsync(ServerPlayer player, MapRoomEntity room, params MapRoomScanResultRecord[] results) =>
         SentDuringAsync(() => Manager.ReportScanAsync(player, new MapRoomScanReport(room.Id, (room.Metadata as MapRoomMetadata)?.Generation ?? 0,
             NitroxVector3.Zero, 300f, [.. results])));
 
-    /// <summary>
-    ///     Every packet sent so far, to whomever, in the order it was sent.
-    /// </summary>
     internal IReadOnlyList<Packet> SentPackets() => PacketSender.ReceivedCalls().Select(call => call.GetArguments()[0]).OfType<Packet>().ToList();
 
-    /// <summary>
-    ///     The packets of one type sent so far, to whomever.
-    /// </summary>
     internal List<T> Sent<T>() where T : Packet => SentPackets().OfType<T>().ToList();
 
-    /// <summary>
-    ///     The packets of one type sent so far to every player at once.
-    /// </summary>
     internal List<T> SentToAll<T>() where T : Packet => SentBy<T>(nameof(IPacketSender.SendPacketToAllAsync));
 
-    /// <summary>
-    ///     The packets of one type sent so far to every player but one.
-    /// </summary>
     internal List<T> SentToOthers<T>() where T : Packet => SentBy<T>(nameof(IPacketSender.SendPacketToOthersAsync));
 
-    /// <summary>
-    ///     The packets of one type sent so far to this player alone.
-    /// </summary>
     internal List<T> SentTo<T>(ServerPlayer player) where T : Packet =>
         PacketSender.ReceivedCalls()
                     .Where(call => call.GetMethodInfo().Name == nameof(IPacketSender.SendPacketAsync) && Equals(call.GetArguments()[1], player.SessionId))
@@ -196,9 +159,6 @@ internal sealed class ScannerRoomScenarioFixture
     private List<T> SentBy<T>(string sendMethod) where T : Packet =>
         PacketSender.ReceivedCalls().Where(call => call.GetMethodInfo().Name == sendMethod).Select(call => call.GetArguments()[0]).OfType<T>().ToList();
 
-    /// <summary>
-    ///     The packets sent while <paramref name="action" /> ran.
-    /// </summary>
     internal async Task<IReadOnlyList<Packet>> SentDuringAsync(Func<Task> action)
     {
         int alreadySent = SentPackets().Count;
@@ -206,13 +166,7 @@ internal sealed class ScannerRoomScenarioFixture
         return SentPackets().Skip(alreadySent).ToList();
     }
 
-    /// <summary>
-    ///     Reports a camera as docked in, or undocked from, a room: the fixture's room unless another one is given.
-    /// </summary>
-    /// <param name="establishAuthority">
-    ///     Makes the player the camera's simulating player first, which is who reports a dock. False to send the
-    ///     report as whoever the player is to the camera right now.
-    /// </param>
+    /// <param name="establishAuthority">Makes the player the camera's simulating player first, which is who reports a dock.</param>
     internal async Task<DockResult> DockAsync(ServerPlayer player, NitroxId cameraId, int slot, bool isDocked, bool establishAuthority = true, NitroxId? roomId = null)
     {
         roomId ??= RoomId;
@@ -229,14 +183,11 @@ internal sealed class ScannerRoomScenarioFixture
     }
 
     /// <summary>
-    ///     What the server holds for a camera, wherever the camera is. The state of a new camera if there is none.
+    ///     The state of a new camera if the server holds none.
     /// </summary>
     internal MapRoomCameraMetadata CameraState(NitroxId cameraId) =>
         EntityRegistry.TryGetEntityById(cameraId, out Entity camera) && camera.Metadata is MapRoomCameraMetadata state ? state : new MapRoomCameraMetadata();
 
-    /// <summary>
-    ///     Replaces what the server holds for a camera, for tests that start from a camera in a certain state.
-    /// </summary>
     internal void SetCameraState(NitroxId cameraId, MapRoomCameraMetadata state)
     {
         Assert.IsTrue(EntityRegistry.TryGetEntityById(cameraId, out Entity camera));
@@ -248,22 +199,15 @@ internal sealed class ScannerRoomScenarioFixture
         SetCameraState(cameraId, CameraState(cameraId).WithComponents(energy, health));
     }
 
-    /// <summary>
-    ///     The camera in a dock of a room: the child of the room that is a camera with that docking index.
-    /// </summary>
     internal NitroxId? DockedCamera(int slot, MapRoomEntity? room = null) =>
         (room ?? Room).ChildEntities.FirstOrDefault(child => ScannerRoomManager.IsCamera(child) && child.Metadata is MapRoomCameraMetadata state && state.DockingIndex == slot)?.Id;
 
-    /// <summary>
-    ///     Whether the camera is a child of a room.
-    /// </summary>
     internal bool IsDocked(NitroxId cameraId) =>
         EntityRegistry.TryGetEntityById(cameraId, out Entity camera) && camera.ParentId != null && EntityRegistry.TryGetEntityById(camera.ParentId, out MapRoomEntity _);
 
     /// <summary>
-    ///     Takes or gives up control of a camera the way a client does. To take it, the player says that it takes the
-    ///     camera and asks for the camera's exclusive lock through the real lock request processor. To give it up, the
-    ///     player says so and asks for an ordinary lock.
+    ///     As a client does: taking control asks for the exclusive lock through the real lock request processor, giving
+    ///     it up asks for an ordinary lock.
     /// </summary>
     internal async Task<ControlResult> ControlAsync(ServerPlayer player, NitroxId cameraId, bool isControlling)
     {
@@ -288,20 +232,15 @@ internal sealed class ScannerRoomScenarioFixture
     }
 
     /// <summary>
-    ///     Says that a player controls a camera, or no longer does, without asking for the lock: what the server
-    ///     answers when the lock is not what the player claims.
+    ///     Claims control, or gives it up, without asking for the lock.
     /// </summary>
     internal Task<IReadOnlyList<Packet>> ControlChangedAsync(ServerPlayer player, NitroxId cameraId, bool isControlling) =>
         SentDuringAsync(() => Manager.SetControlAsync(player, new MapRoomCameraControlChanged(cameraId, player.SessionId, isControlling)));
 
-    /// <summary>
-    ///     What deconstructing a room sends, once the room has left the entity registry.
-    /// </summary>
     internal Task<IReadOnlyList<Packet>> CleanupAsync(MapRoomEntity room) => SentDuringAsync(() => Manager.RoomDeconstructedAsync(PlayerA, room));
 
     /// <summary>
-    ///     Picks a camera up into the inventory of <paramref name="player" />. A client never sends camera state with
-    ///     the inventory item; <paramref name="clientMetadata" /> is for tests of a client that does.
+    ///     A client never sends camera state with the inventory item; <paramref name="clientMetadata" /> is for tests of a client that does.
     /// </summary>
     internal Task<IReadOnlyList<Packet>> PickupAsync(ServerPlayer player, NitroxId cameraId, EntityMetadata? clientMetadata = null)
     {
@@ -309,9 +248,6 @@ internal sealed class ScannerRoomScenarioFixture
         return SentDuringAsync(() => pickupProcessor.Process(Context(player), new PickupItem(item)));
     }
 
-    /// <summary>
-    ///     Drops a camera from an inventory back into the world, the way the dropping client reports it.
-    /// </summary>
     internal Task<IReadOnlyList<Packet>> DropAsync(ServerPlayer player, NitroxId cameraId, EntityMetadata? clientMetadata = null)
     {
         GlobalRootEntity camera = CreateCamera(cameraId);
@@ -319,22 +255,12 @@ internal sealed class ScannerRoomScenarioFixture
         return SentDuringAsync(() => spawnProcessor.Process(Context(player), new EntitySpawnedByClient(camera, true, true)));
     }
 
-    /// <summary>
-    ///     Announces an entity a client made, the way <c>Entities.BroadcastEntitySpawnedByClient</c> does.
-    /// </summary>
     internal Task<IReadOnlyList<Packet>> SpawnByClientAsync(ServerPlayer player, Entity entity, bool requireSimulation = true) =>
         SentDuringAsync(() => spawnProcessor.Process(Context(player), new EntitySpawnedByClient(entity, false, requireSimulation)));
 
-    /// <summary>
-    ///     Finishes a piece on an existing base, the way the builder's client reports it.
-    /// </summary>
     internal Task<IReadOnlyList<Packet>> UpdateBaseAsync(ServerPlayer player, UpdateBase packet) =>
         SentDuringAsync(() => updateBaseProcessor.Process(Context(player), packet));
 
-    /// <summary>
-    ///     Finishes a Scanner Room on a base that is made for it, the way the builder's client reports it. The room
-    ///     names the base as its parent and comes with whatever children the test gave it.
-    /// </summary>
     internal async Task<IReadOnlyList<Packet>> BuildRoomAsync(ServerPlayer builder, MapRoomEntity room)
     {
         BuildEntity builtBase = BuildEntity.MakeEmpty();
@@ -350,43 +276,25 @@ internal sealed class ScannerRoomScenarioFixture
             new Dictionary<NitroxId, NitroxInt3> { [room.Id] = room.Cell }, default, 1));
     }
 
-    /// <summary>
-    ///     Reports an entity as destroyed, the way the client that saw it die does.
-    /// </summary>
     internal Task<IReadOnlyList<Packet>> DestroyAsync(ServerPlayer player, NitroxId entityId) =>
         SentDuringAsync(() => destroyProcessor.Process(Context(player), new EntityDestroyed(entityId)));
 
     /// <summary>
-    ///     Sends a metadata update for an entity. Unless the fixture was given connected players there is nobody to
-    ///     relay an accepted update to, so what comes back is only what the server replied to <paramref name="player" />.
+    ///     Without connected players there is nobody to relay an accepted update to: only the reply to <paramref name="player" /> comes back.
     /// </summary>
     internal Task<IReadOnlyList<Packet>> UpdateMetadataAsync(ServerPlayer player, NitroxId entityId, EntityMetadata metadata) =>
         SentDuringAsync(() => metadataProcessor.Process(Context(player), new EntityMetadataUpdate(entityId, metadata)));
 
-    /// <summary>
-    ///     What a player is told about camera control once their initial sync has finished.
-    /// </summary>
     internal Task<IReadOnlyList<Packet>> JoinedPlayerControlGrantsAsync(SessionId joinedSessionId) =>
         SentDuringAsync(() => Manager.SendControlGrantsAsync(joinedSessionId));
 
-    /// <summary>
-    ///     Runs the simulation cleanup of a player who left.
-    /// </summary>
-    /// <returns>The packets that cleanup sent.</returns>
     internal Task<IReadOnlyList<Packet>> DisconnectAsync(ServerPlayer player) =>
         SentDuringAsync(() => EntitySimulation.OnEventAsync(new ISessionCleaner.Args(
             new SessionManager.Session(player.SessionId, new IPEndPoint(IPAddress.Loopback, 11000)), 1)));
 
-    /// <summary>
-    ///     Finishes the first piece of a new base, the way the builder's client reports it.
-    /// </summary>
     internal Task<IReadOnlyList<Packet>> PlaceBaseAsync(ServerPlayer player, PlaceBase packet) =>
         SentDuringAsync(() => placeBaseProcessor.Process(Context(player), packet));
 
-    /// <summary>
-    ///     Asks for a simulation lock the way a client does, through the real lock request processor.
-    /// </summary>
-    /// <returns>The answer to this player, also when another player's request is answered at the same moment.</returns>
     internal async Task<SimulationOwnershipResponse> RequestOwnershipAsync(ServerPlayer player, NitroxId entityId, SimulationLockType lockType)
     {
         int alreadyAnswered = SentTo<SimulationOwnershipResponse>(player).Count;
@@ -395,10 +303,8 @@ internal sealed class ScannerRoomScenarioFixture
     }
 
     /// <summary>
-    ///     Reports a camera's state the way a client does: everything it has for the camera, here what the server
-    ///     holds with the given values changed.
+    ///     Like a client, reports the whole state: what the server holds with the given values changed.
     /// </summary>
-    /// <returns>What the server sent in answer, see <see cref="UpdateMetadataAsync" />.</returns>
     internal Task<IReadOnlyList<Packet>> ReportCameraAsync(ServerPlayer player, NitroxId cameraId, bool? lightOn = null, float? energy = null, float? health = null)
     {
         MapRoomCameraMetadata stored = CameraState(cameraId);
@@ -406,15 +312,9 @@ internal sealed class ScannerRoomScenarioFixture
             new MapRoomCameraMetadata(lightOn ?? stored.LightOn, energy ?? stored.Energy, health ?? stored.Health, stored.CameraNumber, stored.DockingIndex));
     }
 
-    /// <summary>
-    ///     Everything the server sends in answer to a camera preview packet.
-    /// </summary>
     internal Task<IReadOnlyList<Packet>> PreviewAsync(ServerPlayer player, MapRoomCameraPreview packet) =>
         SentDuringAsync(() => Manager.PublishPreviewAsync(player, packet));
 
-    /// <summary>
-    ///     Whether the server has this player on record as the one controlling the camera.
-    /// </summary>
     internal bool IsController(NitroxId cameraId, SessionId sessionId) =>
         Manager.TryGetController(cameraId, out SessionId controller) && controller == sessionId;
 
@@ -436,21 +336,14 @@ internal sealed class ScannerRoomScenarioFixture
     }
 
     /// <param name="Granted">Whether the player controls the camera now (or, for a release, did before it).</param>
-    /// <param name="Controller">The player the server has on record as controlling the camera afterwards.</param>
-    /// <param name="Sent">Everything the server sent in answer, to whomever.</param>
     internal readonly record struct ControlResult(bool Granted, SessionId? Controller, IReadOnlyList<Packet> Sent);
 
     /// <param name="Granted">Whether the server took the report over.</param>
-    /// <param name="State">What the server holds for the camera after the report.</param>
-    /// <param name="Sent">Everything the server sent in answer, to whomever.</param>
     internal readonly record struct DockResult(bool Granted, MapRoomCameraMetadata State, IReadOnlyList<Packet> Sent)
     {
         public int CameraNumber => State.CameraNumber;
     }
 
-    /// <summary>
-    ///     A camera entity as a client builds it: out in the world, or the child of a room if given one.
-    /// </summary>
     internal static GlobalRootEntity CreateCamera(NitroxId cameraId, NitroxId? roomId = null, MapRoomCameraMetadata? state = null) => new(
         new NitroxTransform(),
         GlobalRootEntity.GLOBAL_ROOT_LEVEL,

@@ -5,30 +5,19 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     From the server to one player: another player got an item first that this player's game had already given to
-///     this player. The game is corrected by a packet sent with this one, or, for an item it made itself, by removing it.
-/// </summary>
+// Another player got first an item the local player already holds; corrected by a packet sent with this one
 [Serializable]
 public class ItemClaimLost : Packet
 {
     public NitroxId ItemId { get; }
     public NitroxTechType TechType { get; }
 
-    /// <summary>
-    ///     The name of the player who got the item, or who it is kept for.
-    /// </summary>
     public string WinnerName { get; }
 
-    /// <summary>
-    ///     The item only exists in this player's game (it was made there from a source) and has to be removed.
-    /// </summary>
+    // The item was made locally from a source and only exists here
     public bool RemoveLocalCopy { get; }
 
-    /// <summary>
-    ///     The item is not taken yet but kept for <see cref="WinnerName" /> for a while: a fabricator's result is its
-    ///     crafter's for a few seconds.
-    /// </summary>
+    // Kept for WinnerName for a while, as a fabricator's result is its crafter's for a few seconds
     public bool Reserved { get; }
 
     public ItemClaimLost(NitroxId itemId, NitroxTechType techType, string winnerName, bool removeLocalCopy, bool reserved)

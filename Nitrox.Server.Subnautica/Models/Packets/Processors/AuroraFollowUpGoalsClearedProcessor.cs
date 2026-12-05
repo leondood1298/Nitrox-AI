@@ -4,8 +4,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Every connected game takes back what followed from the Aurora's explosion when the Aurora is restored, and reports
-///     it. The server takes the report of the player who restored it.
+///     Every client reports the goals it took back when the Aurora is restored; we take the restoring player's report.
 /// </summary>
 internal sealed class AuroraFollowUpGoalsClearedProcessor(StoryManager storyManager, StoryScheduler storyScheduler, ILogger<AuroraFollowUpGoalsClearedProcessor> logger)
     : IAuthPacketProcessor<AuroraFollowUpGoalsCleared>

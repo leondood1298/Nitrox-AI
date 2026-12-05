@@ -13,9 +13,7 @@ public class PlayerInCyclopsMovement : Packet
     public NitroxVector3 LocalPosition { get; }
     public NitroxQuaternion LocalRotation { get; }
 
-    /// <summary>
-    ///     Where the player looks, relative to the Cyclops: the body only turns, so its rotation carries no pitch.
-    /// </summary>
+    // Relative to the Cyclops; the body only turns, so its rotation carries no pitch
     public NitroxQuaternion LocalAimingRotation { get; }
 
     public PlayerInCyclopsMovement(SessionId sessionId, NitroxVector3 localPosition, NitroxQuaternion localRotation, NitroxQuaternion localAimingRotation)

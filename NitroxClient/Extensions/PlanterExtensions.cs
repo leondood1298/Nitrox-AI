@@ -6,12 +6,7 @@ namespace NitroxClient.Extensions;
 
 public static class PlanterExtensions
 {
-    /// <summary>
-    ///     The planter whose plants <paramref name="container" /> holds. A planter's storage is a child of the planter,
-    ///     except in a small alien containment: there it is a child of the <see cref="WaterPark" />, beside the planter
-    ///     (prefab WaterPark: StorageRoot and planter under WaterPark). A large room's containment has its storage under each
-    ///     of its two planters.
-    /// </summary>
+    // A planter's storage is its child, except in a small alien containment where it is a child of the WaterPark
     public static bool TryGetPlanter(this ItemsContainer container, [NotNullWhen(true)] out Planter? planter)
     {
         Transform parent = container.tr ? container.tr.parent : null;

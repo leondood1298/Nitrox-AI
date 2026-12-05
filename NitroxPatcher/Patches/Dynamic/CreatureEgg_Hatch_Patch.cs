@@ -7,9 +7,7 @@ using Nitrox.Model.Subnautica.Packets;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     An egg in an Alien Containment hatches in the game of the player who simulates the containment: that game makes
-///     the creature and removes the egg for everybody. The other games wait for it, so that an egg never vanishes in one
-///     game while no creature comes out of it.
+///     An egg in an Alien Containment hatches on the client simulating the containment, which removes it for everybody.
 /// </summary>
 public sealed partial class CreatureEgg_Hatch_Patch : NitroxPatch, IDynamicPatch
 {

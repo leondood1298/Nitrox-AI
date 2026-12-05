@@ -25,9 +25,7 @@ public static class TopRightWatermarkText
         gameObject.name = name;
         Object.Destroy(gameObject.GetComponent<uGUI_BuildWatermark>());
 
-        // The cloned TextMeshProUGUI stays: uGUI_TextFade requires it and takes it over in Awake, and it carries the watermark's
-        // font and size. Removing it was never possible (Unity refused because uGUI_TextFade depends on it, logging an error
-        // at every join), and a replacement would lose that styling.
+        // The cloned TextMeshProUGUI stays: uGUI_TextFade requires it and it carries the watermark's font and size
         uGUI_TextFade textFade = gameObject.AddComponent<uGUI_TextFade>();
         textFade.SetAlignment(TextAlignmentOptions.TopRight);
         textFade.SetColor(Color.white.WithAlpha(0.4f));

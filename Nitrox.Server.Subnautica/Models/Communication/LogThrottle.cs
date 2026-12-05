@@ -1,8 +1,7 @@
 namespace Nitrox.Server.Subnautica.Models.Communication;
 
 /// <summary>
-///     Lets a few lines through per time window and counts the rest, for errors a stranger on the open port can cause as
-///     often as they like.
+///     For errors a stranger on the open port can cause as often as they like.
 /// </summary>
 internal sealed class LogThrottle(int linesPerWindow, TimeSpan window)
 {

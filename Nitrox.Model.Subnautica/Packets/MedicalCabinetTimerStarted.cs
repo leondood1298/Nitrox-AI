@@ -5,11 +5,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     A game runs a medical cabinet on the timer it started when it loaded the cabinet (MedicalCabinet.Start). The first
-///     such state the server gets for a cabinet it has none for becomes the cabinet's; a game whose state comes later is
-///     given the stored one.
-/// </summary>
+// The timer MedicalCabinet.Start set on load; the first one the server gets is kept, later clients get the stored one
 [Serializable]
 public class MedicalCabinetTimerStarted : Packet
 {

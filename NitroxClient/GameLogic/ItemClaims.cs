@@ -6,9 +6,8 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     This game gives an item to its player at once and tells the server afterwards. When another player got the item
-///     first, the server says so: the item is then put where the server has it (by a packet sent along) or, if this game
-///     made it, removed, and the player is told who got it.
+///     We give an item to the local player at once and tell the server afterwards. When a remote player got it first, a
+///     copy we made is removed and the player is told who got it.
 /// </summary>
 public class ItemClaims
 {

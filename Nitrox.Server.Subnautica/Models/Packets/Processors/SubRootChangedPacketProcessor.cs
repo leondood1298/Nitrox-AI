@@ -17,13 +17,11 @@ internal sealed class SubRootChangedPacketProcessor(EntityRegistry entityRegistr
 
     public async Task Process(AuthProcessorContext context, SubRootChanged packet)
     {
-        // The others would move whichever player the packet names into the sub.
         if (packet.SessionId != context.Sender.SessionId)
         {
             logger.ZLogDebug($"Ignored {nameof(SubRootChanged)} from {context.Sender.Name} that named session #{packet.SessionId}");
             return;
         }
-        // The player entity would be put under it and saved there.
         if (packet.SubRootId.HasValue && !IsSubRootFor(context.Sender, packet.SubRootId.Value))
         {
             logger.ZLogDebug($"Ignored {nameof(SubRootChanged)} from {context.Sender.Name} into {packet.SubRootId.Value}, which is no base or Cyclops the player can be in");
@@ -44,9 +42,7 @@ internal sealed class SubRootChangedPacketProcessor(EntityRegistry entityRegistr
     }
 
     /// <summary>
-    ///     A client names the object that holds the game's SubRoot: a base, whose root is a <see cref="BuildEntity" />,
-    ///     or a Cyclops, which is a <see cref="VehicleEntity" />. Under itself or under something it carries the player
-    ///     would become its own ancestor.
+    ///     A base or a Cyclops, but not the player or something it carries: the player would become its own ancestor.
     /// </summary>
     private bool IsSubRootFor(Player player, NitroxId subRootId)
     {

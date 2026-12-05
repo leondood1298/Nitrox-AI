@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using Nitrox.Model.Logger;
 using NitroxClient.GameLogic;
-using UWE;
 using UnityEngine;
+using UWE;
 
 namespace NitroxClient.MonoBehaviours.BedSync;
 

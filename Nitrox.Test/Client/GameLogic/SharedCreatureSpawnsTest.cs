@@ -31,11 +31,11 @@ public sealed class SharedCreatureSpawnsTest
     [TestMethod]
     public void AWarpedInCreatureWarpsOutAtTheSameGameTimeOnAnotherGame()
     {
-        // Made 30 s before its end on a game started 100 s ago, at game time 5000
+        // Made 30 s before its end on a client started 100 s ago, at game time 5000
         double warpOutGameTime = SharedCreatureSpawns.GetWarpOutGameTime(130f, 100f, 5000d);
         Assert.AreEqual(5030d, warpOutGameTime);
 
-        // Another game, started 7 s ago, gets it 10 game seconds later
+        // Another client, started 7 s ago, gets it 10 game seconds later
         Assert.AreEqual(27f, SharedCreatureSpawns.GetWarpOutLocalTime(warpOutGameTime, 5010d, 7f), 0.001f);
     }
 
@@ -49,7 +49,7 @@ public sealed class SharedCreatureSpawnsTest
     [TestMethod]
     public void AVoidGhostIsAnnouncedWithAClassIdEveryGameMakesItFromAndReachesEveryGame()
     {
-        // Its template has no PrefabIdentifier: it was announced with none, which failed, and stayed in one game
+        // Its template has no PrefabIdentifier
         NitroxId id = new();
         NitroxTransform transform = new(new NitroxVector3(1800f, -250f, -1500f), NitroxQuaternion.Identity, NitroxVector3.One);
 
@@ -66,7 +66,7 @@ public sealed class SharedCreatureSpawnsTest
     [TestMethod]
     public void PlayersTogetherInTheVoidShareTheCapOfThreeGhosts()
     {
-        // Two of the other player's Ghosts and one of this game's around this player
+        // Two of the other player's Ghosts and one of ours around the local player
         Assert.IsFalse(SharedCreatureSpawns.MaySpawnVoidGhost([120f, 260f, 80f], 300f, 3));
     }
 
@@ -88,7 +88,7 @@ public sealed class SharedCreatureSpawnsTest
     [TestMethod]
     public void TheJuvenileHasTheSameIdInEveryGame()
     {
-        // Tiny differences in where a game has the spawner must not give another id
+        // Tiny differences in where a client has the spawner must not give another id
         Assert.AreEqual(SharedCreatureSpawns.GetJuvenileId(312.2f, -1405.9f, 80.1f), SharedCreatureSpawns.GetJuvenileId(312.3f, -1406.1f, 79.9f));
         Assert.AreNotEqual(SharedCreatureSpawns.GetJuvenileId(312f, -1406f, 80f), SharedCreatureSpawns.GetJuvenileId(0f, -1406f, 80f));
     }

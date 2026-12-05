@@ -16,10 +16,6 @@ public class WaterParkCreatureMetadataExtractor : EntityMetadataExtractor<WaterP
         return new(entity.age, entity.matureTime, entity.timeNextBreed, entity.bornInside, creatureInfections.GetDecidedAmount(entity), creatureInfections.GetDecidedEnzymeEndTime(entity));
     }
 
-    /// <summary>
-    ///     A fish with default values has no growth to keep. A dead one neither: the game lists WaterParkCreature before
-    ///     Eatable on every fish, and an entity has one metadata slot, so its decay (EatableMetadata) has to take it, or the
-    ///     dead fish came back alive and fresh for the others and after a restart.
-    /// </summary>
+    // A dead fish keeps its decay (EatableMetadata) in the entity's one metadata slot instead
     public static bool HasGrowthToKeep(float age, bool isAlive) => age != -1 && isAlive;
 }

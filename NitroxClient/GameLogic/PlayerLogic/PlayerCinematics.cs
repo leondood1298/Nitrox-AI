@@ -20,9 +20,7 @@ public class PlayerCinematics
 
     private IntroCinematicMode lastModeToSend = IntroCinematicMode.NONE;
 
-    /// <summary>
-    ///     The other player whose character plays the second seat of this game's intro.
-    /// </summary>
+    // The remote player whose character plays the second seat of our intro
     private RemotePlayer? introPartner;
 
     public SessionId? IntroCinematicPartnerId = null;
@@ -56,10 +54,6 @@ public class PlayerCinematics
         }
     }
 
-    /// <summary>
-    ///     Whether another player is in the middle of the cinematic of <paramref name="cinematicController" />, as seen in
-    ///     this game.
-    /// </summary>
     public bool IsUsedByOtherPlayer(PlayerCinematicController cinematicController)
     {
         return cinematicController &&
@@ -104,10 +98,7 @@ public class PlayerCinematics
         lastModeToSend = introCinematicMode;
     }
 
-    /// <summary>
-    ///     Sends the last mode set before this player joined. Going through <see cref="SetLocalIntroCinematicMode" /> again
-    ///     would send nothing: the local mode is that mode already.
-    /// </summary>
+    // Not through SetLocalIntroCinematicMode, which would send nothing as the local mode is already set
     private void SendModeSetBeforeJoining()
     {
         Multiplayer.OnLoadingComplete -= SendModeSetBeforeJoining;
@@ -120,10 +111,7 @@ public class PlayerCinematics
         packetSender.Send(new SetIntroCinematicMode(localPlayer.SessionId.Value, mode));
     }
 
-    /// <summary>
-    ///     Makes another player's character this game's partner in the intro: the intro animates and places it
-    ///     (<see cref="IntroCinematicUpdater" />), mirrored.
-    /// </summary>
+    // The remote player's character is animated and placed by the intro (IntroCinematicUpdater), mirrored
     public void StartIntroWithPartner(RemotePlayer partner)
     {
         introPartner = partner;
@@ -137,10 +125,6 @@ public class PlayerCinematics
         partner.Body.AddComponent<IntroCinematicUpdater>();
     }
 
-    /// <summary>
-    ///     Gives the intro partner's character back to that player, when the intro ends or the partner turns out to play
-    ///     the intro alone.
-    /// </summary>
     public void EndIntroWithPartner()
     {
         RemotePlayer partner = introPartner;
@@ -164,10 +148,7 @@ public class PlayerCinematics
         partner.AnimationController.UpdatePlayerAnimations = true;
     }
 
-    /// <summary>
-    ///     Called when another player's intro mode changes. The server pairs players who wait; one of them may have chosen
-    ///     to play alone at that moment, after this game had begun the intro with it.
-    /// </summary>
+    // The paired partner may have chosen to play alone after we began the intro with them
     public void RemoteIntroModeChanged(SessionId sessionId, IntroCinematicMode mode)
     {
         if (IsPartnerPlayingAlone(introPartner?.SessionId, sessionId, mode))

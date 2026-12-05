@@ -12,29 +12,11 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Decides who gets an item when two games take it at the same moment. Each game gives the item to its player at once
-///     and tells the server afterwards; the first to tell the server gets it, and the others are corrected.
+///     Decides who gets an item when two clients take it at the same moment: the first to tell the server gets it, the others are corrected.
+///     An item another player holds may not be taken by anyone else; for items made from a source the first claim wins.
 /// </summary>
-/// <remarks>
-///     Two kinds of items are decided here:
-///     <list type="bullet">
-///         <item>
-///             Items every game knows by the same id (an item lying in the world, in a locker, in a slot): whoever holds
-///             it on the server keeps it. An item another player holds may not be taken, moved, dropped or destroyed by
-///             anyone else (see <see cref="TryGetOtherHolder" />).
-///         </item>
-///         <item>
-///             Items a game makes new from a source (see <see cref="ItemSource" />): the first claim on a source and token
-///             wins, the others are removed from the games that made them (see <see cref="TryClaimSource" />).
-///         </item>
-///     </list>
-/// </remarks>
 internal sealed class ItemClaims
 {
-    /// <summary>
-    ///     How long a claim on a source is remembered. Much longer than the time two packets of the same moment take to
-    ///     arrive, much shorter than any source takes to give the same thing again (a medkit, a fruit).
-    /// </summary>
     public static readonly TimeSpan SOURCE_CLAIM_LIFETIME = TimeSpan.FromSeconds(30);
 
     /// <summary>
@@ -43,14 +25,8 @@ internal sealed class ItemClaims
     public static readonly TimeSpan CRAFT_RESERVATION = TimeSpan.FromSeconds(10);
 
     /// <summary>
-    ///     How long, in game time, a picked fruit cannot be reported grown back. Much longer than a report takes to arrive,
-    ///     much shorter than any plant takes to grow a fruit back (150 seconds and more).
+    ///     How long, in game time, a picked fruit cannot be reported grown back. Game time, so a time skip (bed, time command) ends it.
     /// </summary>
-    /// <remarks>
-    ///     Plants grow on game time, which a time skip (the time command, a bed) moves on at once: a game then grows the
-    ///     fruit back for real within moments of the pick. Counted in real time, that growth was refused and the plant lost
-    ///     a whole cycle; counted in game time, the skip ends the window.
-    /// </remarks>
     public static readonly TimeSpan RECENT_PICK = TimeSpan.FromSeconds(10);
 
     private const string SOMEONE = "Someone";
@@ -58,14 +34,8 @@ internal sealed class ItemClaims
     private readonly EntityRegistry entityRegistry;
     private readonly PlayerManager playerManager;
 
-    /// <summary>
-    ///     Real time: the claims race packets of one moment against each other, and a time skip does not make them older.
-    /// </summary>
+    // Real time: claims race packets of one moment, and a time skip must not make them older
     private readonly Func<TimeSpan> clock;
-
-    /// <summary>
-    ///     Game time, for what the game itself counts in game time (a fruit growing back).
-    /// </summary>
     private readonly Func<TimeSpan> gameClock;
 
     private readonly Lock locker = new();
@@ -79,9 +49,6 @@ internal sealed class ItemClaims
     {
     }
 
-    /// <summary>
-    ///     Real time for both clocks, for tests that do not skip game time.
-    /// </summary>
     internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager) : this(entityRegistry, playerManager, CreateClock())
     {
     }
@@ -98,10 +65,6 @@ internal sealed class ItemClaims
         this.gameClock = gameClock;
     }
 
-    /// <summary>
-    ///     Finds the player, other than <paramref name="sender" />, whose inventory (or a container in it, or a tool in it)
-    ///     holds <paramref name="entity" />.
-    /// </summary>
     public bool TryGetOtherHolder(Entity entity, Player sender, [NotNullWhen(true)] out string? holderName)
     {
         NitroxId? holderId = FindHoldingPlayerId(entity);
@@ -115,8 +78,7 @@ internal sealed class ItemClaims
     }
 
     /// <summary>
-    ///     The id of the player entity above <paramref name="entity" />, not counting the entity itself: a player who
-    ///     sits in a vehicle does not hold the vehicle, but an item in a player's inventory has that player above it.
+    ///     The player entity above <paramref name="entity" />, not counting itself: a player in a vehicle does not hold the vehicle.
     /// </summary>
     public NitroxId? FindHoldingPlayerId(Entity entity)
     {
@@ -134,8 +96,7 @@ internal sealed class ItemClaims
     }
 
     /// <summary>
-    ///     A fruit (seed, sample) of a plant was picked: for a moment, a report that it grew back is a game that has not
-    ///     heard of the pick yet (see <see cref="Entities.PlantMetadataAuthority" />).
+    ///     For a moment after a pick, a report that the fruit grew back comes from a client that has not heard of the pick yet.
     /// </summary>
     public void NotePicked(NitroxId plantId, int fruitIndex)
     {
@@ -148,9 +109,6 @@ internal sealed class ItemClaims
         }
     }
 
-    /// <summary>
-    ///     Whether the fruit at <paramref name="fruitIndex" /> was picked less than <see cref="RECENT_PICK" /> of game time ago.
-    /// </summary>
     public bool PickedLately(NitroxId plantId, int fruitIndex)
     {
         lock (locker)
@@ -160,10 +118,8 @@ internal sealed class ItemClaims
     }
 
     /// <summary>
-    ///     A player's game made an item from <paramref name="source" />. The first player to claim a source and token gets
-    ///     it; a crafter's result is its crafter's alone for <see cref="CRAFT_RESERVATION" /> once it is done.
+    ///     The first player to claim a source and token gets the item; a crafter's result is its crafter's alone for <see cref="CRAFT_RESERVATION" />.
     /// </summary>
-    /// <returns>True if <paramref name="sender" /> gets the item.</returns>
     public bool TryClaimSource(ItemSource source, Player sender, [NotNullWhen(false)] out string? winnerName, out bool reserved)
     {
         lock (locker)
@@ -188,8 +144,7 @@ internal sealed class ItemClaims
                 return false;
             }
             sourceClaims[key] = new SourceClaim(sender.Name, now);
-            // A player who lost a crafter's result while it was kept for its crafter may take it once that time is over:
-            // the fabricator this take empties must then be kept emptied
+            // A player who lost a reserved result may take it once the reservation is over; the fabricator then stays emptied
             lostClaims.Remove((source.SourceId, sender.Name));
             winnerName = null;
             return true;
@@ -197,8 +152,7 @@ internal sealed class ItemClaims
     }
 
     /// <summary>
-    ///     Whether <paramref name="sender" /> lately lost a claim on <paramref name="sourceId" />: the change its game then
-    ///     makes to the source (a fabricator emptied) must not be kept.
+    ///     After a lost claim, the change the sender's client makes to the source (a fabricator emptied) must not be kept.
     /// </summary>
     public bool LostClaimLately(NitroxId sourceId, Player sender)
     {
@@ -211,11 +165,8 @@ internal sealed class ItemClaims
     }
 
     /// <summary>
-    ///     Decides a fabricator's state that a player's game reports. A new craft may only start on an empty fabricator; a
-    ///     result may only be taken by whoever it is kept for.
+    ///     A new craft may only start on an empty fabricator; a result may only be taken by whoever it is kept for.
     /// </summary>
-    /// <param name="stored">The fabricator's state on the server.</param>
-    /// <returns>True if the update is kept.</returns>
     public bool AcceptCrafterUpdate(NitroxId crafterId, CrafterMetadata? stored, CrafterMetadata update, Player sender)
     {
         bool startsCraft = update.Duration > 0 && update.TechType != null && update.TechType.Name != "None" && update.Amount > 0;
@@ -248,11 +199,6 @@ internal sealed class ItemClaims
         }
     }
 
-    /// <summary>
-    ///     Decides whether a module may be put into a slot of an equipment (a vehicle's upgrade, a charger's battery): one
-    ///     slot holds one item.
-    /// </summary>
-    /// <returns>True if the slot is free or already holds this module.</returns>
     public bool TryTakeSlot(InstalledModuleEntity module, Player sender, [NotNullWhen(false)] out string? occupantInstaller)
     {
         if (module.ParentId != null && entityRegistry.TryGetEntityById(module.ParentId, out Entity? parent) &&
@@ -275,10 +221,6 @@ internal sealed class ItemClaims
         return true;
     }
 
-    /// <summary>
-    ///     Decides whether a battery or power cell may be put into a slot of a tool or vehicle: one slot holds one.
-    /// </summary>
-    /// <returns>True if the slot is free or already holds this battery.</returns>
     public bool TryTakeBatterySlot(InstalledBatteryEntity battery, [NotNullWhen(false)] out string? occupantHolder)
     {
         if (battery.ParentId != null && entityRegistry.TryGetEntityById(battery.ParentId, out Entity? parent) &&

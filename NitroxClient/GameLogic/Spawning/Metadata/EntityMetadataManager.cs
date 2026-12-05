@@ -18,11 +18,7 @@ public class EntityMetadataManager
     /// As it takes some time spawning lots of entities, it can happen that we receive metadata updates for those which are still in the queue.
     /// Therefore we list the updates which happened while we didn't have the said objects loaded
     /// </summary>
-    /// <summary>
-    ///     Updates received while their entity was still waiting to be spawned. Kept per kind of metadata: an entity can
-    ///     receive more than one kind (a Scanner Room gets its own and its fabricator's), and a waiting update must only
-    ///     ever stand in for older metadata of the same kind.
-    /// </summary>
+    // Kept per kind, as an entity can get more than one (a Scanner Room gets its own and its fabricator's)
     private readonly Dictionary<NitroxId, Dictionary<Type, EntityMetadata>> newerMetadataById = new();
 
     public EntityMetadataManager(IEnumerable<IEntityMetadataExtractor> extractors, IEnumerable<IEntityMetadataProcessor> processors)
@@ -76,9 +72,7 @@ public class EntityMetadataManager
     }
 
     /// <param name="spawnContinues">
-    ///     True when the entity is still being spawned and its metadata will be applied once more at the end (a spawner
-    ///     that applies metadata before it spawns the children). What is applied now is then kept as the entity's
-    ///     newest state, so that the final application cannot put the older state from the spawn packet back.
+    ///     True when metadata will be applied once more at the end of the spawn; what is applied now is kept so that application cannot put the older state back.
     /// </param>
     public void ApplyMetadata(GameObject gameObject, EntityMetadata metadata, bool spawnContinues = false)
     {
@@ -100,10 +94,6 @@ public class EntityMetadataManager
         }
     }
 
-    /// <summary>
-    ///     Returns what an entity that is being spawned should get: <paramref name="metadata" /> from its spawn packet,
-    ///     or an update of the same kind that was received after that packet.
-    /// </summary>
     internal EntityMetadata TakeNewest(NitroxId entityId, EntityMetadata metadata, bool spawnContinues)
     {
         Type kind = metadata.GetType();
@@ -114,10 +104,7 @@ public class EntityMetadataManager
                 metadata = newMetadata;
                 newerByType.Remove(kind);
             }
-            // A creature's infection, leash and size come as CreatureInfectionMetadata whatever creature metadata it has (a
-            // Stalker's own, say). Kept apart by kind, such an update that came before the creature had spawned here was
-            // never applied: a creature another player's game had just made (console, egg, spawner) kept the size this
-            // game rolled, and this game later sent that size to everybody when it came to simulate the creature.
+            // A creature's infection, leash and size come as CreatureInfectionMetadata whatever creature metadata it has
             if (metadata is CreatureMetadata creatureMetadata and not CreatureInfectionMetadata &&
                 newerByType.TryGetValue(typeof(CreatureInfectionMetadata), out EntityMetadata creatureUpdate))
             {
@@ -146,7 +133,6 @@ public class EntityMetadataManager
 
     /// <summary>
     ///     True between a spawner's own application of metadata and the final one (see <see cref="ApplyMetadata" />).
-    ///     An update that arrives in between has to be kept for the final application as well.
     /// </summary>
     public bool IsAwaitingSpawnEnd(NitroxId entityId, EntityMetadata metadata)
     {

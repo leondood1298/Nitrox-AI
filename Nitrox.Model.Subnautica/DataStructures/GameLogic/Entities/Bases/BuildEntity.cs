@@ -30,10 +30,7 @@ public class BuildEntity : GlobalRootEntity
         return new BuildEntity();
     }
 
-    /// <summary>
-    /// Reports whether vanilla will treat this base as empty after its construction ghosts are restored.
-    /// A malformed cell stream is reported by returning <c>false</c>.
-    /// </summary>
+    // Whether the game will treat this base as empty once its ghosts are restored; false for a malformed cell stream
     public bool TryIsStructurallyEmpty(out bool isStructurallyEmpty)
     {
         isStructurallyEmpty = false;

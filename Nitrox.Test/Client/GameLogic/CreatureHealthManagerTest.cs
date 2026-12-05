@@ -9,7 +9,7 @@ using static NitroxClient.GameLogic.CreatureHealthManager;
 namespace Nitrox.Test.Client.GameLogic;
 
 /// <summary>
-///     A hit is applied once, by the game that simulates its target, whichever game dealt it.
+///     A hit is applied once, by the client that simulates its target, whichever client dealt it.
 /// </summary>
 [TestClass]
 public sealed class CreatureHealthManagerTest
@@ -33,7 +33,7 @@ public sealed class CreatureHealthManagerTest
     [TestMethod]
     public void HitOfACopyOfAnotherGamesCreatureIsLeftToThatGame()
     {
-        // That game deals the same attack on its side and sends it here: applying the copy's hit as well would count it twice
+        // That client deals the same attack on its side and sends it here: applying the copy's hit as well would count it twice
         HitSource copyAttack = GetCreatureAttackSource(creatureSimulatedHere: false, creatureSimulatedElsewhere: true);
 
         copyAttack.Should().Be(HitSource.RemoteCopy);
@@ -77,7 +77,7 @@ public sealed class CreatureHealthManagerTest
     [TestMethod]
     public void LocalPlayersAttackOnSomethingAnotherGameSimulatesIsSentToThatGame()
     {
-        // Knife, Prawn Suit claw and drill, this game's vehicle ramming another player's vehicle
+        // Knife, Prawn Suit claw and drill, the local player's vehicle ramming another player's vehicle
         Route(HitSource.Local, targetSimulatedHere: false, targetSimulatedElsewhere: true, changesWithoutSimulator: false).Should().Be(HitOutcome.Forward);
         Route(HitSource.Local, targetSimulatedHere: false, targetSimulatedElsewhere: true, changesWithoutSimulator: true).Should().Be(HitOutcome.Forward);
         Route(HitSource.Local, targetSimulatedHere: false, targetSimulatedElsewhere: false, changesWithoutSimulator: true)

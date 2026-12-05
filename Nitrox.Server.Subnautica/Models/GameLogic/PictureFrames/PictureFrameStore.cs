@@ -10,9 +10,8 @@ using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 namespace Nitrox.Server.Subnautica.Models.GameLogic.PictureFrames;
 
 /// <summary>
-///     Keeps the pictures players put into picture frames with the world. A frame's metadata names its picture; a
-///     picture no frame names any more (its frame was deconstructed, or shows another one now) no longer counts towards
-///     the world's room for pictures, and its file is removed the next time pictures are stored.
+///     Keeps the pictures of picture frames with the world. A picture no frame's metadata names any more is removed the
+///     next time pictures are stored.
 /// </summary>
 internal sealed class PictureFrameStore(EntityRegistry entityRegistry, PictureFrameFiles files, IOptions<SubnauticaServerOptions> options, ILogger<PictureFrameStore> logger)
 {
@@ -30,11 +29,8 @@ internal sealed class PictureFrameStore(EntityRegistry entityRegistry, PictureFr
 
     public static string HashOf(byte[] picture) => Convert.ToHexStringLower(SHA256.HashData(picture));
 
-    /// <summary>
-    ///     Keeps <paramref name="picture" /> as what the frame shows, if it fits.
-    /// </summary>
     /// <param name="limit">For a refusal, the limit that was exceeded, in bytes.</param>
-    /// <returns>Null when the picture was kept: the frame's metadata names it now.</returns>
+    /// <returns>Null when the picture was kept.</returns>
     public PictureFrameRefusal? TryStore(NitroxId frameId, byte[] picture, out string hash, out long limit)
     {
         hash = HashOf(picture);
@@ -69,9 +65,6 @@ internal sealed class PictureFrameStore(EntityRegistry entityRegistry, PictureFr
         }
     }
 
-    /// <summary>
-    ///     The bytes of the picture a frame shows, for a player who asks for that picture.
-    /// </summary>
     public byte[]? GetPictureOf(NitroxId frameId, string hash)
     {
         if (!entityRegistry.TryGetEntityById(frameId, out Entity frame) || frame.Metadata is not PictureFrameMetadata metadata || metadata.PictureHash != hash ||
@@ -85,9 +78,6 @@ internal sealed class PictureFrameStore(EntityRegistry entityRegistry, PictureFr
         }
     }
 
-    /// <summary>
-    ///     The room the pictures that frames show take, in bytes.
-    /// </summary>
     public long UsedBytes()
     {
         lock (storeLock)

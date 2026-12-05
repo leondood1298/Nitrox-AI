@@ -8,9 +8,7 @@ using Nitrox.Model.Subnautica.Packets;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The terminal takes the power crystal at the click but opens the teleporter only when the player's cinematic ends.
-///     The crystal's removal and the terminal's state are both sent then, so that a player who leaves during the cinematic
-///     leaves nothing behind.
+///     The game opens the teleporter only when the cinematic ends, so the crystal's removal and the terminal's state are sent then.
 /// </summary>
 public sealed partial class PrecursorTeleporterActivationTerminal_OnPlayerCinematicModeEnd_Patch : NitroxPatch, IDynamicPatch
 {

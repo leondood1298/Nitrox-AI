@@ -1,8 +1,7 @@
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     A time skip acts on every Aurora warning and explosion step it passes, in order, as the game does when its clock
-///     runs through them.
+///     A time skip acts on every Aurora warning and explosion step it passes, in order, as the game does.
 /// </summary>
 [TestClass]
 public sealed class AuroraTimelineTest

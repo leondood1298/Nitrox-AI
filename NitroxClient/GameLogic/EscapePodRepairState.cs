@@ -27,18 +27,12 @@ public class EscapePodRepairState
         return latestByPod.TryGetValue(podId, out metadata);
     }
 
-    /// <summary>
-    ///     Whether a repaired state the server sent is another player's repair, which this game announces with the pod's
-    ///     power-up sound. While joining or in the intro it is the stored state.
-    /// </summary>
+    // While joining or in the intro a repaired state is the stored one, not a remote player's repair
     public static bool IsRepairToAnnounce(bool initialSyncCompleted, IntroCinematicMode introCinematicMode)
     {
         return initialSyncCompleted && introCinematicMode == IntroCinematicMode.COMPLETED;
     }
 
-    /// <summary>
-    ///     Puts the pod and its radio back into the state the server last sent, after the game's intro code changed them.
-    /// </summary>
     public void ApplyAfterIntro()
     {
         EscapePod pod = EscapePod.main;
@@ -53,7 +47,6 @@ public class EscapePodRepairState
             return;
         }
 
-        // The state comes from the server; sent back, it would be a repair this player never made.
         using PacketSuppressor<EntityMetadataUpdate> packetSuppressor = PacketSuppressor<EntityMetadataUpdate>.Suppress();
         using FMODSoundSuppressor soundSuppressor = FMODSystem.SuppressSubnauticaSounds();
         EscapePodMetadataProcessor.ProcessInitialSyncMetadata(pod, radio, metadata);

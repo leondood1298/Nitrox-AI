@@ -5,8 +5,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A Skyray flies away from another player coming close as from this game's player: the game only checks its own
-///     player (and leviathans).
+///     A Skyray flies away from a remote player coming close as from the local player: the game only checks its own player.
 /// </summary>
 public sealed partial class FlyAwayWhenScared_OnFearTriggerEnter_Patch : NitroxPatch, IDynamicPatch
 {
@@ -19,7 +18,7 @@ public sealed partial class FlyAwayWhenScared_OnFearTriggerEnter_Patch : NitroxP
             return;
         }
         GameObject entering = collider.attachedRigidbody ? collider.attachedRigidbody.gameObject : collider.gameObject;
-        // As for this game's player: not while inside a base, a Cyclops or the Lifepod
+        // As for the local player: not while inside a base, a Cyclops or the Lifepod
         if (!entering.TryGetComponent(out RemotePlayerIdentifier remotePlayerIdentifier) || !remotePlayerIdentifier.RemotePlayer.CanBeAttacked())
         {
             return;

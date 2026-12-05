@@ -43,8 +43,7 @@ public class MultiplayerBench : Bench
     }
 
     /// <summary>
-    ///     Whether <paramref name="controller" /> is a bench's sitting or standing up, which BenchChanged syncs. Once
-    ///     SetupBench has replaced the root Bench, only the places beside it, children of the bench's entity, name it.
+    ///     Whether <paramref name="controller" /> is a bench's sitting or standing up, which BenchChanged syncs.
     /// </summary>
     public static bool IsBenchCinematic(PlayerCinematicController controller)
     {

@@ -7,18 +7,13 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     Sent by the player who simulates a Scanner Room: everything its scan has found, as that player's game sees it.
-///     The server adds what it knows of the world itself and passes the result on as a <see cref="MapRoomScanSnapshot" />.
-/// </summary>
+// From the room's simulating client; the server adds what it knows and passes it on as a MapRoomScanSnapshot
 [Serializable]
 public class MapRoomScanReport : Packet
 {
     public NitroxId MapRoomId { get; }
 
-    /// <summary>
-    ///     The generation of the scan target these results belong to. A report for an older target is dropped.
-    /// </summary>
+    // A report for an older target is dropped
     public long Generation { get; }
 
     public NitroxVector3 ScanOrigin { get; }

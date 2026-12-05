@@ -10,33 +10,18 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Lets a Stalker befriend any player, not only the one simulating it. The game befriends a player who feeds the
-///     Stalker by hand (Stalker.OnFishEat) or whose dropped item it picks up (Stalker.OnShinyPickUp reads the item's
-///     Smell, which Pickupable.Drop gives it). Left alone, both only work for the simulating player:<br />
-///     - another player's dropped item has no Smell on the simulating game; the dropping game sends it
-///     (<see cref="DroppedItemSmell" />) and the Stalker finds it when it picks the item up<br />
-///     - another player's hand-feeding only reaches their own copy of the Stalker; it is sent to the simulating game
-///     (<see cref="StalkerFedByPlayer" />), which feeds its Stalker like the game does, a hero peeper's healing included<br />
-///     The friendship itself (CreatureFriend), which the game keeps in its save, is the Stalker's metadata
-///     (<see cref="StalkerMetadata" />): it survives a change of simulating player and a server restart. A friend whose
-///     body is not there yet when the Stalker spawns becomes its friend when the body appears.
+///     Lets a Stalker befriend any player, not only the one simulating it. A remote player's dropped item Smell
+///     (<see cref="DroppedItemSmell" />, read by Stalker.OnShinyPickUp) and hand-feeding (<see cref="StalkerFedByPlayer" />,
+///     Stalker.OnFishEat) are sent to the simulating client. The friendship (CreatureFriend) is the Stalker's metadata.
 /// </summary>
-/// <remarks>
-///     The game does not save the Friendliness trait (Creature.Start sets it from initialFriendliness on every load), so
-///     neither does this class.
-/// </remarks>
 public sealed class StalkerFriendships
 {
-    /// <summary>
-    ///     MeleeAttack.TryEat: a medium fish feeds 1.5 times as much as a small one, a shark-sized one 3 times.
-    /// </summary>
+    // As MeleeAttack.TryEat
     private const float MEDIUM_FISH_FOOD = 1.5f;
 
     private const float SHARK_FOOD = 3f;
 
-    /// <summary>
-    ///     What MeleeAttack.TryEat heals a creature's infection by when it eats a hero peeper (InfectedMixin.Heal).
-    /// </summary>
+    // What MeleeAttack.TryEat heals a creature's infection by when it eats a hero peeper (InfectedMixin.Heal)
     private const float HERO_PEEPER_HEAL = 0.5f;
 
     private readonly IPacketSender packetSender;
@@ -45,9 +30,7 @@ public sealed class StalkerFriendships
 
     private readonly Dictionary<NitroxId, RememberedSmell> smellsByItemId = [];
 
-    /// <summary>
-    ///     Stalkers whose friend's body was not there when their friendship was applied.
-    /// </summary>
+    // Stalkers whose friend's body was not there when their friendship was applied
     private readonly Dictionary<NitroxId, PendingFriendship> pendingByStalkerId = [];
 
     private bool applying;
@@ -77,9 +60,6 @@ public sealed class StalkerFriendships
         }
     }
 
-    /// <summary>
-    ///     Called by the metadata processor, when the Stalker spawns and when its simulating player's Stalker changes friend.
-    /// </summary>
     public void ApplyState(Stalker stalker, StalkerMetadata metadata)
     {
         if (!stalker.TryGetNitroxId(out NitroxId stalkerId))
@@ -93,15 +73,12 @@ public sealed class StalkerFriendships
         GameObject friend = null;
         if (befriended && !NitroxEntity.TryGetObjectFrom(metadata.FriendId.Value, out friend))
         {
-            // The friend's body is not there yet: another player still loading or not connected
+            // A remote player still loading or not connected
             RememberPendingFriend(stalkerId, metadata.FriendId.Value, metadata.FriendshipEndTime);
         }
         SetFriend(stalker, friend, metadata.FriendshipEndTime - now);
     }
 
-    /// <summary>
-    ///     A remote player's body appeared: the Stalkers waiting for it as their friend befriend it now.
-    /// </summary>
     public void FriendAppeared(NitroxId playerId)
     {
         if (!DayNightCycle.main || !NitroxEntity.TryGetObjectFrom(playerId, out GameObject friend))
@@ -118,8 +95,7 @@ public sealed class StalkerFriendships
     }
 
     /// <summary>
-    ///     Called before Stalker.OnFishEat. A Stalker that eats from the local player's hand while another player simulates
-    ///     it only does so on this game.
+    ///     Called before Stalker.OnFishEat. Hand-feeding a Stalker a remote client simulates is sent to that client.
     /// </summary>
     public void FishEaten(Stalker stalker, GameObject fish)
     {
@@ -133,7 +109,7 @@ public sealed class StalkerFriendships
     }
 
     /// <summary>
-    ///     What MeleeAttack.TryEat and Stalker.OnFishEat do on the game that ate the fish, on the simulating game.
+    ///     What MeleeAttack.TryEat and Stalker.OnFishEat do, on the simulating client.
     /// </summary>
     public void ApplyFed(StalkerFedByPlayer fed)
     {
@@ -141,8 +117,7 @@ public sealed class StalkerFriendships
         {
             return;
         }
-        // The feeder's game could not heal it: only this game changes the Stalker's infection (CreatureInfections), and
-        // sends the result
+        // Only the simulating client changes the Stalker's infection (CreatureInfections)
         if (fed.HeroPeeper && stalker.TryGetComponent(out InfectedMixin infectedMixin))
         {
             infectedMixin.Heal(HERO_PEEPER_HEAL);
@@ -163,9 +138,7 @@ public sealed class StalkerFriendships
         RememberSmell(smell.ItemId, smell.PlayerId, smell.Strength, smell.Falloff, Time.time);
     }
 
-    /// <summary>
-    ///     Called before Stalker.OnShinyPickUp reads the Smell of what it picked up.
-    /// </summary>
+    // Called before Stalker.OnShinyPickUp reads the Smell of what it picked up
     public void ShinyPickingUp(object target)
     {
         if (target is not GameObject item || !item || item.GetComponent<Smell>() || !item.TryGetNitroxId(out NitroxId itemId) ||
@@ -195,7 +168,6 @@ public sealed class StalkerFriendships
         pendingByStalkerId[stalkerId] = new PendingFriendship(friendId, friendshipEndTime);
     }
 
-    /// <returns>The Stalkers waiting for this friend and how long their friendship has left; those that ended are forgotten.</returns>
     internal List<(NitroxId StalkerId, double Remaining)> TakePendingFriendships(NitroxId friendId, double now)
     {
         List<(NitroxId, double)> friendships = [];
@@ -257,7 +229,6 @@ public sealed class StalkerFriendships
         smellsByItemId[itemId] = new RememberedSmell(playerId, strength, falloff, now);
     }
 
-    /// <returns>False if the item was not dropped by another player, or its smell has faded.</returns>
     internal bool TryGetSmell(NitroxId itemId, float now, out NitroxId playerId, out float strength, out float falloff)
     {
         playerId = null;
@@ -282,9 +253,7 @@ public sealed class StalkerFriendships
 
     private readonly record struct RememberedSmell(NitroxId PlayerId, float Strength, float Falloff, float Time)
     {
-        /// <summary>
-        ///     Smell.Update takes falloff from the strength every second.
-        /// </summary>
+        // Smell.Update takes falloff from the strength every second
         public float StrengthAt(float now) => Strength - Falloff * (now - Time);
     }
 }

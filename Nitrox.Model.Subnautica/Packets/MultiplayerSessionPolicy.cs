@@ -16,17 +16,10 @@ public sealed class MultiplayerSessionPolicy : Packet
     public int MaxConnections { get; }
     public NitroxVersion NitroxVersionAllowed { get; }
 
-    /// <summary>
-    ///     An identifier the world was given once and keeps in its save. Not a secret: the joining game derives the key
-    ///     it ties its player name to from its own secret and this, so the key does not depend on the address used to
-    ///     reach the server, and no server learns the key used on another world.
-    /// </summary>
+    // Saved with the world, not a secret: the joining client derives its name key from it, so no server learns another world's key
     public string WorldIdentity { get; }
 
-    /// <summary>
-    ///     A fresh random value for this connection only: the joining game signs it with the world identity to prove it
-    ///     holds the key its name is tied to (see <see cref="Nitrox.Model.MultiplayerSession.PlayerIdentityProof" />).
-    /// </summary>
+    // Signed by the joining client to prove it holds its name's key (PlayerIdentityProof)
     public string JoinChallenge { get; }
 
     public MultiplayerSessionPolicy(SessionId sessionId, bool disableConsole, int maxConnections, bool requiresServerPassword, string worldIdentity, string joinChallenge)

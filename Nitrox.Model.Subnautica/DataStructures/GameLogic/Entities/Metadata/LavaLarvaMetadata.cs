@@ -6,21 +6,17 @@ using Nitrox.Model.DataStructures.Unity;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     Whether a Lava Larva is attached to a vehicle or Cyclops (AttachToVehicle), to which and at which point, so that a
-///     player who loads the larva or the vehicle later sees it there. Sent by the game that had the larva attach or come off.
-/// </summary>
+// A Lava Larva attached to a vehicle or Cyclops (AttachToVehicle)
 [Serializable, DataContract]
 public class LavaLarvaMetadata : CreatureMetadata
 {
     [DataMember(Order = 1)]
     public bool Attached { get; }
 
-    /// <summary>The vehicle or Cyclops, when <see cref="Attached" />.</summary>
     [DataMember(Order = 2)]
     public NitroxId VehicleId { get; }
 
-    /// <summary>The index of the point in the vehicle's LavaLarvaTarget.attachPoints, when <see cref="Attached" />.</summary>
+    // Index in the vehicle's LavaLarvaTarget.attachPoints
     [DataMember(Order = 3)]
     public int AttachPoint { get; }
 
@@ -39,9 +35,6 @@ public class LavaLarvaMetadata : CreatureMetadata
         AttachPoint = attachPoint;
     }
 
-    /// <summary>
-    ///     The same larva, come off, with everything else it carries.
-    /// </summary>
     public LavaLarvaMetadata Detached()
     {
         return new LavaLarvaMetadata(false, null, -1, InfectedAmount, EnzymeEndTime, HasLeash, LeashPosition, HasSize, Size);

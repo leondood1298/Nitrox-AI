@@ -17,12 +17,10 @@ public sealed partial class Charger_Update_Patch : NitroxPatch, IDynamicPatch
     public static readonly MethodInfo TARGET_METHOD = Reflect.Method((Charger t) => t.Update());
 
     /// <summary>
-    ///     Charging only happens on the player simulating the base (see <see cref="CheckSimulation" />), so the base
-    ///     power it draws is reported to whoever simulates the power sources.
+    ///     Charging only happens on the client simulating the base, so its power draw is reported to whoever simulates the power sources.
     /// </summary>
     public static void Prefix(Charger __instance, out bool __state)
     {
-        // Same condition as CheckSimulation: the charger's parent is what is simulated.
         __state = Resolve<BasePowerConsumptionForwarder>().EnterConsumerIfSimulated(__instance.transform.parent);
     }
 
@@ -39,9 +37,7 @@ public sealed partial class Charger_Update_Patch : NitroxPatch, IDynamicPatch
      * Charger_Update_Patch.CheckSimulation(this); <--- [INSERTED LINE]
      * if (this.nextChargeAttemptTimer <= 0f)
      * ...
-     * this.ToggleChargeSound(flag);
-     * becomes
-     * Charger_Update_Patch.ToggleChargeSound(this, flag);
+     * this.ToggleChargeSound(flag);  =>  Charger_Update_Patch.ToggleChargeSound(this, flag);
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
@@ -91,8 +87,7 @@ public sealed partial class Charger_Update_Patch : NitroxPatch, IDynamicPatch
     }
 
     /// <summary>
-    ///     Stands in for Charger.ToggleChargeSound at the end of Charger.Update. A game that does not charge never sets
-    ///     the game's "charged" flag, so it hums while its screen says the base pays for the charge, as the holder's does.
+    ///     A client that does not charge never sets the "charged" flag, so it hums while its screen says the base pays for the charge.
     /// </summary>
     public static void ToggleChargeSound(Charger charger, bool charging)
     {

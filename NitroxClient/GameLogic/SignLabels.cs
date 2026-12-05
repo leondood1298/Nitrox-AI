@@ -3,10 +3,6 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
 namespace NitroxClient.GameLogic;
 
-/// <summary>
-///     The text, colour and look of a sign or of a locker's label are the metadata of the sign or locker. The player who
-///     edits one sends it when a colour is picked (so the others see it at once) and when they leave the label.
-/// </summary>
 public class SignLabels(Entities entities)
 {
     private readonly Entities entities = entities;

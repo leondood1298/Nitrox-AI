@@ -25,8 +25,7 @@ using UWE;
 namespace NitroxClient.MonoBehaviours.Gui.MainMenu.ServerJoin;
 
 /// <summary>
-///     Drives one attempt to join a server from the main menu. Every way an attempt can end before the world loads ends
-///     in <see cref="StopMultiplayerClient" /> and a message on the notification panel, so the next attempt starts clean.
+///     Joins a server from the main menu. An attempt that ends before the world loads ends in <see cref="StopMultiplayerClient" />.
 /// </summary>
 public static class JoinServerBackend
 {
@@ -39,18 +38,12 @@ public static class JoinServerBackend
     private static string serverIp;
     private static int serverPort;
 
-    /// <summary>
-    ///     Changes whenever an attempt starts or stops, so a timer or a deferred failure of an attempt that already ended does
-    ///     nothing to the next one.
-    /// </summary>
+    // Changes on every start and stop, so a timer of an ended attempt does nothing to the next one
     private static int attempt;
     private static bool stopping;
     private static bool gameStarted;
 
-    /// <summary>
-    ///     True from connecting until the world starts to load: a lost connection then belongs on the main menu, not in the
-    ///     in-game menu.
-    /// </summary>
+    // A lost connection until the world starts to load belongs on the main menu
     public static bool IsJoiningFromMenu => multiplayerClient && !gameStarted;
 
     public static void RequestSessionReservation(string playerName, Color playerColor)
@@ -69,7 +62,7 @@ public static class JoinServerBackend
         int provingAttempt = attempt;
 
         MainMenuNotificationPanel.ShowLoading();
-        // Keyed by the world, whatever address it is reached through; the first time, the key takes a moment to make
+        // Keyed by the world, whatever address it is reached through
         CoroutineHost.StartCoroutine(PlayerKeys.ProveAsync(policy.WorldIdentity, policy.JoinChallenge, proof =>
         {
             // The player may have left this attempt while the key was being made
@@ -146,7 +139,6 @@ public static class JoinServerBackend
                 string ip = serverIp;
                 int port = serverPort;
 
-                // Every refusal ends this attempt; trying again is a new one, from a fresh connection
                 StopMultiplayerClient();
                 if (reservationState.HasStateFlag(MultiplayerSessionReservationState.PLAYER_BANNED))
                 {
@@ -162,7 +154,6 @@ public static class JoinServerBackend
                 Log.Info(Language.main.Get("Nitrox_DisconnectedSession"));
                 if (!stopping)
                 {
-                    // The session gave up on its own: an incompatible version, or a step that could not go on
                     Fail(multiplayerSession.DisconnectReason ?? Language.main.Get("Nitrox_DisconnectedSession"));
                 }
                 break;
@@ -260,9 +251,6 @@ public static class JoinServerBackend
         TopRightWatermarkText.Initialize();
     }
 
-    /// <summary>
-    ///     The connection ended while the player was still in the main menu.
-    /// </summary>
     public static void OnConnectionLost()
     {
         Log.Info("The connection to the server ended before joining");
@@ -271,7 +259,6 @@ public static class JoinServerBackend
 
     public static void StopMultiplayerClient()
     {
-        // Whatever ends an attempt, the password typed for it is not kept for the next server
         MainMenuEnterPasswordPanel.ResetLastEnteredPassword();
         attempt++;
 
@@ -303,10 +290,7 @@ public static class JoinServerBackend
         }
     }
 
-    /// <summary>
-    ///     Ends the attempt with a message. Deferred a frame: this is called from the network and session callbacks, which
-    ///     must not stop the client they are running in.
-    /// </summary>
+    // Deferred a frame: network and session callbacks must not stop the client they run in
     private static void Fail(string message)
     {
         int failedAttempt = attempt;

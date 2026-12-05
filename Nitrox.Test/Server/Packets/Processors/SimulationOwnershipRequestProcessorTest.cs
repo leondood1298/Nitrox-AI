@@ -4,10 +4,6 @@ using Nitrox.Test.Server.GameLogic;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-/// <summary>
-///     A lock is asked for in the same way for every entity and every purpose. What a lock on a Scanner Room camera
-///     means beyond that is tested with <c>ScannerRoomManager</c>.
-/// </summary>
 [TestClass]
 public sealed class SimulationOwnershipRequestProcessorTest
 {

@@ -4,10 +4,7 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A creature turns to the player it stares at, as the game turns it to its own player's view
-///     (<see cref="StareAtNearbyPlayer_Evaluate_Patch" />).
-/// </summary>
+// Turns the creature to the player it stares at rather than to the local player's view
 public sealed partial class StareAtNearbyPlayer_Perform_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((StareAtNearbyPlayer t) => t.Perform(default, default, default));

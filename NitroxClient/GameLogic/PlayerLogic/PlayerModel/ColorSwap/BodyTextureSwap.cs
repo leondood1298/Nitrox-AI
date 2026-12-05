@@ -4,8 +4,7 @@ using UnityEngine;
 namespace NitroxClient.GameLogic.PlayerLogic.PlayerModel.ColorSwap;
 
 /// <summary>
-///     One texture of a body that takes the player's colour: the material it is read from, how its pixels change, and
-///     where the coloured copy goes.
+///     One texture of a body that takes the player's colour.
 /// </summary>
 public class BodyTextureSwap
 {
@@ -16,8 +15,6 @@ public class BodyTextureSwap
     public Texture2D? Source { get; }
     public ColorRegions Regions { get; }
 
-    /// <param name="material">Its main texture is coloured.</param>
-    /// <param name="regions">The parts of the texture that change.</param>
     /// <param name="alsoAs">Texture properties of the material that are also set to the coloured texture.</param>
     public BodyTextureSwap(Material material, ColorRegions regions, params string[] alsoAs)
     {
@@ -27,18 +24,12 @@ public class BodyTextureSwap
         this.alsoAs = alsoAs;
     }
 
-    /// <summary>
-    ///     Puts the same coloured texture on another material whose main texture has the same size.
-    /// </summary>
     public BodyTextureSwap SharedWith(Material material)
     {
         sharedWith.Add(material);
         return this;
     }
 
-    /// <summary>
-    ///     Shows the coloured texture on the body.
-    /// </summary>
     public void Apply(Texture2D coloured)
     {
         SetOn(Material, coloured);

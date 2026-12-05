@@ -17,9 +17,8 @@ public sealed partial class FMOD_CustomEmitter_Start_Patch : NitroxPatch, IDynam
             return;
         }
 
-        // Nothing is lost without an id here: a vehicle or the Lifepod is given its id after its sounds start, and is
-        // registered when it gets it or when a sound for it arrives (RemoteEntitySounds); the local player's own sounds
-        // are played for others by the emitters of their copy of this body (RemotePlayer.SetupPlayerSounds)
+        // Nothing is lost without an id: an entity given its id later is registered then (RemoteEntitySounds), and the
+        // local player's sounds are played by the remote body's emitters (RemotePlayer.SetupPlayerSounds)
         if (!__instance.TryGetComponentInParent(out NitroxEntity entity, true))
         {
             return;

@@ -14,10 +14,7 @@ public class InventoryItemEntity : Entity
     [DataMember(Order = 1)]
     public string ClassId { get; set; }
 
-    /// <summary>
-    ///     Whether the item is lost when its player dies (Pickupable.destroyOnDeath): an item picked up in the open is,
-    ///     until the player enters a base or vehicle, which secures everything the player carries.
-    /// </summary>
+    // Pickupable.destroyOnDeath: set on pickup in the open, cleared when the player enters a base or vehicle
     [DataMember(Order = 2)]
     public bool DestroyOnDeath { get; set; }
 

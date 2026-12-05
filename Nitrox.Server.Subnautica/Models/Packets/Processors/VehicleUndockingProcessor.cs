@@ -5,10 +5,6 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-/// <summary>
-///     A vehicle leaves a docking bay in the game of the player who took it (that player asked for its lock first). See
-///     <see cref="VehicleDockingAuthority" />.
-/// </summary>
 internal sealed class VehicleUndockingProcessor(
     EntityRegistry entityRegistry,
     SimulationOwnershipData simulationOwnershipData,
@@ -45,7 +41,7 @@ internal sealed class VehicleUndockingProcessor(
             return;
         }
 
-        // Also at the end of an undocking: should its start have been missed, the bay would otherwise stay taken
+        // Also at the end: should the start have been missed, the bay would otherwise stay taken
         if (mayUndock)
         {
             entityRegistry.RemoveFromParent(vehicleEntity);

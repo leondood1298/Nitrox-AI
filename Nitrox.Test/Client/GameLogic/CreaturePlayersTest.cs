@@ -8,7 +8,7 @@ public sealed class CreaturePlayersTest
     [TestMethod]
     public void TheNearestPlayerIsChosenWhicheverGameTheyPlay()
     {
-        // This game's player first in the list, another player nearer
+        // The local player first in the list, a remote player nearer
         CreaturePlayers.NearestIndex([12f, 3f], [true, true], 20f).Should().Be(1);
     }
 

@@ -18,22 +18,16 @@ public class BaseFloodMetadataProcessor : EntityMetadataProcessor<BaseFloodMetad
         }
 
         float[] incoming = metadata.FlatValueGrid;
-        // The base's geometry may have changed (or not finished (re)building yet) since this snapshot was captured elsewhere,
-        // in which case the array no longer maps to the same cells. Applying it regardless would throw inside BaseFloodSim's
-        // own restore logic (index mismatch) and permanently break its Update() loop (no more leaks/flooding) from then on.
+        // A grid of another base shape would throw in BaseFloodSim's restore and break its Update loop for good
         if (incoming == null || incoming.Length != baseFloodSim.shape.Size)
         {
             return;
         }
 
-        // Refresh flatValueGrid from the currently-simulated state so we can compare fairly before deciding to overwrite it.
         baseFloodSim.OnProtoSerialize(null);
         if (incoming.Sum() <= baseFloodSim.flatValueGrid.Sum())
         {
-            // The local simulation is already at least as flooded as this (possibly network-delayed) snapshot. Skip applying it,
-            // otherwise a client that's already actively simulating this base would keep getting its progress reset backwards
-            // by other players' periodic updates. This still lets a freshly (re)joined client - whose own simulation starts
-            // from empty - catch up to the real, more-flooded state.
+            // Already at least as flooded: a delayed snapshot must not set our flooding back, but a fresh joiner catches up
             return;
         }
 

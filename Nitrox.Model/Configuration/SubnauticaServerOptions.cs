@@ -22,10 +22,7 @@ public sealed partial class SubnauticaServerOptions
     [Range(1, ushort.MaxValue)]
     public ushort ServerPort { get; set; } = SubnauticaServerConstants.DEFAULT_PORT;
 
-    /// <remarks>
-    ///     Any text is allowed: the password is only compared, so spaces and symbols are fine. A stricter rule here made
-    ///     the server refuse to start with a password the launcher and the change command had accepted.
-    /// </remarks>
+    // Any text is allowed: the password is only compared.
     [PropertyDescription("If not empty, users will be asked to enter a password to join the server")]
     public string ServerPassword { get; set; } = "";
 

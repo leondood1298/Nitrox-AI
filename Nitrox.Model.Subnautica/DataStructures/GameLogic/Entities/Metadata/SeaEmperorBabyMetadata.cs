@@ -4,25 +4,17 @@ using BinaryPack.Attributes;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     A Sea Emperor baby that appeared in the world after leaving the prison (SeaEmperorBabiesSpawner): its size and how many
-///     cure balls it has dropped (DropEnzymes), so that it drops no more than the game allows whoever simulates it.
-/// </summary>
+// A Sea Emperor baby out of the prison (SeaEmperorBabiesSpawner); the drop count keeps it within the game's limit on any client
 [Serializable, DataContract]
 public class SeaEmperorBabyMetadata : CreatureMetadata
 {
     [DataMember(Order = 1)]
     public float Scale { get; }
 
-    /// <summary>
-    ///     DropEnzymes.spawnCount
-    /// </summary>
+    // DropEnzymes.spawnCount and spawnLimit
     [DataMember(Order = 2)]
     public int DropCount { get; }
 
-    /// <summary>
-    ///     DropEnzymes.spawnLimit
-    /// </summary>
     [DataMember(Order = 3)]
     public int DropLimit { get; }
 

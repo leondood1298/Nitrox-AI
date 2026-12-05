@@ -28,9 +28,6 @@ internal sealed class RandomFactory(IOptions<SubnauticaServerOptions> options)
     /// <inheritdoc cref="GetDotnetRandom" />
     public XorRandom GetUnityLikeRandom(int seedId = 0, [CallerFilePath] string filePath = "") => new(CreateSeedInt32(options.Value.Seed, filePath, seedId));
 
-    /// <summary>
-    ///     The random that fills one batch of the world. It depends only on the world seed and the batch, so a batch is
-    ///     filled the same way whichever batches were filled before it.
-    /// </summary>
+    // Depends only on the seed and the batch, so a batch is filled the same way whatever was filled before it
     public XorRandom GetBatchRandom(NitroxInt3 batchId) => new(CreateSeedInt32(options.Value.Seed, $"WorldBatch/{batchId.X}/{batchId.Y}/{batchId.Z}"));
 }

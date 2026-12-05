@@ -4,16 +4,12 @@ using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
-/// <summary>
-///     The room in the game, as far as its scan is concerned.
-/// </summary>
 public sealed partial class MapRoomScans
 {
     private static void ShowResults(MapRoomFunctionality mapRoom)
     {
         ShowHologramBlips(mapRoom);
-        // The game collects the resources for the HUD every ten seconds. A resource that is gone would stay on the HUD
-        // until then.
+        // The game collects the HUD's resources only every ten seconds.
         uGUI_ResourceTracker resourceTracker = Object.FindObjectOfType<uGUI_ResourceTracker>();
         if (resourceTracker)
         {
@@ -21,10 +17,6 @@ public sealed partial class MapRoomScans
         }
     }
 
-    /// <summary>
-    ///     Shows a blip in the room's hologram for every result the scan has revealed, as the game does when its scan
-    ///     reveals the next one.
-    /// </summary>
     private static void ShowHologramBlips(MapRoomFunctionality mapRoom)
     {
         if (!mapRoom.mapBlipRoot)
@@ -64,82 +56,41 @@ public sealed partial class MapRoomScans
         resourceTracker.UpdateBlips();
     }
 
-    /// <summary>
-    ///     What this class reads from and changes on a room. The rules above only use this, so that they can be tested
-    ///     without the game running.
-    /// </summary>
     internal interface IRoom
     {
         NitroxId Id { get; }
 
-        /// <summary>
-        ///     What the room scans for in this client's game.
-        /// </summary>
         TechType Target { get; }
 
-        /// <summary>
-        ///     How many of <see cref="Nodes" /> the scan has revealed. The game reveals them one by one, in order.
-        /// </summary>
+        // The game reveals Nodes one by one, in order.
         int NodesScanned { get; set; }
 
-        /// <summary>
-        ///     What the scan has found.
-        /// </summary>
         List<ResourceTrackerDatabase.ResourceInfo> Nodes { get; }
 
         Vector3 ScanOrigin { get; }
         float ScanRange { get; }
 
-        /// <summary>
-        ///     Whether the game counts the room as powered. The game asks the room's base every frame, and switches the
-        ///     room's screen off in the frame in which this turns false.
-        /// </summary>
+        // The game switches the room's screen off in the frame this turns false.
         bool Powered { get; }
 
-        /// <summary>
-        ///     The types the room's screen lists. Null if the room has no screen.
-        /// </summary>
+        // Null if the room has no screen.
         HashSet<TechType>? ShownTypes { get; }
 
-        /// <summary>
-        ///     Every type the game can scan for at all.
-        /// </summary>
         IEnumerable<TechType> DetectableTypes { get; }
 
-        /// <summary>
-        ///     Starts a scan, or stops scanning, the way the game does it.
-        /// </summary>
         void StartScanning(TechType target);
 
-        /// <summary>
-        ///     Fills <see cref="Nodes" /> with what this client's game has loaded in range.
-        /// </summary>
         void ObtainNodes();
 
-        /// <summary>
-        ///     Fills <see cref="ShownTypes" /> with the types of what this client's game has loaded in range.
-        /// </summary>
         void ObtainTypes();
 
-        /// <summary>
-        ///     Makes the hologram and the HUD show <see cref="Nodes" /> as far as they are revealed.
-        /// </summary>
         void ShowResults();
 
-        /// <summary>
-        ///     Makes the room's screen show <see cref="Target" />.
-        /// </summary>
         void ShowTarget();
 
-        /// <summary>
-        ///     Makes the room's screen list these types.
-        /// </summary>
         void ShowTypes(IEnumerable<TechType> types);
 
-        /// <summary>
-        ///     Tells the player that the room can now scan for this type, as the game does when it finds a type the
-        ///     screen did not list: with a popup, and only while the player looks through one of the room's cameras.
-        /// </summary>
+        // A popup, as the game shows it only while the player looks through one of the room's cameras.
         void ShowDiscovery(TechType type);
     }
 

@@ -84,9 +84,7 @@ public class InstalledModuleEntitySpawner : SyncEntitySpawner<InstalledModuleEnt
         };
         inventoryItem.item.Reparent(equipment.tr);
 
-        // A decoy tube opens its slots only once the Cyclops has run its upgrades (CyclopsDecoyLoadingTube.UnlockDefaultModuleSlots),
-        // and destroys what a slot it closes holds (Equipment.RemoveSlot). While the Cyclops is still being made, decoys can
-        // arrive before the Decoy Tube Upgrade, so a decoy for a slot not open yet waits for it.
+        // A decoy tube opens its slots only after CyclopsDecoyLoadingTube.UnlockDefaultModuleSlots, so a decoy for a slot not open yet waits for it
         if (parentObject.GetComponent<CyclopsDecoyLoadingTube>() && !equipment.equipment.ContainsKey(entity.Slot))
         {
             PlaceWhenSlotOpens(entity, gameObject, parentObject, equipment, inventoryItem);
@@ -106,7 +104,7 @@ public class InstalledModuleEntitySpawner : SyncEntitySpawner<InstalledModuleEnt
                 return;
             }
             equipment.onAddSlot -= onAddSlot;
-            // Launched or removed by another player meanwhile
+            // Removed meanwhile
             if (!gameObject)
             {
                 return;
@@ -120,9 +118,7 @@ public class InstalledModuleEntitySpawner : SyncEntitySpawner<InstalledModuleEnt
     {
         Pickupable pickupable = inventoryItem.item;
 
-        // The server gives a slot to one item. Another one still in it here is this game's own that lost the slot (its
-        // way back is on its way from the server) or one whose removal this game has not heard of: it is removed so
-        // that it is not left behind, out of the slot and out of reach.
+        // Another item still in the slot is removed so that it is not left out of reach
         if (equipment.equipment.TryGetValue(entity.Slot, out InventoryItem occupant) && occupant != null && occupant.item && occupant.item.gameObject != gameObject)
         {
             Log.Info($"Slot {entity.Slot} of {parentObject.GetFullHierarchyPath()} still held {occupant.item.GetTechType()}, removed for {pickupable.GetTechType()} ({entity.Id})");

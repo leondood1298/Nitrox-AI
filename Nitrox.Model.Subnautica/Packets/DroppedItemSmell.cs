@@ -4,25 +4,17 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     The smell the sender left on an item they dropped (Pickupable.Drop adds a Smell). A Stalker that picks the item up
-///     befriends whoever it smells of (Stalker.OnShinyPickUp), and that Stalker may be simulated by another player.
-/// </summary>
+// Pickupable.Drop adds a Smell; a Stalker, maybe simulated elsewhere, befriends whoever it smells of (Stalker.OnShinyPickUp)
 [Serializable]
 public class DroppedItemSmell : Packet
 {
     public NitroxId ItemId { get; }
 
-    /// <summary>
-    ///     The id of the sender's player object.
-    /// </summary>
     public NitroxId PlayerId { get; }
 
     public float Strength { get; }
 
-    /// <summary>
-    ///     How much strength the smell loses every second.
-    /// </summary>
+    // Strength lost per second
     public float Falloff { get; }
 
     public DroppedItemSmell(NitroxId itemId, NitroxId playerId, float strength, float falloff)

@@ -6,9 +6,8 @@ using UWE;
 namespace NitroxClient.GameLogic.PlayerLogic.PlayerModel;
 
 /// <summary>
-///     The worn equipment shown on another player's body. The models are those of the game's own table
-///     (<c>Player.equipmentModels</c> of the local player), found on the body by their place below the player's
-///     <c>body</c> object, of which the body is a copy.
+///     The worn equipment shown on a remote player's body. The models of the local player's <c>Player.equipmentModels</c>
+///     are found on the body copy by their path.
 /// </summary>
 public sealed class RemotePlayerEquipment
 {
@@ -51,10 +50,7 @@ public sealed class RemotePlayerEquipment
         Apply();
     }
 
-    /// <summary>
-    ///     Shows a slot as empty for a while, as <c>Player.StartHideGlovesFor</c> does for the gloves during the
-    ///     infection reveal.
-    /// </summary>
+    // As Player.StartHideGlovesFor does for the gloves during the infection reveal
     public void HideSlotFor(string slot, float seconds)
     {
         hiddenSlots.Add(slot);
@@ -62,9 +58,6 @@ public sealed class RemotePlayerEquipment
         CoroutineHost.StartCoroutine(ShowSlotAfter(slot, seconds, ++hideChange));
     }
 
-    /// <summary>
-    ///     Shows again what is worn at once, as after the player's death.
-    /// </summary>
     public void ShowAllSlots()
     {
         hideChange++;

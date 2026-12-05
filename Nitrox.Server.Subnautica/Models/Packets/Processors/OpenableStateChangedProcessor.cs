@@ -6,8 +6,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     A door of a Cyclops was opened or closed. Any player may do so; the state is kept on the door's entity, so that a
-///     player who joins later sees the door as the others do, and relayed to the others as it was sent.
+///     A Cyclops door's state is kept on its entity for players who join later.
 /// </summary>
 internal sealed class OpenableStateChangedProcessor(EntityRegistry entityRegistry) : IAuthPacketProcessor<OpenableStateChanged>
 {
@@ -22,10 +21,7 @@ internal sealed class OpenableStateChangedProcessor(EntityRegistry entityRegistr
         await context.SendToOthersAsync(packet);
     }
 
-    /// <summary>
-    ///     An entity has one metadata slot: a door's state never takes the place of other metadata.
-    /// </summary>
-    /// <returns>Whether the state was stored.</returns>
+    // A door's state never takes the place of other metadata
     internal static bool TryStore(Entity door, bool isOpen)
     {
         if (door.Metadata is not (null or OpenableMetadata))

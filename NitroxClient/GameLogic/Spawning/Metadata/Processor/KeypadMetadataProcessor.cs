@@ -7,9 +7,7 @@ using UnityEngine;
 namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
 /// <summary>
-///     The state of a keypad prefab's entity, its root. The console is on that root or on one or two children of it (a
-///     keypad on each side of the door), so every console under the entity gets the state, as every one of them shows the
-///     unlock in the game of the player who typed the code.
+///     Applies to every console under the keypad's entity, as a door can have a keypad on each side.
 /// </summary>
 public class KeypadMetadataProcessor : EntityMetadataProcessor<KeypadMetadata>
 {
@@ -24,7 +22,7 @@ public class KeypadMetadataProcessor : EntityMetadataProcessor<KeypadMetadata>
 
         foreach (KeypadDoorConsole keypad in keypads)
         {
-            // Before the keypad's Start, which shows the keypad or the unlock icon by this flag (a player who joins later)
+            // Before the keypad's Start, which shows the keypad or the unlock icon by this flag
             keypad.unlocked = metadata.Unlocked;
             if (metadata.Unlocked)
             {
@@ -34,8 +32,7 @@ public class KeypadMetadataProcessor : EntityMetadataProcessor<KeypadMetadata>
 
         if (metadata.Unlocked)
         {
-            // The door patch would report the unlock with the door's current, possibly prefab, state. The door is its own
-            // entity and the player who typed the code already sent its state.
+            // The door is its own entity, whose state the player who typed the code already sent
             using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
             {
                 gameObject.BroadcastMessage("UnlockDoor", SendMessageOptions.DontRequireReceiver);

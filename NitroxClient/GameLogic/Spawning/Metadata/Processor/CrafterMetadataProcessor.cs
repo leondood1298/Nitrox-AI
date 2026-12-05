@@ -29,9 +29,7 @@ public class CrafterMetadataProcessor : EntityMetadataProcessor<CrafterMetadata>
     }
 
     /// <summary>
-    ///     CrafterLogic.TryPickupAsync takes one item after another until numCrafted is 0. The server's state (its correction
-    ///     of a refused take, or another player's take) sets numCrafted again, which would keep it taking items nobody
-    ///     announced to the server: the take running here ends at what the server says is left.
+    ///     CrafterLogic.TryPickupAsync takes items until numCrafted is 0; the server's state resets numCrafted, so the local take stops here.
     /// </summary>
     private static void StopLocalTake(CrafterLogic crafterLogic)
     {
@@ -65,8 +63,7 @@ public class CrafterMetadataProcessor : EntityMetadataProcessor<CrafterMetadata>
         if (metadata.LinkedIndex == -1)
         {
             crafterLogic.Craft(metadata.TechType.ToUnity(), duration);
-            // The craft began when its crafter started it, in every game: its result is named by that moment when it is
-            // taken (see Fabricators.TakingResult), and its progress shows how much of it has passed
+            // The same start on every client: the result is named by it (see Fabricators.TakingResult)
             crafterLogic.timeCraftingBegin = metadata.StartTime;
             SetCrafterState(gameObject, true);
         }

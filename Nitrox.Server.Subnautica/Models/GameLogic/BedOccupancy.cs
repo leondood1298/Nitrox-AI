@@ -8,8 +8,7 @@ using Nitrox.Server.Subnautica.Models.AppEvents;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Remembers which players are lying in which bed. Lying down is only announced once, when it happens, so a player
-///     who joins afterwards would otherwise see the sleeper standing next to the bed.
+///     Players lying in a bed. Lying down is only announced once, so a player who joins later would see the sleeper standing.
 /// </summary>
 internal sealed class BedOccupancy : ISessionCleaner
 {
@@ -34,9 +33,6 @@ internal sealed class BedOccupancy : ISessionCleaner
         }
     }
 
-    /// <summary>
-    ///     What a player needs to be told in order to see everyone else who is currently in bed.
-    /// </summary>
     public IReadOnlyList<BedEnterAnimation> GetAnnouncementsFor(SessionId joiningSessionId)
     {
         lock (occupancyLock)

@@ -6,7 +6,7 @@ using Nitrox.Model.GameLogic.FMOD;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A stop is never silenced: a sound that should end must end, in this game and in the others.
+///     A stop is never silenced: a sound that should end must end, locally and on the other clients.
 /// </summary>
 public sealed partial class FMOD_StudioEventEmitter_Stop_Patch : NitroxPatch, IDynamicPatch
 {

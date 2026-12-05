@@ -15,10 +15,7 @@ public class FireExtinguisherHolderMetadata : EntityMetadata
     [DataMember(Order = 2)]
     public float Fuel { get; }
 
-    /// <summary>
-    ///     The extinguisher last put on the holder, null for the one it came with. The tank taken from the holder is made
-    ///     new by every game that takes it; naming it after the tank that was put there tells one taking from the next.
-    /// </summary>
+    // Null for the extinguisher the holder came with; a taken tank is spawned anew, so it is named after the one put there
     [DataMember(Order = 3)]
     public NitroxId? StoredTankId { get; }
 

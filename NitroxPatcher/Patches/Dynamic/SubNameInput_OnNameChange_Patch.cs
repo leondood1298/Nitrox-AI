@@ -33,7 +33,7 @@ public sealed partial class SubNameInput_OnNameChange_Patch : NitroxPatch, IDyna
             {
                 return false;
             }
-            // Only called for a rename or recolour made here: it is newer than the name this game knows (see VehicleMetadataAuthority)
+            // Only called for a local rename or recolour, so it is newer than the name we know
             VehicleNameVersion.Raise(vehicle.gameObject);
             return true;
         }

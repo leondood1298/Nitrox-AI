@@ -47,19 +47,11 @@ internal partial class CrashWindowViewModel : ViewModelBase
         OpenUri(CreateIssueUrl(errorTitle, Message ?? "", $"{NitroxEnvironment.Version} ({NitroxEnvironment.GitShortHash})", storeType));
     }
 
-    /// <summary>
-    ///     The issue tracker of these builds, not of official Nitrox, which has neither their code nor their bugs.
-    /// </summary>
     internal const string ISSUE_FORM_URL = "https://github.com/leondood1298/Nitrox-AI/issues/new";
 
-    /// <summary>
-    ///     Longest crash text put in the address; browsers and GitHub refuse much longer ones, and the rest is in the log.
-    /// </summary>
+    // Browsers and GitHub refuse much longer addresses
     private const int MAX_REPORTED_MESSAGE_LENGTH = 4000;
 
-    /// <summary>
-    ///     A pre-filled issue the user still reads and submits themselves.
-    /// </summary>
     internal static string CreateIssueUrl(string errorTitle, string message, string version, string storeType)
     {
         string reported = message.Length > MAX_REPORTED_MESSAGE_LENGTH ? $"{message[..MAX_REPORTED_MESSAGE_LENGTH]}\n(cut short; the full text is in the launcher log)" : message;

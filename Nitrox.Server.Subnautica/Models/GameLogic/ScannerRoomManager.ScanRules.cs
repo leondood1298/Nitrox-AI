@@ -10,8 +10,7 @@ using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     The geometry of a scan: where a room may scan from, how far, and how what its simulating player reports is
-///     merged with the entities the server knows itself. Nothing in here holds or changes state.
+///     The geometry of a scan: where a room may scan from, how far, and how reports are merged with the server's entities.
 /// </summary>
 internal sealed partial class ScannerRoomManager
 {
@@ -21,19 +20,12 @@ internal sealed partial class ScannerRoomManager
     internal const float SCAN_RANGE_PER_MODULE = 50f;
     internal const float MAX_SCAN_RANGE = 500f;
 
-    // MapRoomEntity stores a base-grid cell, not an exact server world transform. Anchor to the base root and allow a
-    // deliberately broad 512 m extent so legitimate large bases work while arbitrary remote-world queries do not.
+    // MapRoomEntity stores a base-grid cell, not a world transform: anchor to the base root with a broad extent for large bases
     internal const float MAX_ORIGIN_DISTANCE_FROM_BASE = 512f;
 
-    /// <summary>
-    ///     How far a reported range may be off the range the server works out. A guess: the client sends the float
-    ///     its game computed, which matches the server's to far less than a centimetre.
-    /// </summary>
     private const float MIN_SCAN_RANGE_TOLERANCE = 0.01f;
 
-    /// <summary>
-    ///     Follows from the numbers above: (500 - 300) / 50. More upgrades than this add no range, so counting stops.
-    /// </summary>
+    // (500 - 300) / 50: more upgrades add no range
     private const int MAX_RANGE_UPGRADE_COUNT = 4;
 
     private static readonly NitroxTechType RANGE_UPGRADE_TECH_TYPE = new("MapRoomUpgradeScanRange");
@@ -60,8 +52,7 @@ internal sealed partial class ScannerRoomManager
             return false;
         }
 
-        // A zero origin is possible during the first UI update. Anchoring that one query to the base root is safe and
-        // close enough to initialize the UI; subsequent publishes carry the wire-frame's exact world position.
+        // A zero origin is possible during the first UI update; later publishes carry the exact world position
         scanOrigin = requestedRange == 0f && requestedOrigin.Equals(NitroxVector3.Zero) ? scanAnchor : requestedOrigin;
         if (!IsWithinRange(scanAnchor, scanOrigin, MAX_ORIGIN_DISTANCE_FROM_BASE))
         {
@@ -117,8 +108,7 @@ internal sealed partial class ScannerRoomManager
             ownerIds.Remove(id);
             if (entity.Transform == null || !IsFinite(entity.Transform.Position) || !IsWithinRange(scanOrigin, entity.Transform.Position, scanRange))
             {
-                // An exact target entity is server-canonical even when it is outside this query. Do not retain a
-                // client's spoofed/stale in-range position for the same ID.
+                // A target the server knows keeps the server's position, not a client's stale or spoofed one
                 byId.Remove(id);
                 continue;
             }

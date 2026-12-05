@@ -3,8 +3,7 @@
 namespace NitroxClient.MonoBehaviours.CinematicController;
 
 /// <summary>
-///     Finds a cinematic controller from what a remote player's cinematic names: its nearest entity, its key and an
-///     identifier under that entity that every client computes alike.
+///     Finds a cinematic controller by its nearest entity, its key and an identifier every client computes alike.
 /// </summary>
 public static class MultiplayerCinematicReference
 {
@@ -24,8 +23,7 @@ public static class MultiplayerCinematicReference
     }
 
     /// <summary>
-    ///     Base.CachePiece takes "(Clone)" off a piece it keeps for reuse, so names alone differ between clients. In a base,
-    ///     the place the piece holds in the base's own data tells apart pieces of the same kind.
+    ///     Base.CachePiece takes "(Clone)" off a reused piece, so names differ between clients; in a base, the piece's place tells them apart.
     /// </summary>
     public static int GetIdentifier(GameObject controller, GameObject entityObject)
     {

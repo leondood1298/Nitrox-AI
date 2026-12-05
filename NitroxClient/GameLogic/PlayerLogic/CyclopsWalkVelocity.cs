@@ -3,26 +3,16 @@ using UnityEngine;
 namespace NitroxClient.GameLogic.PlayerLogic;
 
 /// <summary>
-///     How fast another player walks inside a Cyclops, in the Cyclops' own frame, worked out from the positions they send
-///     and this game's clock. The sender's frame rate and send rate do not matter, and a player who stops sending (one
-///     standing still sends only now and then) is taken to stand still.
+///     How fast a remote player walks inside a Cyclops, in the Cyclops' frame, from the positions they send and our clock.
+///     A player who stops sending is taken to stand still.
 /// </summary>
 public sealed class CyclopsWalkVelocity
 {
-    /// <summary>
-    ///     Packets closer together than this arrived in the same frame (the game's clock stands still within one); the
-    ///     speed is measured from the last of them.
-    /// </summary>
     public const float MINIMUM_INTERVAL = 0.0001f;
 
-    /// <summary>
-    ///     Without a packet for this long the player is taken to stand still.
-    /// </summary>
     public const float EXPIRY_SECONDS = 0.25f;
 
-    /// <summary>
-    ///     A jump further than walking (a teleport, a missed stretch of packets) is not shown as a sprint.
-    /// </summary>
+    // A teleport or a missed stretch of packets is not shown as a sprint
     public const float MAXIMUM_SPEED = 10f;
 
     private bool hasReference;

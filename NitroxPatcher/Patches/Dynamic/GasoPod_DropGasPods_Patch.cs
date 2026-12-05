@@ -5,7 +5,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The pods a Gasopod releases are made from a seed every game shares (<see cref="CreatureEffects" />).
+///     The pods a Gasopod releases are made from a seed every client shares (<see cref="CreatureEffects" />).
 /// </summary>
 public sealed partial class GasoPod_DropGasPods_Patch : NitroxPatch, IDynamicPatch
 {

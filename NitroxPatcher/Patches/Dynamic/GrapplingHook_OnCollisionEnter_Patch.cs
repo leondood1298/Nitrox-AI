@@ -8,10 +8,8 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Prevent grappling hooks fired from other players colliding with the local player
-///     (they do not collide with the remote player on the piloting player's end for some reason).
-///     A copy of another player's hook hits here too, but its hit sound is that player's: their game sends it to everyone,
-///     so the copy stays silent (else everyone, the pilot too, would hear each hit twice).
+///     Prevent grappling hooks fired from other players colliding with the local player. A copy of a remote player's
+///     hook stays silent: that player's client sends its hit sound.
 /// </summary>
 public sealed partial class GrapplingHook_OnCollisionEnter_Patch : NitroxPatch, IDynamicPatch
 {

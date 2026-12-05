@@ -7,8 +7,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Processors.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Shares the health of a creature reported by its simulating player with the players who can see it, who are the possible next simulating players,
-///     and keeps it in the creature's metadata for the players who spawn it later.
+///     Shares a creature's health with the players who can see it and keeps it in its metadata for later spawns.
 /// </summary>
 internal sealed class CreatureHealthChangedProcessor(
     SimulationOwnershipData simulationOwnershipData,
@@ -41,7 +40,6 @@ internal sealed class CreatureHealthChangedProcessor(
             }
         }
 
-        // Also drops reports on dead creatures
         await TransmitIfCanSeeEntitiesAsync(context, packet, [packet.CreatureId]);
     }
 

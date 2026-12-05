@@ -6,22 +6,14 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Suppresses only base-power voice callbacks during multiplayer initial reconciliation.
-///     The underlying <see cref="PowerRelay"/> state and events remain untouched.
+///     Silences the base power voice of relays created during the initial sync until the restored power has settled.
 /// </summary>
 public sealed class BasePowerRelayAudioSuppressor(BasePowerClientDiagnostics diagnostics)
 {
-    /// <summary>
-    ///     How long after the initial sync a relay that was created during it stays silent. A guess, not measured.
-    /// </summary>
     internal const float LOAD_SETTLE_SECONDS = 2f;
 
     private readonly ConditionalWeakTable<BasePowerRelay, LoadWindow> loadWindows = new();
 
-    /// <summary>
-    ///     Call when a relay starts. A relay created before initial sync has completed is remembered so that its
-    ///     voice callbacks stay silent until the restored power state has settled.
-    /// </summary>
     public void TrackIfLoading(BasePowerRelay relay)
     {
         bool initialSyncCompleted = Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted;

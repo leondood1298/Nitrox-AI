@@ -10,14 +10,8 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Shows every player a Sand Shark going under the sand and bursting out of it. Only the simulating player's game runs
-///     BurryInSand.Perform, which hides the shark: it holds the shark still (kinematic) where it lies, covers it with sand
-///     and plays the burrow sound. The other games' copies follow its movement but stayed a shark lying on the sand, and
-///     their own BurryInSand.Update kept them in the swimming pose. They now do what the simulating game did:<br />
-///     - the sand starting to cover it is a moment (<see cref="SandSharkCoverStarted" /> packet), with the sound each game
-///     plays once for itself<br />
-///     - lying buried is the shark's state (<see cref="SandSharkMetadata" />), which the server keeps for players who load
-///     the shark later and after a restart; applied, it shows the shark buried without the sound of going under
+///     Sand Shark burrowing. Only the simulating client runs BurryInSand.Perform; the others replay the cover starting
+///     (<see cref="SandSharkCoverStarted" />) and the buried state (<see cref="SandSharkMetadata" />, kept by the server).
 /// </summary>
 public sealed class SandSharkBurrows(IPacketSender packetSender, SimulationOwnership simulationOwnership, SandSharkMetadataExtractor metadataExtractor)
 {
@@ -25,9 +19,7 @@ public sealed class SandSharkBurrows(IPacketSender packetSender, SimulationOwner
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
     private readonly SandSharkMetadataExtractor metadataExtractor = metadataExtractor;
 
-    /// <summary>
-    ///     True while this game replays a burrow it received, through the same methods the simulating game's burrow is sent from.
-    /// </summary>
+    // A received burrow is replayed through the same methods the simulating client's burrow is sent from
     private bool applying;
 
     public void CoverStarted(BurryInSand burryInSand)
@@ -67,9 +59,6 @@ public sealed class SandSharkBurrows(IPacketSender packetSender, SimulationOwner
         }
     }
 
-    /// <summary>
-    ///     Called by the metadata processor, when the shark spawns and when its simulating player's shark changes.
-    /// </summary>
     public void ApplyState(BurryInSand burryInSand, bool buried, Vector3 burryPosition, Quaternion floorAlign)
     {
         if (IsDead(burryInSand))
@@ -95,7 +84,7 @@ public sealed class SandSharkBurrows(IPacketSender packetSender, SimulationOwner
             }
             else if (burryInSand.burried || burryInSand.coverInSandEffectStarted)
             {
-                // BurryInSand.Update digs a shark up once it moves freely again; this copy then follows the shark's movement
+                // BurryInSand.Update digs a shark up once it moves freely again
                 burryInSand.burried = false;
                 burryInSand.coverInSandEffectStarted = false;
                 SetKinematic(burryInSand, false);
@@ -107,9 +96,6 @@ public sealed class SandSharkBurrows(IPacketSender packetSender, SimulationOwner
         }
     }
 
-    /// <summary>
-    ///     Only the simulating player's game decides when the shark burrows.
-    /// </summary>
     internal bool ShouldApply(NitroxId creatureId)
     {
         return !simulationOwnership.HasAnyLockType(creatureId);
@@ -152,9 +138,7 @@ public sealed class SandSharkBurrows(IPacketSender packetSender, SimulationOwner
         }
     }
 
-    /// <summary>
-    ///     Sent before the simulating player learned that the shark died
-    /// </summary>
+    // A burrow may be sent before the simulating client learned that the shark died
     private static bool IsDead(Component creatureComponent)
     {
         LiveMixin liveMixin = creatureComponent.GetComponent<LiveMixin>();

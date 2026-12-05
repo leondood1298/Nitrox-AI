@@ -5,8 +5,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The Sea Emperor Juvenile is made once in the world, by the nearest player, and every game sees it
-///     (<see cref="SharedCreatureSpawns.SpawnJuvenile" />). Each game made its own, and again on every load.
+///     The Sea Emperor Juvenile is made once in the world, by the nearest player (<see cref="SharedCreatureSpawns.SpawnJuvenile" />).
 /// </summary>
 public sealed partial class JuvenileEmperorSpawner_Start_Patch : NitroxPatch, IDynamicPatch
 {

@@ -10,22 +10,11 @@ using Nitrox.Model.Subnautica.Helper;
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
 /// <summary>
-///     Background simulation of a global entity (a vehicle, a Cyclops, a base) follows the players who have its
-///     surroundings loaded (see <see cref="SimulationSurroundings" />). A far player's game holds an unpiloted vehicle
-///     still, so a vehicle left with a far player hung where it was while the others' games let it sink.
-///     <para>
-///         The entity's descendants that carry a lock go with it (power sources, Scanner Rooms and their cameras,
-///         docked vehicles), so that a base is simulated by one game. Only transient locks move: a player piloting or
-///         controlling something keeps it. Nothing moves while the holder has the surroundings loaded, and nothing
-///         moves back when an earlier holder comes back. If nobody has them loaded, the holder keeps the entity, as
-///         before.
-///     </para>
+///     Background simulation of a global entity (vehicle, Cyclops, base) follows the players who have its surroundings loaded,
+///     as a far client holds an unpiloted vehicle still. Its locked descendants go with it; only transient locks move.
 /// </summary>
 internal sealed partial class EntitySimulation
 {
-    /// <summary>
-    ///     What made the server look again at who simulates the global entities. Named in the [OWN1] log line.
-    /// </summary>
     internal enum HandOverTrigger
     {
         CELLS,
@@ -39,17 +28,14 @@ internal sealed partial class EntitySimulation
     }
 
     /// <summary>
-    ///     A player's game reported whether the world around a Seamoth or Prawn Suit is built there (see
-    ///     <see cref="ReportedVehicleSurroundings" />). Reported settled while the holder's is not: the vehicle comes to
-    ///     this player. Reported not settled by the holder: it goes to the nearest player whose game is settled around
-    ///     it, else the holder keeps it (anybody else would hold it still too). Anything else changes nothing.
+    ///     A client reported whether the world around a Seamoth or Prawn Suit is built there. Settled while the simulating player's is not:
+    ///     the vehicle comes here. Not settled at the simulating player: it goes to the nearest player who is settled, if any.
     /// </summary>
-    /// <param name="otherPlayers">The connected players but <paramref name="reporter" />; looked up when needed if null.</param>
     public void HandOverByReport(Player reporter, GlobalRootEntity vehicle, bool settled, List<SimulatedEntity> ownershipChanges, IReadOnlyList<Player>? otherPlayers = null)
     {
         if (vehicle.ParentId != null || !SimulationSurroundings.ReportsSurroundings(vehicle) || !SimulationSurroundings.IsHandOverRoot(vehicle, out NitroxVector3 position))
         {
-            // A docked vehicle is a part of its base or Cyclops and goes with it
+            // A docked vehicle goes with its base or Cyclops
             return;
         }
         lock (surroundingsLock)
@@ -84,10 +70,6 @@ internal sealed partial class EntitySimulation
         }
     }
 
-    /// <summary>
-    ///     What the server holds of <paramref name="player" />'s report on <paramref name="entity" />. For the
-    ///     diagnostics (the test bridge's audit).
-    /// </summary>
     internal static ReportedSurroundingsState GetReportedSurroundings(Player player, Entity entity) => SimulationSurroundings.GetReportedState(player, entity);
 
     private void ForgetReportedSurroundings(NitroxId id)
@@ -99,35 +81,20 @@ internal sealed partial class EntitySimulation
     }
 
     /// <summary>
-    ///     How far, along any axis, a player or a global entity moves before the server looks again. Games report no
-    ///     cell change while moving over open water, so movement has to be a trigger too. 8 m is half a level 0 cell
-    ///     and less than a fifth of <see cref="SimulationSurroundings.LOADED_RANGE" />: a holder who leaves is noticed
-    ///     before 53 m, inside the 48 to 64 m at which the game starts to hold a vehicle still. A Seamoth at full speed
-    ///     crosses it about twice a second, which is how often the server then walks the global entities.
+    ///     How far, along any axis, a player or a global entity moves before the server looks again. Clients report no cell change
+    ///     over open water. Half a level 0 cell: a leaving simulating player is noticed before the game starts to hold a vehicle still (48 to 64 m).
     /// </summary>
     internal const float MOVED_THRESHOLD = 8f;
 
-    /// <summary>
-    ///     Where each global entity was when it was last looked at for its own movement.
-    /// </summary>
     private readonly ConcurrentDictionary<NitroxId, NitroxVector3> lastRootCheckPositionById = new();
 
-    /// <summary>
-    ///     Whether <paramref name="current" /> is at least <see cref="MOVED_THRESHOLD" /> from where it was last
-    ///     looked at, along any axis. Never looked at counts as moved.
-    /// </summary>
     internal static bool HasMovedSinceCheck(NitroxVector3? lastCheck, NitroxVector3 current) =>
         lastCheck is not { } last ||
         Math.Abs(current.X - last.X) >= MOVED_THRESHOLD || Math.Abs(current.Y - last.Y) >= MOVED_THRESHOLD || Math.Abs(current.Z - last.Z) >= MOVED_THRESHOLD;
 
-    /// <summary>
-    ///     Called whenever the server learns a player's new position. Looks again at the global entities only when
-    ///     the player has moved <see cref="MOVED_THRESHOLD" /> since the last look, whatever triggered that.
-    /// </summary>
     public async Task HandOverIfPlayerMovedAsync(Player player)
     {
-        // The first position of a session always counts: until now the player had nothing loaded by distance (a new
-        // player's position was the origin), and a returning player may stand where the server last had them.
+        // The first position of a session always counts: until now the player had nothing loaded by distance
         bool firstReport = !player.HasReportedPosition;
         player.HasReportedPosition = true;
         if (!firstReport && !HasMovedSinceCheck(player.LastSurroundingsCheckPosition, player.Position))
@@ -139,12 +106,7 @@ internal sealed partial class EntitySimulation
         await BroadcastSimulationChanges(handOvers);
     }
 
-    /// <summary>
-    ///     Called when a global entity's own movement was accepted: a Cyclops left with its engine on or a vehicle
-    ///     sinking can leave its holder's surroundings while nobody moves. When it has moved
-    ///     <see cref="MOVED_THRESHOLD" /> since the last look and its holder no longer has it loaded, it goes to the
-    ///     best player who has.
-    /// </summary>
+    // A Cyclops left with its engine on or a sinking vehicle can leave its simulating player's surroundings while nobody moves
     public async Task HandOverIfRootMovedAsync(WorldEntity entity)
     {
         if (entity is not GlobalRootEntity root || root.ParentId != null || !SimulationSurroundings.IsHandOverRoot(root, out NitroxVector3 position) ||
@@ -153,7 +115,7 @@ internal sealed partial class EntitySimulation
             return;
         }
         lastRootCheckPositionById[root.Id] = position;
-        // A piloted vehicle, or one whose holder is still near, is the common case and needs no list of players
+        // The common case, checked before the list of players is built
         if (!simulationOwnershipData.TryGetLock(root.Id, out SimulationOwnershipData.PlayerLock rootLock) || rootLock.LockType == SimulationLockType.EXCLUSIVE ||
             SimulationSurroundings.HasLoaded(rootLock.Player, root, position))
         {
@@ -164,9 +126,6 @@ internal sealed partial class EntitySimulation
         await BroadcastSimulationChanges(handOvers);
     }
 
-    /// <summary>
-    ///     Moves one global entity to the best player who has it loaded, if its holder does not.
-    /// </summary>
     internal void HandOverRootIfHolderLeft(GlobalRootEntity root, NitroxVector3 position, IReadOnlyList<Player> players, List<SimulatedEntity> ownershipChanges)
     {
         lock (surroundingsLock)
@@ -184,30 +143,19 @@ internal sealed partial class EntitySimulation
         }
     }
 
-    /// <summary>
-    ///     Forgets what is remembered of a global entity that no longer exists.
-    /// </summary>
     private void ForgetRootCheck(NitroxId id) => lastRootCheckPositionById.TryRemove(id, out _);
 
-    /// <summary>
-    ///     Kept per thread: cell visibility packets are frequent, and the list is filled and read without awaiting.
-    /// </summary>
+    // Per thread: cell visibility packets are frequent, and the list is filled and read without awaiting
     [ThreadStatic]
     private static List<GlobalRootEntity>? topLevelRootsBuffer;
 
-    /// <summary>
-    ///     One decision at a time: two players' packets must not each hand the same entity to themselves.
-    /// </summary>
+    // Two players' packets must not each hand the same entity to themselves
     private readonly Lock surroundingsLock = new();
 
     /// <summary>
-    ///     Looks at every global entity after <paramref name="changedPlayer" /> loaded or unloaded part of the world,
-    ///     finished joining or entered a base or Cyclops. An entity this player now has loaded and whose holder does
-    ///     not comes to this player; an entity this player holds and no longer has loaded goes to the best other
-    ///     player who has it loaded, if any.
+    ///     An entity the player now has loaded and its simulating player does not comes to this player; one this player
+    ///     simulates and no longer has loaded goes to the best other player who has it loaded.
     /// </summary>
-    /// <param name="ownershipChanges">Receives the changes, to be sent to every player.</param>
-    /// <param name="otherPlayers">The connected players but <paramref name="changedPlayer" />; looked up when needed if null.</param>
     public void HandOverBySurroundings(Player changedPlayer, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges, IReadOnlyList<Player>? otherPlayers = null)
     {
         changedPlayer.LastSurroundingsCheckPosition = changedPlayer.Position;
@@ -228,7 +176,7 @@ internal sealed partial class EntitySimulation
                     {
                         if (rootLock.LockType == SimulationLockType.EXCLUSIVE)
                         {
-                            // Not on cell changes, which come many times a second: the walk goes through every part
+                            // Not on cell changes, which come many times a second
                             if (trigger != HandOverTrigger.CELLS)
                             {
                                 MovePartsToPilot(root, position, rootLock.Player, trigger, ownershipChanges);
@@ -264,10 +212,7 @@ internal sealed partial class EntitySimulation
         }
     }
 
-    /// <summary>
-    ///     Gives <paramref name="root" /> and its lock-bearing descendants to <paramref name="newHolder" />. A descendant
-    ///     held by a player who has the surroundings loaded stays with them.
-    /// </summary>
+    // A descendant simulated by a player who has the surroundings loaded stays with them
     private void MoveGlobalEntity(GlobalRootEntity root, NitroxVector3 position, Player? oldHolder, Player newHolder, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges)
     {
         if (!simulationOwnershipData.TryTransferTransient(root.Id, oldHolder, newHolder))
@@ -279,10 +224,7 @@ internal sealed partial class EntitySimulation
         LogHandOver(root, oldHolder?.Name, newHolder, trigger, descendants, position);
     }
 
-    /// <summary>
-    ///     The pilot of a vehicle or Cyclops keeps it, but its parts held in the background by a player who does not
-    ///     have its surroundings loaded go to the pilot, who has.
-    /// </summary>
+    // Parts simulated in the background by a player without the surroundings loaded go to the pilot
     private void MovePartsToPilot(GlobalRootEntity root, NitroxVector3 position, Player pilot, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges)
     {
         if (!SimulationSurroundings.HasLoaded(pilot, root, position))
@@ -301,7 +243,7 @@ internal sealed partial class EntitySimulation
         int moved = 0;
         foreach (Entity child in parent.ChildEntities)
         {
-            // Another player and what they carry are never simulated by someone else
+            // A player and what they carry are never simulated by someone else
             if (child is PlayerEntity)
             {
                 continue;
@@ -319,9 +261,8 @@ internal sealed partial class EntitySimulation
     }
 
     /// <summary>
-    ///     A descendant with a lock moves unless the lock is exclusive or its holder has the surroundings loaded. One
-    ///     without a lock is taken only if it is something a player is given with the entity today: a global entity
-    ///     (at join), or what is simulated together with its parent (the cameras of a Scanner Room).
+    ///     A locked descendant moves unless the lock is exclusive or its simulating player has the surroundings loaded. An unlocked
+    ///     one is taken only if it is a global entity or simulated with its parent (a Scanner Room's cameras).
     /// </summary>
     private bool ShouldMoveDescendant(Entity parent, Entity child, GlobalRootEntity root, NitroxVector3 rootPosition, Player newHolder, out Player? childHolder)
     {
@@ -337,11 +278,7 @@ internal sealed partial class EntitySimulation
                (SimulationWhitelist.ShouldPropagateSimulation(parent) && SimulationWhitelist.ShouldSimulateEntity(child));
     }
 
-    /// <summary>
-    ///     Hands the global entities a leaving player held to whoever is best placed (see
-    ///     <see cref="SimulationSurroundings.OrderForDisconnect" />), each with the descendants the player held.
-    /// </summary>
-    /// <returns>The entities that belong to no such global entity, for the ordinary reassignment.</returns>
+    /// <returns>The entities that belong to no global entity, for the ordinary reassignment.</returns>
     private List<Entity> HandOverGlobalEntitiesOfLeaver(SessionId leaverSessionId, Player? leaver, List<Entity> revokedEntities, List<SimulatedEntity> ownershipChanges)
     {
         List<Entity> remaining = [];
@@ -396,10 +333,6 @@ internal sealed partial class EntitySimulation
         return remaining;
     }
 
-    /// <remarks>
-    ///     The places are the ones the decision was made with. A fast move (a warp, a vehicle at speed) is decided at
-    ///     the first position the server hears that passes the rule, which can be far from where the player stops.
-    /// </remarks>
     private void LogHandOver(GlobalRootEntity root, string? oldHolderName, Player newHolder, HandOverTrigger trigger, int descendants, NitroxVector3 position)
     {
         NitroxVector3 holderPosition = newHolder.CurrentPosition;

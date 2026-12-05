@@ -27,8 +27,7 @@ public class CyclopsMetadataExtractor : EntityMetadataExtractor<SubRoot, Cyclops
 
         LiveMixin liveMixin = gameObject.RequireComponent<LiveMixin>();
         float health = liveMixin.health;
-        // Destroyed from the explosion on, not from the hull's reaching zero: in between the game counts down for 18 s
-        // ("abandon ship"), and every other game counts down with it (Cyclops.ReplayHit) instead of exploding at once
+        // Destroyed from the explosion on, so other clients run the "abandon ship" countdown too (Cyclops.ReplayHit)
         bool isDestroyed = Cyclops.IsDestroyedOrExploding(subRoot);
 
         return new(silentRunningOn, shieldOn, sonarOn, engineOn, (int)motorMode, health, isDestroyed);

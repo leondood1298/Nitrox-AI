@@ -28,9 +28,6 @@ internal static class Patcher
     private static readonly Harmony harmony = new("com.nitroxmod.harmony");
     private static bool isApplied;
 
-    /// <summary>
-    ///     Patches that could not be applied, one sentence each, for the launcher and the main menu.
-    /// </summary>
     public static IReadOnlyList<string> Problems => StartupWarnings.FailedPatches;
 
     /// <summary>
@@ -146,7 +143,6 @@ internal static class Patcher
         // Enabling this creates a log file on your desktop (why there?), showing the emitted IL instructions.
         HarmonyFileLog.Enabled = false;
 
-        // One patch that no longer fits the game (after a game update) must not stop the others.
         foreach (IPersistentPatch patch in container.Resolve<IEnumerable<IPersistentPatch>>())
         {
             Log.Debug($"Applying persistent patch {patch.GetType().Name}");
@@ -158,9 +154,6 @@ internal static class Patcher
         Log.Info(StartupWarnings.FailedPatches.Count == 0 ? "Completed patching" : $"Completed patching, {StartupWarnings.FailedPatches.Count} patches failed");
     }
 
-    /// <summary>
-    ///     Applies one patch whole or not at all, recording a failure for the player.
-    /// </summary>
     private static void TryPatch(INitroxPatch patch)
     {
         try

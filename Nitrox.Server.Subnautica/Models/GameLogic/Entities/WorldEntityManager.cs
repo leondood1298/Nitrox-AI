@@ -26,17 +26,10 @@ internal sealed class WorldEntityManager
 {
     private readonly IBatchEntityGenerator batchEntityGenerator;
 
-    /// <summary>
-    ///     Batches being made right now, so two players who load the same batch at once share one generation. A batch
-    ///     leaves this list when it is done (then <see cref="spawnedBatches" /> knows it) or when its generation failed
-    ///     (then the next load tries again).
-    /// </summary>
+    // Two players who load the same batch at once share one generation
     private readonly ConcurrentDictionary<NitroxInt3, Lazy<Task<int>>> batchRegistrationTasks = new();
 
-    /// <summary>
-    ///     Held while a made batch is registered and marked done, and while a save takes the entities and the done
-    ///     batches, so a save sees a batch with its entities or neither.
-    /// </summary>
+    // A save sees a batch with its entities or neither
     private readonly Lock batchCommitLock = new();
 
     private readonly SpawnedBatches spawnedBatches;
@@ -92,10 +85,6 @@ internal sealed class WorldEntityManager
         }
     }
 
-    /// <summary>
-    ///     Fills <paramref name="result" /> with the global root entities that have no parent, for callers that do this
-    ///     often and keep their own list.
-    /// </summary>
     public void FillTopLevelGlobalRootEntities(List<GlobalRootEntity> result)
     {
         result.Clear();
@@ -176,7 +165,6 @@ internal sealed class WorldEntityManager
         }
     }
 
-    /// <param name="previousCell">The cell the entity left with this move, or null if it stayed in its cell.</param>
     public bool TryUpdateEntityPosition(NitroxId id, NitroxVector3 position, NitroxQuaternion rotation, out AbsoluteEntityCell? newCell, out WorldEntity worldEntity,
         out AbsoluteEntityCell? previousCell)
     {
@@ -190,8 +178,7 @@ internal sealed class WorldEntityManager
                 return false;
             }
 
-            // A place that is not a number is neither stored nor passed on: it would break the entity in every game it
-            // reaches, and be saved. The entity keeps its last good place.
+            // A place that is not a number would break the entity on every client and be saved
             if (!position.IsFinite() || !rotation.IsFinite())
             {
                 logger.ZLogWarningOnce($"Refused a position update for {id} with a position or rotation that is not a finite number: {position} {rotation}");
@@ -236,10 +223,7 @@ internal sealed class WorldEntityManager
         }
     }
 
-    /// <summary>
-    ///     Stores a place given in world space. Should the entity's transform still turn it into something that is not a
-    ///     number, the place it had is kept.
-    /// </summary>
+    // Should the transform still turn the place into something that is not a number, the old one is kept
     private bool TrySetPlace(WorldEntity worldEntity, NitroxVector3 position, NitroxQuaternion rotation)
     {
         NitroxVector3 previousPosition = worldEntity.Transform.LocalPosition;
@@ -392,11 +376,7 @@ internal sealed class WorldEntityManager
         return batchRegistrationTasks.GetOrAdd(batchId, id => new Lazy<Task<int>>(() => LoadAndRegisterBatchInternalAsync(id, suppressLogs))).Value;
     }
 
-    /// <summary>
-    ///     The batches whose natural content is made and the entities to save, taken together: a batch listed here always
-    ///     has its entities in the list, which a save of a batch still being made would otherwise break (the batch would
-    ///     stay empty for good after a restart).
-    /// </summary>
+    // Taken together, so a batch listed here always has its entities in the list
     public (List<NitroxInt3> SpawnedBatches, List<Entity> Entities) SnapshotForSave()
     {
         lock (batchCommitLock)
@@ -421,8 +401,7 @@ internal sealed class WorldEntityManager
         }
         finally
         {
-            // Done or failed, the batch no longer needs its task: a done one is known to spawnedBatches, and a failed one
-            // is made again by the next player who loads it instead of failing for good.
+            // Done or failed: a failed batch is made again by the next player who loads it
             batchRegistrationTasks.TryRemove(batchId, out _);
         }
     }
@@ -499,10 +478,8 @@ internal sealed class WorldEntityManager
         return true;
     }
 
-    /// <summary>
-    ///     Remembers a creature whose death removed it here while its corpse stays in the clients' worlds until its cell unloads.
-    ///     Only the last few are kept: a corpse is eaten, if at all, in the frame its predator killed it (MeleeAttack.OnTouch).
-    /// </summary>
+    // A dead creature's corpse stays in the clients' worlds until its cell unloads. Only the last few are kept: a corpse is
+    // eaten, if at all, in the frame its predator killed it (MeleeAttack.OnTouch).
     public void RememberCorpse(NitroxId creatureId)
     {
         lock (recentCorpseIds)
@@ -515,7 +492,6 @@ internal sealed class WorldEntityManager
         }
     }
 
-    /// <returns>True if <paramref name="creatureId" /> is a recent corpse, which is then forgotten.</returns>
     public bool TryForgetCorpse(NitroxId creatureId)
     {
         lock (recentCorpseIds)

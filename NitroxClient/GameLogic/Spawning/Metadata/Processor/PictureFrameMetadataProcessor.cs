@@ -4,9 +4,6 @@ using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
-/// <remarks>
-///     The service is looked up when it is needed, see <see cref="MapRoomCameraMetadataProcessor" />.
-/// </remarks>
 public class PictureFrameMetadataProcessor : EntityMetadataProcessor<PictureFrameMetadata>
 {
     public override void ProcessMetadata(GameObject gameObject, PictureFrameMetadata metadata)

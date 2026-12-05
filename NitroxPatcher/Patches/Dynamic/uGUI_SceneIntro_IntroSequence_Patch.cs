@@ -102,9 +102,8 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
         float radioHealthBefore = radioLiveMixin.health;
         float playerHealthBefore = Player.main.liveMixin.health;
 
-        // EscapePod.StopIntroCinematic also spawns the flock of birds that greets a new arrival. A game loaded from a
-        // save has none: EscapePod.Start spawns them only in a new game whose intro is skipped. PrefabSpawnBase.SpawnManual
-        // spawns only while the spawner holds no object, so it is given one for the moment of the call.
+        // EscapePod.StopIntroCinematic also spawns the birds that greet a new arrival. PrefabSpawnBase.SpawnManual
+        // spawns only while the spawner has no object, so it is given one for the call.
         PrefabSpawnBase birdsSpawner = EscapePod.main.birdsSpawner;
         bool keepBirdsAway = !wasNewPlayer && birdsSpawner && !birdsSpawner.spawnedObj;
         if (keepBirdsAway)
@@ -121,8 +120,7 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
 
         if (!wasNewPlayer)
         {
-            // EscapePod.StopIntroCinematic(true), called by uGUI_SceneIntro.Stop(true), damages the radio and takes 20
-            // health from a player at full health: the crash of a new arrival, not of a player who comes back.
+            // EscapePod.StopIntroCinematic(true) damages the radio and the player: the crash of a new arrival only
             radioLiveMixin.health = radioHealthBefore;
             Player.main.liveMixin.health = playerHealthBefore;
         }
@@ -166,9 +164,7 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
         bool ready = LargeWorldStreamer.main.IsWorldSettled() && Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted;
         if (!ready)
         {
-            // The intro of this session has not begun. What is left of the intro of an earlier session in the same game
-            // process must go: with packetSend still set, a new player would never tell the server that they wait, and
-            // would sit in front of a black screen.
+            // Clear an earlier session's intro: with packetSend still set, a new player would never tell the server they wait
             partner = null;
             callbackRun = false;
             packetSend = false;
@@ -228,7 +224,7 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
 
         SessionId? opPartnerId = Resolve<PlayerCinematics>().IntroCinematicPartnerId;
 
-        // A partner who chose to play alone when the server paired it is not taken; the server lets this player wait again
+        // A partner who chose to play alone is not taken; the server lets us wait again
         if (Resolve<LocalPlayer>().IntroCinematicMode == IntroCinematicMode.START &&
             opPartnerId.HasValue && Resolve<PlayerManager>().TryFind(opPartnerId.Value, out RemotePlayer newPartner) &&
             newPartner.PlayerContext.IntroCinematicMode != IntroCinematicMode.SINGLEPLAYER)
@@ -259,9 +255,7 @@ public sealed partial class uGUI_SceneIntro_IntroSequence_Patch : NitroxPatch, I
         partner = null;
         Resolve<PlayerCinematics>().EndIntroWithPartner();
 
-        // Stop(false) damaged the radio. While the intro fire still burns, IntroLifepodDirector.ConcludeIntroSequence
-        // will set the emergency lighting once it is put out; the stored state is applied after that instead
-        // (IntroLifepodDirector_ConcludeIntroSequence_Patch).
+        // While the intro fire burns, IntroLifepodDirector.ConcludeIntroSequence sets the lighting once it is put out; the stored state follows that
         if (!IntroLifepodDirector.IsActive)
         {
             Resolve<EscapePodRepairState>().ApplyAfterIntro();

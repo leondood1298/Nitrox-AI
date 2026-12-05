@@ -3,8 +3,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     A player who joins during the Sunbeam's countdown sees it, also in its last seconds, and one who joins after the
-///     range check gets the shoot-down line for its own position, not the lines the other games picked.
+///     A player who joins after the range check gets the shoot-down line for its own position, not the one another client picked.
 /// </summary>
 [TestClass]
 public sealed class SunbeamTimelineTest
@@ -48,7 +47,7 @@ public sealed class SunbeamTimelineTest
     [TestMethod]
     public void AJoinerGetsItsOwnLineAtItsOwnDelayWhenOnlyAnotherPickIsScheduled()
     {
-        // The range check ran at 5030: the other game picked the line 10 seconds after it, this one comes 30 seconds after
+        // The range check ran at 5030: the other client picked the line 10 seconds after it, this one comes 30 seconds after
         SunbeamTimeline.TryGetOwnDestroyLineTime(OUT_OF_RANGE, 30f, IN_RANGE, 10f, [Scheduled(IN_RANGE, 5040f)], 5035, out float time).Should().BeTrue();
 
         time.Should().Be(5060f);

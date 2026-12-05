@@ -5,22 +5,14 @@ using Nitrox.Model.DataStructures;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     The player a Stalker is friends with (CreatureFriend), which the game keeps in its save. Friendship is decided by
-///     the Stalker's simulating player and has to survive that player leaving and the server restarting.
-/// </summary>
 [Serializable, DataContract]
 public class StalkerMetadata : CreatureMetadata
 {
-    /// <summary>
-    ///     The id of the friend player's body, empty if the Stalker has no friend.
-    /// </summary>
+    // The body of the player the Stalker is friends with (CreatureFriend)
     [DataMember(Order = 1)]
     public Optional<NitroxId> FriendId { get; }
 
-    /// <summary>
-    ///     CreatureFriend.timeFriendshipEnd, in game time (DayNightCycle.timePassed).
-    /// </summary>
+    // CreatureFriend.timeFriendshipEnd
     [DataMember(Order = 2)]
     public double FriendshipEndTime { get; }
 

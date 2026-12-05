@@ -46,7 +46,7 @@ public sealed class EntityMetadataManagerTest
     [TestMethod]
     public void ACreaturesSizeSentBeforeItSpawnedHereIsTakenIntoItsOwnKindOfMetadata()
     {
-        // A Stalker another game just made: spawned with its friendship, then its size and leash came as separate updates
+        // A Stalker another client just made: spawned with its friendship, then its size and leash came as separate updates
         StalkerMetadata spawnedWith = new(Optional.Empty, 0d, CreatureMetadata.UNDECIDED);
         manager.RegisterNewerMetadata(entityId, new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED).WithSize(0.1035f));
         manager.RegisterNewerMetadata(entityId, new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED).WithLeash(new Nitrox.Model.DataStructures.Unity.NitroxVector3(1f, 2f, 3f)));
@@ -118,11 +118,8 @@ public sealed class EntityMetadataManagerTest
     }
 
     /// <summary>
-    ///     Metadata processors and extractors are registered as single instances and live as long as the program. The
-    ///     services of the game logic live as long as one session. A processor that takes such a service in its
-    ///     constructor gets one of its own, made outside any session, which no patch and no packet processor talks to:
-    ///     what the server sends would be applied to state nothing else reads. They look services up when they need
-    ///     them (Resolve) and may only be handed other processors or extractors.
+    ///     Processors and extractors are single instances that outlive the session; a session service taken in the constructor
+    ///     would be a copy nothing else talks to. They Resolve services when needed.
     /// </summary>
     [TestMethod]
     public void ProcessorsAndExtractorsTakeNoSessionServicesInTheirConstructors()

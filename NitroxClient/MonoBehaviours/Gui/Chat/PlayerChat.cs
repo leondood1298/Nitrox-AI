@@ -197,9 +197,7 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
             }
         }
 
-        /// <summary>
-        ///     Puts the chat where the player last left it, kept inside the screen in case the resolution changed since.
-        /// </summary>
+        // Kept inside the screen in case the resolution changed since
         private void RestoreSavedLayout()
         {
             SetTransparency(NitroxPrefs.ChatTransparent.Value, 0f);

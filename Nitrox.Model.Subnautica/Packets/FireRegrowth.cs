@@ -4,10 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     The health of a fire growing back after it was sprayed, sent by the player who simulates it to the server only:
-///     every client grows its copy in step by itself, the server keeps the value for players who join later.
-/// </summary>
+// To the server only, for players who join later: every client grows its copy in step by itself
 [Serializable]
 public sealed class FireRegrowth : Packet
 {

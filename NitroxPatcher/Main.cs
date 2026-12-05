@@ -69,8 +69,7 @@ public static class Main
         Console.WriteLine("[Nitrox] [INFO] Checking if it should run...");
         if (!ShouldRun())
         {
-            // The game's code stays patched between runs; without a launcher path this is a vanilla run, which must not
-            // see Nitrox's assembly resolver either.
+            // The game stays patched between runs: without a launcher path this is a vanilla run.
             return;
         }
 
@@ -78,8 +77,7 @@ public static class Main
         AppDomain.CurrentDomain.ReflectionOnlyAssemblyResolve += CurrentDomainOnAssemblyResolve;
 
         Console.WriteLine("[Nitrox] [INFO] Now initializing...");
-        // This runs inside PlatformUtils.Awake: an exception escaping here would stop the game from starting at all,
-        // so a Nitrox that can't start leaves a vanilla game behind instead.
+        // This runs inside PlatformUtils.Awake: an exception escaping here would stop the game from starting at all.
         try
         {
             InitWithDependencies();
@@ -196,7 +194,6 @@ public static class Main
         }
         catch (Exception ex)
         {
-            // Patcher.Initialize has taken its patches out again, so the game runs vanilla; the launcher tells the player.
             Log.Error(ex, "Unhandled exception occurred while initializing Nitrox:");
             WriteStartReport(new GameStartReport(DateTime.UtcNow, false, [$"{ex.GetType().Name}: {ex.Message}"]));
         }
@@ -205,9 +202,6 @@ public static class Main
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void ReportFailedStart(Exception ex) => WriteStartReport(new GameStartReport(DateTime.UtcNow, false, [$"{ex.GetType().Name}: {ex.Message}"]));
 
-    /// <summary>
-    ///     Tells the launcher, which waits for this file after starting the game, whether Nitrox loaded.
-    /// </summary>
     private static void WriteStartReport(GameStartReport report)
     {
         try
@@ -248,7 +242,6 @@ public static class Main
 
         if (!File.Exists(dllPath))
         {
-            // Returning null lets other resolvers try and makes the caller see an ordinary "file not found".
             Console.WriteLine($"[Nitrox] [WARNING] dll missing: {dllPath}");
             return null;
         }

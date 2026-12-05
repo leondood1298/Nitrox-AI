@@ -18,18 +18,11 @@ public static class NitroxDirectory
 
     public const string DATA_PATH_ARG = "--data-path";
 
-    /// <summary>
-    ///     Same as <see cref="DATA_PATH_ARG" /> for processes that are not given command line arguments (tests, child
-    ///     processes). The argument wins when both are given.
-    /// </summary>
+    // For processes not given command line arguments; the argument wins when both are given.
     public const string DATA_PATH_ENV_VAR_NAME = "NITROX_DATA_PATH";
 
     public static string HomePath => implementation.HomePath;
 
-    /// <summary>
-    ///     The data folder the user chose with <see cref="DATA_PATH_ARG" /> or <see cref="DATA_PATH_ENV_VAR_NAME" />, or null
-    ///     when Nitrox uses its default folders. Passed on to the game so both write to the same place.
-    /// </summary>
     public static string? UserDataPath => implementation.UserDataPathOrNull;
 
     /// <inheritdoc cref="NitroxDirectoryShared.ConfigPath" />

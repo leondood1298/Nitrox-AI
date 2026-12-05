@@ -7,9 +7,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Routes energy that a player consumed from a base power source to whoever simulates that source. Consumers such
-///     as a docked vehicle, a battery charger or a Scanner Room run on the player simulating the consumer, which is
-///     often not the player simulating the reactor it draws from.
+///     Routes energy consumed from a base power source to whoever simulates it, often not the player simulating the consumer.
 /// </summary>
 internal sealed class BasePowerSourceConsumeProcessor(EntityRegistry entityRegistry, BasePowerManager basePowerManager, BasePowerDiagnostics diagnostics,
     ILogger<BasePowerSourceConsumeProcessor> logger) : IAuthPacketProcessor<BasePowerSourceConsume>
@@ -22,7 +20,6 @@ internal sealed class BasePowerSourceConsumeProcessor(EntityRegistry entityRegis
             return;
         }
 
-        // The manager records what became of the report in the diagnostics
         ConsumptionRoute route = basePowerManager.RouteConsumption(context.Sender, entity, packet.Amount, out Player? simulator, out PowerSourceMetadata? accepted);
         switch (route)
         {

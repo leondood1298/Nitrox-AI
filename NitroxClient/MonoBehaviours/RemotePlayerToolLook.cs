@@ -5,27 +5,18 @@ using UnityEngine;
 namespace NitroxClient.MonoBehaviours;
 
 /// <summary>
-///     The look of the tool in another player's hand while they use it: the scanner's beam, the builder's beams, the
-///     stasis rifle's charge, the propulsion cannon's beam and the seaglide's propeller. The game shows these from the
-///     local player's input in each tool's own update, which does nothing for a tool in another player's hand; here they
-///     follow that player's arm animation (using_tool and using_tool_alt) and what they told about their tool. The beam of
-///     the propulsion arm of a Prawn Suit they pilot is shown the same way. Sounds are left to the sound sync.
+///     Tool effects in a remote player's hand (scanner, builder and propulsion beams, stasis charge, seaglide propeller).
+///     The game drives them from local input in each tool's update; here they follow the remote arm animation
+///     (using_tool, using_tool_alt) and what the player told about the tool.
 /// </summary>
 public sealed class RemotePlayerToolLook : MonoBehaviour
 {
-    /// <summary>
-    ///     Further than the builder reaches, as the aim of another player is only known roughly.
-    /// </summary>
+    // Further than the builder reaches, as a remote player's aim is only known roughly
     private const float BUILDER_TARGET_RANGE = 8f;
 
-    /// <summary>
-    ///     Around the hand, for when the aim misses what is being built.
-    /// </summary>
+    // Around the hand, for when the aim misses what is being built
     private const float BUILDER_TARGET_NEAR_RANGE = 3f;
 
-    /// <summary>
-    ///     A seaglide's propeller turns while its holder swims faster than this, in metres per second.
-    /// </summary>
     private const float SEAGLIDE_MOVING_SPEED = 0.5f;
 
     private RemotePlayer player;
@@ -104,8 +95,7 @@ public sealed class RemotePlayerToolLook : MonoBehaviour
     }
 
     /// <summary>
-    ///     Replaces <c>Seaglide.Update</c> for a seaglide in another player's hand. The game's own would read the local
-    ///     input and use up the battery of this copy of the seaglide.
+    ///     Replaces <c>Seaglide.Update</c> for a remote player's seaglide, which would read the local input and use up the battery.
     /// </summary>
     /// <returns>False if the seaglide is not in another player's hand.</returns>
     public static bool TryAnimateSeaglide(Seaglide seaglide)
@@ -128,8 +118,7 @@ public sealed class RemotePlayerToolLook : MonoBehaviour
         }
         if (active && seaglide.engineRPMManager)
         {
-            // What Seaglide.Update does for the player using it: the engine sound runs with the propeller
-            // (RemotePlayerSounds fades it by distance)
+            // As Seaglide.Update: the engine sound runs with the propeller (RemotePlayerSounds fades it by distance)
             seaglide.engineRPMManager.AccelerateInput(1f);
         }
         if (active != seaglideActive || glidingSeaglide != seaglide)
@@ -227,10 +216,7 @@ public sealed class RemotePlayerToolLook : MonoBehaviour
         }
     }
 
-    /// <summary>
-    ///     The cannon of a propulsion arm on the Prawn Suit the player pilots, the one in use if both arms are (its use is told
-    ///     by the arm action and shows in the cannon's animator).
-    /// </summary>
+    // With two propulsion arms, the one in use (shown in the cannon's animator)
     private PropulsionCannon? FindPilotedPropulsionArm()
     {
         if (player.Vehicle is not Exosuit exosuit || !exosuit)

@@ -5,17 +5,11 @@ using Nitrox.Model.DataStructures.Unity;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     A creature a Warper's ball brought in (WarpedInCreature), which warps out again when its time is up. The time travels
-///     with the creature so that whoever simulates it ends it then, and a creature whose time passed while nobody had it
-///     loaded is gone when it loads again.
-/// </summary>
+// A creature a Warper's ball brought in (WarpedInCreature)
 [Serializable, DataContract]
 public class WarpedInCreatureMetadata : CreatureMetadata
 {
-    /// <summary>
-    ///     When it warps out, in game time (DayNightCycle.timePassed).
-    /// </summary>
+    // DayNightCycle.timePassed; travels with the creature so any simulating client, or a later load, ends it then
     [DataMember(Order = 1)]
     public double WarpOutTime { get; }
 

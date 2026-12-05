@@ -5,8 +5,7 @@ using System.Text.RegularExpressions;
 namespace Nitrox.Server.Subnautica.Models.GameLogic.PictureFrames;
 
 /// <summary>
-///     The pictures of a world, one file each next to the world's other files (so that a backup of the world, which
-///     copies those files, has them too), named by the SHA-256 of their bytes.
+///     The pictures of a world, one file each next to the world's save files (so backups have them), named by the SHA-256 of their bytes.
 /// </summary>
 internal sealed partial class PictureFrameFiles
 {
@@ -59,9 +58,6 @@ internal sealed partial class PictureFrameFiles
         File.Delete(PathOf(hash));
     }
 
-    /// <summary>
-    ///     The hashes of all the pictures the world's folder holds.
-    /// </summary>
     public IEnumerable<string> All()
     {
         if (!Directory.Exists(directory()))

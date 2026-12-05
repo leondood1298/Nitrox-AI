@@ -3,22 +3,17 @@ using System.Collections.Generic;
 namespace Nitrox.Server.Subnautica.Models.Administration;
 
 /// <summary>
-///     Slows down guessing a password: after a few wrong tries from an address or a connection, each further try is refused
-///     until a wait that doubles with every failure has passed. A right password clears the count.
+///     Slows down guessing a password: after a few wrong tries from an address or a connection, each further try waits
+///     twice as long as the one before. A right password clears the count.
 /// </summary>
 internal sealed class GuessLimiter(TimeProvider? timeProvider = null)
 {
-    /// <summary>
-    ///     Wrong tries allowed before any wait, so that a typo costs nothing.
-    /// </summary>
+    // So that a typo costs nothing
     public const int FREE_FAILURES = 3;
 
     public static readonly TimeSpan FIRST_WAIT = TimeSpan.FromSeconds(2);
     public static readonly TimeSpan LONGEST_WAIT = TimeSpan.FromMinutes(5);
 
-    /// <summary>
-    ///     How long a count is kept after the last failure.
-    /// </summary>
     private static readonly TimeSpan FORGET_AFTER = TimeSpan.FromHours(1);
 
     private readonly Dictionary<string, Entry> entries = [];
@@ -26,7 +21,6 @@ internal sealed class GuessLimiter(TimeProvider? timeProvider = null)
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
 
     /// <param name="keys">What the try is counted against, such as the address and the connection.</param>
-    /// <returns>How long the caller must still wait before a try is looked at; zero if it may try now.</returns>
     public TimeSpan GetRemainingWait(params string[] keys)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();
@@ -77,9 +71,6 @@ internal sealed class GuessLimiter(TimeProvider? timeProvider = null)
         }
     }
 
-    /// <summary>
-    ///     The wait after the <paramref name="failures" />-th failure: doubling from <see cref="FIRST_WAIT" /> up to <see cref="LONGEST_WAIT" />.
-    /// </summary>
     internal static TimeSpan GetWait(int failures)
     {
         if (failures < FREE_FAILURES)

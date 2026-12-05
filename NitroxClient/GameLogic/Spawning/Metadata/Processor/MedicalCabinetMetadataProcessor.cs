@@ -9,9 +9,7 @@ namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
 public class MedicalCabinetMetadataProcessor : EntityMetadataProcessor<MedicalCabinetMetadata>
 {
-    /// <summary>
-    ///     How long after its medkit is taken the game closes a cabinet's door (MedicalCabinet.OnHandClick).
-    /// </summary>
+    // As in MedicalCabinet.OnHandClick
     private const float DOOR_CLOSE_DELAY_AFTER_PICKUP = 2f;
 
     internal enum DoorChange
@@ -32,17 +30,15 @@ public class MedicalCabinetMetadataProcessor : EntityMetadataProcessor<MedicalCa
 
         DoorChange doorChange = GetDoorChange(cabinet.doorOpen, cabinet.IsInvoking(nameof(MedicalCabinet.ToggleDoorState)), cabinet.hasMedKit, metadata);
 
-        // MedicalCabinet.Update shows or hides the medkit and stops the blinking light when there is none. It only
-        // starts the light for a medkit it makes itself.
+        // MedicalCabinet.Update only starts the blinking light for a medkit it makes itself
         if (metadata.HasMedKit && !cabinet.IsInvoking(nameof(MedicalCabinet.BlinkRepeat)))
         {
             cabinet.InvokeRepeating(nameof(MedicalCabinet.BlinkRepeat), 0f, 1f);
         }
         cabinet.hasMedKit = metadata.HasMedKit;
-        // Set before MedicalCabinet.Start has run, it also keeps Start from starting a timer of its own.
+        // Set before MedicalCabinet.Start, it also keeps Start from starting its own timer
         cabinet.timeSpawnMedKit = metadata.TimeSpawnMedKit;
 
-        // The player who opened or closed the door already plays its sound for everyone.
         using PacketSuppressor<FMODCustomEmitterPacket> packetSuppressor = PacketSuppressor<FMODCustomEmitterPacket>.Suppress();
         using FMODSoundSuppressor soundSuppressor = FMODSystem.SuppressSubnauticaSounds();
         switch (doorChange)
@@ -62,12 +58,6 @@ public class MedicalCabinetMetadataProcessor : EntityMetadataProcessor<MedicalCa
         }
     }
 
-    /// <summary>
-    ///     What to do with a cabinet's door so that it ends up as <paramref name="target" /> says.
-    /// </summary>
-    /// <param name="doorOpen">Whether the door is open now.</param>
-    /// <param name="togglePending">Whether the game will open or close the door shortly (it does after a medkit is taken).</param>
-    /// <param name="hadMedKit">Whether the cabinet held a medkit before this update.</param>
     internal static DoorChange GetDoorChange(bool doorOpen, bool togglePending, bool hadMedKit, MedicalCabinetMetadata target)
     {
         bool doorWillBeOpen = togglePending ? !doorOpen : doorOpen;
@@ -77,10 +67,9 @@ public class MedicalCabinetMetadataProcessor : EntityMetadataProcessor<MedicalCa
         }
         if (togglePending)
         {
-            // Without the pending toggle, the door stays as it is now, which is what the update wants.
             return DoorChange.CANCEL_PENDING_TOGGLE;
         }
-        // Another player took the medkit: the door closes as it does for that player, not at once.
+        // Another player took the medkit: the door closes after the same delay
         if (doorOpen && hadMedKit && !target.HasMedKit)
         {
             return DoorChange.TOGGLE_AFTER_PICKUP;

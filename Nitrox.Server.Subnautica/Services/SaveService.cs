@@ -36,7 +36,6 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
                 await saveStateTrigger.InvokeAsync(new ISaveState.Args(savePath));
                 if (!worldService.LastSaveChangedWorld)
                 {
-                    // Nothing new to hand to an external tool or to back up
                     logger.ZLogTrace($"World unchanged since the last save; no post-save command or backup");
                     return;
                 }
@@ -99,10 +98,7 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
         }
     }
 
-    /// <summary>
-    ///     How to run the configured command. A PowerShell script, which the option's description promises, could not be
-    ///     started as a program, and opening it through the shell only showed it in an editor.
-    /// </summary>
+    // A PowerShell script cannot be started as a program, and through the shell it only opens in an editor
     internal static ProcessStartInfo CreatePostSaveStartInfo(string commandPath)
     {
         ProcessStartInfo startInfo = Path.GetExtension(commandPath).ToLowerInvariant() switch
@@ -118,8 +114,7 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
     }
 
     /// <summary>
-    ///     Zips the generation just saved, without the settings (they hold the passwords) or temporary files, and thins out
-    ///     old backups. The save queue holds the next save back until this is done, so the files cannot change meanwhile.
+    ///     Without the settings, which hold the passwords. The save queue holds the next save back until this is done.
     /// </summary>
     private void BackUp(string saveDir)
     {

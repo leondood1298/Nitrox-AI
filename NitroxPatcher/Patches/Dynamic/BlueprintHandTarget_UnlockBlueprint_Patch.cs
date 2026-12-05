@@ -12,8 +12,7 @@ namespace NitroxPatcher.Patches.Dynamic;
 /// <summary>
 /// Syncs DataBox (BlueprintHandTarget) usage across players.
 /// When a player opens a DataBox to unlock a blueprint, this broadcasts the state to other players.
-/// The 2 titanium a box of an already known blueprint gives are given once, whoever opened the box first (see
-/// <see cref="ItemSources.ExpectReward" />).
+/// The reward of an already known blueprint is given once, to whoever opened the box first (see <see cref="ItemSources.ExpectReward" />).
 /// </summary>
 public sealed partial class BlueprintHandTarget_UnlockBlueprint_Patch : NitroxPatch, IDynamicPatch
 {
@@ -25,8 +24,7 @@ public sealed partial class BlueprintHandTarget_UnlockBlueprint_Patch : NitroxPa
     }
 
     /// <summary>
-    ///     Replaces the game's CraftData.AddToInventory of the reward by <see cref="AddReward" />, with the box loaded by
-    ///     <paramref name="loadBox" /> as its last argument.
+    ///     Replaces CraftData.AddToInventory of the reward by <see cref="AddReward" />, with the box from <paramref name="loadBox" /> as last argument.
     /// </summary>
     internal static IEnumerable<CodeInstruction> ReplaceReward(IEnumerable<CodeInstruction> instructions, CodeInstruction loadBox)
     {

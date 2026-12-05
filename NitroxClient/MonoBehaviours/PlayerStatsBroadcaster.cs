@@ -11,9 +11,6 @@ public class PlayerStatsBroadcaster : MonoBehaviour
     private const float BROADCAST_INTERVAL = 3f;
     private const string TANK_SLOT = "Tank";
 
-    /// <summary>
-    ///     Below this change an equipped tank's level is not sent again.
-    /// </summary>
     private const float TANK_OXYGEN_EPSILON = 0.5f;
 
     private LocalPlayer localPlayer;
@@ -36,8 +33,7 @@ public class PlayerStatsBroadcaster : MonoBehaviour
 
     public void Update()
     {
-        // Until the snapshot is applied this is the fresh game's player: its health, food, water and infection would
-        // be stored as the player's, and kept if the game crashed or quit on the loading screen.
+        // Until the snapshot is applied these are a fresh game's stats
         if (!Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted)
         {
             return;
@@ -61,10 +57,7 @@ public class PlayerStatsBroadcaster : MonoBehaviour
         }
     }
 
-    /// <summary>
-    ///     A tank's oxygen level is otherwise only stored when it is picked up or unequipped, so a player who left
-    ///     with a tank on their back got it back at whatever level it had then.
-    /// </summary>
+    // A tank's oxygen is otherwise only stored when it is picked up or unequipped
     private void BroadcastEquippedTankOxygen()
     {
         InventoryItem tank = Inventory.main && Inventory.main.equipment != null ? Inventory.main.equipment.GetItemInSlot(TANK_SLOT) : null;

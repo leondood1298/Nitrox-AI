@@ -27,25 +27,14 @@ public class Vehicles
 
     private readonly Dictionary<TechType, string> pilotingChairByTechType = [];
 
-    /// <summary>
-    ///     Vehicles another player docked whose docking this game still plays (it waits for the vehicle's movement to catch
-    ///     up), with the bay they go into and the docking's number. The bay counts as taken from the moment the docking is
-    ///     heard of, so that this game's own vehicle cannot dock into it meanwhile.
-    /// </summary>
+    // A remote docking still being played; its bay counts as taken so our own vehicle cannot dock into it meanwhile
     private readonly Dictionary<Vehicle, (VehicleDockingBay Bay, int Number)> remoteDockings = [];
 
     private int lastRemoteDockingNumber;
 
-    /// <summary>
-    ///     How long a refused docking keeps the vehicle out of that bay should the game not tell that it left the bay's area.
-    /// </summary>
     public const float REFUSED_DOCKING_HOLD_SECONDS = 30f;
 
-    /// <summary>
-    ///     This game's vehicles whose docking the server refused (another vehicle holds the bay), with the bay and when. Such
-    ///     a vehicle is sent back outside, where it may still touch the bay's trigger: it does not try that bay again until it
-    ///     has left the bay's area, so that one refusal is one attempt and not a docking every frame.
-    /// </summary>
+    // A refused vehicle may still touch the bay's trigger: it does not try that bay again until it left the bay's area
     private readonly Dictionary<Vehicle, (VehicleDockingBay Bay, float Time)> refusedDockings = [];
 
     public Vehicles(IPacketSender packetSender, IMultiplayerSession multiplayerSession, PlayerManager playerManager, EntityMetadataManager entityMetadataManager, Entities entities,
@@ -169,17 +158,13 @@ public class Vehicles
         }
     }
 
-    /// <returns>
-    ///     True if <paramref name="part" /> belongs to a Seamoth or Prawn suit that another player's game simulates: the
-    ///     vehicle's energy (its lights' drain, its charge reports) is that game's.
-    /// </returns>
+    // The energy of a vehicle another client simulates (its lights' drain, its charge reports) is that client's
     public bool IsSimulatedElsewhere(Component part)
     {
         Vehicle vehicle = part.GetComponentInParent<Vehicle>();
         return vehicle && vehicle.TryGetNitroxId(out NitroxId vehicleId) && !simulationOwnership.HasAnyLockType(vehicleId);
     }
 
-    /// <returns>The number of this docking, to be given to <see cref="IsRemoteDockingCurrent" />.</returns>
     public int BeginRemoteDocking(Vehicle vehicle, VehicleDockingBay bay)
     {
         lastRemoteDockingNumber++;
@@ -187,23 +172,17 @@ public class Vehicles
         return lastRemoteDockingNumber;
     }
 
-    /// <summary>
-    ///     False once the vehicle was undocked (or docked again) after this docking began: the docking must not be finished.
-    /// </summary>
     public bool IsRemoteDockingCurrent(Vehicle vehicle, int number)
     {
         return remoteDockings.TryGetValue(vehicle, out (VehicleDockingBay Bay, int Number) docking) && docking.Number == number;
     }
 
-    /// <returns>True if a docking of this vehicle was still being played.</returns>
     public bool EndRemoteDocking(Vehicle vehicle)
     {
         return remoteDockings.Remove(vehicle);
     }
 
-    /// <summary>
-    ///     A bay holds one vehicle. Another player's vehicle may hold it in this game's view before the docking shows here.
-    /// </summary>
+    // A remote vehicle may hold the bay before its docking shows here
     public bool IsBayTakenByAnother(VehicleDockingBay bay, Vehicle vehicle)
     {
         Vehicle docked = bay.GetDockedVehicle();
@@ -227,7 +206,6 @@ public class Vehicles
         refusedDockings[vehicle] = (bay, Time.time);
     }
 
-    /// <summary>The vehicle left the bay's area: it may dock there again.</summary>
     public void LeftBayArea(Vehicle vehicle, VehicleDockingBay bay)
     {
         if (refusedDockings.TryGetValue(vehicle, out (VehicleDockingBay Bay, float Time) refusal) && refusal.Bay == bay)
@@ -236,7 +214,6 @@ public class Vehicles
         }
     }
 
-    /// <returns>True if the server refused this vehicle's docking into this bay and the vehicle has not left the bay since.</returns>
     public bool IsDockingRefused(Vehicle vehicle, VehicleDockingBay bay)
     {
         if (!refusedDockings.TryGetValue(vehicle, out (VehicleDockingBay Bay, float Time) refusal) || refusal.Bay != bay)
@@ -256,9 +233,6 @@ public class Vehicles
         return now - refusedAt < REFUSED_DOCKING_HOLD_SECONDS;
     }
 
-    /// <returns>
-    ///     A vehicle other than <paramref name="vehicle" /> that the bay holds or is drawing in in this game, else null.
-    /// </returns>
     public static Vehicle GetOtherVehicleInBay(VehicleDockingBay bay, Vehicle vehicle)
     {
         Vehicle docked = bay.GetDockedVehicle();
@@ -275,10 +249,7 @@ public class Vehicles
     }
 
     /// <summary>
-    ///     Puts a vehicle the bay holds or is drawing in back outside it, undocked, without seating or moving any player: for
-    ///     a docking the server refused (another vehicle got the bay first). A vehicle still being drawn in goes back to
-    ///     where its docking began, its pilot still aboard; a docked one is let down below the bay as the game's own undocking
-    ///     does.
+    ///     Puts a vehicle back outside the bay, without moving any player, for a docking the server refused.
     /// </summary>
     public static void SendOutOfBay(VehicleDockingBay bay, Vehicle vehicle)
     {
@@ -290,7 +261,7 @@ public class Vehicles
         }
         if (bay.GetDockedVehicle() != vehicle)
         {
-            // Marked docked without being in this bay (e.g. by an earlier race): free it
+            // Marked docked without being in this bay
             if (vehicle.docked)
             {
                 vehicle.docked = false;
@@ -300,7 +271,6 @@ public class Vehicles
 
         if (bay.GetSubRoot().isCyclops)
         {
-            // Moves the vehicle to the Cyclops bay's exit and undocks it
             bay.SetVehicleUndocked();
         }
         else
@@ -317,8 +287,7 @@ public class Vehicles
     }
 
     /// <summary>
-    ///     An undocking the server sends a player about that player's own vehicle is its refusal of that player's docking:
-    ///     every other undocking reaches only the other players.
+    ///     An undocking of our own vehicle sent to us is the server's refusal of our docking.
     /// </summary>
     public static bool IsRefusedDocking(SessionId undockingSession, SessionId ownSession, bool undockingStart)
     {
@@ -326,8 +295,7 @@ public class Vehicles
     }
 
     /// <summary>
-    ///     <see cref="VehicleDockingBay.DockVehicle" /> without what concerns the local player (seating, goals such as
-    ///     "Dock_Seamoth"), for a vehicle docked by another player or loaded docked.
+    ///     <see cref="VehicleDockingBay.DockVehicle" /> without what concerns the local player (seating, goals).
     /// </summary>
     public static void DockWithoutPlayer(VehicleDockingBay bay, Vehicle vehicle)
     {
@@ -339,7 +307,7 @@ public class Vehicles
         SkyEnvironmentChanged.Broadcast(vehicle.gameObject, bay.subRoot);
         bay.GetSubRoot().BroadcastMessage("UnlockDoors", SendMessageOptions.DontRequireReceiver);
 
-        // The health is only added in the game simulating the vehicle (LiveMixin.AddHealth is gated on the lock)
+        // The health is only added on the client simulating the vehicle (LiveMixin.AddHealth is gated on the lock)
         bay.CancelInvoke(nameof(VehicleDockingBay.RepairVehicle));
         bay.InvokeRepeating(nameof(VehicleDockingBay.RepairVehicle), 0.0f, 5f);
     }

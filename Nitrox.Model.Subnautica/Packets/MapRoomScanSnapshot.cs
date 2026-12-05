@@ -7,11 +7,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     Sent by the server: everything a Scanner Room's scan has found and the types it offers to scan for. A client gets
-///     it when it subscribes, when the room's simulating player has reported a full list, and as the correction when
-///     the server refused a change that client reported.
-/// </summary>
+// Sent on subscribing, after a full report, and as the correction of a refused change
 [Serializable]
 public class MapRoomScanSnapshot : Packet
 {
@@ -19,9 +15,7 @@ public class MapRoomScanSnapshot : Packet
     public long Generation { get; }
     public List<MapRoomScanResultRecord> Results { get; }
 
-    /// <summary>
-    ///     Empty as long as nobody has reported the types to the server, which is the case after a server start.
-    /// </summary>
+    // Empty until someone reports the types, as after a server start
     public List<NitroxTechType> AvailableTypes { get; }
 
     public MapRoomScanSnapshot(NitroxId mapRoomId, long generation, List<MapRoomScanResultRecord> results, List<NitroxTechType> availableTypes)

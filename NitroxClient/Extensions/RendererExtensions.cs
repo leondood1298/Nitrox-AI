@@ -7,10 +7,7 @@ namespace NitroxClient.Extensions;
 
 public static class RendererExtensions
 {
-    /// <summary>
-    ///     Copies the pixels of a texture the game keeps unreadable into <paramref name="pixels" />: it is drawn into a
-    ///     render texture and read back, which waits for the GPU. No managed memory is allocated.
-    /// </summary>
+    // For a texture the game keeps unreadable; reading back waits for the GPU
     public static void ReadPixelsInto(this Texture2D source, Color32[] pixels)
     {
         RenderTexture tmp = RenderTexture.GetTemporary(source.width, source.height, 0, RenderTextureFormat.Default, RenderTextureReadWrite.Linear);

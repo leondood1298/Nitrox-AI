@@ -6,21 +6,13 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A Sand Shark bursts out of the sand, see <see cref="SandSharkBurrows" />.
-/// </summary>
 public sealed partial class BurryInSand_Update_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((BurryInSand t) => t.Update());
 
     /*
-     * if (this.sandCoverFX != null && !this.sandCoverFX.isDiggingUp)
-     * {
-     *     this.PlaySandTrailFX();
-     *     base.Invoke("StopSandTrailFX", 4f);
-     *     this.sandCoverFX.DigUp();
-     *     BurryInSand_Update_Patch.DugUp(this);   <--- [INSERTED LINE]
-     * }
+     * this.sandCoverFX.DigUp();
+     * BurryInSand_Update_Patch.DugUp(this);   <--- [INSERTED LINE]
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

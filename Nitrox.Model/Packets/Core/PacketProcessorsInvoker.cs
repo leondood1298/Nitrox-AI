@@ -60,9 +60,7 @@ public sealed class PacketProcessorsInvoker
 #endif
     }
 
-    /// <summary>
-    ///     The processor for <paramref name="packetType" />, else the one for the nearest of its base types that has one.
-    /// </summary>
+    // Falls back to the nearest base type that has a processor.
     public Entry? GetProcessor(Type packetType)
     {
         for (Type? current = packetType; current != null; current = current.BaseType)

@@ -5,9 +5,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     Sent by the server to the subscribers of a Scanner Room when its scan found one resource, or lost one.
-/// </summary>
+// To a Scanner Room's subscribers when its scan found or lost a resource
 [Serializable]
 public class MapRoomScanResultChanged : Packet
 {

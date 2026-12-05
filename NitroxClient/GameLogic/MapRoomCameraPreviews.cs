@@ -10,41 +10,25 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     The pictures of what a Scanner Room camera saw last, which the rooms' screens show. The game takes one right
-///     before it takes a player out of a camera's view (MapRoomCamera.CaptureScreenAndExitLockedMode), in that
-///     player's game only. This class sends it to everybody else and shows the pictures the others send.
+///     The picture of what a Scanner Room camera saw last, which the rooms' screens show. The game takes it only for the
+///     player leaving the camera (MapRoomCamera.CaptureScreenAndExitLockedMode), so it is broadcast.
 /// </summary>
 public sealed class MapRoomCameraPreviews(IPacketSender packetSender, ScannerRoomClientDiagnostics diagnostics)
 {
-    /// <summary>
-    ///     Unity's JPEG quality, 1 to 100. A guess, not measured: the picture is shown small on a room's screen, and
-    ///     its bytes have to stay below <see cref="MapRoomCameraPreviewImage.MAX_ENCODED_BYTES" /> or it is dropped.
-    /// </summary>
+    // Its bytes have to stay below MapRoomCameraPreviewImage.MAX_ENCODED_BYTES or it is dropped
     private const int PREVIEW_JPEG_QUALITY = 55;
 
-    /// <summary>
-    ///     The size of the texture a picture is decoded into does not matter: Unity's LoadImage replaces it by one of
-    ///     the picture's size.
-    /// </summary>
+    // Unity's LoadImage replaces the texture by one of the picture's size
     private const int DECODE_TEXTURE_PLACEHOLDER_SIZE = 2;
 
-    /// <summary>
-    ///     The latest picture another player sent, for as long as it is not on the screens.
-    /// </summary>
     private MapRoomCameraPreview pendingPreview;
 
     private bool pendingPreviewPixelsApplied;
 
-    /// <summary>
-    ///     Stands in for the game's routine that takes a picture of a camera's view and then takes the player out of
-    ///     it. The picture is sent between the two: before that the game has not taken it.
-    /// </summary>
+    // The picture is sent right after the game took it, before the player leaves the camera
     public IEnumerator BroadcastAfterCapture(IEnumerator captureRoutine, MapRoomCamera camera) =>
         PublishAfterCapturedFrame(captureRoutine, () => BroadcastPreview(camera));
 
-    /// <summary>
-    ///     Handles the picture another player took of what a camera sees. Every screen shows the latest one.
-    /// </summary>
     public void ProcessPreview(MapRoomCameraPreview packet)
     {
         if (!MapRoomCameraPreviewImage.TryValidate(packet.JpegBytes, out int width, out int height))
@@ -58,11 +42,7 @@ public sealed class MapRoomCameraPreviews(IPacketSender packetSender, ScannerRoo
         ShowPending();
     }
 
-    /// <summary>
-    ///     Shows the latest picture. Its camera may not have spawned on this client yet, as for a player who has just
-    ///     joined; the picture is kept until it has. So this is called again whenever a camera spawns, and when one
-    ///     gets its number, which the screens show with the picture.
-    /// </summary>
+    // Called again when a camera spawns or gets its number, as the picture's camera may not have spawned yet
     public void ShowPending()
     {
         if (pendingPreview == null)
@@ -92,10 +72,7 @@ public sealed class MapRoomCameraPreviews(IPacketSender packetSender, ScannerRoo
         pendingPreviewPixelsApplied = false;
     }
 
-    /// <summary>
-    ///     Runs a routine of the game that waits for the end of the frame to take a picture, and calls
-    ///     <paramref name="publish" /> once, right after that wait.
-    /// </summary>
+    // Calls publish once, right after the routine's wait for the end of the frame
     internal static IEnumerator PublishAfterCapturedFrame(IEnumerator routine, Action publish)
     {
         bool published = false;
@@ -112,8 +89,7 @@ public sealed class MapRoomCameraPreviews(IPacketSender packetSender, ScannerRoo
                 }
                 catch (Exception ex)
                 {
-                    // A cosmetic preview failure must not prevent the wrapped vanilla coroutine from
-                    // removing its command buffer and returning the player from locked camera mode.
+                    // Must not keep the game's coroutine from returning the player from locked camera mode
                     Log.Error(ex, "Failed to publish Scanner Room camera preview");
                 }
             }
@@ -145,7 +121,6 @@ public sealed class MapRoomCameraPreviews(IPacketSender packetSender, ScannerRoo
         }
         catch (Exception ex)
         {
-            // Preview publication is cosmetic and must never strand the player in camera control mode.
             diagnostics.Record("preview_publish", "reject", cameraId, slot: camera.GetCameraNumber(),
                 reason: "capture_exception");
             Log.Error(ex, $"[{nameof(MapRoomCameraPreviews)}] Failed to capture camera preview for {cameraId}");
@@ -248,11 +223,7 @@ public sealed class MapRoomCameraPreviews(IPacketSender packetSender, ScannerRoo
         }
     }
 
-    /// <summary>
-    ///     Makes every screen show the camera a picture is of, as the game does when the local player flies a camera.
-    ///     A screen the local player flies a camera with is left alone: the game would take the camera of the picture
-    ///     for the one the player is at, and cycle on from there.
-    /// </summary>
+    // A screen the local player flies a camera with is left alone: it would cycle on from the picture's camera
     private static void ShowOnScreens(MapRoomCamera camera)
     {
         foreach (MapRoomScreen screen in Resources.FindObjectsOfTypeAll<MapRoomScreen>())

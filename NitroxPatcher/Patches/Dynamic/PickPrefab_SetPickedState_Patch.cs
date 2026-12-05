@@ -7,8 +7,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Sync destruction of giver object when required (a melon is gone once it is picked).
-///     This code is only executed from a local input so we don't need to check for ownership.
+///     Sync destruction of giver object when required. Only executed from local input, so no ownership check is needed.
 /// </summary>
 public sealed partial class PickPrefab_SetPickedState_Patch : NitroxPatch, IDynamicPatch
 {

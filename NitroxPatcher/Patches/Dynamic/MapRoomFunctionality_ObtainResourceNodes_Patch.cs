@@ -4,9 +4,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The game fills a room's results with the matching resources this client's game has loaded in range. It does so
-///     when a scan starts, when the room starts existing with a scan going on, and when the scan range changes. Only
-///     the room's simulating player lets it, and then reports the list; everybody else keeps what the server sent.
+///     The game fills a room's results with the resources loaded locally in range. Only the room's simulating client does
+///     and reports the list; the others keep what the server sent.
 /// </summary>
 public sealed partial class MapRoomFunctionality_ObtainResourceNodes_Patch : NitroxPatch, IDynamicPatch
 {

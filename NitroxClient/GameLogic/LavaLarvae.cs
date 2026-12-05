@@ -12,24 +12,13 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Lava Larvae on vehicles. A larva attaches itself and drains the vehicle in the game that simulates the larva
-///     (AttachToVehicle.Perform), on that game's copy of the vehicle, which need not be the vehicle's real one.
-///     <list type="bullet">
-///         <item>The drain reaches the game simulating the vehicle once (<see cref="VehicleEnergyDrained" />), which
-///         takes it from the vehicle's cells; that game reports their charge to the others.</item>
-///         <item>Being attached, to which vehicle and at which point, is the larva's state (<see cref="LavaLarvaMetadata" />),
-///         kept by the server for players who load the larva or the vehicle later, in whichever order they arrive. The
-///         other games take the larva's point on their copy of the vehicle, which the vehicle's pilot feels as the larvae
-///         slowing it down, and show its attacking pose. The game simulating the larva has it attached for real, so that it
-///         goes on draining.</item>
-///         <item>Any player knocks a larva off: a hit on a copy of the larva reaches its simulating game (creature damage),
-///         where the game detaches it (AttachToVehicle.OnTakeDamage).</item>
-///     </list>
+///     Lava Larvae on vehicles. The client simulating the larva attaches it (AttachToVehicle.Perform) and passes the drain to
+///     the client simulating the vehicle (<see cref="VehicleEnergyDrained" />). Which vehicle and point it is attached to is
+///     its <see cref="LavaLarvaMetadata" />; the other clients take that point on their copy and show its attacking pose.
 /// </summary>
-/// <remarks>Unity-bound.</remarks>
 public sealed class LavaLarvae
 {
-    /// <summary>The drain of a larva is a little energy every frame; it is sent at most this often per vehicle.</summary>
+    // A larva drains a little energy every frame
     private const float DRAIN_SEND_INTERVAL = 1f;
 
     private const string ATTACKING_PARAMETER = "attacking";
@@ -38,10 +27,8 @@ public sealed class LavaLarvae
     private readonly SimulationOwnership simulationOwnership;
     private readonly Dictionary<NitroxId, (float Amount, float FirstDrainTime)> pendingDrains = [];
 
-    /// <summary>Larvae loaded attached to a vehicle that is not loaded yet, by vehicle, with their point.</summary>
     private readonly Dictionary<NitroxId, Dictionary<NitroxId, int>> waitingForVehicle = [];
 
-    /// <summary>True while this game applies a larva's stored state: nothing is sent and the attach sound is not played.</summary>
     private bool applyingStoredState;
 
     public LavaLarvae(IPacketSender packetSender, SimulationOwnership simulationOwnership)
@@ -51,10 +38,7 @@ public sealed class LavaLarvae
         simulationOwnership.SimulationChanged += SimulationChanged;
     }
 
-    /// <summary>
-    ///     Called before LavaLarvaTarget.ConsumeEnergy, i.e. a larva of this game drains a vehicle.
-    /// </summary>
-    /// <returns>True if the vehicle is drained here; false if its drain was passed to the game simulating it.</returns>
+    // False when the drain is passed on to the client simulating the vehicle
     public bool DrainsHere(LavaLarvaTarget target, float amount)
     {
         if (!TryGetVehicleId(target, out NitroxId vehicleId) || simulationOwnership.HasAnyLockType(vehicleId))
@@ -80,9 +64,6 @@ public sealed class LavaLarvae
         return false;
     }
 
-    /// <summary>
-    ///     A drain passed on by the game simulating a larva, to be taken here, where the vehicle is simulated.
-    /// </summary>
     public void ApplyDrain(VehicleEnergyDrained drain)
     {
         if (!NitroxEntity.TryGetObjectFrom(drain.VehicleId, out GameObject vehicleObject) || !simulationOwnership.HasAnyLockType(drain.VehicleId))
@@ -97,9 +78,6 @@ public sealed class LavaLarvae
         }
     }
 
-    /// <summary>
-    ///     Called after AttachToVehicle.SetAttached: in the game simulating the larva, it took its point.
-    /// </summary>
     public void Attached(AttachToVehicle attachToVehicle)
     {
         if (applyingStoredState)
@@ -118,15 +96,12 @@ public sealed class LavaLarvae
         {
             return;
         }
-        // A point this game had shown the larva at (its stored state) before it attached for real somewhere else
+        // A point we had shown the larva at before it attached for real somewhere else
         ReleaseOtherPoints(target, point, attachToVehicle.gameObject);
         Send(larvaId, new LavaLarvaMetadata(true, vehicleId, pointIndex, CreatureMetadata.UNDECIDED));
     }
 
-    /// <summary>
-    ///     Called before AttachToVehicle.SetDetached, which forgets the vehicle. Told by whichever game had the larva
-    ///     attached, also one whose simulation of the larva just went to another player (see <see cref="ReleaseIfSimulatedElsewhere" />).
-    /// </summary>
+    // Sent by whichever client had the larva attached, also one that just stopped simulating it
     public void Detaching(AttachToVehicle attachToVehicle)
     {
         LavaLarvaAttachPoint point = attachToVehicle.currentAttachPoint;
@@ -136,10 +111,7 @@ public sealed class LavaLarvae
         }
     }
 
-    /// <summary>
-    ///     Called before AttachToVehicle.Update. A larva attached in this game whose simulation went to another player (who
-    ///     grabbed it with a propulsion cannon, for example) lets go here: that player's game moves it now.
-    /// </summary>
+    // A larva whose simulation went to another client (grabbed by a propulsion cannon, for example) lets go here
     public void ReleaseIfSimulatedElsewhere(AttachToVehicle attachToVehicle)
     {
         if (attachToVehicle.IsAttached() && attachToVehicle.TryGetNitroxId(out NitroxId larvaId) && !simulationOwnership.HasAnyLockType(larvaId))
@@ -148,9 +120,6 @@ public sealed class LavaLarvae
         }
     }
 
-    /// <summary>
-    ///     A larva's stored state, as it spawns or as another game changed it.
-    /// </summary>
     public void ApplyStoredState(GameObject larvaObject, LavaLarvaMetadata state)
     {
         if (!larvaObject.TryGetNitroxId(out NitroxId larvaId))
@@ -178,9 +147,6 @@ public sealed class LavaLarvae
         Attach(larvaObject, larvaId, vehicleObject, state.AttachPoint);
     }
 
-    /// <summary>
-    ///     Called once a vehicle or Cyclops spawned here: larvae loaded before it go on it now.
-    /// </summary>
     public void VehicleSpawned(NitroxId vehicleId, GameObject vehicleObject)
     {
         if (!waitingForVehicle.TryGetValue(vehicleId, out Dictionary<NitroxId, int> larvae))
@@ -217,7 +183,7 @@ public sealed class LavaLarvae
         }
 
         ShowPose(larvaObject, true);
-        // AttachToVehicle.OnDisable then frees the point when the larva dies or its cell unloads here
+        // AttachToVehicle.OnDisable then frees the point when the larva dies or its cell unloads
         if (attachToVehicle)
         {
             attachToVehicle.currentAttachPoint = point;
@@ -230,8 +196,8 @@ public sealed class LavaLarvae
     }
 
     /// <summary>
-    ///     The game simulating the larva has it attached as the game would have it after AttachToVehicle.Perform reached the
-    ///     point, without the attach sound, and as its current action, so that it goes on draining instead of starting over.
+    ///     As AttachToVehicle.Perform leaves the larva at its point, without the attach sound, and as its current action so
+    ///     that it goes on draining instead of starting over.
     /// </summary>
     private void AttachForReal(AttachToVehicle attachToVehicle, LavaLarvaTarget target, LavaLarvaAttachPoint point)
     {
@@ -273,9 +239,6 @@ public sealed class LavaLarvae
         }
     }
 
-    /// <summary>
-    ///     Frees the points this game showed the larva at; a larva attached for real here comes off through the game.
-    /// </summary>
     private void ReleaseShownPoints(GameObject larvaObject)
     {
         AttachToVehicle attachToVehicle = larvaObject.GetComponentInChildren<AttachToVehicle>(true);
@@ -328,10 +291,7 @@ public sealed class LavaLarvae
         }
     }
 
-    /// <summary>
-    ///     A larva shown at a point whose simulation came to the local player (its simulating player left) stays on,
-    ///     attached for real, as the server still has it.
-    /// </summary>
+    // A larva shown at a point whose simulation comes to us stays on, attached for real
     private void SimulationChanged(NitroxId id, bool simulatedHere)
     {
         if (!simulatedHere || !NitroxEntity.TryGetComponentFrom(id, out AttachToVehicle attachToVehicle) || attachToVehicle.state != AttachToVehicle.State.None)
@@ -358,11 +318,9 @@ public sealed class LavaLarvae
 
     private void Send(NitroxId larvaId, LavaLarvaMetadata state)
     {
-        // A larva also comes off inside a scope that holds back the metadata of what is being applied: the shield started by
-        // a remote player's Cyclops update (SubRoot.StartSubShielded hurts it, FleeOnDamage makes it let go)
+        // A larva also comes off while a remote Cyclops update is applied (SubRoot.StartSubShielded hurts it, FleeOnDamage makes it let go)
         using (PacketSuppressor<EntityMetadataUpdate>.Lift())
         {
-            // The infection, leash and size are not this update's: the server keeps the stored ones (CreatureMetadataAuthority)
             packetSender.Send(new EntityMetadataUpdate(larvaId, state));
         }
     }

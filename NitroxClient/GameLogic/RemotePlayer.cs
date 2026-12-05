@@ -31,24 +31,15 @@ public class RemotePlayer : INitroxPlayer
 
     private static readonly int animatorPlayerIn = Animator.StringToHash("player_in");
 
-    /// <summary>
-    ///     How long the game waits after closing the PDA before it removes it from the player's hand (see <c>PDA.Close</c>).
-    /// </summary>
+    // How long PDA.Close waits before removing the PDA from the hand
     private const float PDA_LOWERING_SECONDS = 0.3f;
 
-    /// <summary>
-    ///     Where the game's look target rests in front of the camera (<c>Player/camPivot/camRoot/camOffset/LookTarget</c>).
-    /// </summary>
+    // Where the game's look target rests in front of the camera (Player/camPivot/camRoot/camOffset/LookTarget)
     private static readonly Vector3 DEFAULT_LOOK_TARGET_OFFSET = new(0f, 0f, 4f);
 
-    /// <summary>
-    ///     Longer than a draw or put-away animation.
-    /// </summary>
     private const float ARMS_LOG_DELAY_SECONDS = 1f;
 
-    /// <summary>
-    ///     The slot and time of <c>Player.StartHideGlovesFor(12)</c> in <c>Player.TriggerInfectionRevealAsync</c>.
-    /// </summary>
+    // As Player.StartHideGlovesFor(12) in Player.TriggerInfectionRevealAsync
     private const string GLOVES_SLOT = "Gloves";
 
     private const float INFECTION_REVEAL_GLOVES_HIDDEN_SECONDS = 12f;
@@ -56,9 +47,7 @@ public class RemotePlayer : INitroxPlayer
     private readonly CyclopsWalkVelocity cyclopsWalk = new();
     private GameObject? bodyPrototype;
 
-    /// <summary>
-    ///     As last told (the animator starts out underwater, see <see cref="AnimationController" />).
-    /// </summary>
+    // The animator starts out underwater
     private bool isUnderwater = true;
 
     private bool isWelding;
@@ -97,29 +86,16 @@ public class RemotePlayer : INitroxPlayer
 
     public bool InCinematic { get; set; }
 
-    /// <summary>
-    ///     The tool in this player's hand, or null.
-    /// </summary>
     public PlayerTool? HeldTool { get; private set; }
 
     public readonly Event<RemotePlayer> PlayerDeathEvent = new();
 
     public readonly Event<RemotePlayer> PlayerDisconnectEvent = new();
 
-    /// <summary>
-    ///     A body made again after the last one was destroyed by something other than this player's leaving (see
-    ///     <see cref="EnsureBody" />).
-    /// </summary>
     public event System.Action<RemotePlayer>? BodyRebuilt;
 
-    /// <summary>
-    ///     Set once this player left: their body is gone for good then.
-    /// </summary>
     private bool removed;
 
-    /// <summary>
-    ///     Where the body last was in the world, to put a body made again there.
-    /// </summary>
     private Vector3 lastWorldPosition;
     private Quaternion lastWorldRotation = Quaternion.identity;
 
@@ -133,8 +109,6 @@ public class RemotePlayer : INitroxPlayer
         this.fmodWhitelist = fmodWhitelist;
     }
 
-    /// <param name="playerBody">A copy of <paramref name="bodyPrototype" />.</param>
-    /// <param name="bodyPrototype">What the body was copied from, to tell what was made for this body only.</param>
     public void InitializeGameObject(GameObject playerBody, GameObject bodyPrototype)
     {
         Body = playerBody;
@@ -202,15 +176,10 @@ public class RemotePlayer : INitroxPlayer
         Body.AddComponent<RemoteBodyWatch>().Init(this);
     }
 
-    /// <summary>
-    ///     Whether this player is still to be shown: true once their body is gone for good (they left).
-    /// </summary>
     public bool IsRemoved => removed;
 
     /// <summary>
-    ///     Makes the body again if something other than this player's leaving destroyed it. Every packet about this player
-    ///     acted on a body that was gone, and threw, until they reconnected (and on reconnecting a second, frozen copy was
-    ///     left): their body is rebuilt instead, where it last was, and the next packets place it.
+    ///     Makes the body again where it last was if something other than this player's leaving destroyed it.
     /// </summary>
     /// <returns>Whether there is a body.</returns>
     private bool EnsureBody()
@@ -300,8 +269,7 @@ public class RemotePlayer : INitroxPlayer
 
         if (InCinematic)
         {
-            // The cinematic (ladder, hatch, bed) places the body itself. A velocity from movement packets sent in the
-            // meantime would push it out of the animation.
+            // The cinematic places the body itself; a velocity would push it out of the animation
             RigidBody.velocity = Vector3.zero;
             RigidBody.angularVelocity = Vector3.zero;
             return;
@@ -312,7 +280,7 @@ public class RemotePlayer : INitroxPlayer
         SetPilotingChair(null);
         StopCyclopsWalk();
 
-        // Position and rotations come in the world's, inside a base too (PlayerMovementBroadcaster).
+        // Positions come in world space, inside a base too (PlayerMovementBroadcaster)
         Vector3 worldPosition = position;
 
         float teleportThreshold = MovementHelper.GetTeleportThreshold(velocity.magnitude);
@@ -322,8 +290,7 @@ public class RemotePlayer : INitroxPlayer
         AnimationController.UpdatePlayerAnimations = true;
         AnimationController.Velocity = MovementHelper.GetCorrectedVelocity(worldPosition, velocity, Body.transform.position, Time.fixedDeltaTime);
 
-        // A player who stopped sends no further packet (PlayerMovementThrottle), so the corrective speed computed
-        // above would never be taken back and the body would drift or spin: it is put in place instead
+        // A stopped player sends no further packet (PlayerMovementThrottle), so the body is put in place instead of drifting
         if (PlayerMovementThrottle.IsStop(velocity.magnitude))
         {
             AnimationController.Velocity = Vector3.zero;
@@ -344,8 +311,7 @@ public class RemotePlayer : INitroxPlayer
             return;
         }
 
-        // Same rule as in UpdatePosition: while a cinematic plays (e.g. climbing the Cyclops ladder), movement packets
-        // must not switch the normal animations back on.
+        // As in UpdatePosition: movement packets must not switch the animations back on during a cinematic
         if (!InCinematic)
         {
             SetVehicle(null);
@@ -355,8 +321,7 @@ public class RemotePlayer : INitroxPlayer
             AnimationController.UpdatePlayerAnimations = true;
         }
 
-        // The walk is measured in the Cyclops' frame from this game's clock, and turned into the world frame the
-        // animation expects, with the Cyclops' heading at the moment it is shown
+        // The walk is measured in the Cyclops' frame and turned into the world frame the animation expects
         cyclopsWalk.OnPacket(localPosition, Time.time);
         AnimationController.VelocityProvider = CyclopsWalkWorldVelocity;
 
@@ -575,11 +540,7 @@ public class RemotePlayer : INitroxPlayer
         RestoreLastingPose();
     }
 
-    /// <summary>
-    ///     The rebind in <see cref="ResetStates" /> puts every animator parameter back to its default, but some of what they
-    ///     showed is still true: the player is still underwater or not, and may still hold their tool (a Cyclops or vehicle
-    ///     that was destroyed around them does not take it).
-    /// </summary>
+    // ResetStates puts every animator parameter back to its default; the underwater state and a held tool still apply
     private void RestoreLastingPose()
     {
         AnimationController["is_underwater"] = isUnderwater;
@@ -604,7 +565,7 @@ public class RemotePlayer : INitroxPlayer
         removed = true;
         if (!Body)
         {
-            // Destroyed by something else before (see EnsureBody): nothing of it is left to clean
+            // Already destroyed by something else (see EnsureBody)
             return;
         }
         ResetStates();
@@ -644,7 +605,6 @@ public class RemotePlayer : INitroxPlayer
                 }
                 else if (PlayerAnimationParameters.Triggers.TryGetValue(type, out string triggerName))
                 {
-                    // The animator is put back by ResetStates when this player respawns.
                     AnimationController.SetTrigger(triggerName);
                 }
                 break;
@@ -685,10 +645,7 @@ public class RemotePlayer : INitroxPlayer
         }
     }
 
-    /// <summary>
-    ///     The body is a copy of the local player's and so includes the PDA they hold, switched off. Its script only acts
-    ///     when the local player's own code calls it, which never happens for a copy, so it can be shown as a plain model.
-    /// </summary>
+    // The copied body includes the local player's PDA; its script never runs for a copy, so it is shown as a plain model
     private void SetupPda()
     {
         PDA pda = Body.GetComponentInChildren<PDA>(true);
@@ -701,10 +658,7 @@ public class RemotePlayer : INitroxPlayer
         pdaModel.SetActive(false);
     }
 
-    /// <summary>
-    ///     The PDA model in this body's hand. <c>ArmsController.Start</c> gives the arms the local player's PDA, whose
-    ///     being open would then decide this body's IK (see <c>ArmsController_Start_Patch</c>).
-    /// </summary>
+    // Used instead of the local player's PDA (ArmsController_Start_Patch)
     public PDA? Pda => pdaModel ? pdaModel.GetComponent<PDA>() : null;
 
     private void SetPdaVisible(bool visible)
@@ -737,9 +691,6 @@ public class RemotePlayer : INitroxPlayer
 
     public bool IsUnderwater => isUnderwater;
 
-    /// <summary>
-    ///     Where the player looks, in the world.
-    /// </summary>
     public Vector3 AimDirection
     {
         get
@@ -750,7 +701,6 @@ public class RemotePlayer : INitroxPlayer
         }
     }
 
-    /// <param name="grabbedId">What this player's propulsion cannon holds, or null.</param>
     public void SetPropulsionGrab(NitroxId? grabbedId)
     {
         if (toolLook)
@@ -765,9 +715,6 @@ public class RemotePlayer : INitroxPlayer
         ShowWelding();
     }
 
-    /// <summary>
-    ///     The sparks and sound of the welder in this player's hand, as <c>Welder.Update</c> shows them for the local player.
-    /// </summary>
     private void ShowWelding()
     {
         if (!ItemAttachPoint)
@@ -807,7 +754,7 @@ public class RemotePlayer : INitroxPlayer
     {
         if (HeldTool is Welder && HeldTool != tool && isWelding)
         {
-            // A welder put away stops welding (Welder_OnHolster_Patch tells it too, but may come later)
+            // Welder_OnHolster_Patch tells it too, but may come later
             SetWelding(false);
         }
         HeldTool = tool;
@@ -821,10 +768,6 @@ public class RemotePlayer : INitroxPlayer
         CoroutineHost.StartCoroutine(LogArmsOnceSettled(tool ? tool.name : null));
     }
 
-    /// <summary>
-    ///     Diagnostic [RPA1] (<see cref="RemoteArmsDiagnostic" />), once the draw or put-away animation has had time to set
-    ///     the pose.
-    /// </summary>
     private IEnumerator LogArmsOnceSettled(string? toolName)
     {
         yield return new WaitForSeconds(ARMS_LOG_DELAY_SECONDS);
@@ -836,10 +779,6 @@ public class RemotePlayer : INitroxPlayer
         Log.Info($"[RPA1] {PlayerName} {change}, body at {Body.transform.position}: {RemoteArmsDiagnostic.Describe(ArmsController)}");
     }
 
-    /// <summary>
-    ///     Has the arms' IK (hands on a two-handed tool, on vehicle controls, on the PDA) worked out again on the next
-    ///     frame, with this player's own tool and PDA (see <c>ArmsController_Update_Patch</c>).
-    /// </summary>
     public void RequestArmsReconfigure()
     {
         if (ArmsController)
@@ -849,8 +788,7 @@ public class RemotePlayer : INitroxPlayer
     }
 
     /// <summary>
-    ///     The tool-use event of this body's animation, which the game would otherwise send to the local player's tool.
-    ///     Only the look of the tool follows: what the use does is sent by the player's own game.
+    ///     The tool-use event of this body's animation. Only the tool's look follows: what the use does is sent by the remote client.
     /// </summary>
     public void OnToolUseAnimation()
     {
@@ -861,7 +799,6 @@ public class RemotePlayer : INitroxPlayer
         }
     }
 
-    /// <param name="equippedItems">The item type in each equipment slot that holds one.</param>
     public void UpdateEquipmentVisibility(IEnumerable<KeyValuePair<string, TechType>> equippedItems)
     {
         equipment?.SetEquipped(equippedItems);
@@ -905,11 +842,8 @@ public class RemotePlayer : INitroxPlayer
     }
 
     /// <summary>
-    ///     The arms aim a held tool (the knife, the scanner, ...) with an AimIK each, at the look target in front of the
-    ///     camera: <c>Player/camPivot/camRoot/camOffset/LookTarget</c>. That is outside the body this one was copied from,
-    ///     so the copy kept aiming at the local player's look target: a knife in another player's hand was raised above
-    ///     their head, towards wherever the local player looked. This body gets a look target of its own, which follows
-    ///     this player's view (<see cref="AnimationController.SetLookTarget" />).
+    ///     The arms' AimIK aim at <c>Player/camPivot/camRoot/camOffset/LookTarget</c>, outside the copied body. This body gets its own
+    ///     look target, which follows this player's view (<see cref="AnimationController.SetLookTarget" />).
     /// </summary>
     private void SetupArmAim()
     {
@@ -956,7 +890,7 @@ public class RemotePlayer : INitroxPlayer
         static void CopyEmitter(FMOD_CustomEmitter src, FMOD_CustomEmitter dst)
         {
             dst.asset = src.asset;
-            // Only a target for what the other player's game sends (FMODEmitterController): it must not start by itself
+            // Only plays what the remote client sends (FMODEmitterController)
             dst.playOnAwake = false;
             dst.stopImmediatelyOnDisable = src.stopImmediatelyOnDisable;
             dst.followParent = src.followParent;

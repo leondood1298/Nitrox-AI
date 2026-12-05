@@ -11,15 +11,9 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-/// <summary>
-///     Another player's vehicle docked. Also replayed after loading, when the snapshot may already show the vehicle docked
-///     (nothing to do) or the vehicle may have been undocked meanwhile (the undocking cancels the docking still played).
-/// </summary>
 internal sealed class VehicleDockingProcessor(Vehicles vehicles) : IClientPacketProcessor<VehicleDocking>
 {
-    /// <summary>
-    ///     Longer than the game's undocking (player cinematic and descent) and than a refusal's way back from the server.
-    /// </summary>
+    // Longer than the game's undocking and than a refusal's way back from the server
     private const float MAX_WAIT_FOR_BAY_SECONDS = 10f;
 
     private readonly Vehicles vehicles = vehicles;
@@ -40,7 +34,7 @@ internal sealed class VehicleDockingProcessor(Vehicles vehicles) : IClientPacket
 
         if (dockingBay.GetDockedVehicle() == vehicle)
         {
-            // Already docked there, e.g. loaded so from the snapshot this packet was held for
+            // Already docked there, e.g. from the snapshot this packet was held for
             vehicles.SetOnPilotMode(packet.VehicleId, packet.SessionId, false);
             return Task.CompletedTask;
         }
@@ -66,9 +60,8 @@ internal sealed class VehicleDockingProcessor(Vehicles vehicles) : IClientPacket
             yield return Yielders.WaitFor1Second;
         }
 
-        // The server gave this vehicle the bay, so another vehicle the bay holds or draws in here is on its way out: this
-        // game's own docking the server refused (its refusal follows) or an undocking still played here. Docking over it
-        // would leave two vehicles marked docked in one bay, and the game's undocking end would take out the wrong one.
+        // The server gave this vehicle the bay, so another vehicle in it is on its way out (our refused docking or an undocking).
+        // Docking over it would leave two vehicles marked docked in one bay.
         float waited = 0f;
         while (vehicleDockingBay && vehicles.IsRemoteDockingCurrent(vehicle, dockingNumber) && Vehicles.GetOtherVehicleInBay(vehicleDockingBay, vehicle) &&
                waited < MAX_WAIT_FOR_BAY_SECONDS)

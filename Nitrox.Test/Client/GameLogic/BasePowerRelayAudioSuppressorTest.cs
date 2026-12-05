@@ -3,8 +3,7 @@ using NitroxClient.GameLogic;
 namespace Nitrox.Test.Client.GameLogic;
 
 /// <summary>
-///     The voice that announces a base losing power or getting it back stays silent for the relays that are created
-///     while a player joins, until their restored power state has settled.
+///     The base power voice stays silent for relays created while joining, until their restored power state has settled.
 /// </summary>
 [TestClass]
 public sealed class BasePowerRelayAudioSuppressorTest

@@ -4,9 +4,6 @@ using Nitrox.Model.Helper;
 
 namespace NitroxClient.Helpers;
 
-/// <summary>
-///     What went wrong while Nitrox started inside the game, kept for the main menu and the launcher.
-/// </summary>
 public static class StartupWarnings
 {
     private const int MAX_PATCHES_NAMED = 5;
@@ -31,8 +28,6 @@ public static class StartupWarnings
     /// <summary>
     ///     The message the main menu shows once per run, or null when there is nothing to say.
     /// </summary>
-    /// <param name="patchesFailedFormat">Holds "{patches}".</param>
-    /// <param name="untestedBuildFormat">Holds "{build}" and "{tested}".</param>
     public static string? BuildMainMenuMessage(IReadOnlyCollection<string> failed, int? gameBuild, GameBuildSupport support, int newestTested, string patchesFailedFormat, string untestedBuildFormat)
     {
         List<string> parts = [];

@@ -243,8 +243,6 @@ internal partial class LaunchGameViewModel(DialogService dialogService, ServerSe
         }).ContinueWithHandleError();
     }
 
-    /// <param name="loadNitrox">False for a single-player start: the game then gets no launcher path and stays vanilla.</param>
-    /// <param name="extraArgs">Arguments for the game besides the player's own (development instant launch).</param>
     private async Task StartGameAsync(GameInfo gameInfo, bool loadNitrox, string[]? extraArgs = null)
     {
         LauncherNotifier.Info("Starting game");
@@ -300,7 +298,7 @@ internal partial class LaunchGameViewModel(DialogService dialogService, ServerSe
         }
         catch (Exception ex)
         {
-            // Steam's records being unreadable is no reason to stop; Steam then starts its own install as before.
+            // Not fatal: Steam then starts its own install
             Log.Warn($"Could not compare the chosen install with Steam's: {ex.Message}");
         }
         return GameLaunchRoute.ShouldSkipSteam(launchArguments,

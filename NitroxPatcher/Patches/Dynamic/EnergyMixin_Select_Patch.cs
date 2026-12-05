@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The game's battery swap of a tool or vehicle (the battery menu): it takes out the battery in the slot and puts the
-///     chosen one in, unless the one in the slot arrived from another player a moment ago (see <see cref="SlotSwapGuard" />).
+///     Refuses the battery menu's swap when the battery in the slot arrived from a remote player a moment ago (see <see cref="SlotSwapGuard" />).
 /// </summary>
 public sealed partial class EnergyMixin_Select_Patch : NitroxPatch, IDynamicPatch
 {

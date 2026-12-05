@@ -4,10 +4,7 @@ using BinaryPack.Attributes;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     Whether a door that swings open (the Cyclops' doors and hatches) is open. The server keeps the last state any player
-///     sent, so that a player who joins sees the doors as the others do.
-/// </summary>
+// A door that swings open (the Cyclops' doors and hatches)
 [Serializable]
 [DataContract]
 public class OpenableMetadata : EntityMetadata

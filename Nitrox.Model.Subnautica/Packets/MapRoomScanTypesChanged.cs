@@ -6,9 +6,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     Sent by the server to the subscribers of a Scanner Room when the types it offers to scan for have changed.
-/// </summary>
+// To a Scanner Room's subscribers when the types it offers to scan for changed
 [Serializable]
 public class MapRoomScanTypesChanged : Packet
 {

@@ -2,9 +2,6 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-/// <summary>
-///     The modes the server gives this game's player for the intro.
-/// </summary>
 [TestClass]
 public sealed class SetIntroCinematicModeProcessorTest
 {

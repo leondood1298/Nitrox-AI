@@ -135,10 +135,7 @@ internal partial class OptionsViewModel(IKeyValueStore keyValueStore, StorageSer
         }
     }
 
-    /// <summary>
-    ///     Puts the game's original code back and takes the Nitrox files out of the game folder. The next multiplayer start
-    ///     patches the game again.
-    /// </summary>
+    // Unpatches the game and removes the Nitrox files; the next multiplayer start patches it again
     [RelayCommand]
     private async Task RestoreGameFiles()
     {

@@ -5,8 +5,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A bite on another player's body counts as a bite on a player, as one on this game's player does: the creature
-///     waits its interval before it prefers a player again (<see cref="AggressiveWhenSeePlayer_GetAggressionTarget_Patch" />).
+///     A bite on a remote player's body counts as a bite on a player (<see cref="AggressiveWhenSeePlayer_GetAggressionTarget_Patch" />).
 /// </summary>
 public sealed partial class AggressiveWhenSeePlayer_OnMeleeAttack_Patch : NitroxPatch, IDynamicPatch
 {

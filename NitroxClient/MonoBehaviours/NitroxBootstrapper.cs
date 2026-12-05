@@ -27,7 +27,7 @@ public class NitroxBootstrapper : MonoBehaviour
         // This is very important, see Application_runInBackground_Patch.cs
         Application.runInBackground = true;
         Log.Info($"Unity run in background set to \"{Application.runInBackground}\"");
-        // A paused PDA would stop this game while the others play on: off during a session, the player's setting otherwise.
+        // A paused PDA would stop this client while the others play on
         Multiplayer.OnBeforeMultiplayerStart += PdaPauseOverride.Game.Begin;
         Multiplayer.OnAfterMultiplayerEnd += PdaPauseOverride.Game.End;
     }

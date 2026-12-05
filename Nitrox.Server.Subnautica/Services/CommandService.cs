@@ -82,8 +82,7 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
             return false;
         }
 
-        // Plain values (numbers, words, enums) are parsed at once; arguments that need a lookup (a player name) are
-        // converted on a worker below.
+        // Plain values are parsed at once; arguments that need a lookup (a player name) are converted on a worker below
         List<(CommandHandlerEntry Handler, List<string> Args)> needConversion = [];
         foreach ((CommandHandlerEntry candidate, List<string> args) in candidates)
         {
@@ -119,7 +118,6 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
         foreach (ValueMatch match in ArgumentsRegex.EnumerateMatches(commandArgs))
         {
             ReadOnlySpan<char> text = commandArgs.AsSpan(match.Index, match.Length);
-            // Trim the quotes of a quoted argument.
             text = text switch
             {
                 ['"', .., '"'] or ['\'', .., '\''] when text.Length >= 2 => text[1..^1],

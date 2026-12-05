@@ -1,15 +1,12 @@
 using System.Reflection;
-using NitroxClient.Communication.Abstract;
-using NitroxClient.GameLogic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A Sea Emperor baby that leaves through the portal destroys itself. Every player's copy swims there and leaves, so
-///     only the player simulating it tells the server, which then removes it for the players whose copy is still swimming.
-/// </summary>
+// A baby leaving through the portal destroys itself on every client; only the simulating client tells the server
 public sealed partial class SeaEmperorBaby_Teleport_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((SeaEmperorBaby t) => t.Teleport());

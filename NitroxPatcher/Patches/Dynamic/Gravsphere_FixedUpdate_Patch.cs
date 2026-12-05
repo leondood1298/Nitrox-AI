@@ -4,7 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A game that no longer simulates a gravity trap lets go of what it pulled (see <see cref="GravityTraps" />).
+///     A client that no longer simulates a gravity trap lets go of what it pulled (see <see cref="GravityTraps" />).
 /// </summary>
 public sealed partial class Gravsphere_FixedUpdate_Patch : NitroxPatch, IDynamicPatch
 {

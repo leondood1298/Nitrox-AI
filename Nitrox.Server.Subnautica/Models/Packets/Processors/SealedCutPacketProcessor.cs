@@ -6,9 +6,8 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Adds up what players cut into something sealed (see <see cref="SealedCutAuthority" />). Each cut is passed on to the
-///     others, whose games add it to their own; when the total is reached, the player whose cut completed it opens the
-///     thing in its game, and the others get the open state, at the same moment.
+///     Adds up what players cut into something sealed (see <see cref="SealedCutAuthority" />). When the total is reached,
+///     the last cutter and the others get the open state at the same moment.
 /// </summary>
 internal sealed class SealedCutPacketProcessor(EntityRegistry entityRegistry, ILogger<SealedCutPacketProcessor> logger) : IAuthPacketProcessor<SealedCut>
 {
@@ -25,7 +24,7 @@ internal sealed class SealedCutPacketProcessor(EntityRegistry entityRegistry, IL
         EntityMetadata? cut = SealedCutAuthority.AddCut(entity.Metadata, packet.State, packet.Amount, packet.MaxAmount, out bool opened);
         if (cut == null)
         {
-            // Already open: the sender's game hears of it with the open state, which is on its way or was sent
+            // Already open: the open state is on its way to the sender or was sent
             return;
         }
         entity.Metadata = cut;

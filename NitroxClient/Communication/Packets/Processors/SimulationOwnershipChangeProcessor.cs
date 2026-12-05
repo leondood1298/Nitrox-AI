@@ -52,11 +52,9 @@ internal sealed class SimulationOwnershipChangeProcessor(
             }
             if (lockLost)
             {
-                // A Scanner Room camera is controlled, and carried by a Stalker, with its lock. Without the lock the
-                // player cannot stay in its view, and the Stalker lets go of it.
+                // Without the lock the player leaves a Scanner Room camera's view, and a Stalker lets go of what it carries
                 mapRoomCameras.LockLost(simulatedEntity.Id);
                 stalkerCameraGrabs.LockLost(simulatedEntity.Id);
-                // So does a Stalker with anything else it carries
                 stalkerShinyGrabs?.LockLost(simulatedEntity.Id);
             }
         }

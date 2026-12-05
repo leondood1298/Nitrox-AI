@@ -5,8 +5,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Gives a damage point the leak effect every client picks for it (see <see cref="Cyclops.GetDamagePointEffect" />)
-///     instead of the one CyclopsExternalDamageManager.CreatePoint picked at random.
+///     Gives a damage point the leak effect every client picks for it instead of the one CreatePoint picked at random.
 /// </summary>
 public sealed partial class CyclopsDamagePoint_SpawnFx_Patch : NitroxPatch, IDynamicPatch
 {

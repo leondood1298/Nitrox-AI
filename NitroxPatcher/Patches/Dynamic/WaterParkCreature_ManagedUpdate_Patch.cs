@@ -23,8 +23,7 @@ public sealed partial class WaterParkCreature_ManagedUpdate_Patch : NitroxPatch,
      * base.SetWaterPark(null);
      * UnityEngine.Object.Destroy(base.gameObject);
      *
-     * The callback has to come before SetWaterPark(null): it needs the containment to know who decides the growth,
-     * and SetWaterPark(null) forgets it.
+     * Before SetWaterPark(null), which forgets the containment that decides the growth
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

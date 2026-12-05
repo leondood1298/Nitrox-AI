@@ -5,8 +5,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// Replace the deltaTime calculations by one that is not capped by <see cref="Time.maximumDeltaTime"/>, except while this
-/// game plays the rocket's ending.
+/// Replace the deltaTime calculations by one that is not capped by <see cref="Time.maximumDeltaTime"/>, except during the rocket's ending.
 /// </summary>
 public sealed partial class DayNightCycle_deltaTime_Patch : NitroxPatch, IDynamicPatch
 {

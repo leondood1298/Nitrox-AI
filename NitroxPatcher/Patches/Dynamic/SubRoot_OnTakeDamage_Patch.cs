@@ -6,10 +6,8 @@ using Nitrox.Model.DataStructures;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Hook onto <see cref="SubRoot.OnTakeDamage(DamageInfo)" />: hull voices, the abandon-ship countdown at zero, camera
-///     shake, breaches and the shield's shock. It runs in the game simulating the Cyclops, which tells the others of the
-///     hit (<see cref="Cyclops.BroadcastHit" />); they run it when they replay that hit (<see cref="Cyclops.ReplayHit" />),
-///     never for their own copy's phantom damage.
+///     Hook onto <see cref="SubRoot.OnTakeDamage(DamageInfo)" />. Runs on the client simulating the Cyclops, which broadcasts
+///     the hit; the other clients run it only when replaying that hit (<see cref="Cyclops.ReplayHit" />).
 /// </summary>
 internal sealed partial class SubRoot_OnTakeDamage_Patch : NitroxPatch, IDynamicPatch
 {
@@ -44,8 +42,7 @@ internal sealed partial class SubRoot_OnTakeDamage_Patch : NitroxPatch, IDynamic
         {
             Resolve<Cyclops>().BroadcastHit(id, __instance, damageInfo);
         }
-        // The shield's shock on the attacker (LiveMixin.TakeDamage with no dealer) only happens here: marked as an attack of this
-        // game, it reaches the attacker's simulating game (see CreatureHealthManager)
+        // The shield's shock calls LiveMixin.TakeDamage without a dealer: marked as our attack, it reaches the attacker's simulating client
         __state = Cyclops.IsShieldShockDealtOnlyHere(true, Resolve<Cyclops>().IsReplayingHit);
         if (__state)
         {

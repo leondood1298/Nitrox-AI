@@ -8,8 +8,7 @@ using Nitrox.Server.Subnautica.Models.AppEvents;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Remembers what each player holds in their hand and which bench they sit on. Both are only announced when they
-///     change, so a player who joins afterwards would see everyone empty-handed and standing.
+///     Remembers what each player holds and where they sit; both are only announced when they change, so joiners are told here.
 /// </summary>
 internal sealed class PlayerHandAndSeatStates : ISessionCleaner
 {
@@ -20,9 +19,6 @@ internal sealed class PlayerHandAndSeatStates : ISessionCleaner
     private readonly Dictionary<SessionId, PlayerCinematicControllerCall> cinematicBySession = [];
     private readonly Lock statesLock = new();
 
-    /// <summary>
-    ///     A welder in use shows sparks, which a joiner would otherwise not see until the player stops and starts again.
-    /// </summary>
     public void OnWelderUse(SessionId sessionId, bool welding)
     {
         lock (statesLock)
@@ -54,8 +50,7 @@ internal sealed class PlayerHandAndSeatStates : ISessionCleaner
     }
 
     /// <summary>
-    ///     A cinematic under way (a ladder, a hatch, a terminal) is played for a joiner from its start; its end then follows
-    ///     as for everyone.
+    ///     A cinematic under way is played for a joiner from its start; its end then follows as for everyone.
     /// </summary>
     public void OnCinematic(SessionId sessionId, PlayerCinematicControllerCall call)
     {
@@ -87,7 +82,6 @@ internal sealed class PlayerHandAndSeatStates : ISessionCleaner
                     if (drawnBySession.TryGetValue(sessionId, out PlayerHeldItemChanged drawn) && drawn.ItemId.Equals(change.ItemId))
                     {
                         drawnBySession.Remove(sessionId);
-                        // A tool put away is no longer welding or holding anything
                         weldingSessions.Remove(sessionId);
                         propulsionGrabBySession.Remove(sessionId);
                     }
@@ -111,9 +105,6 @@ internal sealed class PlayerHandAndSeatStates : ISessionCleaner
         }
     }
 
-    /// <summary>
-    ///     A player who dies drops out of the bench and loses what was in their hand.
-    /// </summary>
     public void PlayerDied(SessionId sessionId)
     {
         lock (statesLock)
@@ -131,9 +122,6 @@ internal sealed class PlayerHandAndSeatStates : ISessionCleaner
         cinematicBySession.Remove(sessionId);
     }
 
-    /// <summary>
-    ///     What a player needs to be told, once its world is set up, to see what everyone else holds and where they sit.
-    /// </summary>
     public IReadOnlyList<Packet> GetAnnouncementsFor(SessionId joiningSessionId)
     {
         List<Packet> announcements = [];

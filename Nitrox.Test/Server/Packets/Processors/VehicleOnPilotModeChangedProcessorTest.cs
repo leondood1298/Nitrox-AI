@@ -37,7 +37,7 @@ public sealed class VehicleOnPilotModeChangedProcessorTest
     [TestMethod]
     public async Task PilotingADockedVehicleKeepsItInItsBay()
     {
-        // A player can sit in a vehicle without undocking it; the games keep it docked, and so must the server
+        // A player can sit in a vehicle without undocking it; the clients keep it docked, and so must the server
         MoonpoolEntity bay = AddBay();
         VehicleEntity seamoth = AddDockedVehicle(bay);
         time.Advance(TimeSpan.FromSeconds(30));

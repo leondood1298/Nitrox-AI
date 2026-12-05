@@ -7,8 +7,7 @@ using UnityEngine;
 namespace NitroxClient.GameLogic.Spawning;
 
 /// <summary>
-///     Gives the game's time capsule the id of a rocket's <see cref="PlayerTimeCapsuleEntity" />, so that the items put
-///     into it are synced like a locker's and its text arrives as the entity's metadata.
+///     Gives the game's time capsule the id of a rocket's <see cref="PlayerTimeCapsuleEntity" />, so its items sync like a locker's.
 /// </summary>
 public class PlayerTimeCapsuleEntitySpawner : SyncEntitySpawner<PlayerTimeCapsuleEntity>
 {

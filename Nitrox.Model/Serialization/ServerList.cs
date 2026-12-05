@@ -90,9 +90,7 @@ public class ServerList
         return entries.Remove(entry);
     }
 
-    /// <summary>
-    ///     A name can be saved and read back: it has text, and no '|', which separates the fields in the file.
-    /// </summary>
+    // '|' separates the fields in the file.
     public static bool IsValidName(string name)
     {
         return !string.IsNullOrWhiteSpace(name) && name.IndexOf('|') < 0;
@@ -159,7 +157,6 @@ public class ServerList
             }
 
             string name = parts[0].Trim();
-            // A hand-edited line must not break the whole list: it is left out, the others still load
             if (!IsValidName(name) || string.IsNullOrWhiteSpace(address))
             {
                 Log.Warn($"A server list entry has no name or no address and is left out: {line}");

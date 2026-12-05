@@ -3,9 +3,7 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     Gives the other players the encyclopedia entry of a found time capsule this player collects.
-/// </summary>
+// Gives the other players the encyclopedia entry of a time capsule we collect
 public sealed partial class TimeCapsule_Collect_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((TimeCapsule t) => t.Collect());

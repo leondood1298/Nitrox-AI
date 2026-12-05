@@ -7,9 +7,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     The current text and items of a rocket's time capsule, the answer to <see cref="PlayerTimeCapsuleContentRequest" />.
-/// </summary>
+// Answer to PlayerTimeCapsuleContentRequest
 [Serializable]
 public class PlayerTimeCapsuleContent : Packet
 {

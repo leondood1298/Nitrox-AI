@@ -4,16 +4,11 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     The predators in the Primary Containment Facility's aquarium swim at the player who stands at the glass
-///     (PrisonPredatorSwimToPlayer). The game only looks at its own player, so on the game of the player simulating them they
-///     ignored every other player. They now go for the nearest player the game would let them swim at; the target is kept
-///     in the creature's <see cref="LastTarget" />, which is sent to the others with the rest of its aim. Unity-bound.
+///     PrisonPredatorSwimToPlayer only looks at the local player; the aquarium predators go for the nearest player instead,
+///     kept in the creature's <see cref="LastTarget" /> so it is sent with the rest of its aim.
 /// </summary>
 public sealed class PrisonPredators
 {
-    /// <summary>
-    ///     Stands in for PrisonPredatorSwimToPlayer.Evaluate.
-    /// </summary>
     public float Evaluate(PrisonPredatorSwimToPlayer action, Creature creature, float time)
     {
         if (time < action.timeStopSwim + action.pauseInterval || time < action.timeStartSwim + action.maxDuration || EcoRegionManager.main == null)
@@ -39,9 +34,6 @@ public sealed class PrisonPredators
         return action.GetEvaluatePriority();
     }
 
-    /// <summary>
-    ///     Stands in for PrisonPredatorSwimToPlayer.Perform: swims at the player Evaluate chose.
-    /// </summary>
     public void Perform(PrisonPredatorSwimToPlayer action, Creature creature, float time)
     {
         if (!creature.TryGetComponent(out LastTarget lastTarget) || !lastTarget.target)
@@ -52,17 +44,14 @@ public sealed class PrisonPredators
         {
             action.timeNextSwim = time + action.swimInterval;
             Transform targetTransform = lastTarget.target.transform;
-            // The game faces it away from the camera of its own player; the direction towards the target does the same for anyone
+            // The game faces it away from the local player's camera; the direction to the target works for anyone
             Vector3 direction = (targetTransform.position - action.transform.position).normalized;
             action.swimBehaviour.SwimTo(targetTransform.position, direction, action.swimVelocity);
         }
         lastTarget.UnlockTarget();
     }
 
-    /// <summary>
-    ///     The checks PrisonPredatorSwimToPlayer.Evaluate makes on its own player: can be attacked, within the distance range,
-    ///     in sight.
-    /// </summary>
+    // The checks PrisonPredatorSwimToPlayer.Evaluate makes on the local player.
     private static bool CanSwimTo(PrisonPredatorSwimToPlayer action, Creature creature, IEcoTarget ecoTarget)
     {
         GameObject target = ecoTarget.GetGameObject();

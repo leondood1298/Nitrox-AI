@@ -25,14 +25,8 @@ internal sealed class RecordingCommandContext : ICommandContext
         return Task.CompletedTask;
     }
 
-    /// <summary>
-    ///     What the command sent to one player, with that player's session.
-    /// </summary>
     public List<(SessionId SessionId, object? Data)> Sent { get; } = [];
 
-    /// <summary>
-    ///     What the command sent to every player.
-    /// </summary>
     public List<object?> SentToAll { get; } = [];
 
     public ValueTask SendAsync<T>(SessionId sessionId, T data)
@@ -49,10 +43,6 @@ internal sealed class RecordingCommandContext : ICommandContext
 
     public ValueTask SendToOthersAsync<T>(T data) => ValueTask.CompletedTask;
 
-    /// <summary>
-    ///     Runs a command that takes no arguments.
-    /// </summary>
-    /// <returns>Its one answer.</returns>
     public static async Task<string> RunAsync(ICommandHandler command)
     {
         RecordingCommandContext context = new();

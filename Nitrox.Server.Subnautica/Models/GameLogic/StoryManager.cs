@@ -16,14 +16,9 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 /// </summary>
 internal sealed class StoryManager : ISummarize
 {
-    /// <summary>
-    ///     Completed when a player disables the Sunbeam gun (StoryGoalCustomEventHandler.gunDeactivate).
-    /// </summary>
+    // StoryGoalCustomEventHandler.gunDeactivate
     public const string GUN_DISABLED_GOAL = "Goal_Disable_Gun";
 
-    /// <summary>
-    ///     The radio message that starts the Sunbeam landing countdown when played.
-    /// </summary>
     public const string SUNBEAM_LAST_RADIO_MESSAGE = "RadioSunbeam4";
 
     private readonly ILogger<StoryManager> logger;
@@ -130,10 +125,7 @@ internal sealed class StoryManager : ISummarize
         logger.ZLogInformation($"Restored Aurora, will explode again in {GetMinutesBeforeAuroraExplosion():@minutes} minutes");
     }
 
-    /// <summary>
-    ///     The player whose game reports which goals followed from the Aurora's, after that player restored the Aurora.
-    ///     The story's data names those goals, which only the games have.
-    /// </summary>
+    // The restoring client reports which goals followed from the Aurora's: only the clients have the story's data
     public void ExpectAuroraFollowUps(SessionId restoredBy)
     {
         lock (auroraFollowUpsLock)
@@ -142,11 +134,6 @@ internal sealed class StoryManager : ISummarize
         }
     }
 
-    /// <summary>
-    ///     Takes back the goals that followed from the Aurora's, as the reporting game did, if that game's player restored
-    ///     the Aurora and has not reported yet.
-    /// </summary>
-    /// <param name="storyScheduler">Passed in because the scheduler depends on this class.</param>
     /// <returns>False when the report is not the one expected.</returns>
     public async Task<bool> ClearAuroraFollowUpsAsync(SessionId reportedBy, IEnumerable<string> goalKeys, StoryScheduler storyScheduler)
     {
@@ -186,7 +173,6 @@ internal sealed class StoryManager : ISummarize
     ///     Clears the already completed sunbeam events to come and broadcasts it to all players along with the rescheduling of
     ///     the specified sunbeam event.
     /// </summary>
-    /// <param name="storyScheduler">Passed in because the scheduler depends on this class.</param>
     public async Task StartSunbeamEvent(string sunbeamEventKey, StoryScheduler storyScheduler)
     {
         int beginIndex = PlaySunbeamEvent.GetSunbeamGoalIndex(sunbeamEventKey);
@@ -216,10 +202,6 @@ internal sealed class StoryManager : ISummarize
         return new(timeService.MakeTimePacket(), MakeAuroraData());
     }
 
-    /// <summary>
-    ///     Removes a radio message a player played from the queue and marks it as played.
-    /// </summary>
-    /// <returns>False if the message was not waiting in the queue.</returns>
     public bool RemovePlayedRadioMessage(string messageKey)
     {
         if (!RemoveQueuedRadioMessage(messageKey))
@@ -230,18 +212,13 @@ internal sealed class StoryManager : ISummarize
         return true;
     }
 
-    /// <summary>
-    ///     The goal StoryGoalManager.ExecutePendingRadioMessage completes when it plays a radio message.
-    /// </summary>
+    // The goal StoryGoalManager.ExecutePendingRadioMessage completes when it plays a radio message
     public static string GetPlayedRadioMessageGoal(string messageKey) => $"OnPlay{messageKey}";
 
-    /// <summary>
-    ///     Updates the story for a goal a player completed.
-    /// </summary>
     public void OnGoalCompleted(string goalKey)
     {
-        // Like StoryGoalCustomEventHandler.NotifyGoalComplete, which removes this message in every connected game. Playing
-        // it would start a Sunbeam countdown for a gun that is already disabled.
+        // Like StoryGoalCustomEventHandler.NotifyGoalComplete on every client: playing it would start a Sunbeam countdown
+        // for a gun that is already disabled
         if (string.Equals(goalKey, GUN_DISABLED_GOAL, StringComparison.OrdinalIgnoreCase))
         {
             RemoveQueuedRadioMessage(SUNBEAM_LAST_RADIO_MESSAGE);
@@ -268,15 +245,9 @@ internal sealed class StoryManager : ISummarize
         return new InitialStoryGoalData([..StoryGoalData.CompletedGoals], [..StoryGoalData.RadioQueue], storyScheduler.GetScheduledStories(), new(player.PersonalCompletedGoalsWithTimestamp));
     }
 
-    /// <summary>
-    ///     The world's infection, which every player has (see <see cref="SharedInfection" />).
-    /// </summary>
     public float GetSharedInfectionAmount() => SharedInfection.GetAmount(StoryGoalData.CompletedGoals.Contains, options.Value.DefaultInfectionValue);
 
-    /// <summary>
-    ///     A player's stats with the world's infection in place of what was stored for them: a player who was offline
-    ///     when a stage or the cure happened, or who joins for the first time, comes in at the story's current stage.
-    /// </summary>
+    // A player who was offline when a stage or the cure happened comes in at the story's current stage
     public PlayerStatsData WithSharedInfection(PlayerStatsData stats)
     {
         return new PlayerStatsData(stats.Oxygen, stats.MaxOxygen, stats.Health, stats.Food, stats.Water, GetSharedInfectionAmount());

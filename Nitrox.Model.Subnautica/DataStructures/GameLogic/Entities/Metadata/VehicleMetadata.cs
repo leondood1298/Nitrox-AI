@@ -16,10 +16,7 @@ public abstract class VehicleMetadata : NamedColoredMetadata
     [DataMember(Order = 2)]
     public bool InPrecursor { get; init; }
 
-    /// <summary>
-    ///     Counts the renames and recolours. A player who renames sends one more than the last one it knows of, so the
-    ///     server can tell a rename from a report of the simulating player that still carries the former name.
-    /// </summary>
+    // Counts renames and recolours, so the server can tell a rename from a simulating client's report with the former name
     [DataMember(Order = 3)]
     public int NameVersion { get; init; }
 

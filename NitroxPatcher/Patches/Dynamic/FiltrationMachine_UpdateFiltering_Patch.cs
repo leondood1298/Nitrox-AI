@@ -7,9 +7,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A water filtration machine's update runs its timers and makes its water and salt. It only runs in the game of
-///     the player simulating the machine (see <see cref="FiltrationMachines" />), who then tells everyone the timers.
-///     That player draws base power for it as well (see <see cref="BasePowerConsumptionForwarder.ConsumeEnergy" />).
+///     Only the client simulating a filtration machine runs its timers and draws its base power; it then broadcasts the timers.
 /// </summary>
 public sealed partial class FiltrationMachine_UpdateFiltering_Patch : NitroxPatch, IDynamicPatch
 {
@@ -21,9 +19,7 @@ public sealed partial class FiltrationMachine_UpdateFiltering_Patch : NitroxPatc
     }
 
     /*
-     * PowerSystem.ConsumeEnergy(powerRelay, 0.85f * dayNightSpeed, out float _);
-     * becomes
-     * FiltrationMachine_UpdateFiltering_Patch.ConsumeEnergy(powerRelay, 0.85f * dayNightSpeed, out float _, this);
+     * PowerSystem.ConsumeEnergy(...)  =>  FiltrationMachine_UpdateFiltering_Patch.ConsumeEnergy(powerRelay, 0.85f * dayNightSpeed, out float _, this);
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

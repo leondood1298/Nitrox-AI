@@ -4,7 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A partition door opens for the other players inside a base as for this game's own (see <see cref="PartitionDoors" />).
+///     A partition door opens for remote players inside a base as for the local player (see <see cref="PartitionDoors" />).
 /// </summary>
 public sealed partial class BasePartitionDoor_GetState_Patch : NitroxPatch, IDynamicPatch
 {

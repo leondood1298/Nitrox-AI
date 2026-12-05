@@ -38,7 +38,6 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
 
         DefaultWorldEntitySpawner.SetupObject(entity, parent, groupObject, entity.TechType.ToUnity(), false);
 
-        // A group in a cell is kept in it by its LargeWorldEntity; one without would never be registered in any cell
         bool registersInCell = !parent.HasValue && largeWorldEntity;
         if (!parent.HasValue && !largeWorldEntity)
         {
@@ -62,8 +61,7 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
 
         while (stack.Count > 0)
         {
-            // Children are spawned over several frames, and the group can be destroyed meanwhile: by the server
-            // (destroyed or resynced), or with the object a nested group hangs under
+            // Children are spawned over several frames, and the group can be destroyed meanwhile
             if (EndIfGroupGone(placeholderGroupEntity, groupObject))
             {
                 yield break;
@@ -98,7 +96,6 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
                     continue;
             }
 
-            // A child spawned over several frames went with a group destroyed meanwhile
             if (EndIfGroupGone(placeholderGroupEntity, groupObject))
             {
                 yield break;
@@ -141,8 +138,7 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
 
         if (registersInCell)
         {
-            // The cell may have gone to sleep while the group was spawned over several frames: registered in it, the group
-            // would wait inactive among the cell's waiters with all its ids taken until the cell woke again
+            // A cell that went to sleep meanwhile would keep the group inactive with its ids taken until it woke
             if (!EntityCells.IsAwake(entity.AbsoluteEntityCell))
             {
                 entities.AbandonSpawn(entity, groupObject);
@@ -158,8 +154,7 @@ internal sealed class PlaceholderGroupWorldEntitySpawner(Entities entities, Worl
     public bool SpawnsOwnChildren() => true;
 
     /// <summary>
-    ///     Ends a spawn whose group object was destroyed before its children were all spawned. The children spawned so far
-    ///     went with it, so none of them counts as spawned any more, unless the group was already spawned again in its place.
+    ///     Ends a spawn whose group object was destroyed before all its children spawned.
     /// </summary>
     private bool EndIfGroupGone(PlaceholderGroupWorldEntity entity, GameObject groupObject)
     {

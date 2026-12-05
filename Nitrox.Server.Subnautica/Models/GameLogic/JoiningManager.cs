@@ -69,19 +69,14 @@ internal sealed class JoiningManager(
         FINISHED,
         DISCONNECTED,
         TIMED_OUT,
-        /// <summary>The snapshot could not be gathered or sent.</summary>
         FAILED
     }
 
     internal const string SYNC_FAILED_REASON = "The server could not send you the world. Its log has the details; try joining again.";
 
     /// <summary>
-    ///     Sends the snapshot, or kicks the player with a reason if that fails.
+    ///     Kicks the player if sending fails; otherwise they would wait on the loading screen forever.
     /// </summary>
-    /// <remarks>
-    ///     A failure must not only be logged: the queue would go on to the next player while this one, already made a
-    ///     player and getting every broadcast, waited on the loading screen with no end.
-    /// </remarks>
     private async Task<bool> TrySendInitialSyncAsync(SessionId sessionId, string name)
     {
         try
@@ -92,15 +87,12 @@ internal sealed class JoiningManager(
         catch (Exception ex)
         {
             logger.ZLogError(ex, $"Could not send the world to {name}; they are disconnected");
-            // The kicked game disconnects itself (UserKickedProcessor), which cleans up the session
+            // The kicked client disconnects itself (UserKickedProcessor), which cleans up the session
             await packetSender.SendPacketAsync(new PlayerKicked(SYNC_FAILED_REASON), sessionId);
             return false;
         }
     }
 
-    /// <summary>
-    ///     Waits until the player reports that it applied the snapshot, leaves, or takes longer than the timeout.
-    /// </summary>
     internal static async Task<SyncOutcome> WaitForSyncAsync(Task finished, Func<bool> isConnected, TimeSpan timeout, TimeSpan pollPeriod, TimeProvider? timeProvider = null)
     {
         timeProvider ??= TimeProvider.System;
@@ -125,12 +117,9 @@ internal sealed class JoiningManager(
     }
 
     /// <summary>
-    ///     A player reports that its game applied the snapshot.
+    ///     A player whose sync had already timed out is announced to the others here, as nothing else would announce it.
     /// </summary>
-    /// <returns>
-    ///     True if the player is the one the queue waits for. A player whose sync had already timed out is announced to
-    ///     the others here, as nothing else would announce it.
-    /// </returns>
+    /// <returns>True if the player is the one the queue waits for.</returns>
     public async Task<bool> SyncFinishedAsync(Player player)
     {
         lock (syncLocker)
@@ -214,7 +203,6 @@ internal sealed class JoiningManager(
                         break;
                     case SyncOutcome.TIMED_OUT:
                         logger.ZLogInformation($"Initial sync timed out for player {name}");
-                        // The kicked game disconnects itself (UserKickedProcessor)
                         await packetSender.SendPacketAsync(new PlayerKicked("Initial sync took too long and timed out"), sessionId);
                         break;
                     default:
@@ -290,20 +278,17 @@ internal sealed class JoiningManager(
             player.Position = player.Entity.Transform.Position;
             player.Rotation = player.Entity.Transform.Rotation;
         }
-        // The Cyclops or base they were in was destroyed while they were away: they come back in their Lifepod, as a new
-        // player does (no position makes the client use the Lifepod's spawn point)
+        // Their Cyclops or base was destroyed while they were away: no position makes the client use the Lifepod's spawn point
         else if (player.SubRootId.HasValue && !entityRegistry.TryGetEntityById(player.SubRootId.Value, out Entity _))
         {
             logger.ZLogInformation($"{player.Name} was in {player.SubRootId.Value}, which is gone; they come back in their Lifepod");
             player.SubRootId = assignedEscapePodId;
             player.Position = NitroxVector3.Zero;
-            // The other players' games drop a body whose parent they cannot find
+            // Other clients drop a body whose parent they cannot find
             entityRegistry.ReparentEntity(player.Entity, assignedEscapePodId);
         }
 
-        // With every Scanner Room, and the cameras in its docks, as a copy from one moment: the packet is serialized on
-        // this thread while packet processors keep changing the live rooms on theirs.
-        // And everything else copied whole, as players keep moving items between lockers while it is serialized
+        // Copied, Scanner Rooms included: the packet is serialized here while packet processors keep changing the live entities
         List<GlobalRootEntity> globalRootEntities = EntityCopies.Copy(scannerRoomManager.DetachRooms(worldEntityManager.GetGlobalRootEntities(true)), out bool torn);
         if (torn)
         {
@@ -311,13 +296,12 @@ internal sealed class JoiningManager(
         }
         bool isFirstPlayer = playerManager.GetConnectedPlayers().Count == 1;
 
-        // The infection is the world's, not the player's: stages and the cure that happened while they were away count.
-        // A save without stats gets the starting ones, which the game would otherwise keep from its fresh player.
+        // The infection is the world's, not the player's: stages and the cure that happened while they were away count
         SubnauticaServerOptions serverOptions = options.Value;
         player.Stats = storyManager.WithSharedInfection(player.Stats ?? new PlayerStatsData(serverOptions.DefaultOxygenValue, serverOptions.DefaultMaxOxygenValue, serverOptions.DefaultHealthValue,
                                                                                             serverOptions.DefaultHungerValue, serverOptions.DefaultThirstValue, serverOptions.DefaultInfectionValue));
 
-        // Beacons and vehicles that were removed since the player last joined; other players' pings are keyed by their entity
+        // Other players' pings are keyed by their entity
         PingPreferenceAuthority.RemoveGone(player.PingInstancePreferences,
                                            id => entityRegistry.TryGetEntityById(id, out Entity _) || playerManager.GetAllPlayers().Any(other => other.GameObjectId == id));
 
@@ -384,8 +368,7 @@ internal sealed class JoiningManager(
     }
 
     /// <summary>
-    ///     The body's equipment list, which the other games show, made again from the items the server holds as the
-    ///     player's equipped ones, which the joining game puts on (see <see cref="PlayerMetadataAuthority.FromEquippedItems" />).
+    ///     Rebuilds the body's equipment, which the other clients show, from the items the server holds as the player's equipped ones.
     /// </summary>
     private void RebuildBodyEquipment(Player player)
     {

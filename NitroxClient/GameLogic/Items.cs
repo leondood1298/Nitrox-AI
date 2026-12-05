@@ -121,8 +121,7 @@ public class Items
             waterParkCreature.ManagedUpdate();
         }
 
-        // Before it is given an id: an object with an id is taken for one that is shared, whose own code only its
-        // simulating game runs, and this one never gets a simulating game
+        // Before it is given an id: an object with an id is treated as shared, which only its simulating client runs
         PrefabIdentifier prefabIdentifier = gameObject.GetComponent<PrefabIdentifier>();
         if (!prefabIdentifier)
         {
@@ -139,8 +138,7 @@ public class Items
         WorldEntity droppedItem;
         List<Entity> childrenEntities = GetPrefabChildren(gameObject, id, entityMetadataManager).Concat(GetStoredItems(gameObject, id, entityMetadataManager)).ToList();
         // Reflects the tool's actual current battery state (if any); never assumes a default one, since a dropped item always already exists.
-        // A Scanner Room camera's battery is not an entity of its own: its energy is synced with the camera itself
-        // (see Battery_charge_set_Patch), so it must not be announced as a child here.
+        // A Scanner Room camera's battery energy is synced with the camera itself (see Battery_charge_set_Patch)
         if (!gameObject.GetComponent<MapRoomCamera>())
         {
             BatteryChildEntityHelper.TryPopulateInstalledBattery(gameObject, childrenEntities, id, entityMetadataManager, allowDefaultBattery: false);
@@ -213,7 +211,6 @@ public class Items
         int level = gameObject.TryGetComponent(out LargeWorldEntity largeWorldEntity) ? (int)largeWorldEntity.cellLevel : 0;
 
         List<Entity> childrenEntities = GetPrefabChildren(gameObject, id, entityMetadataManager).ToList();
-        // A placed object with a battery keeps it as its installed battery, as a dropped one does
         BatteryChildEntityHelper.TryPopulateInstalledBattery(gameObject, childrenEntities, id, entityMetadataManager, allowDefaultBattery: false);
         WorldEntity placedItem;
 
@@ -243,8 +240,6 @@ public class Items
     // This function will record any notable children of the dropped item as a PrefabChildEntity.  In this case, a 'notable'
     // child is one that UWE has tagged with a PrefabIdentifier (class id) and has entity metadata that can be extracted.
     // A battery in a tool's battery slot is not one of them: it is the tool's InstalledBatteryEntity (BatteryChildEntityHelper).
-    // Recorded here too, the server would keep two children with the battery's id, one of which would not receive the
-    // charge and give the tool a stale charge after a rejoin.
     public static IEnumerable<Entity> GetPrefabChildren(GameObject gameObject, NitroxId parentId, EntityMetadataManager entityMetadataManager)
     {
         HashSet<GameObject> installedBatteries = GetInstalledBatteries(gameObject);
@@ -276,9 +271,6 @@ public class Items
         }
     }
 
-    /// <summary>
-    ///     The batteries sitting in the battery slots of <paramref name="gameObject" /> and its children.
-    /// </summary>
     private static HashSet<GameObject> GetInstalledBatteries(GameObject gameObject)
     {
         HashSet<GameObject> batteries = [];
@@ -293,11 +285,7 @@ public class Items
         return batteries;
     }
 
-    /// <summary>
-    ///     Called after the game set an item aside for its player until the inventory has room (Inventory.AddPending). The
-    ///     server keeps it in the player's inventory meanwhile, so it is not lost if the player leaves first; the game
-    ///     picks it up for real once there is room.
-    /// </summary>
+    // Inventory.AddPending sets an item aside until there is room; the server keeps it in the inventory meanwhile
     public void Pending(Pickupable pickupable)
     {
         if (pickupable && Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted)
@@ -306,10 +294,7 @@ public class Items
         }
     }
 
-    /// <summary>
-    ///     Called after the game secured everything the player carries (entering a base or vehicle): the server keeps it, so
-    ///     that the items are safe on death after a rejoin too.
-    /// </summary>
+    // Called after the game secured what the player carries (entering a base or vehicle), so it stays secured after a rejoin
     public void InventorySecured()
     {
         if (Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted)
@@ -318,10 +303,6 @@ public class Items
         }
     }
 
-    /// <summary>
-    ///     An item this game just made, which the server does not know yet (a crafted item, a picked fruit, a resource
-    ///     of a broken outcrop).
-    /// </summary>
     private bool IsNewItem(GameObject gameObject)
     {
         return !gameObject.TryGetNitroxId(out NitroxId id) || !entities.IsKnownEntity(id);
@@ -365,11 +346,7 @@ public class Items
         return inventoryItemEntity;
     }
 
-    /// <summary>
-    ///     The items stored in an item: the torpedoes in a torpedo module or a Prawn Suit torpedo arm (which come with two
-    ///     when crafted). They go wherever the item goes; without them, a module put into a vehicle or taken out of it would
-    ///     arrive empty on the server, for the other players and after a restart.
-    /// </summary>
+    // The torpedoes in a torpedo module or a Prawn Suit torpedo arm, which go wherever the item goes
     public static IEnumerable<Entity> GetStoredItems(GameObject gameObject, NitroxId parentId, EntityMetadataManager entityMetadataManager)
     {
         if (!gameObject.TryGetComponent(out SeamothStorageContainer storage) || storage.container == null)
@@ -394,11 +371,7 @@ public class Items
         UnityEngine.Object.Destroy(gameObject.GetComponent<RemotelyControlled>());
     }
 
-    /// <summary>
-    ///     The kind an item is kept as. An egg whose creature the player does not know yet shows as an unknown egg
-    ///     (CreatureEgg.Awake overrides its kind locally); kept as such, the entity carried that name for everybody even
-    ///     once the creature was known. Every game works out the shown name itself from what its player knows.
-    /// </summary>
+    // CreatureEgg.Awake shows an egg of an unknown creature as an unknown egg locally; the entity keeps the real kind
     public static TechType SyncedTechType(GameObject gameObject, TechType shownTechType)
     {
         return gameObject.TryGetComponent(out CreatureEgg creatureEgg) && creatureEgg.eggType != TechType.None ? creatureEgg.eggType : shownTechType;

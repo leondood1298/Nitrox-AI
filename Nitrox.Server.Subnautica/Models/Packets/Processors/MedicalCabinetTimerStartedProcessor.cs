@@ -7,8 +7,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Gives a medical cabinet one timer for all players: each game starts its own when it loads a cabinet, at a different
-///     moment, so the first medkit would appear at different times.
+///     Gives a medical cabinet one timer for all players: each client starts its own when it loads the cabinet.
 /// </summary>
 internal sealed class MedicalCabinetTimerStartedProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, ILogger<MedicalCabinetTimerStartedProcessor> logger)
     : IAuthPacketProcessor<MedicalCabinetTimerStarted>

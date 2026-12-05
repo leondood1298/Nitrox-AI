@@ -3,8 +3,7 @@ using System;
 namespace NitroxClient.GameLogic.Settings;
 
 /// <summary>
-///     Keeps the PDA from pausing the game during a multiplayer session without touching the player's own PDA pause
-///     setting, which the game saves in its options file and which single-player play keeps using.
+///     Keeps the PDA from pausing the game in multiplayer without changing the player's saved PDA pause setting.
 /// </summary>
 public sealed class PdaPauseOverride(Func<bool> getPdaPause, Action<bool> setPdaPause)
 {
@@ -34,9 +33,7 @@ public sealed class PdaPauseOverride(Func<bool> getPdaPause, Action<bool> setPda
         playerValue = null;
     }
 
-    /// <summary>
-    ///     The options file is read and written in one method; it must see the player's value either way.
-    /// </summary>
+    // The options file is read and written in one method; it must see the player's value either way
     public void BeforeSettingsSerialized()
     {
         if (playerValue.HasValue)

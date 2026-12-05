@@ -12,14 +12,7 @@ using Nitrox.Model.Platforms.OS.Shared;
 
 namespace Nitrox.Launcher.Models.Services;
 
-/// <summary>
-///     Brings an already open launcher of the same installation forward instead of opening a second one.
-/// </summary>
-/// <remarks>
-///     Every build's launcher is called Nitrox.Launcher. Matching by that name alone would make a newly built launcher
-///     quietly close and bring up an older build that is still open. A launcher of another installation is let through
-///     with a warning; each installation has its own pipe to its servers.
-/// </remarks>
+// Brings an open launcher of the same installation forward; one of another installation is only warned about
 internal sealed class PreventMultipleAppInstancesService : IHostedLifecycleService
 {
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -73,10 +66,7 @@ internal sealed class PreventMultipleAppInstancesService : IHostedLifecycleServi
         }
     }
 
-    /// <summary>
-    ///     Whether two launcher folders are one installation. An unreadable folder counts as the same, which keeps the old
-    ///     behaviour of one launcher at a time.
-    /// </summary>
+    // An unreadable folder counts as the same installation
     internal static bool IsSameInstallation(string? otherFolder, string ownFolder) =>
         otherFolder == null || LauncherConstants.GetInstallationId(otherFolder) == LauncherConstants.GetInstallationId(ownFolder);
 

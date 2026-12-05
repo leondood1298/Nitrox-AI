@@ -5,17 +5,10 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     The players a creature of the simulating game notices, alike: this game's own player and the bodies of the others.
-///     Several of the game's behaviours only look at Player.main, so that a creature stared at, inspected, fled from or
-///     preferred to attack only its simulating player, even with another player beside it. Their patches ask here instead.
+///     The local and remote players a creature notices. Several of the game's behaviours only look at Player.main; their patches ask here instead.
 /// </summary>
-/// <remarks>Unity-bound but for <see cref="NearestIndex" />.</remarks>
 public static class CreaturePlayers
 {
-    /// <summary>
-    ///     A player a creature may notice now: this game's player, or another player's body, that can be attacked (not in a
-    ///     base, Cyclops or Lifepod, not in creative mode) and is alive.
-    /// </summary>
     public static List<GameObject> Attackable(PlayerManager playerManager)
     {
         List<GameObject> players = [];
@@ -34,7 +27,6 @@ public static class CreaturePlayers
         return players;
     }
 
-    /// <returns>The nearest attackable player within <paramref name="maxDistance" /> that <paramref name="accept" /> accepts, or null.</returns>
     public static GameObject? NearestAttackable(PlayerManager playerManager, Vector3 from, float maxDistance, Func<GameObject, bool>? accept = null)
     {
         List<GameObject> players = Attackable(playerManager);
@@ -49,10 +41,7 @@ public static class CreaturePlayers
         return nearest >= 0 ? players[nearest] : null;
     }
 
-    /// <returns>
-    ///     Where the nearest player of any kind (alive or not, anywhere) is, for a creature that only bothers to look
-    ///     around when a player is near it; far away when there is none.
-    /// </returns>
+    /// <returns>The nearest player, alive or not; far away when there is none.</returns>
     public static Vector3 NearestPosition(PlayerManager playerManager, Vector3 from)
     {
         Vector3 nearest = Player.main ? Player.main.transform.position : new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
@@ -74,9 +63,6 @@ public static class CreaturePlayers
         return nearest;
     }
 
-    /// <summary>
-    ///     Where to look at a player: the local player's view, another player's head.
-    /// </summary>
     public static Vector3 EyePosition(GameObject player)
     {
         if (Player.main && player == Player.main.gameObject && MainCamera.camera)
@@ -86,7 +72,6 @@ public static class CreaturePlayers
         return player.transform.position;
     }
 
-    /// <returns>The index of the nearest accepted entry within <paramref name="maxDistance" />, or -1.</returns>
     public static int NearestIndex(IReadOnlyList<float> distances, IReadOnlyList<bool> accepted, float maxDistance)
     {
         int nearest = -1;

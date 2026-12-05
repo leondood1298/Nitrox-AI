@@ -14,16 +14,12 @@ using Nitrox.Server.Subnautica.Models.Serialization.World;
 namespace Nitrox.Server.Subnautica.Services;
 
 /// <summary>
-///     Tracks bans. A ban holds an IP address, a player's key (see <see cref="Nitrox.Model.MultiplayerSession.PlayerIdentityProof" />),
-///     or both: the key keeps the player out from another address, the address keeps out a new key from the same place.
-///     Keeps its own save file (independent from <see cref="WorldService" />'s save/load cycle) so that old saves created
-///     before this feature existed keep loading fine.
+///     Tracks bans of an IP address, a player's key (see <see cref="Nitrox.Model.MultiplayerSession.PlayerIdentityProof" />),
+///     or both. Keeps its own save file, independent from <see cref="WorldService" />'s save/load cycle.
 /// </summary>
 internal sealed class BanService(ServerJsonSerializer serializer, IOptions<ServerStartOptions> startOptions, ILogger<BanService> logger) : BackgroundService, ISaveState
 {
-    /// <summary>
-    ///     The rank assumed for a ban saved before the issuer's rank was kept: every ban needed at least a moderator.
-    /// </summary>
+    // For a ban saved without the issuer's rank: every ban needed at least a moderator
     internal const Perms UNKNOWN_ISSUER_RANK = Perms.MODERATOR;
 
     private readonly List<BanEntry> bans = [];
@@ -51,9 +47,6 @@ internal sealed class BanService(ServerJsonSerializer serializer, IOptions<Serve
     /// </summary>
     public bool IsBanned(IPAddress ip) => FindActive(entry => ip.Equals(entry.IP)) != null;
 
-    /// <summary>
-    ///     Returns whether the player key currently has an active ban.
-    /// </summary>
     public bool IsKeyBanned(string? publicKey) => publicKey != null && FindActive(entry => entry.PlayerPublicKey == publicKey) != null;
 
     /// <summary>
@@ -96,8 +89,7 @@ internal sealed class BanService(ServerJsonSerializer serializer, IOptions<Serve
     }
 
     /// <summary>
-    ///     Lifts the bans <paramref name="matches" /> selects, as far as someone of rank <paramref name="rank" /> may: a ban
-    ///     can be lifted only by the rank that issued it or higher.
+    ///     A ban can be lifted only by the rank that issued it or higher.
     /// </summary>
     public async Task<UnbanResult> UnbanAsync(Func<BanEntry, bool> matches, Perms rank)
     {
@@ -284,18 +276,13 @@ internal sealed class BanService(ServerJsonSerializer serializer, IOptions<Serve
             set => IP = string.IsNullOrEmpty(value) ? null : IPAddress.Parse(value);
         }
 
-        /// <summary>
-        ///     The banned player's key, so that the ban follows them to another address. Null for a ban of a raw address.
-        /// </summary>
         public string? PlayerPublicKey { get; init; }
 
         public string? PlayerName { get; init; }
         public string Reason { get; init; } = "";
         public string BannedBy { get; init; } = "";
 
-        /// <summary>
-        ///     The rank of whoever issued the ban; only that rank or higher may lift it. Null for a ban saved before this was kept.
-        /// </summary>
+        // Only that rank or higher may lift the ban
         public Perms? IssuerRank { get; init; }
 
         public DateTimeOffset BannedAtUtc { get; init; }

@@ -7,9 +7,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Syncs a fish's breeding time. Every game breeds the fish of a containment and may choose another partner; only the
-///     game of the player who simulates the containment makes the newborn (WaterParkCreature_BornAsync_Patch), so its
-///     breeding times are the ones sent. A fish outside any containment is reported by its own simulating player.
+///     Syncs a fish's breeding time from the client simulating its containment, which makes the newborn, or the fish itself.
 /// </summary>
 public sealed partial class WaterParkCreature_ResetBreedTime_Patch : NitroxPatch, IDynamicPatch
 {

@@ -11,22 +11,11 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     The Sea Emperor babies that appear in the world after leaving the prison (SeaEmperorBabiesSpawner), and what any
-///     baby that is an entity drops.<br />
-///     The game makes the outside babies once, when the spawner first loads after they left, and saves them. Here they are
-///     made once for everybody as entities:<br />
-///     - one player at a time makes them: the one holding the exclusive lock on the spawner's claim id. The others wait
-///     until the babies are made (the spawner's goal is shared); if the maker leaves before it is done, the lock is free and
-///     the next player makes the rest<br />
-///     - each baby (and the cure ball it drops at once) has an id fixed by its spawn point, so a baby that is made again by
-///     the next player is the same entity, never a second one<br />
-///     - a baby's size and drops are its metadata, so that whoever simulates it drops no more than the game allows
+///     The Sea Emperor babies outside the prison (SeaEmperorBabiesSpawner), made once as entities by the client with the
+///     exclusive lock on the spawner's claim id. Each baby and its cure ball have an id fixed by the spawn point.
 /// </summary>
 public class SeaEmperorBabies
 {
-    /// <summary>
-    ///     Seconds a player who could not take the claim waits before trying again.
-    /// </summary>
     private const float CLAIM_RETRY_INTERVAL = 5f;
 
     private readonly Entities entities;
@@ -49,7 +38,7 @@ public class SeaEmperorBabies
     /// </summary>
     public IEnumerator Spawn(SeaEmperorBabiesSpawner spawner)
     {
-        // The completed goals of the world are known once the player is in
+        // The completed goals are known once the initial sync is done
         while (!Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted)
         {
             yield return null;
@@ -75,7 +64,6 @@ public class SeaEmperorBabies
                 }
                 if (!acquired.Value)
                 {
-                    // Somebody else is making them
                     yield return new WaitForSeconds(CLAIM_RETRY_INTERVAL);
                     continue;
                 }
@@ -106,7 +94,7 @@ public class SeaEmperorBabies
 
             if (spawner && allMade)
             {
-                // Shared with the others, whose spawners then stop waiting; and with joiners, whose spawners make nothing
+                // Shared, so the other clients' spawners stop waiting
                 spawner.babiesSpawnedGoal.Trigger();
                 break;
             }
@@ -120,7 +108,7 @@ public class SeaEmperorBabies
     }
 
     /// <summary>
-    ///     Called before SeaEmperorBaby_Start_Patch makes a baby swim to its mother: an outside baby has no business there.
+    ///     An outside baby must not swim to its mother (SeaEmperorBaby_Start_Patch).
     /// </summary>
     public bool IsOutsideBaby(SeaEmperorBaby baby)
     {
@@ -128,8 +116,7 @@ public class SeaEmperorBabies
     }
 
     /// <summary>
-    ///     Called before DropEnzymes.Update. A baby that is an entity drops on the timer of its simulating player only, so
-    ///     that the count of its drops is one count.
+    ///     A baby entity drops on the simulating client's timer only, so its drops are counted once.
     /// </summary>
     public bool MayDrop(DropEnzymes dropEnzymes)
     {
@@ -137,9 +124,6 @@ public class SeaEmperorBabies
         return !baby || !baby.TryGetNitroxId(out NitroxId babyId) || simulationOwnership.HasAnyLockType(babyId);
     }
 
-    /// <summary>
-    ///     Called after DropEnzymes.Update counted a drop.
-    /// </summary>
     public void OnDropped(DropEnzymes dropEnzymes)
     {
         SeaEmperorBaby baby = dropEnzymes.GetComponentInParent<SeaEmperorBaby>();
@@ -201,7 +185,6 @@ public class SeaEmperorBabies
         outsideBabyIds.Add(babyId);
         simulationOwnership.TakeOwnership(babyId, SimulationLockType.TRANSIENT, true);
 
-        // What SeaEmperorBabiesSpawner does
         baby.SetScale(spawner.babyScale);
         baby.dropEnzymes.enabled = true;
         baby.dropEnzymes.spawnLimit = SeaEmperorBabyRules.OUTSIDE_DROP_LIMIT;
@@ -215,7 +198,7 @@ public class SeaEmperorBabies
         }
         LargeWorldEntity.Register(babyObject);
 
-        // The ball before the baby: a baby that is announced is never made again, a ball made again keeps its id
+        // The ball before the baby: an announced baby is never made again, a ball made again keeps its id
         if (ball)
         {
             LargeWorldEntity.Register(ball);

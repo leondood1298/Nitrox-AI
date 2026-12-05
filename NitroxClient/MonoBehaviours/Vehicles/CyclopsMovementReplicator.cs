@@ -20,18 +20,9 @@ public class CyclopsMovementReplicator : VehicleMovementReplicator
     private bool throttleApplied;
     private float steeringWheelYaw;
 
-    /// <summary>
-    ///     Whether the player piloting this Cyclops in another game is throttling it now. The game reads its own
-    ///     <see cref="SubControl.appliedThrottle" /> for the noise (half without throttle, which creatures hear and the
-    ///     noise bar shows) and for the engine overheating at flank, so this copy must have it too (see
-    ///     SubControl_Update_Patch).
-    /// </summary>
+    // The game reads SubControl.appliedThrottle for the noise and engine overheating (see SubControl_Update_Patch)
     public bool ThrottleApplied => throttleApplied;
 
-    /// <summary>
-    ///     A throttle only counts while a player pilots the Cyclops: a snapshot sent before the pilot left must not keep
-    ///     the copy throttled.
-    /// </summary>
     public static bool IsThrottledByPilot(bool snapshotThrottleApplied, bool hasPilot) => snapshotThrottleApplied && hasPilot;
 
     public new void Awake()

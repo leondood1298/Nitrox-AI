@@ -7,21 +7,13 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Sends a hit on a creature, a vehicle or a Cyclops to the target's simulating player, the only one changing its health.
-///     When nobody simulates it, the hit goes back to the sender, who applies it on a creature like before and drops it on a
-///     vehicle (whose health only a simulating player changes).
+///     Sends a hit to the target's simulating player, the only one changing its health; when nobody simulates it, back to the sender.
 /// </summary>
 internal sealed class DamageActionProcessor(SimulationOwnershipData simulationOwnershipData, EntityRegistry entityRegistry, ILogger<DamageActionProcessor> logger)
     : IAuthPacketProcessor<DamageAction>
 {
-    /// <summary>
-    ///     Far above what all hits of one type summed within a tenth of a second come to, and above every creature's and vehicle's health.
-    /// </summary>
     internal const float MAX_DAMAGE = 100000f;
 
-    /// <summary>
-    ///     The hit's place relative to its target: far beyond the largest creature.
-    /// </summary>
     internal const float MAX_LOCAL_DISTANCE = 10000f;
 
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
@@ -35,7 +27,6 @@ internal sealed class DamageActionProcessor(SimulationOwnershipData simulationOw
             logger.ZLogWarningOnce($"Ignoring a hit of {packet.OriginalDamage} on {packet.TargetId} from {context.Sender.Name}: its values are out of range");
             return;
         }
-        // An id the server does not know still goes back to its sender below, who is the only one it can change
         if (entityRegistry.TryGetEntityById(packet.TargetId, out Entity? target) && !TakesHits(target))
         {
             logger.ZLogWarningOnce($"Ignoring a hit on {packet.TargetId} from {context.Sender.Name}: a {target.GetType().Name} takes no forwarded hits");
@@ -52,14 +43,13 @@ internal sealed class DamageActionProcessor(SimulationOwnershipData simulationOw
                 return;
             }
 
-            // Nobody simulates it (e.g. a creature the server doesn't simulate): the attacker decides like before
+            // Nobody simulates it: the attacker decides
             logger.ZLogDebug($"Nobody simulates {packet.TargetId}, sending the hit of {packet.OriginalDamage} back to {context.Sender.Name}");
             await context.ReplyAsync(packet);
             return;
         }
 
         logger.ZLogTrace($"Sending hit of {packet.OriginalDamage} ({packet.Type}) on {packet.TargetId} from {context.Sender.Name} to simulating player {simulatingPlayer.Name}");
-        // Also covers the sender being the simulating player without knowing it yet: its SimulationOwnershipChange went out earlier on the same ordered channel
         await context.SendAsync(packet, simulatingPlayer.SessionId);
     }
 
@@ -71,8 +61,5 @@ internal sealed class DamageActionProcessor(SimulationOwnershipData simulationOw
                Math.Abs(packet.LocalPosition.Y) <= MAX_LOCAL_DISTANCE && Math.Abs(packet.LocalPosition.Z) <= MAX_LOCAL_DISTANCE;
     }
 
-    /// <summary>
-    ///     A creature, a vehicle or a Cyclops: not an item in an inventory, a base piece or a player.
-    /// </summary>
     internal static bool TakesHits(Entity target) => target is VehicleEntity || RemoveCreatureCorpseProcessor.MayBeCreature(target);
 }

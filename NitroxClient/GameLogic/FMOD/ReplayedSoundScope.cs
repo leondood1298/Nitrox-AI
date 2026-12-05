@@ -5,9 +5,8 @@ using NitroxClient.Communication;
 namespace NitroxClient.GameLogic.FMOD;
 
 /// <summary>
-///     Marks sounds this game plays because it repeats something another player did (a packet it received, or what such a
-///     packet started later). The player who did it already sends the sound to everyone, so it is not sent on again, and a
-///     non-positional sound is faded by the distance to where it happens instead of playing at full volume everywhere.
+///     Marks sounds we play to repeat what a remote player did: they are not sent on again, and a non-positional one is
+///     faded by distance.
 /// </summary>
 public readonly struct ReplayedSoundScope : IDisposable
 {

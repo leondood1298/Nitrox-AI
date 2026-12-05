@@ -14,12 +14,8 @@ namespace NitroxClient.MonoBehaviours;
 
 /// <summary>
 /// Gives the bulkhead doors of a <see cref="Base"/> their <see cref="BulkheadDoorEntity"/> id, and assigns it back after each <see cref="Base.RebuildGeometry"/>.
+/// Like the game, a door is identified by its <see cref="Base.Face"/>, stored relative to the anchor so it stays valid when the base grows.
 /// </summary>
-/// <remarks>
-/// Doors are created by <see cref="Base.BuildCorridorGeometry"/> and have no identity of their own, unlike wreck doors which are spawned from server entities.
-/// The game identifies a door by the <see cref="Base.Face"/> it sits on, so we do the same. The face cell is stored relative to the anchor
-/// (see <see cref="Base.anchor"/>) so that it stays valid when the base grows.
-/// </remarks>
 public class BulkheadDoorManager : MonoBehaviour
 {
     private const int DIRECTION_COUNT = 6;
@@ -52,9 +48,6 @@ public class BulkheadDoorManager : MonoBehaviour
         AssignIds(false);
     }
 
-    /// <summary>
-    /// Called when a player toggled a door of this base.
-    /// </summary>
     public void OnDoorStateChanged(BulkheadDoor door, bool opened)
     {
         BulkheadDoorMetadata metadata = new(opened);
@@ -82,22 +75,16 @@ public class BulkheadDoorManager : MonoBehaviour
         this.Resolve<IPacketSender>().Send(new BulkheadDoorRegistered(entity));
     }
 
-    /// <summary>
-    /// Registers (or replaces) the entity of a door, and applies its state.
-    /// </summary>
     public void RegisterDoor(BulkheadDoorEntity entity)
     {
         doorsByFace[entity.Face] = entity;
-        // Only this door's state is new. The others kept the state they were registered with, and applying it would
-        // shut or open again, in this game only, every door toggled since.
+        // Only this door's state is new; the others' registered state would undo every toggle since
         AssignId(entity, true);
     }
 
     /// <summary>
-    ///     Forgets the door of a bulkhead that is deconstructed, so that a bulkhead built again on its face is a new door.
+    ///     Forgets a deconstructed bulkhead's door, so that a bulkhead built again on its face is a new door.
     /// </summary>
-    /// <param name="face">Anchor-relative face of the deconstructed bulkhead</param>
-    /// <returns>The id of the forgotten door, or null if it was never registered</returns>
     public NitroxId? DeregisterDoor(NitroxBaseFace face)
     {
         if (!doorsByFace.TryGetValue(face, out BulkheadDoorEntity entity))

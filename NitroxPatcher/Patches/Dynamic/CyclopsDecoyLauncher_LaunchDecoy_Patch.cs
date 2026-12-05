@@ -7,9 +7,6 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     Hands the decoy the launcher just made to <see cref="CyclopsDecoys" />, which shows it to the others.
-/// </summary>
 public sealed partial class CyclopsDecoyLauncher_LaunchDecoy_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((CyclopsDecoyLauncher t) => t.LaunchDecoy());

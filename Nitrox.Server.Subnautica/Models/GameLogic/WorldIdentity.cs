@@ -5,14 +5,9 @@ using Nitrox.Server.Subnautica.Models.Serialization;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     An identifier this world is given once and keeps in its save folder (so a backup, which copies the folder, keeps
-///     it too). Joining games derive the key their player name is tied to from it (see <see cref="PlayerIdentityKey" />).
-///     It is sent to every connecting game and is no secret.
+///     An identifier this world keeps in its save folder; joining clients derive the key their player name is tied to
+///     from it. It is sent to every connecting client and is no secret.
 /// </summary>
-/// <remarks>
-///     Kept in a file of its own, like the ban list, instead of in the world data, so that no other part of saving
-///     changes. A copied save folder is the same world as far as names are concerned.
-/// </remarks>
 internal sealed class WorldIdentity
 {
     internal const string FILE_NAME = "WorldIdentity.txt";
@@ -32,10 +27,7 @@ internal sealed class WorldIdentity
         this.logger = logger;
     }
 
-    /// <summary>
-    ///     True if no identifier was stored and this run made one. The keys names were tied to before were derived from
-    ///     another identifier (or none), so they can no longer match.
-    /// </summary>
+    // Keys tied before were derived from another identifier (or none), so they can no longer match
     public bool CreatedThisRun
     {
         get
@@ -47,9 +39,6 @@ internal sealed class WorldIdentity
 
     private bool createdThisRun;
 
-    /// <summary>
-    ///     The identifier, read from the save folder or made and written there the first time.
-    /// </summary>
     public string Value
     {
         get

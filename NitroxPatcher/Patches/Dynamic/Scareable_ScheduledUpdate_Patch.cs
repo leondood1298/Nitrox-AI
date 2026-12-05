@@ -7,11 +7,7 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A fish only looks for what frightens it while a player is near it, and the game only asks about its own player: a
-///     fish beside another player ignored them (and the Stalker or Reaper behind them) unless the simulating player was
-///     near too. Any player near it counts now (<see cref="CreaturePlayers" />).
-/// </summary>
+// A fish only looks for threats while the local player is near; any player near it counts instead
 public sealed partial class Scareable_ScheduledUpdate_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((Scareable t) => t.ScheduledUpdate());

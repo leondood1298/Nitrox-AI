@@ -4,11 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     Sent by a player whose game has no object for an entity that the server gave it to simulate, or whose movement the
-///     server keeps sending it. The server then gives the simulation to someone else and sends the entity again if the player
-///     sees its cell.
-/// </summary>
+// Sent for an entity the client was given to simulate, or keeps receiving movement for, but has no object for
 [Serializable]
 public sealed class SimulationOwnershipRelease : Packet
 {

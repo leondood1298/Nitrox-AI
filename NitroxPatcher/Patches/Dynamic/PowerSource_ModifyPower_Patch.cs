@@ -4,13 +4,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Reports energy drawn from a base power source that another player simulates (see
-///     <see cref="BasePowerConsumptionForwarder.SourceLevelChanged" />).
-///     <para>
-///     The game leaves a source's level alone in modes that do not require power, so a source simulated by a Creative
-///     player would never fill: the prefix applies what such a source generates itself (see
-///     <see cref="BasePowerSources.TryGenerateWithoutPowerRequirement" />).
-///     </para>
+///     Reports energy drawn from a base power source another client simulates. The game leaves a source's level alone in
+///     modes without power requirement, so the prefix applies what a source simulated by a Creative player generates.
 /// </summary>
 public sealed partial class PowerSource_ModifyPower_Patch : NitroxPatch, IDynamicPatch
 {

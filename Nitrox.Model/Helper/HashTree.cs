@@ -16,9 +16,6 @@ public sealed class HashTree
         return next;
     }
 
-    /// <summary>
-    ///     Removes every branch.
-    /// </summary>
     public void Clear() => data.Clear();
 
     /// <summary>

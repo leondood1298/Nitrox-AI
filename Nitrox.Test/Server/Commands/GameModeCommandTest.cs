@@ -9,8 +9,7 @@ using ServerPlayer = Nitrox.Server.Subnautica.Models.Player;
 namespace Nitrox.Test.Server.Commands;
 
 /// <summary>
-///     A changed game mode did not reach the player's connection context, which is what players joining later are sent, and
-///     a number that names no game mode was accepted.
+///     A changed game mode must reach the player's connection context, which is what players joining later are sent.
 /// </summary>
 [TestClass]
 public sealed class GameModeCommandTest

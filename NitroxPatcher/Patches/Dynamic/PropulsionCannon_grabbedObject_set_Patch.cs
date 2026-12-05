@@ -8,9 +8,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Tells other players what the propulsion cannon in the local player's hand, or the propulsion arm of the Prawn Suit
-///     the local player pilots, holds, for its beam and the glow around the object
-///     (<see cref="NitroxClient.MonoBehaviours.RemotePlayerToolLook" />).
+///     Tells other players what the local player's propulsion cannon or piloted Prawn Suit's propulsion arm holds, for its beam and glow.
 /// </summary>
 public sealed partial class PropulsionCannon_grabbedObject_set_Patch : NitroxPatch, IDynamicPatch
 {

@@ -5,22 +5,16 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     A creature decoy launched from a Cyclops, as the game of the player who launched it plays it. The other games show a
-///     copy: made where it was launched, put where it came to rest, removed when it ends.
-/// </summary>
+// A creature decoy launched from a Cyclops, for the other clients to show a copy
 [Serializable]
 public sealed class CyclopsDecoyUpdate : Packet
 {
     public enum Phase
     {
-        /// <summary>Left the launcher at <see cref="Position" /> and rises.</summary>
         LAUNCHED,
 
-        /// <summary>Came to rest at <see cref="Position" />.</summary>
         SETTLED,
 
-        /// <summary>Its lifetime is over.</summary>
         ENDED
     }
 

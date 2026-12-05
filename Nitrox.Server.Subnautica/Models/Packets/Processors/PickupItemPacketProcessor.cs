@@ -22,7 +22,7 @@ internal sealed class PickupItemPacketProcessor(EntityRegistry entityRegistry, W
     {
         NitroxId id = packet.Item.Id;
 
-        // Two games that took the same thing at the same moment: the first to tell the server gets it
+        // Two clients that took the same thing at the same moment: the first to tell us gets it
         if (packet.Source != null && !itemClaims.TryClaimSource(packet.Source, context.Sender, out string? winnerName, out bool reserved))
         {
             await ItemClaimCorrections.RemoveMadeItemAsync(context, packet.Item, winnerName, reserved);
@@ -34,7 +34,6 @@ internal sealed class PickupItemPacketProcessor(EntityRegistry entityRegistry, W
             return;
         }
 
-        // A picked up Scanner Room camera is handled there in full, any other item leaves the scan results it was in.
         if (await scannerRoomManager.EntityPickedUpAsync(context.Sender, packet.Item))
         {
             return;
@@ -58,15 +57,8 @@ internal sealed class PickupItemPacketProcessor(EntityRegistry entityRegistry, W
     }
 
     /// <summary>
-    ///     Whether the other players are sent an item that went into the sender's inventory.
+    ///     A new player's starting items arrive before the others know the player; they get them with the player's body.
     /// </summary>
-    /// <remarks>
-    ///     A brand-new player's game puts the starting items into its inventory while it is still loading, before the
-    ///     others are told the player exists (JoiningManager announces the player once its game finished loading). Their
-    ///     games had no body to put the items in yet and logged "Could not find parent" for each. The registry keeps the
-    ///     items as children of the player's body, and the announcement carries that body with them, so the others get the
-    ///     items in the player's inventory from there, once.
-    /// </remarks>
     internal static bool OthersAreTold(Entity item, NitroxId senderBodyId, bool senderHasFinishedLoading) => senderHasFinishedLoading || !Equals(item.ParentId, senderBodyId);
 
     private void StopTrackingExistingWorldEntity(NitroxId id)

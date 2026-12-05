@@ -7,27 +7,13 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Server.Subnautica.Models.Communication;
 
 /// <summary>
-///     Decides, from a packet's type and size alone, whether the server reads it at all. Anything on the open port can
-///     send anything, before any password or name is checked; reading is where a hostile packet does its harm.
+///     Decides from a packet's type and size alone whether the server reads it: anything on the open port can send
+///     anything before a password is checked. A session that has not joined may send only small anonymous packets.
 /// </summary>
-/// <remarks>
-///     <para>
-///         A session that has not joined has only the anonymous processors to talk to (the session policy, the
-///         reservation and the join request), so it may send only their packets, and only small ones. What it sends
-///         that only a player may send is ignored without reading.
-///     </para>
-///     <para>
-///         A player's packet may be as large as its type ever needs: <see cref="DEFAULT_MAX_BYTES" />, or the size in
-///         <see cref="MaxBytesOf" /> for the few types that carry pictures, bases or many entities. A larger one is
-///         dropped and logged rather than read.
-///     </para>
-/// </remarks>
 internal sealed class PacketReadGate(PacketRegistryService packetRegistryService, IOptions<SubnauticaServerOptions> options)
 {
-    /// <summary>The size a packet of a player may have unless its type is listed in <see cref="MaxBytesOf" />.</summary>
     public const int DEFAULT_MAX_BYTES = 64 * 1024;
 
-    /// <summary>The size a packet of a session that has not joined may have; its packets hold a name, a key and a password.</summary>
     public const int NOT_JOINED_MAX_BYTES = 4 * 1024;
 
     /// <summary>Room for the ids and lengths around a packet's large part.</summary>
@@ -60,19 +46,14 @@ internal sealed class PacketReadGate(PacketRegistryService packetRegistryService
 
     public enum Verdict
     {
-        /// <summary>Read and process it.</summary>
         READ,
 
         /// <summary>Leave it unread; the sender may stay.</summary>
         SKIP,
 
-        /// <summary>Not a packet this server can accept from this sender; it is dropped.</summary>
         REFUSE
     }
 
-    /// <param name="packetType">The type named in the packet's first bytes, or null if they name none.</param>
-    /// <param name="length">The packet's size in bytes.</param>
-    /// <param name="hasJoined">Whether the sender is a player.</param>
     public Verdict Check(Type? packetType, int length, bool hasJoined)
     {
         bool hasAnonymousProcessor = packetType != null &&
@@ -80,14 +61,11 @@ internal sealed class PacketReadGate(PacketRegistryService packetRegistryService
         return Decide(packetType, length, hasJoined, hasAnonymousProcessor, packetType == null ? 0 : MaxBytesOf(packetType));
     }
 
-    /// <summary>
-    ///     The largest packet of <paramref name="packetType" /> a player may send.
-    /// </summary>
     public int MaxBytesOf(Type packetType)
     {
         if (packetType == typeof(PictureFrameUpload))
         {
-            // The store refuses a picture over its own limit with a message the player sees; the gate must let it get there
+            // The store refuses a picture over its own limit with a message the player sees
             return (int)Math.Min(int.MaxValue, options.Value.PictureFrameMaxKilobytes * 1024L + ENVELOPE_BYTES);
         }
         return maxBytesByType.GetValueOrDefault(packetType, DEFAULT_MAX_BYTES);

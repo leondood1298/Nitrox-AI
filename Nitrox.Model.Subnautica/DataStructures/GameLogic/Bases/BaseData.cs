@@ -10,8 +10,7 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Bases;
 [DataContract]
 public class BaseData : IEquatable<BaseData>
 {
-    // Far above practical base sizes, while preventing untrusted save or packet data from
-    // driving the multi-array allocations in BuildEntitySpawner.ApplyBaseData without bound.
+    // Bounds the allocations in BuildEntitySpawner.ApplyBaseData from untrusted save or packet data.
     public const int MAX_CELL_COUNT = 1_000_000;
 
     [DataMember(Order = 1)]
@@ -42,8 +41,7 @@ public class BaseData : IEquatable<BaseData>
     public byte[] IsGlass;
 
     /// <summary>
-    /// Validates the compressed cell stream and reports whether at least one base cell is occupied.
-    /// This reads the run-length stream without allocating an array based on save or packet data.
+    /// Validates the compressed cell stream, without allocating from its data, and reports whether a cell is occupied.
     /// </summary>
     public bool TryHasOccupiedCell(out bool hasOccupiedCell)
     {
@@ -82,7 +80,6 @@ public class BaseData : IEquatable<BaseData>
                 readingZeroRun = !readingZeroRun;
             }
 
-            // A valid stream describes exactly PreCompressionSize cells.
             if (stream.ReadByte() != -1)
             {
                 hasOccupiedCell = false;

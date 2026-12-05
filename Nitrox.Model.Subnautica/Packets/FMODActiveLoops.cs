@@ -5,10 +5,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     The looping sounds of entities that play right now, sent to a player who joins. Without it a joiner would not hear
-///     a loop (a heated knife, a gun terminal, a fabricator) that started before it came.
-/// </summary>
+// Entity sound loops playing right now, sent to a joining player
 [Serializable]
 public class FMODActiveLoops : Packet
 {

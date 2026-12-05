@@ -13,9 +13,7 @@ namespace NitroxPatcher.Patches.Dynamic;
 /// For some reason, when a creature attacks a Cyclops, its main rigidbody is sometimes not properly detected by the raycasts.
 /// Thus we change the target check (when it's a Cyclops) to also check if the collider is part of the target cyclops.
 /// <br />
-/// Also lets a creature bite the body of another player. The game only accepts a <see cref="Player" />, a creature or a
-/// vehicle as something to bite, so a creature could chase another player's body but never hurt it
-/// (see <see cref="CreatureAttacksOnPlayers" />).
+/// Also lets a creature bite a remote player's body, which the game does not accept as something to bite.
 /// </summary>
 public sealed partial class MeleeAttack_CanDealDamageTo_Patch : NitroxPatch, IDynamicPatch
 {
@@ -52,11 +50,7 @@ public sealed partial class MeleeAttack_CanDealDamageTo_Patch : NitroxPatch, IDy
                 ]);
         
         /*
-         * REPLACE:
-         * (!this.canBitePlayer || player == null)
-         *
-         * BY:
-         * (!this.canBitePlayer || MeleeAttack_CanDealDamageTo_Patch.GetPlayerOrBitableRemotePlayer(player, this, target) == null)
+         * (!this.canBitePlayer || player == null)  =>  (!this.canBitePlayer || MeleeAttack_CanDealDamageTo_Patch.GetPlayerOrBitableRemotePlayer(player, this, target) == null)
          */
         matcher.Start()
                .MatchEndForward([
@@ -74,10 +68,6 @@ public sealed partial class MeleeAttack_CanDealDamageTo_Patch : NitroxPatch, IDy
         return matcher.InstructionEnumeration();
     }
 
-    /// <summary>
-    /// Stands in for the "player" of the game's check: the player if the target is one, otherwise the body of another
-    /// player when this creature's bites on such bodies are reported to their player.
-    /// </summary>
     public static Object GetPlayerOrBitableRemotePlayer(Player player, MeleeAttack meleeAttack, GameObject target)
     {
         if (player)

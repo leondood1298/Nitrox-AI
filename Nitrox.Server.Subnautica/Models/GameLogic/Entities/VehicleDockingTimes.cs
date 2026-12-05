@@ -3,11 +3,7 @@ using Nitrox.Model.DataStructures;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
-/// <summary>
-///     When the server last let each vehicle dock. A docked vehicle is neither piloted nor driven, but one being drawn
-///     into its bay still has its pilot aboard for a moment after its docking was accepted; piloting that comes later shows
-///     that the vehicle left the bay without the server hearing of it. See <see cref="VehicleDockingAuthority.HasLeftBay" />.
-/// </summary>
+// A vehicle drawn into its bay still has its pilot aboard for a moment after its docking was accepted
 internal sealed class VehicleDockingTimes(TimeProvider? timeProvider = null)
 {
     private readonly Dictionary<NitroxId, DateTimeOffset> dockedAt = [];
@@ -30,10 +26,7 @@ internal sealed class VehicleDockingTimes(TimeProvider? timeProvider = null)
         }
     }
 
-    /// <returns>
-    ///     The time since the vehicle's last accepted docking, or null if it docked before the server started (it was loaded
-    ///     docked) or left since.
-    /// </returns>
+    /// <returns>Null if the vehicle was loaded docked or left since.</returns>
     public TimeSpan? SinceDocked(NitroxId vehicleId)
     {
         lock (dockedAtLock)

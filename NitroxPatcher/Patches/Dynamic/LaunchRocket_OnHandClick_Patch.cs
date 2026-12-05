@@ -7,9 +7,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The launch button asks the server instead of launching: the ending starts only once the server has found every
-///     player aboard, and then for all of them at once. The game's own conditions (rocket ready, gun disabled) stay in
-///     front of the request.
+///     The launch button asks the server, which starts the ending for everyone once every player is aboard.
 /// </summary>
 public sealed partial class LaunchRocket_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {
@@ -25,8 +23,7 @@ public sealed partial class LaunchRocket_OnHandClick_Patch : NitroxPatch, IDynam
         return new CodeMatcher(instructions).MatchStartForward([
                                                 new CodeMatch(OpCodes.Call, Reflect.Method(() => LaunchRocket.SetLaunchStarted()))
                                             ])
-                                            // Turned into "ldarg.0" in place, so the jumps of the gun check that land on it still do.
-                                            // Not launched yet: a refused launch must leave the button working.
+                                            // Turned into "ldarg.0" in place, so the jumps of the gun check that land on it still do
                                             .SetAndAdvance(OpCodes.Ldarg_0, null)
                                             .RemoveInstructions(10)
                                             .InsertAndAdvance([

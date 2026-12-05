@@ -20,7 +20,7 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
         // Persist the previous health value
         __state = __instance.health;
 
-        // A bite on this player by a creature another player simulates is reported by that player's game
+        // A bite on the local player by a creature another client simulates is reported by that client
         if (dealer && Resolve<CreatureAttacksOnPlayers>().IsLeftToSimulatingPlayer(__instance, dealer))
         {
             return false;
@@ -32,13 +32,13 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return Resolve<CreatureHealthManager>().ShouldApplyDamage(__instance, creatureId, originalDamage, position, type, dealer);
         }
 
-        // Only the simulating player's game damages a Scanner Room camera (see MapRoomCameraStates)
+        // Only the simulating client damages a Scanner Room camera (see MapRoomCameraStates)
         if (__instance.TryGetComponent(out MapRoomCamera camera))
         {
             return Resolve<MapRoomCameraStates>().ChangesHealthHere(camera);
         }
 
-        // A hit on a base cell counts in one game, which tells everyone (see BaseHullDamages)
+        // A hit on a base cell counts on one client, which broadcasts it (see BaseHullDamages)
         if (__instance.GetComponent<BaseCell>())
         {
             return Resolve<BaseHullDamages>().TakesDamageHere(__instance, dealer, type);
@@ -50,7 +50,6 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return true; // everyone should process this locally
         }
 
-        // The simulating player's health update, played on this copy
         if (liveMixinManager.IsRemoteHealthChanging)
         {
             return true;
@@ -61,7 +60,7 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return false;
         }
 
-        // Only the simulating player changes a vehicle's or Cyclops' health; a hit only this game deals is sent there
+        // Only the simulating client changes a vehicle's or Cyclops' health; a hit only we deal is sent there
         bool apply = Resolve<CreatureHealthManager>().ShouldApplyVehicleDamage(__instance, vehicleId, originalDamage, position, type, dealer);
         if (apply)
         {
@@ -84,7 +83,6 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return;
         }
 
-        // IsRemoteHealthChanging means we're replicating an action from the server
         if (Resolve<LiveMixinManager>().IsRemoteHealthChanging)
         {
             return;
@@ -106,8 +104,8 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return;
         }
 
-        // Other players' bodies take no damage here, so a creature's hit on one is passed on to that player (also an
-        // explosion of a creature of this game, which names no dealer)
+        // Remote players' bodies take no damage here, so a creature's hit on one is passed on to that player (also an
+        // explosion of a local creature, which names no dealer)
         Resolve<CreatureAttacksOnPlayers>().ReportIfHitOnRemotePlayer(__instance, dealer, originalDamage, type);
 
         // At this point, if the victim didn't take damage, there's no point in broadcasting it
@@ -122,8 +120,7 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
     }
 
     /// <summary>
-    ///     A plant grown in a planter keeps its health on its seed's entity (PlantableMetadata), so that another player,
-    ///     a player who comes later and a restart see it hurt as well.
+    ///     A plant grown in a planter keeps its health on its seed's entity (PlantableMetadata).
     /// </summary>
     private static void BroadcastPlantHealth(LiveMixin liveMixin)
     {

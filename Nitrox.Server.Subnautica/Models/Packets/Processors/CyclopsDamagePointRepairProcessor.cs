@@ -6,8 +6,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Adds up the welds of players on a breach of a Cyclops (see <see cref="CyclopsDamagePointRepairs" />) and passes each
-///     one on to the others, whose clients add it to their own copy of the breach.
+///     Adds up the players' welds on a Cyclops breach (see <see cref="CyclopsDamagePointRepairs" />) and passes each one on.
 /// </summary>
 internal sealed class CyclopsDamagePointRepairProcessor(EntityRegistry entityRegistry, ILogger<CyclopsDamagePointRepairProcessor> logger) : IAuthPacketProcessor<CyclopsDamagePointRepair>
 {
@@ -16,7 +15,6 @@ internal sealed class CyclopsDamagePointRepairProcessor(EntityRegistry entityReg
 
     public async Task Process(AuthProcessorContext context, CyclopsDamagePointRepair packet)
     {
-        // A weld that arrives after the breach was closed by another player is not an error
         if (!entityRegistry.TryGetEntityById(packet.Id, out Entity? entity))
         {
             return;
@@ -32,7 +30,7 @@ internal sealed class CyclopsDamagePointRepairProcessor(EntityRegistry entityReg
             return;
         }
         entity.Metadata = repaired;
-        // What the weld added here, which is less than sent when another player's weld already filled the breach
+        // Less than sent when another player's weld already filled the breach
         await context.SendToOthersAsync(new CyclopsDamagePointRepair(packet.Id, repaired.Health - stored.Health, packet.MaxHealth));
     }
 }

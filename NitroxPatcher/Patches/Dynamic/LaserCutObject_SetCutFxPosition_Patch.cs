@@ -8,9 +8,8 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The cutting effect follows the cut and points the local player's arms at it. When another player cuts, the effect is
-///     shown here as well: on the side of the object where that player cuts, and the local player's arms must stay where
-///     they are.
+///     A remote player's cut shows its effect on the side of the nearest player holding a laser cutter, and the local
+///     player's arms stay where they are.
 /// </summary>
 public sealed partial class LaserCutObject_SetCutFxPosition_Patch : NitroxPatch, IDynamicPatch
 {
@@ -20,9 +19,7 @@ public sealed partial class LaserCutObject_SetCutFxPosition_Patch : NitroxPatch,
      * bool flag = Utils.CheckObjectInFront(this.transform, LaserCutObject_SetCutFxPosition_Patch.GetCutterTransform(this), 90f);    <--- was Player.main.transform
      * ...
      * if (Player.main.gameObject && LaserCutObject_SetCutFxPosition_Patch.IsCutByLocalPlayer(this))    <--- condition added
-     * {
      *     Player.main.armsController.lookTargetTransform.position = this.matchingNodePos;
-     * }
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {
@@ -55,10 +52,6 @@ public sealed partial class LaserCutObject_SetCutFxPosition_Patch : NitroxPatch,
         return Inventory.main.GetHeldTool() is LaserCutter laserCutter && laserCutter.activeCuttingTarget == laserCutObject.sealedScript;
     }
 
-    /// <summary>
-    ///     The game puts the effect on the side of the object that faces the local player. Another player's cut is
-    ///     shown on the side of the nearest player who holds a laser cutter.
-    /// </summary>
     public static Transform GetCutterTransform(LaserCutObject laserCutObject)
     {
         if (IsCutByLocalPlayer(laserCutObject))

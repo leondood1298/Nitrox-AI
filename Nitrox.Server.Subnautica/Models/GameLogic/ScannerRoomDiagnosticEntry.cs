@@ -21,8 +21,7 @@ internal readonly record struct ScannerRoomDiagnosticEntry(
     DateTimeOffset Time = default)
 {
     /// <summary>
-    ///     <c>rep=</c> is only printed for a repeated rejection: it counts how often the same request was rejected
-    ///     for the same reason, including the repeats that did not get a line of their own.
+    ///     <c>rep=</c> counts how often the same request was rejected for the same reason, including repeats without a line.
     /// </summary>
     public string Format() =>
         $"{DiagnosticLineFormat.Header(ScannerRoomDiagnostics.PREFIX, Sequence, Epoch, DiagnosticLineFormat.SERVER_SIDE, SessionId, EventName, OutcomeToken())} room={RoomId} cam={CameraId} slot={DiagnosticLineFormat.Number(Slot)} cams={DiagnosticLineFormat.Number(CameraCount)} roomLock={RoomLock} camLock={CameraLock} fp={StateFingerprint ?? DiagnosticLineFormat.NOT_APPLICABLE}{(Repeat > 1 ? $" rep={DiagnosticLineFormat.Number(Repeat)}" : "")} reason={Reason}";

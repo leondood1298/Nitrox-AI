@@ -1,17 +1,15 @@
 using System.Reflection;
-using NitroxClient.Communication.Abstract;
-using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication.Abstract;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A predator that killed its prey eats the corpse at once (MeleeAttack.OnTouch), which destroys it. The server already
-///     forgot the creature with its death, and passes this on to the other players, who still have the corpse.
-///     A predator that touches the local player also eats the fish in their hand (MeleeAttack.OnTouch with
-///     Inventory.GetHeldObject): the item leaves the inventory, which the server has to hear.
+///     A predator that killed its prey eats the corpse at once, which the other players still have. A fish eaten from
+///     the local player's hand leaves the inventory, which the server has to hear.
 /// </summary>
 public sealed partial class MeleeAttack_TryEat_Patch : NitroxPatch, IDynamicPatch
 {
@@ -23,7 +21,6 @@ public sealed partial class MeleeAttack_TryEat_Patch : NitroxPatch, IDynamicPatc
         {
             return;
         }
-        // TryEat killed the held fish (its corpse report is refused: it is an item) and destroyed it
         if (holdingByPlayer)
         {
             Resolve<IPacketSender>().Send(new EntityDestroyed(preyId));

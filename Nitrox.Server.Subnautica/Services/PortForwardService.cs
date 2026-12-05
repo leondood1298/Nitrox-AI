@@ -10,21 +10,11 @@ namespace Nitrox.Server.Subnautica.Services;
 ///     <a href="https://en.wikipedia.org/wiki/Universal_Plug_and_Play">UPnP</a>.
 /// </summary>
 /// <remarks>
-///     <para>
-///         By port forwarding, incoming connections will be forwarded to the host machine running the game server.<br /><br />
-///         <b>Trivia</b>: Routers are by default configured to block incoming connections coming from WAN, for security.
-///     </para>
-///     <para>
-///         Mappings are leased and renewed while the server runs, so the router closes the port by itself after a crash.
-///         Only mappings this server made are removed when it stops: one that was already there, such as a forward set up
-///         by hand, is left alone.
-///     </para>
+///     Mappings are leased and renewed, so the router closes the port after a crash. Only mappings this server made are removed when it stops.
 /// </remarks>
 internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optionsProvider, ILogger<PortForwardService> logger) : BackgroundService
 {
-    /// <summary>
-    ///     Renewed well before the lease ends, so that a router that is slow to answer once does not drop the port.
-    /// </summary>
+    // Well before the lease ends, so that a router slow to answer once does not drop the port
     private static readonly TimeSpan RENEW_INTERVAL = TimeSpan.FromSeconds(NatHelper.LEASE_SECONDS / 4.0);
 
     private readonly string portMappingDescription = $"{MAPPING_DESCRIPTION_PREFIX} with process id {Environment.ProcessId}";
@@ -193,10 +183,7 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
         }
     }
 
-    /// <summary>
-    ///     A mapping an earlier Nitrox server left behind, by crashing say, is taken over and removed on stop like one this
-    ///     server made.
-    /// </summary>
+    // A mapping an earlier Nitrox server left behind is taken over and removed on stop
     internal static bool IsLeftOfNitroxServer(string? description) => description?.StartsWith(MAPPING_DESCRIPTION_PREFIX, StringComparison.Ordinal) == true;
 
     private const string MAPPING_DESCRIPTION_PREFIX = "Nitrox server";

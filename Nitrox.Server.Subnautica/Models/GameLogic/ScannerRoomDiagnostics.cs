@@ -8,60 +8,33 @@ using Nitrox.Model.Subnautica.Helper;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Compact, bounded diagnostics for canonical Scanner Room transitions.
-///     Callers must record transition boundaries only, never per-frame movement or sampling updates.
-///     The history holds the same events as the log: a repeated rejection that got no line is counted only.
-///     <p />
-///     Line shape (see <see cref="DiagnosticLineFormat" />):
-///     <c>[SRD1] n= ep= side=S sid= ev= out= room= cam= slot= cams= roomLock= camLock= fp= reason=</c>.
-///     <c>sid</c> is the player the request came from. <c>roomLock</c> and <c>camLock</c> name who simulates the room
-///     and the camera at the moment of the line (<c>3x</c>: session 3 exclusively, <c>1t</c>: session 1 transiently,
-///     <c>none</c>: nobody), because most Scanner Room failures come down to the wrong player, or no player, holding
-///     one of these two locks. <c>n</c> counts every event, so a gap in it is a repeated rejection that got no line;
-///     the next line for the same rejection carries <c>rep=</c> with how often it has happened by then.
+///     Bounded diagnostics for Scanner Room transitions; callers record transition boundaries only, never per-frame updates.
+///     Line shape: <c>[SRD1] n= ep= side=S sid= ev= out= room= cam= slot= cams= roomLock= camLock= fp= reason=</c>.
+///     <c>roomLock</c>/<c>camLock</c> name who simulates the room and camera (<c>3x</c>: session 3 exclusively, <c>1t</c>:
+///     transiently, <c>none</c>). A gap in <c>n</c> is a repeated rejection that got no line; the next one carries <c>rep=</c>.
 /// </summary>
 internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> logger, SimulationOwnershipData? simulationOwnershipData = null,
     TimeProvider? timeProvider = null)
 {
     public const string PREFIX = DiagnosticLineFormat.SCANNER_ROOM_TAG;
 
-    /// <summary>
-    ///     How many entries the scannerroom command can look back on. Like the other capacities and lengths below a
-    ///     guess, not a measurement: enough to follow a test step, and a fixed bound on what a server that runs for
-    ///     weeks keeps in memory.
-    /// </summary>
     public const int HISTORY_CAPACITY = 256;
 
-    /// <summary>
-    ///     Reasons quote ids, sizes and session ids and are cut off here. A tester's mark is a reason as well.
-    /// </summary>
     internal const int REASON_LENGTH = 64;
 
     private const int EVENT_NAME_LENGTH = 32;
 
-    /// <summary>
-    ///     Printed for a lock field when the lock exists as a concept for the line but nobody holds it.
-    /// </summary>
     internal const string NO_LOCK = "none";
 
-    /// <summary>
-    ///     Printed for a lock field when this instance was not given the lock table (unit tests).
-    /// </summary>
+    // When this instance was not given the lock table
     internal const string UNKNOWN_LOCK = "?";
 
-    /// <summary>
-    ///     How many rejection lines one <see cref="REJECTION_WINDOW" /> may add to the log. A client can make up ids
-    ///     and reasons, so thinning out repeats alone does not bound the log.
-    /// </summary>
+    // A client can make up ids and reasons, so thinning out repeats alone does not bound the log
     internal const int REJECTION_LINES_PER_WINDOW = 128;
 
     private const int REJECTION_KEY_CAPACITY = 256;
     private const int STATE_REVISION_CAPACITY = 256;
 
-    /// <summary>
-    ///     A guess: long enough that <see cref="REJECTION_LINES_PER_WINDOW" /> lines in it are no flood, short enough
-    ///     that a tester who waits it out sees the next rejection.
-    /// </summary>
     internal static readonly TimeSpan REJECTION_WINDOW = TimeSpan.FromSeconds(60);
 
     private readonly Queue<ScannerRoomDiagnosticEntry> history = new(HISTORY_CAPACITY);
@@ -86,23 +59,14 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
 
     internal string Epoch => epoch;
 
-    /// <summary>
-    ///     How many requests were not recorded because they changed nothing and are repeated as a matter of course:
-    ///     a refresh that left the state at the revision already recorded, or scan progress the server already had.
-    /// </summary>
+    // Requests not recorded because they changed nothing and are repeated as a matter of course
     internal long UnchangedRepeats => Interlocked.Read(ref unchangedRepeats);
 
-    /// <summary>
-    ///     How often recording or writing a line failed. Such a failure is swallowed, because these calls sit in the
-    ///     middle of the packet processors they observe.
-    /// </summary>
     internal long OwnFailures => Interlocked.Read(ref ownFailures);
 
     /// <param name="stateRevision">
-    ///     The revision of the state the request was accepted into, for requests a client repeats on a timer (the
-    ///     available scan types are republished every few seconds). When it is the revision already recorded for
-    ///     this event and room, nothing changed and nothing is recorded: one such request per room would otherwise
-    ///     add a line every few seconds and push every real transition out of the history.
+    ///     For requests a client repeats on a timer: when it is the revision already recorded for this event and room,
+    ///     nothing is recorded, so the repeats do not push every real transition out of the history.
     /// </param>
     public ScannerRoomDiagnosticEntry RecordAccepted(string eventName, MapRoomEntity? room = null, NitroxId? cameraId = null,
         SessionId? sessionId = null, int? slot = null, string? reason = null, long? stateRevision = null) =>
@@ -113,9 +77,7 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
         Record(ScannerRoomDiagnosticOutcome.REJECTED, eventName, room, cameraId, sessionId, slot, reason);
 
     /// <summary>
-    ///     Records a scan target or scan progress request that was dropped because it was based on an older state
-    ///     of the room than the server holds. Only a dropped change of target gets a line: it is a choice a player
-    ///     made and lost. Repeated progress from the simulating player is dropped all the time and means nothing.
+    ///     Only a dropped change of target gets a line: repeated progress from the simulating player is dropped all the time.
     /// </summary>
     public void RecordStaleScanRequest(MapRoomEntity room, SessionId sessionId, MapRoomMetadata requested)
     {
@@ -164,8 +126,7 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
                 reason: invariantFailure, capturedSnapshot: snapshot);
 
     /// <summary>
-    ///     Writes a line a tester asked for, to bracket a test step in the log. It is not an event: it has no number
-    ///     and does not enter the history, so it also works when there is no Scanner Room to checkpoint.
+    ///     Not an event: it has no number and does not enter the history, so it also works without a Scanner Room.
     /// </summary>
     public void RecordMark(string label)
     {
@@ -199,9 +160,6 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
         }
     }
 
-    /// <summary>
-    ///     Who simulates <paramref name="id" /> right now, in the form used by the <c>roomLock</c> and <c>camLock</c> fields.
-    /// </summary>
     internal string DescribeLock(NitroxId? id)
     {
         if (id == null)
@@ -251,7 +209,7 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
             }
             if (lastStateRevisions.Count >= STATE_REVISION_CAPACITY)
             {
-                // Rooms that were deconstructed never leave on their own. Forgetting everything costs one extra line per room.
+                // Deconstructed rooms never leave on their own; forgetting everything costs one extra line per room
                 lastStateRevisions.Clear();
             }
             lastStateRevisions[key] = stateRevision;
@@ -260,8 +218,7 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
     }
 
     /// <summary>
-    ///     A diagnostics call must never break the feature it observes: a processor that has already changed state
-    ///     still has to answer the client and release its locks. So a failure in here ends in a placeholder entry.
+    ///     A diagnostics call must never break the processor it observes, which still has to answer and release its locks.
     /// </summary>
     private ScannerRoomDiagnosticEntry ReportOwnFailure(Exception exception, ScannerRoomDiagnosticOutcome outcome, string eventName,
         SessionId? sessionId)
@@ -275,7 +232,7 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
             }
             catch (Exception)
             {
-                // The log sink is what failed. There is nowhere left to report it.
+                // The log sink is what failed
             }
         }
         return new ScannerRoomDiagnosticEntry(0, epoch, DiagnosticLineFormat.Token(eventName, EVENT_NAME_LENGTH), outcome, sessionId,
@@ -285,8 +242,7 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
     private ScannerRoomDiagnosticEntry RecordCore(ScannerRoomDiagnosticOutcome outcome, string eventName, MapRoomEntity? room,
         NitroxId? cameraId, SessionId? sessionId, int? slot, string? reason, ScannerRoomStateSnapshot? capturedSnapshot)
     {
-        // The room is a copy, or the live room handed over by the Scanner Room manager from inside its gate, so it
-        // does not change while it is read here.
+        // The room is a copy, or the live room handed over from inside the manager's gate, so it does not change here
         string roomLock = DescribeLock(room?.Id);
         string cameraLock = DescribeLock(cameraId);
         ScannerRoomStateSnapshot? snapshot = capturedSnapshot;
@@ -333,8 +289,7 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
             IncrementCounter(outcome);
             if (outcome == ScannerRoomDiagnosticOutcome.REJECTED && !writeRejection)
             {
-                // Counted, but kept out of the history as well as out of the log: a request rejected on every
-                // packet would otherwise leave nothing else in the history within seconds.
+                // Kept out of the history too: a request rejected on every packet would otherwise fill it within seconds
                 suppressedWarnings++;
                 return entry;
             }
@@ -344,16 +299,12 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
                 history.Dequeue();
             }
             history.Enqueue(entry);
-            // Invariants are rare correctness failures and are never thinned out, whatever came before them.
             Write(outcome is ScannerRoomDiagnosticOutcome.REJECTED or ScannerRoomDiagnosticOutcome.INVARIANT_FAILURE ? LogLevel.Warning : LogLevel.Information,
                 entry.Format());
         }
         return entry;
     }
 
-    /// <summary>
-    ///     Writes a line without letting a failing log sink undo the bookkeeping already done for the event.
-    /// </summary>
     private void Write(LogLevel level, string line)
     {
         try
@@ -373,10 +324,7 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
         }
     }
 
-    /// <summary>
-    ///     Writes one marker before the first event of this server run. The UTC stamp next to the logger's own local
-    ///     time is what lets this log be lined up with the client logs, which carry the same kind of marker.
-    /// </summary>
+    // The UTC stamp lets this log be lined up with the client logs, which carry the same kind of marker
     private void AnnounceEpoch()
     {
         if (epochAnnounced)
@@ -391,11 +339,8 @@ internal sealed class ScannerRoomDiagnostics(ILogger<ScannerRoomDiagnostics> log
         $"{DiagnosticLineFormat.Header(PREFIX, null, epoch, DiagnosticLineFormat.SERVER_SIDE, sessionId, eventName, "info")} utc={DiagnosticLineFormat.UtcStamp(timeProvider.GetUtcNow())} reason={DiagnosticLineFormat.Token(reason, REASON_LENGTH)}";
 
     /// <summary>
-    ///     Decides whether a rejection gets a log line. Repeats of the same rejection are thinned out and say how
-    ///     often they happened (<c>rep=</c>). Beyond that, one time window only gets a fixed number of lines; the
-    ///     log says when that limit is reached and, once the window is over, how many lines it cost. The limit is
-    ///     per window on purpose: a budget for the whole server run would be used up by the first busy minute and
-    ///     hide every rejection after it.
+    ///     Repeats are thinned out, and one time window only gets a fixed number of lines. Per window, as a budget for the
+    ///     whole run would be used up by the first busy minute.
     /// </summary>
     private bool ShouldWriteRejection(ScannerRoomDiagnosticEntry entry, out long occurrences)
     {

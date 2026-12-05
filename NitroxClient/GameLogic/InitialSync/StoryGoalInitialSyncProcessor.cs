@@ -36,7 +36,7 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
 
         storyGoalManager.completedGoals.AddRange(completedGoals);
 
-        // Packets are processed during the loading screen, a message may already be pending, or played by another player
+        // A message may already be pending, or played by a remote player, from packets processed during loading
         PendingRadioMessages.Merge(storyGoalManager.pendingRadioMessages, radioQueue, storyGoalManager.completedGoals.Contains);
         storyGoalManager.PulsePendingMessages();
 
@@ -125,16 +125,7 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
         prefabSignalPing.vo = pdaNotification;
     }
 
-    /// <summary>
-    ///     A goal that unlocks a blueprint as "Locked" (the Seamoth and Laser Cutter from a radio message, the Hatching
-    ///     Enzymes from the incubator) gives it a fragment entry at 0 (PDAScanner.AddByUnlockable), shown locked in the
-    ///     PDA and the fabricator menus until its fragments are scanned. The server does not keep such an entry, so it was
-    ///     only in the games online at the goal, and gone for them too after a rejoin. Single player keeps it in the save.
-    /// </summary>
-    /// <remarks>
-    ///     Blueprints unlocked outright (KnownTech) are kept by the server and come with the PDA data. A tech already
-    ///     scanned to the end gets no entry (PDAScanner.Add), as the scanner is restored first.
-    /// </remarks>
+    // A "Locked" blueprint unlock gives a fragment entry at 0 (PDAScanner.AddByUnlockable), which the server does not keep
     private static void RestoreLockedBlueprints(OnGoalUnlock onGoalUnlock)
     {
         foreach (UnlockBlueprintData blueprint in onGoalUnlock.blueprints)
@@ -161,8 +152,7 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
         CrashedShipExploder.main.timeSerialized = DayNightCycle.main.timePassedAsFloat;
         CrashedShipExploder.main.OnProtoDeserialize(null);
 
-        // The Sunbeam countdown is deduced from whichever of its goals is still scheduled: in its last 30 seconds the
-        // first one (PrecursorGunAimCheck) has run already
+        // The Sunbeam countdown is deduced from whichever of its goals is still scheduled
         StoryGoalCustomEventHandler handler = StoryGoalCustomEventHandler.main;
         if (SunbeamTimeline.TryGetCountdownStart(packet.StoryGoalData.ScheduledGoals, out float countdownStart))
         {
@@ -185,8 +175,7 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
             // Clear duplicated goals that might have appeared during loading and before sync
             StoryGoalScheduler.main.schedule.RemoveAll(goal => string.Equals(goal.goalKey, scheduledGoal.GoalKey, StringComparison.OrdinalIgnoreCase));
 
-            // The server keeps the shoot-down line of each player's game; this game gets only its own, once its player's
-            // position is restored
+            // We get only our own shoot-down line, once the local player's position is restored
             if (StoryManager.IsSunbeamDestroyEventPickedByPosition(scheduledGoal.GoalKey))
             {
                 continue;
@@ -214,16 +203,12 @@ public sealed class StoryGoalInitialSyncProcessor : InitialSyncProcessor
         }
     }
 
-    /// <summary>
-    ///     Each game picks the Sunbeam shoot-down line from its own player's position when the range check runs. A player
-    ///     who joins after it gets the line for its position now, at the time it would have had it, or none if that time
-    ///     has passed.
-    /// </summary>
+    // A player joining after the range check gets the line for their position, at the time they would have had it
     private static void ScheduleOwnSunbeamDestroyLine(List<NitroxScheduledGoal> scheduledGoals)
     {
         StoryGoalCustomEventHandler handler = StoryGoalCustomEventHandler.main;
         StoryGoalManager storyGoalManager = StoryGoalManager.main;
-        // Until the range check runs, this game picks its line itself
+        // Until the range check runs, the game picks the line itself
         if (!handler || !storyGoalManager || !storyGoalManager.IsGoalComplete(SunbeamTimeline.RANGE_CHECK_GOAL))
         {
             return;

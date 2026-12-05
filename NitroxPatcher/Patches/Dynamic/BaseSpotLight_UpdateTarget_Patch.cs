@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Only the game simulating a base spotlight chooses what it follows; the others are told (see
-///     <see cref="BaseSpotLights" />).
+///     Only the client simulating a base spotlight chooses what it follows; the others are told (see <see cref="BaseSpotLights" />).
 /// </summary>
 public sealed partial class BaseSpotLight_UpdateTarget_Patch : NitroxPatch, IDynamicPatch
 {

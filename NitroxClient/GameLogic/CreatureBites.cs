@@ -7,34 +7,22 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Every creature's bites are decided by the game of the player simulating it and shown once on every game, wherever
-///     they land. The simulating game reports a bite on another player to that player (<see cref="CreatureAttacksOnPlayers" />)
-///     and sends each bite (<see cref="CreatureBitePlayed" />); the copies on the other games show it and never bite on
-///     their own. Otherwise the bitten player's own copy of a Reaper bites them where it touches them there, which
-///     need not be where the simulating player's game has it, and a third player sees no bite at all.
+///     Bites are decided on the creature's simulating client and sent (<see cref="CreatureBitePlayed" />); remote copies
+///     only show them and never bite on their own.
 /// </summary>
 public sealed class CreatureBites(IPacketSender packetSender, SimulationOwnership simulationOwnership)
 {
-    /// <summary>
-    ///     Same as MeleeAttack.OnTouch gives Utils.PlayEnvSound.
-    /// </summary>
+    // As MeleeAttack.OnTouch gives Utils.PlayEnvSound
     private const float BITE_SOUND_DISTANCE = 20f;
 
     private readonly IPacketSender packetSender = packetSender;
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
 
-    /// <summary>
-    ///     Whether this game's copy of a creature may bite on its own.
-    /// </summary>
-    /// <param name="movedByAnotherPlayer">False for a creature nobody simulates: nobody would send its bites.</param>
     public static bool MayBiteHere(bool localPlayerSimulatesCreature, bool movedByAnotherPlayer)
     {
         return localPlayerSimulatesCreature || !movedByAnotherPlayer;
     }
 
-    /// <summary>
-    ///     Called before MeleeAttack.CanBite, and before the attacks of a creature that bites in its own way.
-    /// </summary>
     public bool MayBite(Creature creature)
     {
         if (!creature || !creature.TryGetNitroxId(out NitroxId creatureId))
@@ -48,9 +36,6 @@ public sealed class CreatureBites(IPacketSender packetSender, SimulationOwnershi
 
     public bool MayBite(MeleeAttack meleeAttack) => MayBite(meleeAttack.creature);
 
-    /// <summary>
-    ///     Called when a creature of this game bites.
-    /// </summary>
     public void Bit(Creature creature)
     {
         if (creature && creature.TryGetNitroxId(out NitroxId creatureId) && simulationOwnership.HasAnyLockType(creatureId))
@@ -61,10 +46,7 @@ public sealed class CreatureBites(IPacketSender packetSender, SimulationOwnershi
 
     public void Bit(MeleeAttack meleeAttack) => Bit(meleeAttack.creature);
 
-    /// <summary>
-    ///     What MeleeAttack.OnTouch shows of a bite: the biting pose (MeleeAttack.ManagedUpdate, from timeLastBite), the
-    ///     blood and the bite sound. An Ampeel's shock shows its own sound.
-    /// </summary>
+    // What MeleeAttack.OnTouch shows: the biting pose (MeleeAttack.ManagedUpdate, from timeLastBite), the blood and the sound
     public void Apply(CreatureBitePlayed bite)
     {
         if (simulationOwnership.HasAnyLockType(bite.CreatureId) || !NitroxEntity.TryGetComponentFrom(bite.CreatureId, out Creature creature))

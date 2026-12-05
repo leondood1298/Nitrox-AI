@@ -4,17 +4,13 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A Warper swims to the player it inspects and warps out when that player comes too close, as the game does for its
-///     own player (<see cref="WarperInspectPlayer_Evaluate_Patch" />).
-/// </summary>
 public sealed partial class WarperInspectPlayer_Perform_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((WarperInspectPlayer t) => t.Perform(default, default, default));
 
     public static bool Prefix(WarperInspectPlayer __instance, float time)
     {
-        // The player it chose, or, once it went out of reach, the nearest one, as the game keeps on with its own player
+        // Once out of reach the game keeps on with its player: the nearest one then
         GameObject? player = WarperInspectPlayer_Evaluate_Patch.InspectedPlayer(__instance) ??
                              CreaturePlayers.NearestAttackable(Resolve<PlayerManager>(), __instance.transform.position, float.MaxValue);
         if (!player)

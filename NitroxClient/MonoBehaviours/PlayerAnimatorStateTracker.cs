@@ -7,9 +7,8 @@ using UnityEngine;
 namespace NitroxClient.MonoBehaviours;
 
 /// <summary>
-///     Tells other players when the local player opens the PDA, uses a tool, jumps and so on. The game works these out
-///     every frame in several places (<see cref="ArmsController.Update" />, <see cref="ArmsController.SetUsingPda" />, the
-///     tools themselves), so the outcome is read from the animator instead of patching each place.
+///     Sends the local player's animation switches (PDA, tool use, jump). The game sets them in several places
+///     (<see cref="ArmsController.Update" />, the tools), so they are read from the animator instead of patching each.
 /// </summary>
 public class PlayerAnimatorStateTracker : MonoBehaviour
 {
@@ -36,9 +35,7 @@ public class PlayerAnimatorStateTracker : MonoBehaviour
         enabled = true;
     }
 
-    /// <summary>
-    ///     Runs after every Update, so that the values the game set this frame are the ones compared.
-    /// </summary>
+    // After every Update, so the values the game set this frame are compared
     public void LateUpdate()
     {
         Player player = Player.main;
@@ -69,9 +66,7 @@ public class PlayerAnimatorStateTracker : MonoBehaviour
         }
     }
 
-    /// <summary>
-    ///     Looks up which of the switches this animator has. Reading one it does not have logs a warning every frame.
-    /// </summary>
+    // Reading a switch the animator does not have logs a warning every frame
     private bool TryTrack(Animator animator)
     {
         AnimatorControllerParameter[] parameters = animator.parameters;

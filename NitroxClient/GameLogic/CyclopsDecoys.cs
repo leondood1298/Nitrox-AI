@@ -8,22 +8,16 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Creature decoys launched from a Cyclops. In the game, the decoy is made by the Cyclops' launcher, rises for a moment
-///     (by a distance that depends on the frame rate), stays and is removed when its lifetime is over. It is made once, in
-///     the game of the player who launched it; the others get a copy made where it left the launcher and put where it came
-///     to rest, removed with it.
+///     Cyclops decoys. The launching client makes the decoy; the other clients get a copy, moved to where it came to rest
+///     (its rise depends on the frame rate) and removed with it.
 /// </summary>
 public class CyclopsDecoys
 {
-    /// <summary>
-    ///     A copy ends with the launcher's decoy. Its own lifetime is longer, so that it only ends by itself if that news
-    ///     never comes (the launching player left).
-    /// </summary>
+    // A copy ends with the launcher's decoy; the longer lifetime only ends it if that news never comes
     private const float COPY_EXTRA_LIFETIME = 10f;
 
     private readonly IPacketSender packetSender;
 
-    /// <summary>Decoys launched in this game, until they end; Settled once their copies were told where they rest.</summary>
     private readonly Dictionary<CyclopsDecoy, (NitroxId CyclopsId, NitroxId DecoyId, bool Settled)> launchedHere = [];
 
     private readonly Dictionary<NitroxId, CyclopsDecoy> copies = [];
@@ -33,9 +27,6 @@ public class CyclopsDecoys
         this.packetSender = packetSender;
     }
 
-    /// <summary>
-    ///     The Cyclops' launcher made a decoy in this game (CyclopsDecoyLauncher.LaunchDecoy).
-    /// </summary>
     public void OnLaunched(CyclopsDecoyLauncher launcher, CyclopsDecoy decoy)
     {
         if (!decoy || !launcher.TryGetComponentInParent(out SubRoot cyclops, true) || !cyclops.TryGetNitroxId(out NitroxId cyclopsId))
@@ -47,9 +38,7 @@ public class CyclopsDecoys
         packetSender.Send(new CyclopsDecoyUpdate(cyclopsId, decoyId, decoy.transform.position.ToDto(), CyclopsDecoyUpdate.Phase.LAUNCHED));
     }
 
-    /// <summary>
-    ///     After each CyclopsDecoy.Update: a decoy launched here that stopped rising tells its copies where it rests.
-    /// </summary>
+    // A decoy launched here that stopped rising tells its copies where it rests
     public void OnUpdated(CyclopsDecoy decoy)
     {
         if (decoy.launch || !launchedHere.TryGetValue(decoy, out (NitroxId CyclopsId, NitroxId DecoyId, bool Settled) launched) || launched.Settled)
@@ -60,9 +49,6 @@ public class CyclopsDecoys
         packetSender.Send(new CyclopsDecoyUpdate(launched.CyclopsId, launched.DecoyId, decoy.transform.position.ToDto(), CyclopsDecoyUpdate.Phase.SETTLED));
     }
 
-    /// <summary>
-    ///     Before CyclopsDecoy.Despawn: a decoy launched here takes its copies with it.
-    /// </summary>
     public void OnEnding(CyclopsDecoy decoy)
     {
         if (launchedHere.TryGetValue(decoy, out (NitroxId CyclopsId, NitroxId DecoyId, bool Settled) launched))
@@ -72,9 +58,6 @@ public class CyclopsDecoys
         }
     }
 
-    /// <summary>
-    ///     Another player's decoy, as told by <see cref="CyclopsDecoyUpdate" />.
-    /// </summary>
     public void ApplyRemote(CyclopsDecoyUpdate update)
     {
         ForgetEndedCopies();
@@ -116,7 +99,7 @@ public class CyclopsDecoys
             Log.Debug($"[{nameof(CyclopsDecoys)}] Cyclops {cyclopsId} is not loaded here, its decoy is not shown");
             return false;
         }
-        // As CyclopsDecoyLauncher.LaunchDecoy does it, but where the launching game made it
+        // As CyclopsDecoyLauncher.LaunchDecoy does it, but where the launching client made it
         GameObject decoyObject = Object.Instantiate(decoyManager.decoyLauncher.decoyPrefab, position, Quaternion.identity);
         copy = decoyObject.GetComponent<CyclopsDecoy>();
         if (!copy)

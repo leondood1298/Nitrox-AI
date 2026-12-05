@@ -4,9 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Sends a beacon's new label from where every way of entering it ends (the game's text box calls SetLabel, and so do
-///     VR keyboards that skip OnHandClick). See <see cref="Beacons.LabelSet" /> for
-///     when it is not sent.
+///     Every way of entering a beacon's label ends in SetLabel, including VR keyboards that skip OnHandClick.
 /// </summary>
 public sealed partial class BeaconLabel_SetLabel_Patch : NitroxPatch, IDynamicPatch
 {

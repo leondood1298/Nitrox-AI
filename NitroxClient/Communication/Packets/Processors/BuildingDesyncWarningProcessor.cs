@@ -20,7 +20,7 @@ internal sealed class BuildingDesyncWarningProcessor : IClientPacketProcessor<Bu
         MarkDesynced(packet, BuildingHandler.Main.EnsureTracker);
         if (packet.BaseId != null)
         {
-            // The refused operation was on one base: that base is fetched again at once, the menu's Resync stays for the rest
+            // That base is fetched again at once; the menu's Resync stays for the rest
             BuildingHandler.Main.AskForBaseResync(packet.BaseId);
         }
 
@@ -31,10 +31,7 @@ internal sealed class BuildingDesyncWarningProcessor : IClientPacketProcessor<Bu
         return Task.CompletedTask;
     }
 
-    /// <summary>
-    ///     Marks the base of the refused operation as desynced, with the server's operation for it. Without a base, every
-    ///     base is marked.
-    /// </summary>
+    // Without a base in the packet, every base is marked
     internal static void MarkDesynced(BuildingDesyncWarning packet, Func<NitroxId, OperationTracker> ensureTracker)
     {
         foreach (KeyValuePair<NitroxId, int> operation in packet.Operations)

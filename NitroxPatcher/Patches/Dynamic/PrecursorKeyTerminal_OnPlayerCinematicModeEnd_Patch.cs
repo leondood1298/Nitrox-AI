@@ -1,16 +1,14 @@
 using System.Reflection;
-using NitroxClient.Communication.Abstract;
-using NitroxClient.GameLogic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The terminal takes the tablet at the click but opens the doors only when the player's cinematic ends. Its state is
-///     stored then, together with the doors and the used-up tablet, so that a player who leaves during the cinematic
-///     leaves nothing behind and keeps the tablet, and one who leaves after it does not keep the tablet as well.
+///     The game opens the doors only when the cinematic ends, so the terminal's state and the used-up tablet are stored then.
 /// </summary>
 public sealed partial class PrecursorKeyTerminal_OnPlayerCinematicModeEnd_Patch : NitroxPatch, IDynamicPatch
 {

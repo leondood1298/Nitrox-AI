@@ -10,10 +10,8 @@ using UnityEngine;
 namespace NitroxClient.MonoBehaviours;
 
 /// <summary>
-///     Plays on this game's copy of an entity the sounds another player's game sends for it. A positional (3D) event is
-///     played by the entity's own emitter, so that it follows the entity and fades as the event is made to. A
-///     non-positional (2D) event is played as an instance of its own and faded every frame by the distance to the entity.
-///     Whatever is started here is stopped when the entity is hidden or destroyed.
+///     Plays the sounds remote players send for an entity: a 3D event on the entity's own emitter, a 2D event as its
+///     own instance faded every frame by the distance to the entity.
 /// </summary>
 [DisallowMultipleComponent]
 public class FMODEmitterController : MonoBehaviour
@@ -26,8 +24,7 @@ public class FMODEmitterController : MonoBehaviour
     /// <summary>
     /// When <see cref="GameObject"/>s are copied their Start()/Awake() functions don't get called again.
     /// So the FMOD Start patch that tried to locate a <see cref="NitroxEntity"/> won't find one and will error later.
-    /// This function can late register missed FMOD MonoBehaviours, as well as those that started before their entity was
-    /// given its id (a vehicle while it loads, the Lifepod).
+    /// This function can late register missed FMOD MonoBehaviours, and those that started before their entity had its id.
     /// </summary>
     public void LateRegisterEmitter()
     {
@@ -60,7 +57,7 @@ public class FMODEmitterController : MonoBehaviour
         }
         emitters[path] = registered;
 
-        // The entity loaded while another player's loop on it plays: it is heard from now on, as everyone else hears it
+        // A remote player's loop on the entity already plays
         if (gameObject.TryGetNitroxId(out NitroxId id) && this.Resolve<RemoteSoundLoops>().TryGetVolume(id, path, out float volume))
         {
             Play(path, volume);
@@ -75,7 +72,7 @@ public class FMODEmitterController : MonoBehaviour
             return;
         }
 
-        // Sent by another player: this game must not send it back
+        // Sent by a remote player: we must not send it back
         using (FMODSystem.SuppressSendingSounds())
         {
             FMODSystem.EventKind kind = FMODSystem.GetEventKind(path);
@@ -180,7 +177,6 @@ public class FMODEmitterController : MonoBehaviour
                 finished.Add(pair.Key);
                 continue;
             }
-            // A non-positional sound only fades by volume, so it follows the distance while it plays
             pair.Value.Instance.setVolume(GetFlatVolume(pair.Value));
         }
         foreach (string path in finished)
@@ -194,10 +190,7 @@ public class FMODEmitterController : MonoBehaviour
 
     public void OnDestroy() => StopEverythingStarted();
 
-    /// <summary>
-    ///     The game stops a playing emitter of its own when its object is hidden, but not the instances started here nor a
-    ///     studio emitter, so a loop of an entity that is put away, unloaded or destroyed would play on.
-    /// </summary>
+    // The game does not stop the instances started here nor a studio emitter when the object is hidden
     private void StopEverythingStarted()
     {
         foreach (Flat flat in flatSounds.Values)
@@ -221,8 +214,7 @@ public class FMODEmitterController : MonoBehaviour
     }
 
     /// <summary>
-    ///     Plays a sound sent without an entity. Its volume is reduced here only: a positional event by its own falloff, a
-    ///     non-positional one by its distance over the whitelist radius.
+    ///     Plays a sound sent without an entity; a non-positional one fades by its distance over the whitelist radius.
     /// </summary>
     public static void PlayEventOneShot(string path, float radius, Vector3 origin, float volume = 1f)
     {

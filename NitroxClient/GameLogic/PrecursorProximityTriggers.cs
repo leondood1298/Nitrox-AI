@@ -6,14 +6,9 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Lets the precursor pedestals, key terminal covers and the gun terminal area react to other players as they react to
-///     the local one. The game only looks for the local Player: such a trigger stayed shut in front of another player and
-///     closed when one of two players left.
+///     Precursor pedestals, key terminal covers and the gun terminal area react to remote players too; the game only looks for the local Player.
+///     Who is still inside is worked out from positions: Unity sends no exit for a player who disconnects or whose collider is turned off.
 /// </summary>
-/// <remarks>
-///     Who is still inside is worked out from the players' positions when somebody leaves, not counted from enter and exit
-///     events: Unity sends no exit for a player who disconnects or whose collider is turned off while inside.
-/// </remarks>
 public class PrecursorProximityTriggers
 {
     // FMOD distance used by PrecursorActivatedPillar.OnTriggerEnter
@@ -50,31 +45,26 @@ public class PrecursorProximityTriggers
         });
     }
 
-    /// <inheritdoc cref="PillarEntered" />
     public bool PillarExited(PrecursorActivatedPillar pillar, Collider other)
     {
         return Exited(pillar, other, pillar.Retract);
     }
 
-    /// <inheritdoc cref="PillarEntered" />
     public bool KeyTerminalTriggerEntered(PrecursorKeyTerminalTrigger trigger, Collider other)
     {
         return Entered(trigger, other, () => trigger.SendMessageUpwards(nameof(PrecursorKeyTerminal.OpenDeck)));
     }
 
-    /// <inheritdoc cref="PillarEntered" />
     public bool KeyTerminalTriggerExited(PrecursorKeyTerminalTrigger trigger, Collider other)
     {
         return Exited(trigger, other, () => trigger.SendMessageUpwards(nameof(PrecursorKeyTerminal.CloseDeck)));
     }
 
-    /// <inheritdoc cref="PillarEntered" />
     public bool GunTerminalAreaEntered(PrecursorDisableGunTerminalArea area, Collider other)
     {
         return Entered(area, other, area.terminal.OnTerminalAreaEnter);
     }
 
-    /// <inheritdoc cref="PillarEntered" />
     public bool GunTerminalAreaExited(PrecursorDisableGunTerminalArea area, Collider other)
     {
         return Exited(area, other, area.terminal.OnTerminalAreaExit);
@@ -86,7 +76,7 @@ public class PrecursorProximityTriggers
         {
             if (!IsAnotherPlayerInside(trigger, remotePlayer.Body))
             {
-                // That player's own game opens it as well and sends its sounds
+                // That player's own client opens it as well and sends its sounds
                 using (ReplayedSoundScope.Enter())
                 {
                     open();
@@ -95,8 +85,7 @@ public class PrecursorProximityTriggers
             return false;
         }
 
-        // The game judges the local player. When somebody else is inside, it is open already and opening it again would
-        // only repeat its sound.
+        // With somebody else inside it is open already; opening it again would only repeat its sound.
         return !IsAnotherPlayerInside(trigger, Player.main.gameObject);
     }
 

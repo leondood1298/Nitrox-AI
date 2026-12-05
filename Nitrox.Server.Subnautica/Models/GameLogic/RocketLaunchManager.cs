@@ -11,9 +11,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     The rocket only launches with every player in the world aboard, so that nobody is left behind while the others
-///     watch the credits and leave. Nothing is stored: as in single player, the world after the credits is the world
-///     before the launch.
+///     The rocket only launches with every player in the world aboard, so that nobody is left behind.
 /// </summary>
 internal sealed class RocketLaunchManager(PlayerManager playerManager, EntityRegistry entityRegistry, IPacketSender packetSender, ILogger<RocketLaunchManager> logger)
 {
@@ -35,14 +33,11 @@ internal sealed class RocketLaunchManager(PlayerManager playerManager, EntityReg
         }
 
         logger.ZLogInformation($"{requester.Name} launched the rocket {request.RocketId} with every player aboard");
-        // The requester too: its game waits for this answer before it starts the ending.
+        // The requester too: its client waits for this answer before it starts the ending
         await packetSender.SendPacketToAllAsync(new RocketLaunch(request.RocketId));
     }
 
-    /// <summary>
-    ///     Names of the players in the world who are not in the cockpit. A player still loading the world is not in it
-    ///     yet and does not count.
-    /// </summary>
+    // A player still loading the world does not count
     public List<string> GetPlayersNotAboard(NitroxId rocketId, NitroxVector3 cockpitCenter)
     {
         List<Player> playersInWorld = playerManager.ConnectedPlayers().Where(player => player.HasFinishedInitialSync).ToList();
@@ -52,8 +47,7 @@ internal sealed class RocketLaunchManager(PlayerManager playerManager, EntityReg
             return playersInWorld.Select(player => player.Name).OrderBy(name => name).ToList();
         }
 
-        // The client also checks that its player is not underwater, but a point this close to the cockpit, which sits on
-        // top of the stages above the sea, never is. A player in a base or Cyclops cannot be in the cockpit.
+        // No underwater check as the client does: the cockpit sits above the sea. A player in a base or Cyclops is not aboard
         return playersInWorld.Where(player => player.SubRootId.HasValue || !RocketCockpit.IsAboard(cockpitCenter, player.Position))
                              .Select(player => player.Name)
                              .OrderBy(name => name)

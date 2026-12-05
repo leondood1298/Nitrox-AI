@@ -72,10 +72,7 @@ public sealed class PdaInitialSyncProcessor : InitialSyncProcessor
         InitialPDAData pdaData = packet.PDAData;
         HashSet<TechType> complete = new(pdaData.ScannerComplete.Select(techType => techType.ToUnity()));
 
-        // Scans of other players are processed during the loading screen, before this snapshot is applied.
-        // PDAScanner.Deserialize adds the fragment ids with Dictionary.Add, which throws on an id that is already there.
-        // Its partial entries go through PDAScanner.Add, which keeps one entry per tech, but a partial entry of a tech the
-        // snapshot has as complete would be left next to it.
+        // Remote scans processed during loading may leave a partial entry of a tech the snapshot has as complete
         PDAScanner.partial.RemoveAll(entry => complete.Contains(entry.techType));
         PDAScanner.Data data = new()
         {

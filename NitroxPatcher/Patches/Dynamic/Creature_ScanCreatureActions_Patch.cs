@@ -6,10 +6,6 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     Creature.ScanCreatureActions stops the current action when it was disabled (a Cuddlefish told to stay, an aquarium
-///     predator activated). Stopping it goes through the same rule as in Creature.UpdateBehaviour (<see cref="AI.MayRunAction" />).
-/// </summary>
 public sealed partial class Creature_ScanCreatureActions_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((Creature t) => t.ScanCreatureActions());

@@ -36,8 +36,7 @@ internal partial class ObjectPropertyEditorViewModel(DialogService dialogService
     [RelayCommand(CanExecute = nameof(CanSave))]
     public async Task Save()
     {
-        // All values are checked against the setting's own limits before any is applied: a value out of range would be
-        // written to the file and the server would then refuse to start.
+        // Check every value before applying any: one out of range would make the server refuse to start
         List<(EditorField Field, object? Value)> converted = [];
         foreach (EditorField field in EditorFields)
         {

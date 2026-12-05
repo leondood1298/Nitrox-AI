@@ -44,15 +44,11 @@ namespace Nitrox.Model.Subnautica.Packets
         public bool DisplaySurfaceWater { get; }
         public bool MarkDeathPointsWithBeacon { get; }
         public List<string> ActiveTeleporters { get; }
-        /// <summary>
-        ///     The PDA's unread markers of this player, the ones it had when it left and the ones others unlocked since.
-        /// </summary>
+        // Includes the ones others unlocked since this player left
         public List<PdaNotification> UnreadPdaNotifications { get; }
         public List<CollectedTimeCapsule> CollectedTimeCapsules { get; }
 
-        /// <summary>
-        ///     Where the joining player died and has not been back since; each gets a beacon only that player sees.
-        /// </summary>
+        // Where the player died and has not been back since; each gets a beacon only they see
         public List<NitroxVector3> DeathMarkers { get; }
 
         public InitialPlayerSync(NitroxId playerGameObjectId,

@@ -5,17 +5,10 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
-/// <summary>
-///     A Lava Larva's stored state names the vehicle it is attached to (<see cref="LavaLarvaMetadata" />). A vehicle can go
-///     while the larva stays (destroyed, or its larva's update lost with the game that sent it); a larva must not load
-///     attached to a vehicle that is gone.
-/// </summary>
+// A Lava Larva must not load attached to a vehicle that is gone
 internal static class LavaLarvaAttachments
 {
-    /// <summary>
-    ///     Called once the saved world is in the entity registry and before any player can connect.
-    /// </summary>
-    /// <returns>The larvae that were let go.</returns>
+    // Called once the saved world is in the entity registry and before any player can connect
     public static List<Entity> DetachFromMissingVehicles(EntityRegistry entityRegistry)
     {
         List<Entity> detached = [];

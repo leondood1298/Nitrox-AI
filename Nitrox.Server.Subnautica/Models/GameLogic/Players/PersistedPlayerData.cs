@@ -12,15 +12,9 @@ internal sealed class PersistedPlayerData
 {
     public string Name { get; set; }
 
-    /// <summary>
-    ///     The public key the name is tied to; null for a player saved before such keys existed (including one tied to
-    ///     the older kind of key, whose field is no longer read), who keeps the first key they join with.
-    /// </summary>
+    // Null for a player saved before such keys existed, who keeps the first key they join with
     public string? IdentityPublicKey { get; set; }
 
-    /// <summary>
-    ///     The rank given by a command, applied again when the player proves the same key; null for the server's default.
-    /// </summary>
     public Perms? GrantedPermissions { get; set; }
 
     public bool IsMuted { get; set; }
@@ -60,9 +54,6 @@ internal sealed class PersistedPlayerData
 
     public List<PdaNotification> UnreadPdaNotifications { get; set; } = [];
 
-    /// <summary>
-    ///     The player's death beacons not yet reached.
-    /// </summary>
     public List<NitroxVector3> DeathMarkers { get; set; } = [];
 
     public Player ToPlayer()
@@ -76,7 +67,6 @@ internal sealed class PersistedPlayerData
                           SpawnRotation,
                           NitroxId,
                           Optional.OfNullable(SubRootId),
-                          // The rank in effect is set when the player joins (PlayerRanks.OnJoin)
                           GrantedPermissions ?? Perms.DEFAULT,
                           CurrentStats,
                           GameMode,

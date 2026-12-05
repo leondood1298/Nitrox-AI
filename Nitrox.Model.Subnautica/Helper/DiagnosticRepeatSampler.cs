@@ -4,9 +4,7 @@ using System.Collections.Generic;
 namespace Nitrox.Model.Subnautica.Helper;
 
 /// <summary>
-///     Thins out repeats of the same diagnostic line. The first two occurrences are written, after that only every
-///     power of two, so a request that fails on every packet costs a handful of lines instead of thousands while the
-///     written lines still say how often it happened. Not thread safe: callers hold their own lock.
+///     Writes the first two repeats of a diagnostic line, then only every power of two. Not thread safe: callers hold their own lock.
 /// </summary>
 public sealed class DiagnosticRepeatSampler
 {
@@ -14,9 +12,7 @@ public sealed class DiagnosticRepeatSampler
     private readonly Dictionary<string, long> occurrencesByKey;
     private readonly Queue<string> keysInArrivalOrder;
 
-    /// <param name="keyCapacity">
-    ///     Keys come from ids and reasons a client can choose, so the oldest key is forgotten beyond this many.
-    /// </param>
+    // Keys come from client-chosen ids and reasons, so the oldest is forgotten beyond this many
     public DiagnosticRepeatSampler(int keyCapacity)
     {
         this.keyCapacity = Math.Max(1, keyCapacity);
@@ -24,9 +20,6 @@ public sealed class DiagnosticRepeatSampler
         keysInArrivalOrder = new Queue<string>(this.keyCapacity);
     }
 
-    /// <summary>
-    ///     Counts one more occurrence of <paramref name="key" />.
-    /// </summary>
     /// <returns>True when this occurrence should be written.</returns>
     public bool Observe(string key, out long occurrences)
     {

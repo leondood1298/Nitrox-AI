@@ -9,9 +9,6 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-/// <summary>
-///     A remote player's weld on a breach of a Cyclops, added to the local copy of the breach.
-/// </summary>
 internal sealed class CyclopsDamagePointRepairProcessor(LiveMixinManager liveMixinManager, SimulationOwnership simulationOwnership, EntityMetadataManager entityMetadataManager, Entities entities)
     : IClientPacketProcessor<CyclopsDamagePointRepair>
 {
@@ -32,8 +29,7 @@ internal sealed class CyclopsDamagePointRepairProcessor(LiveMixinManager liveMix
         SubRoot subRoot = damagePoint.manager.subRoot;
         liveMixinManager.SyncRemoteHealth(liveMixin, Mathf.Min(liveMixin.health + packet.Amount, liveMixin.maxHealth));
 
-        // Closing it raised the hull (CyclopsExternalDamageManager.RepairPoint), which LiveMixin_AddHealth_Patch does not
-        // report during a remote change: the simulating player reports it as for a weld of their own.
+        // Closing it raised the hull (CyclopsExternalDamageManager.RepairPoint), which is not reported during a remote change
         if (liveMixin.IsFullHealth() && subRoot.TryGetIdOrWarn(out NitroxId subId) && simulationOwnership.HasAnyLockType(subId))
         {
             Optional<EntityMetadata> metadata = entityMetadataManager.Extract(subRoot.gameObject);

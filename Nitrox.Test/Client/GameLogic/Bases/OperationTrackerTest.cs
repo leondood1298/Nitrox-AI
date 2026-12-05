@@ -5,9 +5,6 @@ namespace Nitrox.Test.Client.GameLogic.Bases;
 [TestClass]
 public sealed class OperationTrackerTest
 {
-    /// <summary>
-    ///     Build packets held while a player joined or resynced may already be in the snapshot of their base.
-    /// </summary>
     [TestMethod]
     public void OperationInTheSnapshotIsAlreadyApplied()
     {
@@ -26,8 +23,7 @@ public sealed class OperationTrackerTest
     }
 
     /// <summary>
-    ///     A resync answers a refused operation with the operation the base is at, which the desync warning had already
-    ///     given. Taking that snapshot has to clear the desync, or the player could never build there again.
+    ///     Taking the resync snapshot of a refused operation has to clear the desync, or the player could never build there again.
     /// </summary>
     [TestMethod]
     public void SnapshotAtTheKnownOperationClearsTheDesync()

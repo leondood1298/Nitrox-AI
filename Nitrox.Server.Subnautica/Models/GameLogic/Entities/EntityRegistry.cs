@@ -121,8 +121,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
         }
 
         /// <summary>
-        ///     Raised for every entity that leaves the registry, its children included, whatever removed it. Lasting state
-        ///     that points at an entity can be released here once, instead of in each of the many ways an entity is removed.
+        ///     Raised for every entity that leaves the registry, its children included, whatever removed it.
         /// </summary>
         public event Action<Entity>? EntityRemoved;
 
@@ -156,22 +155,14 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
             }
         }
 
-        /// <summary>
-        ///     Adds <paramref name="child" /> to the children of <paramref name="parent" />, in place of a child with the
-        ///     same id. The id index holds one entity per id, so a second child with that id would no longer get any update
-        ///     and would still be sent to the players and saved (a tool's battery kept its charge at the drop that way).
-        /// </summary>
+        // The id index holds one entity per id, so a second child with that id would get no update but still be sent and saved
         private static void AddChildReplacingSameId(Entity parent, Entity child)
         {
             parent.ChildEntities.RemoveAll(existing => existing.Id.Equals(child.Id));
             parent.ChildEntities.Add(child);
         }
 
-        /// <summary>
-        ///     Leaves one child per id under <paramref name="entity" /> and each of its descendants: the last one, which is
-        ///     the one the id index points at once the tree is registered.
-        /// </summary>
-        /// <returns>How many children were removed.</returns>
+        // The last one is the one the id index points at once the tree is registered
         public static int KeepLastChildPerId(Entity entity)
         {
             int removed = 0;
@@ -263,15 +254,11 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
             AddChildReplacingSameId(newParent, entity);
         }
 
-        /// <summary>
-        ///     True when <paramref name="entity" /> is the entity with <paramref name="ancestorId" /> or lies somewhere
-        ///     below it. Putting an entity under such an entity would make it its own ancestor.
-        /// </summary>
         public bool IsSelfOrDescendantOf(Entity entity, NitroxId ancestorId)
         {
             HashSet<NitroxId> visited = [];
             Entity? current = entity;
-            // The visited set ends the walk should the stored parents already form a cycle.
+            // Ends the walk should the stored parents already form a cycle
             while (current != null && visited.Add(current.Id))
             {
                 if (current.Id.Equals(ancestorId))

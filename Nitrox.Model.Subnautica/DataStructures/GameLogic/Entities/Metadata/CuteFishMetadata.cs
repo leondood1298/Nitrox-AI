@@ -6,19 +6,14 @@ using Nitrox.Model.DataStructures.Unity;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     Whether a Cuddlefish follows a player (CuteFish.followingPlayer, which the game saves) and which player: the one who
-///     last told it to follow or to stay.
-/// </summary>
 [Serializable, DataContract]
 public class CuteFishMetadata : CreatureMetadata
 {
+    // CuteFish.followingPlayer
     [DataMember(Order = 1)]
     public bool FollowingPlayer { get; }
 
-    /// <summary>
-    ///     The id of the body of the player who last told it to follow or to stay.
-    /// </summary>
+    // The body of the player who last told it to follow or to stay
     [DataMember(Order = 2)]
     public Optional<NitroxId> LeaderId { get; }
 

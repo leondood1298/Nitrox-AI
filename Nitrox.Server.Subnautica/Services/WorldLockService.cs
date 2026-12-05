@@ -3,9 +3,6 @@ using Nitrox.Server.Subnautica.Models.Serialization.World;
 
 namespace Nitrox.Server.Subnautica.Services;
 
-/// <summary>
-///     Holds the world folder's lock for the life of the server, taken before the world is read.
-/// </summary>
 internal sealed class WorldLockService(IOptions<ServerStartOptions> startOptions, ILogger<WorldLockService> logger) : IHostedLifecycleService, IDisposable
 {
     private readonly ILogger<WorldLockService> logger = logger;
@@ -49,9 +46,7 @@ internal sealed class WorldLockService(IOptions<ServerStartOptions> startOptions
 
     public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    /// <summary>
-    ///     Released last, after the save on stop has been written.
-    /// </summary>
+    // Released last, after the save on stop has been written
     public Task StoppedAsync(CancellationToken cancellationToken)
     {
         Dispose();

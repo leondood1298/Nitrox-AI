@@ -33,8 +33,7 @@ public sealed partial class PDAScanner_Scan_Patch : NitroxPatch, IDynamicPatch
     {
         foreach (CodeInstruction instruction in instructions)
         {
-            // The 2 titanium for a fragment of a known blueprint: given once, whoever's scan of the fragment the server
-            // heard of first (see ItemSources.ExpectReward)
+            // The reward for a fragment of a known blueprint is given once (see ItemSources.ExpectReward)
             if (instruction.opcode == OpCodes.Call && Equals(instruction.operand, REWARD_METHOD))
             {
                 instruction.operand = ((Action<TechType, int, bool, bool>)AddRedundantScanReward).Method;
@@ -85,9 +84,7 @@ public sealed partial class PDAScanner_Scan_Patch : NitroxPatch, IDynamicPatch
             return;
         }
 
-        // Done (progress incremented) and Researched (last fragment) are both one more scan: the server counts the scans
-        // of all players and sends the result back, so two scans of different fragments finishing at the same time are
-        // both counted, and two scans of the same fragment count once
+        // Done and Researched are both one more scan: the server counts the scans of all players and sends the result back
         NitroxId targetId = scanTarget.hasUID ? new(scanTarget.uid) : null;
         Resolve<IPacketSender>().Send(new PDAScanFinished(targetId, techType.ToDto(), 0, entryData.totalFragments, false, entryData.destroyAfterScan));
     }

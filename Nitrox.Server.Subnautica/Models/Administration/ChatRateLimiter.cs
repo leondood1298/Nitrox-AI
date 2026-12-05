@@ -4,25 +4,18 @@ using Nitrox.Model.Core;
 namespace Nitrox.Server.Subnautica.Models.Administration;
 
 /// <summary>
-///     Lets each player send a short burst of chat messages, then one every so often: a token bucket per session.
+///     A token bucket per session: a short burst of chat messages, then one every so often.
 /// </summary>
 internal sealed class ChatRateLimiter(TimeProvider? timeProvider = null)
 {
-    /// <summary>
-    ///     Messages a player may send at once.
-    /// </summary>
     public const int BURST = 5;
 
-    /// <summary>
-    ///     Time it takes to earn one more message.
-    /// </summary>
     public static readonly TimeSpan REFILL_PERIOD = TimeSpan.FromSeconds(2);
 
     private readonly Dictionary<SessionId, Bucket> buckets = [];
     private readonly Lock bucketsLock = new();
     private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
 
-    /// <returns>True if the player may send a message now, which then uses up one.</returns>
     public bool TryTake(SessionId sessionId)
     {
         DateTimeOffset now = timeProvider.GetUtcNow();

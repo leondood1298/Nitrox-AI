@@ -4,8 +4,8 @@ using Story;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Remembers which message a click on the radio was made for. The game plays the head of its queue 1.25 s after the
-///     click, and another player's click can play that message in the meantime.
+///     Remembers which message a click was for: the game plays the head of its queue 1.25 s later, and another player's
+///     click can play that message in the meantime.
 /// </summary>
 public sealed partial class Radio_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {

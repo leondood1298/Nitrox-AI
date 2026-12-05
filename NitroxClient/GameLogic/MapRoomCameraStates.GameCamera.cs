@@ -16,15 +16,10 @@ namespace NitroxClient.GameLogic;
 /// </summary>
 public sealed partial class MapRoomCameraStates
 {
-    /// <summary>
-    ///     After this long without a battery the log says so; the wait itself goes on. A guess at what is clearly
-    ///     longer than the game takes to make a battery.
-    /// </summary>
+    // After this long without a battery the log says so; the wait itself goes on
     private const float CAMERA_BATTERY_WAIT_SECONDS = 10f;
 
-    /// <summary>
-    ///     The radius LiveMixin.Kill passes with a death sound. Utils.PlayEnvSound no longer uses it.
-    /// </summary>
+    // The radius LiveMixin.Kill passes with a death sound
     private const float DEATH_SOUND_RADIUS = 25f;
 
     private readonly LiveMixinManager liveMixinManager;
@@ -43,10 +38,8 @@ public sealed partial class MapRoomCameraStates
     }
 
     /// <summary>
-    ///     Called when the server says that a camera is gone. A camera is killed only in the game of the player who
-    ///     simulates it, where LiveMixin.Kill plays its death sound and spawns its death effect before the game
-    ///     destroys it. Everybody else would see it vanish; if it was killed, they get the sound and the effect here,
-    ///     where their copy of the camera is, as the game makes them.
+    ///     A camera is killed only on its simulating client, where LiveMixin.Kill plays its death sound and effect; the
+    ///     other clients play them here when the server says it is gone.
     /// </summary>
     public void ShowDestructionIfKilled(MapRoomCamera camera)
     {
@@ -58,10 +51,9 @@ public sealed partial class MapRoomCameraStates
         string sound = "none";
         if (liveMixin.deathClip)
         {
-            // The killing game has sent the sound already if the sound whitelist syncs it (FMODUWE_PlayOneShotImpl_Patch).
+            // A whitelisted sound was already sent by the killing client (FMODUWE_PlayOneShotImpl_Patch)
             sound = fmodWhitelist.IsWhitelisted(liveMixin.deathClip.path) ? "synced" : "played";
         }
-        // Each game that is told plays them for itself.
         using (FMODSystem.SuppressSendingSounds())
         {
             if (sound == "played")
@@ -91,22 +83,13 @@ public sealed partial class MapRoomCameraStates
 
     /// <inheritdoc cref="ChangesHealthHere(NitroxId, bool)" />
     public bool ChangesHealthHere(MapRoomCamera camera) =>
-        // A camera that is no entity is nobody's to decide.
         !camera.TryGetNitroxId(out NitroxId cameraId) || ChangesHealthHere(cameraId, liveMixinManager.IsRemoteHealthChanging);
 
-    /// <summary>
-    ///     What the game shows for a camera, for the entity a client makes of it. The server keeps its own state for
-    ///     a camera it knows and takes nothing from here.
-    /// </summary>
-    /// <param name="dockingIndex">The dock the camera sits in, which <see cref="MapRoomCameraDocks" /> knows.</param>
+    // The server keeps its own state for a camera it knows and takes nothing from here
     public static MapRoomCameraMetadata Extract(MapRoomCamera camera, int dockingIndex) =>
         new(IsLightOn(camera), camera.energyMixin.charge, camera.liveMixin.health, camera.cameraNumber, dockingIndex);
 
-    /// <summary>
-    ///     Gives a camera the number the server assigned to it. Without one, the game numbers a camera by its place in
-    ///     this client's own list of cameras.
-    /// </summary>
-    /// <returns>True if the camera had another number before.</returns>
+    // Without it, the game numbers a camera by its place in this client's own list of cameras
     public static bool SetCameraNumber(MapRoomCamera camera, int cameraNumber)
     {
         if (camera.cameraNumber == cameraNumber)
@@ -124,8 +107,7 @@ public sealed partial class MapRoomCameraStates
         {
             return;
         }
-        // MapRoomCamera.Start restores lightsParent from this serialized field, so it has to be right even when the
-        // state arrives between the creation of the object and its Start.
+        // MapRoomCamera.Start restores lightsParent from this field, which may run after the state arrived
         camera.lightState = on;
         if (camera.lightsParent && camera.lightsParent.activeSelf != on)
         {
@@ -135,18 +117,14 @@ public sealed partial class MapRoomCameraStates
 
     private static bool IsLightOn(MapRoomCamera camera) => camera.lightsParent ? camera.lightsParent.activeSelf : camera.lightState;
 
-    /// <summary>
-    ///     A camera's battery is no entity of its own, and a camera that has just spawned has none yet. The energy is
-    ///     kept until the battery is there.
-    /// </summary>
+    // A camera that has just spawned has no battery yet: the energy is kept until it has
     private void SetEnergy(MapRoomCamera camera, NitroxId cameraId, float energy)
     {
         if (camera.energyMixin.battery != null)
         {
             camera.energyMixin.battery.charge = energy;
             pendingCameraEnergy.Remove(cameraId);
-            // A replacement camera can become ready while an older instance still owns the wait.
-            // Supersede that generation; its coroutine will observe that it is stale and exit.
+            // An older instance's wait may still run; its coroutine sees it is stale and exits
             initializingCameraBatteries.Remove(cameraId);
             return;
         }
@@ -232,9 +210,7 @@ public sealed partial class MapRoomCameraStates
 
     private readonly record struct CameraBatteryInitialization(MapRoomCamera Camera, long Generation);
 
-    /// <summary>
-    ///     A struct, because one is made for every camera every frame.
-    /// </summary>
+    // A struct, because one is made for every camera every frame
     private readonly struct GameCamera(MapRoomCameraStates states, MapRoomCamera camera, NitroxId cameraId) : ICamera
     {
         public NitroxId Id => cameraId;

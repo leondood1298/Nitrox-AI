@@ -16,9 +16,6 @@ public class Rockets
     private readonly PlayerManager playerManager;
     private readonly TimeCapsules timeCapsules;
 
-    /// <summary>
-    ///     A launch was asked for and the server has not answered yet. Further clicks would only ask again.
-    /// </summary>
     private bool launchRequested;
 
     public Rockets(IPacketSender packetSender, PlayerManager playerManager, TimeCapsules timeCapsules)
@@ -29,8 +26,7 @@ public class Rockets
     }
 
     /// <summary>
-    ///     Asks the server to launch instead of launching: the ending only starts once the server has found every
-    ///     player aboard (<see cref="RocketLaunch(NitroxId)" />).
+    ///     The ending only starts once the server has found every player aboard (<see cref="RocketLaunch(NitroxId)" />).
     /// </summary>
     public void RequestRocketLaunch(LaunchRocket launchRocket)
     {
@@ -61,13 +57,11 @@ public class Rockets
     {
         launchRequested = false;
 
-        // Avoid useless calculations
         if (LaunchRocket.launchStarted)
         {
             return;
         }
 
-        // A player who has not loaded the rocket cannot be inside it, and so does not take part in the launch
         if (NitroxEntity.TryGetObjectFrom(rocketId, out GameObject rocketObject))
         {
             RocketLaunch(rocketObject);
@@ -79,8 +73,7 @@ public class Rockets
         GameObject sphereCenter = rocketObject.FindChild(COCKPIT_CENTER_NAME);
         LaunchRocket launchRocket = rocketObject.RequireComponentInChildren<LaunchRocket>(true);
 
-        // Only the players in the cockpit take part. The server counted this player aboard, but it may have stepped
-        // out since; then it simply stays behind.
+        // Only the players in the cockpit take part; the local player may have stepped out since the server checked
         if (Player.main.IsUnderwater() ||
             Player.main.currentSub ||
             !RocketCockpit.IsAboard(sphereCenter.transform.position.ToDto(), Player.main.transform.position.ToDto()))
@@ -95,7 +88,6 @@ public class Rockets
         launchRocket.StartCoroutine(launchRocket.StartEndCinematic());
         HandReticle.main.RequestCrosshairHide();
 
-        // We also need to hide the other players
         foreach (RemotePlayer player in playerManager.GetAll())
         {
             player.PlayerModel.SetActive(false);

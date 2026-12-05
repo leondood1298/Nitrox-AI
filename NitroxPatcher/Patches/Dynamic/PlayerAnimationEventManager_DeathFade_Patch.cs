@@ -4,9 +4,7 @@ using NitroxClient.GameLogic.PlayerLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A remote player's body is a copy of the local one, so its death animations (drowning, burning and the other
-///     deaths) raise this animation event too, and the game then fades the local screen out through
-///     uGUI_PlayerDeath.main.
+///     A remote player's death animation raises this event too, which would fade the local screen out (uGUI_PlayerDeath.main).
 /// </summary>
 public sealed partial class PlayerAnimationEventManager_DeathFade_Patch : NitroxPatch, IDynamicPatch
 {

@@ -4,10 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     Sent by the player who simulates a Scanner Room camera when the camera went into a dock, and passed on by the
-///     server to the other players. The server makes the camera a child of the room.
-/// </summary>
+// Sent by the camera's simulating client; the server makes the camera a child of the room
 [Serializable]
 public class MapRoomCameraDocked(NitroxId cameraId, NitroxId mapRoomId, int dockingIndex) : Packet
 {

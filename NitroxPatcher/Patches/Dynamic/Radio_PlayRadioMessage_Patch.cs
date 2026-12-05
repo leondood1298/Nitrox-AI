@@ -11,10 +11,6 @@ public sealed partial class Radio_PlayRadioMessage_Patch : NitroxPatch, IDynamic
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((Radio t) => t.PlayRadioMessage());
 
-    /// <summary>
-    ///     The message at the head of the queue when this game's player clicked the radio (set by
-    ///     <see cref="Radio_OnHandClick_Patch" />).
-    /// </summary>
     internal static string ClickedMessage { get; set; }
 
     public static bool Prefix()

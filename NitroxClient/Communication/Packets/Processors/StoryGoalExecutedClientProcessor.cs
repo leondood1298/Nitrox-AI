@@ -18,8 +18,7 @@ internal sealed class StoryGoalExecutedClientProcessor(IPacketSender packetSende
             return Task.CompletedTask;
         }
 
-        // The sender's game picked this line from its player's position, this game picks its own. The schedule is left
-        // alone too: an entry with this key is this game's own pick.
+        // The sender picked this line from its player's position; we pick our own, so the schedule is left alone too
         if (StoryManager.IsSunbeamDestroyEventPickedByPosition(packet.Key))
         {
             return Task.CompletedTask;

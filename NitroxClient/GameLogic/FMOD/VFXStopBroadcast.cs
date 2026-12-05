@@ -6,11 +6,8 @@ using UnityEngine;
 namespace NitroxClient.GameLogic.FMOD;
 
 /// <summary>
-///     <c>VFXController.Stop</c> tells an effect to stop with <c>BroadcastMessage("Stop")</c>. An effect with a sound of its
-///     own (the Aurora's fire before the explosion) has an <see cref="FMOD_CustomEmitter" />, whose only <c>Stop</c> takes
-///     a stop mode: Unity cannot call it without one, logs "Failed to call function Stop" for each emitter and leaves the
-///     sound playing until the effect is destroyed. Here the emitters are stopped as the effect meant them to be and every
-///     other receiver gets the message as before.
+///     <c>VFXController.Stop</c> uses <c>BroadcastMessage("Stop")</c>, which cannot call <see cref="FMOD_CustomEmitter" />'s
+///     only <c>Stop</c> (it takes a stop mode) and leaves the sound playing. Here the emitters are stopped directly.
 /// </summary>
 public static class VFXStopBroadcast
 {
@@ -55,10 +52,7 @@ public static class VFXStopBroadcast
         }
     }
 
-    /// <summary>
-    ///     The method a message of this name calls on a script of this type, as Unity finds it: the first of that name in the
-    ///     type or its base types, whatever its visibility. Only one without parameters can be called by the message.
-    /// </summary>
+    // As Unity finds it: the first of that name in the type or its base types, whatever its visibility
     internal static MethodInfo? GetReceiver(Type type, string methodName)
     {
         if (receiverByType.TryGetValue((type, methodName), out MethodInfo? cached))

@@ -7,9 +7,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Keeps each player's unread PDA markers. A player's own game reports the markers it raises and the ones the player
-///     reads. For a player who is away, the server adds the markers that player's game would have raised for an entry
-///     another player unlocked.
+///     Keeps each player's unread PDA markers. For a player who is away, the server adds the markers their client would have raised.
 /// </summary>
 internal sealed class PdaNotificationManager(PlayerManager playerManager)
 {
@@ -36,7 +34,6 @@ internal sealed class PdaNotificationManager(PlayerManager playerManager)
         }
     }
 
-    /// <remarks>The game marks every log entry it adds (PDALog.Add, or PDALog.OnUpdate once a delayed entry is due).</remarks>
     public void LogEntryAdded(string key)
     {
         MarkUnreadForAbsentPlayers(new PdaNotification(PdaNotificationGroup.LOG, key));
@@ -69,8 +66,7 @@ internal sealed class PdaNotificationManager(PlayerManager playerManager)
     {
         foreach (Player player in playerManager.GetAllPlayers())
         {
-            // A player who plays gets the marker from its own game, which reports it. One who is still joining was sent
-            // the markers it had when it began joining, so the server keeps this one for it.
+            // A player in game gets the marker from their own client; one still joining was sent the markers of when they began
             if (player.IsOnline && player.HasFinishedInitialSync)
             {
                 continue;

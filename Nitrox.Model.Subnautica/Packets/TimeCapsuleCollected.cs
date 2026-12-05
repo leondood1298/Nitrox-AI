@@ -5,8 +5,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 namespace Nitrox.Model.Subnautica.Packets;
 
 /// <summary>
-///     A player collected a time capsule found in the world. The others get its encyclopedia entry, with the content that
-///     player's game fetched, as only that player's game has it.
+///     Carries the capsule's content as the collecting client fetched it, as only that client has it.
 /// </summary>
 [Serializable]
 public class TimeCapsuleCollected : Packet

@@ -207,9 +207,7 @@ public class uGUI_PlayerPingEntry : uGUI_PingEntry
         }
     }
 
-    /// <summary>
-    ///     The player's signal may be hidden by this player's saved preference: the entry starts from that.
-    /// </summary>
+    // The signal may be hidden by the local player's saved preference
     private void RefreshShowButton()
     {
         bool visible = true;

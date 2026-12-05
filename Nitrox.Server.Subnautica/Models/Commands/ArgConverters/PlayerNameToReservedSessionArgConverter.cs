@@ -5,14 +5,10 @@ using Nitrox.Server.Subnautica.Models.GameLogic;
 namespace Nitrox.Server.Subnautica.Models.Commands.ArgConverters;
 
 /// <summary>
-///     A player who holds a name but is not a player in the world yet: waiting in the join queue or loading the scene.
+///     A player waiting in the join queue or loading the scene, so that kick and ban can reach them.
 /// </summary>
 internal sealed record ReservedSession(SessionId SessionId, string Name);
 
-/// <summary>
-///     Converts a player name to the session holding it while that player is queued, so that commands such as kick and
-///     ban can reach a player before they are in the world.
-/// </summary>
 internal sealed class PlayerNameToReservedSessionArgConverter(PlayerManager playerManager) : IArgConverter<string, ReservedSession>
 {
     private readonly PlayerManager playerManager = playerManager;

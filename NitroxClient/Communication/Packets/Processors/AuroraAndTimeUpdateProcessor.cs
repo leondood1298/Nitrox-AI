@@ -19,17 +19,16 @@ internal sealed class AuroraAndTimeUpdateProcessor(TimeManager timeManager, IPac
         timeManager.AuroraRealExplosionTime = packet.TimeData.AuroraEventData.AuroraRealExplosionTime;
         if (packet.Restore)
         {
-            // A game still loading gets the restored story with its snapshot
+            // A client still loading gets the restored story with its snapshot
             if (StoryManager.IsStoryLoaded() && CrashedShipExploder.main)
             {
                 List<string> followUps = StoryManager.RestoreAurora();
-                // The server keeps the report of the game whose player restored the Aurora
                 packetSender.Send(new AuroraFollowUpGoalsCleared(followUps));
             }
         }
         else
         {
-            // A time skip comes with this packet and may pass several warnings, or the explosion
+            // A time skip may pass several warnings, or the explosion
             StoryManager.ActOnAuroraEventsPassed(timeBefore);
         }
         return Task.CompletedTask;

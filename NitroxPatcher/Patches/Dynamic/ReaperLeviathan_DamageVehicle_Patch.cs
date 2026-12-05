@@ -4,9 +4,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A Reaper's hold hurts the vehicle once a second without naming a dealer to LiveMixin.TakeDamage, and only in the game that
-///     simulates the Reaper (the others cancel it, see ReaperLeviathanGrabVehicleProcessor): marks it as an attack of this game so
-///     that <see cref="CreatureHealthManager" /> sends it to the vehicle's simulating player.
+///     A Reaper's hold calls LiveMixin.TakeDamage without a dealer, only on the client simulating the Reaper. Marks it as
+///     our attack so <see cref="CreatureHealthManager" /> sends it to the client simulating the vehicle.
 /// </summary>
 public sealed partial class ReaperLeviathan_DamageVehicle_Patch : NitroxPatch, IDynamicPatch
 {

@@ -9,9 +9,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The terminal on the ion cube pillar near the incubator takes the crystal at the click but powers the incubator only
-///     when the player's cinematic ends. The crystal's removal and the incubator's state are both sent then, so that a
-///     player who leaves during the cinematic leaves nothing behind.
+///     The game powers the incubator only when the cinematic ends, so the crystal's removal and the incubator's state are both sent then.
 /// </summary>
 public sealed partial class IncubatorActivationTerminal_OnPlayerCinematicModeEnd_Patch : NitroxPatch, IDynamicPatch
 {

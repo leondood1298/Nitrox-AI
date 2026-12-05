@@ -12,11 +12,6 @@ public class PlantableMetadataExtractor(FruitPlantMetadataExtractor fruitPlantMe
         return Extract(plantable, null);
     }
 
-    /// <param name="changedFruitPlant">
-    ///     The plant whose fruit just changed (a fruit picked or grown), which the fruit is taken from. A report then
-    ///     describes the plant the player picked from or saw grow, also should the seed's grown plant
-    ///     (<see cref="Plantable.linkedGrownPlant" />) be another object (see PlantFruitDiagnostics).
-    /// </param>
     public PlantableMetadata Extract(Plantable plantable, FruitPlant changedFruitPlant)
     {
         // An entity has one metadata slot: a plantable food that is carried keeps its decay there (EatableMetadata)
@@ -48,9 +43,6 @@ public class PlantableMetadataExtractor(FruitPlantMetadataExtractor fruitPlantMe
         return metadata;
     }
 
-    /// <summary>
-    ///     Only a plant in a planter has growth, fruit and health to keep. Out of one, the game keeps nothing of it either
-    ///     (Plantable.OnProtoSerialize stores the age only while planted).
-    /// </summary>
+    // Like Plantable.OnProtoSerialize, which stores the age only while planted
     public static bool HasStateToKeep(bool isInPlanter) => isInPlanter;
 }

@@ -5,8 +5,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A water filtration machine's new bottle of water or lump of salt is made by the player simulating the machine
-///     and reported as an item of the machine (see <see cref="FiltrationMachines.LetGameSpawn" />).
+///     A filtration machine's water and salt are made by the client simulating it and reported as its items.
 /// </summary>
 public sealed partial class FiltrationMachine_Spawn_Patch : NitroxPatch, IDynamicPatch
 {

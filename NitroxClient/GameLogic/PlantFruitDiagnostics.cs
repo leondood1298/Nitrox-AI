@@ -6,16 +6,10 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Plant diagnostics ([PLD1], the client's half; the server logs what it kept). In the first live test the server's
-///     fruit of a lantern tree followed neither what the player saw nor the fruit the player picked, and the cause could not
-///     be told from the logs. Each line says which fruit this game's plant has, whether that plant is the one its seed
-///     knows as grown (the one the server's state is applied to), and how many grown plants of that seed the planter holds:
-///     more than one, or a plant that is not the seed's, would explain a picked fruit that never reached the server.
+///     Plant fruit diagnostics ([PLD1], the client's half; the server logs what it kept).
 /// </summary>
 public static class PlantFruitDiagnostics
 {
-    /// <param name="ev">What happened: pick, grow or apply.</param>
-    /// <param name="index">The fruit picked, or -1.</param>
     public static void Report(string ev, FruitPlant fruitPlant, Plantable plantable, int index)
     {
         if (!fruitPlant || !plantable)
@@ -39,10 +33,7 @@ public static class PlantFruitDiagnostics
         Log.Info($"[PLD1] side=C ev={ev} plant={plantId} index={index} present=[{present}]/{pickedStates.Length} next={fruitPlant.timeNextFruit.ToString(CultureInfo.InvariantCulture)} time={time.ToString(CultureInfo.InvariantCulture)} {where}");
     }
 
-    /// <summary>
-    ///     A plant received from the server was put in its planter. The server's fruit and health reach the grown plant only
-    ///     through the reference (or a grown plant already there); a plant that is not grown yet here gets them once it grows.
-    /// </summary>
+    // The server's fruit and health reach the grown plant only through the reference, or once it grows here.
     public static void ReportPlanted(Plantable plantable, PlantableMetadata metadata)
     {
         if (!plantable || !plantable.growingPlant || metadata.FruitPlantMetadata == null && metadata.Health <= 0f)

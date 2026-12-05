@@ -33,8 +33,7 @@ internal sealed class DisconnectProcessor(PlayerManager remotePlayerManager, Pla
         Optional<RemotePlayer> remotePlayer = remotePlayerManager.Find(disconnect.SessionId);
         if (remotePlayer.HasValue)
         {
-            // The player is removed whatever their leaving does to what they were in: a failure here once left them as a
-            // ghost entry, and their next session as a frozen second body
+            // The player is removed even if leaving what they were in fails
             try
             {
                 remotePlayer.Value.PlayerDisconnectEvent.Trigger(remotePlayer.Value);

@@ -98,10 +98,7 @@ public class RadiationLeakEntitySpawner : SyncEntitySpawner<RadiationLeakEntity>
         leakingRadiation.radiatePlayerInRange.radiateRadius = leakingRadiation.currentRadius;
     }
 
-    /// <summary>
-    ///     A leak that is not fixed has a negative fix time (see <see cref="RadiationMetadata" />). The radiation only starts
-    ///     to dissipate once every leak is fixed.
-    /// </summary>
+    // A leak that is not fixed has a negative fix time (see RadiationMetadata)
     internal static bool AreAllLeaksFixed(IEnumerable<float> leaksFixTime)
     {
         return leaksFixTime.All(fixTime => fixTime >= 0);

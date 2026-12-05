@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The tank taken from a holder is made anew by every game that takes it: the server gives it to the first player to
-///     take it (see <see cref="FireExtinguisherHolders" />).
+///     Every client that takes a holder's tank makes it anew: the server gives it to the first player (see <see cref="FireExtinguisherHolders" />).
 /// </summary>
 public sealed partial class FireExtinguisherHolder_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {

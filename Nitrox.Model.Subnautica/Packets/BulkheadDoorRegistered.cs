@@ -4,10 +4,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-/// Gives a base's bulkhead door its server-owned entity. Sent by the client that toggles a door which doesn't have an entity yet,
-/// and sent back by the server (to the sender only) when another entity already exists for that face.
-/// </summary>
+// Sent on toggling a door without an entity yet; sent back to the sender when the face already has one
 [Serializable]
 public sealed class BulkheadDoorRegistered : Packet
 {

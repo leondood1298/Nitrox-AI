@@ -13,10 +13,7 @@ using Nitrox.Server.Subnautica.Models.Serialization;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 
-/// <summary>
-///     Fills one batch of the world from the game's baked cell files. Everything random comes from the batch's own random
-///     (<see cref="RandomFactory.GetBatchRandom" />), so the same seed fills a batch the same way in any order.
-/// </summary>
+// Everything random comes from the batch's own random, so a seed fills a batch the same way in any order
 internal sealed class BatchEntitySpawner(
     RandomFactory randomFactory,
     SubnauticaUweWorldEntityFactory worldEntityFactory,
@@ -28,9 +25,6 @@ internal sealed class BatchEntitySpawner(
     IOptions<SubnauticaServerOptions> options,
     ILogger<BatchEntitySpawner> logger) : IBatchEntityGenerator
 {
-    /// <summary>
-    ///     Radius of the sphere each further copy of a slot's prefab is moved within, from the previous copy (EntitySlot.SpawnVirtualEntities).
-    /// </summary>
     private const float SLOT_COPY_OFFSET_RADIUS = 4f;
 
     private static readonly NitroxQuaternion prefabZUpRotation = NitroxQuaternion.FromEuler(new(-90f, 0f, 0f));
@@ -401,7 +395,5 @@ internal sealed class BatchEntitySpawner(
         return null;
     }
 
-    /// <param name="Ids">Gives the batch's entity ids.</param>
-    /// <param name="Random">Makes every random choice of the batch.</param>
     private sealed record Batch(DeterministicGenerator Ids, XorRandom Random);
 }

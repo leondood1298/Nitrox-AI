@@ -8,12 +8,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 
 /// <summary>
-///     The time capsule in a rocket's cockpit, a child of the rocket's <see cref="VehicleEntity" />. The items put into it
-///     are its children, like a locker's, and its text is its <see cref="PlayerTimeCapsuleMetadata" />.
-///     <para>
-///     The game has one PlayerTimeCapsule per game, a scene object outside the rocket, so this entity has no prefab and
-///     no path: a client gives its id to that scene object.
-///     </para>
+///     The time capsule in a rocket's cockpit. The game has a single PlayerTimeCapsule scene object, which takes this id.
 /// </summary>
 [Serializable, DataContract]
 public class PlayerTimeCapsuleEntity : Entity

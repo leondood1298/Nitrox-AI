@@ -9,21 +9,9 @@ using Newtonsoft.Json;
 namespace Nitrox.Server.Subnautica.Models.Serialization.World;
 
 /// <summary>
-///     Writes the files of a save as one generation and finds the newest whole generation again.
+///     Writes the files of a save as one generation, staged whole with a manifest of SHA-256 hashes and then moved in by
+///     renames, so a save cut short always leaves one whole generation: the new one or the one before it.
 /// </summary>
-/// <remarks>
-///     <para>
-///         With each file replaced on its own, a save cut short (an exception, a killed process, a console window closed
-///         while saving) leaves new player data next to old entity data, which loads as duplicated or lost items.
-///     </para>
-///     <para>
-///         A generation is first written whole to <see cref="STAGING_FOLDER_NAME" />, each file flushed to disk, with a
-///         manifest of names, sizes and SHA-256 hashes written last. Only then is the current generation moved to
-///         <see cref="PREVIOUS_FOLDER_NAME" /> and the new one moved into the world folder, its manifest last. Every step
-///         is a rename, so wherever the save stops, one whole generation can be found by its manifest: the new one, or the
-///         one before it. The world folder keeps its familiar layout for the launcher.
-///     </para>
-/// </remarks>
 internal sealed class SaveGenerationStore
 {
     public const string MANIFEST_FILE_NAME = "SaveManifest.json";
@@ -37,35 +25,23 @@ internal sealed class SaveGenerationStore
     private readonly Action<string>? stepReached;
 
     /// <summary>
-    ///     SHA-256 of files this store hashed, by name, size and time of last write. A save checked the generation it
-    ///     replaces twice and hashed what it wrote once, each time reading every file (some 170 MB for an explored world)
-    ///     every two minutes; a file still as it was when hashed is not read again. A move keeps the time of last write,
-    ///     and anything that changes a file changes it.
+    ///     A file still as it was when hashed is not read again. A move keeps the time of last write.
     /// </summary>
     private readonly ConcurrentDictionary<(string Name, long Length, long LastWriteTicks), string> knownHashes = new();
 
-    /// <summary>How many times a file was read to hash it, for tests.</summary>
     internal int FilesHashed => filesHashed;
 
     private int filesHashed;
 
-    /// <param name="stepReached">
-    ///     Called after each step of a save with the step's name. Tests throw from it to cut a save short at that step.
-    /// </param>
+    /// <param name="stepReached">Called after each step of a save; tests throw from it to cut a save short.</param>
     public SaveGenerationStore(Action<string>? stepReached = null)
     {
         this.stepReached = stepReached;
     }
 
-    /// <summary>
-    ///     Folders the save keeps for itself; they never belong in a backup.
-    /// </summary>
+    // They never belong in a backup
     public static IReadOnlyList<string> WorkingFolderNames { get; } = [STAGING_FOLDER_NAME, PREVIOUS_FOLDER_NAME, PREVIOUS_STAGING_FOLDER_NAME, RESTORE_FOLDER_NAME, RECOVERED_FOLDER_NAME, TRASH_FOLDER_NAME];
 
-    /// <summary>
-    ///     Writes <paramref name="files" /> as the world's new current generation.
-    /// </summary>
-    /// <exception cref="Exception">Anything a file's writer throws, or an I/O error. The previous generation stays loadable.</exception>
     public SaveManifest Write(string saveDir, IReadOnlyList<GenerationFile> files) => Write(saveDir, files, out _);
 
     /// <param name="changed">False when every file came out the same as in the generation it replaces.</param>
@@ -95,8 +71,7 @@ internal sealed class SaveGenerationStore
         WriteManifest(Path.Combine(staging, MANIFEST_FILE_NAME), manifest);
         Step("staged manifest");
 
-        // The generation being replaced is kept, but only when it is whole: after loading a fallback, the world folder
-        // may hold pieces, and the whole generation that was loaded is the one in the previous folder.
+        // Kept only when whole: after loading a fallback, the world folder may hold pieces
         if (TryReadManifest(saveDir) is { } currentManifest && Resolve(currentManifest, [saveDir], GenerationSource.CURRENT) != null)
         {
             changed = !HaveSameFiles(currentManifest, manifest);
@@ -127,15 +102,13 @@ internal sealed class SaveGenerationStore
     }
 
     /// <summary>
-    ///     After a save was cut short, the newest whole generation (the one a load used) can lie spread over the world
-    ///     folder and the working folders that the next save clears. It is gathered into the previous folder first, so it
-    ///     stays as the fallback until the new save is whole.
+    ///     After a save was cut short, the newest whole generation can lie spread over folders the next save clears.
+    ///     It is gathered into the previous folder first, so it stays the fallback.
     /// </summary>
     private void KeepRecoveredGeneration(string saveDir)
     {
         if (TryReadManifest(saveDir) is { } currentManifest && Resolve(currentManifest, [saveDir], GenerationSource.CURRENT) != null)
         {
-            // The usual case: the world folder holds a whole generation, which the save moves to the previous folder
             return;
         }
         IReadOnlyList<ResolvedGeneration> generations = FindGenerations(saveDir);
@@ -164,8 +137,7 @@ internal sealed class SaveGenerationStore
     }
 
     /// <summary>
-    ///     Finds the newest whole generation in the world folder, in the order a load should try them: the current one
-    ///     (or a save that was finished in staging but not yet moved in), then the previous one.
+    ///     Whole generations in the order a load should try them: the current or staged one, then the previous one.
     /// </summary>
     public IReadOnlyList<ResolvedGeneration> FindGenerations(string saveDir)
     {
@@ -192,10 +164,6 @@ internal sealed class SaveGenerationStore
         return [.. latest.OrderByDescending(generation => generation.Manifest.Generation), .. older.OrderByDescending(generation => generation.Manifest.Generation)];
     }
 
-    /// <summary>
-    ///     Unpacks the newest backup that holds a whole generation into the world's restore folder.
-    /// </summary>
-    /// <param name="skip">Backups already tried.</param>
     public ResolvedGeneration? ExtractNewestBackup(string saveDir, string backupsDir, ISet<string> skip)
     {
         if (!Directory.Exists(backupsDir))
@@ -227,14 +195,10 @@ internal sealed class SaveGenerationStore
         return null;
     }
 
-    /// <summary>
-    ///     Removes the folder a backup was unpacked into, once its data is loaded.
-    /// </summary>
     public static void RemoveRestoreFolder(string saveDir) => DeleteFolder(saveDir, Path.Combine(saveDir, RESTORE_FOLDER_NAME));
 
     /// <summary>
-    ///     Removes the save's own working folders, for when the world folder's files are replaced from outside (a restored
-    ///     backup), so that nothing from before can be taken for a newer or a fallback generation.
+    ///     For when the world folder's files are replaced from outside, so nothing from before is taken for a generation.
     /// </summary>
     public static void RemoveWorkingFolders(string saveDir)
     {
@@ -316,8 +280,7 @@ internal sealed class SaveGenerationStore
     }
 
     /// <summary>
-    ///     Flushes a written file to disk and records what it must look like. A file only renamed into place while its data
-    ///     still sits in the cache can come back empty after a power loss.
+    ///     Flushes a written file to disk: renamed into place while still in the cache, it can come back empty after a power loss.
     /// </summary>
     private SaveManifestEntry Describe(string path, string name)
     {
@@ -330,7 +293,7 @@ internal sealed class SaveGenerationStore
             length = stream.Length;
         }
         Interlocked.Increment(ref filesHashed);
-        // Taken after the file is closed, so that it is the time of last write the file keeps
+        // Taken after the file is closed, so that the time of last write is final
         knownHashes[KeyOf(new FileInfo(path))] = hash;
         return new SaveManifestEntry(name, length, hash);
     }
@@ -360,8 +323,7 @@ internal sealed class SaveGenerationStore
     }
 
     /// <summary>
-    ///     Deletes a folder by renaming it away first, so that a delete cut short never leaves a half-empty folder that
-    ///     could be read as a generation.
+    ///     Renames the folder away first, so that a delete cut short never leaves a half-empty generation.
     /// </summary>
     private static void DeleteFolder(string saveDir, string folder)
     {
@@ -381,9 +343,6 @@ internal sealed class SaveGenerationStore
     private void Step(string name) => stepReached?.Invoke(name);
 }
 
-/// <summary>
-///     A file of a save and how to write it to a given path.
-/// </summary>
 internal sealed record GenerationFile(string Name, Action<string> WriteTo);
 
 internal sealed record SaveManifest(long Generation, IReadOnlyList<SaveManifestEntry> Files);
@@ -398,9 +357,6 @@ internal enum GenerationSource
     BACKUP
 }
 
-/// <summary>
-///     A whole generation and where each of its files is.
-/// </summary>
 internal sealed record ResolvedGeneration(SaveManifest Manifest, IReadOnlyDictionary<string, string> PathsByName, GenerationSource Source, string Description)
 {
     public string PathOf(string fileName) => PathsByName[fileName];

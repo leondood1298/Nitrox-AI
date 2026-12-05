@@ -10,10 +10,8 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Two players who plant at the same moment into one slot, or a large and a small seed over each other: the server
-///     keeps the first seed where it was planted and gives the later one the first free slot of its size. It tells the game
-///     of the later one (<see cref="PlanterSlotTaken" />), which moves its seed there, or gives it back to its player when
-///     the planter is full. The other games get the seed in that slot from the server.
+///     Two seeds planted into one slot at once: the server keeps the first and gives the later one the first free slot of
+///     its size (<see cref="PlanterSlotTaken" />), or it goes back to its player when the planter is full.
 /// </summary>
 public class Planters(Items items)
 {
@@ -24,13 +22,10 @@ public class Planters(Items items)
 
     public enum SeedMove
     {
-        /// <summary>Into the slot the server gave it, which every game uses.</summary>
         TO_SERVER_SLOT,
 
-        /// <summary>Into a free slot this game picks, reported to the server, which decides again.</summary>
         TO_FREE_SLOT_REPORTED,
 
-        /// <summary>Back to its player: the planter is full.</summary>
         GIVE_BACK
     }
 
@@ -71,10 +66,7 @@ public class Planters(Items items)
         ErrorMessage.AddMessage(Language.main.Get("Nitrox_PlanterFull"));
     }
 
-    /// <summary>
-    ///     Where this game puts its seed that lost its slot. The server's slot is free here too unless this game planted
-    ///     yet another seed there that the server has not heard of; the server then decides again on this game's choice.
-    /// </summary>
+    // The server's slot is taken here only by another seed of ours it has not heard of; it then decides again on our choice.
     public static SeedMove MoveOf(int newSlotId, bool newSlotFreeHere)
     {
         if (newSlotId == PlanterSlotTaken.PLANTER_FULL)
@@ -94,24 +86,14 @@ public class Planters(Items items)
         }
     }
 
-    /// <summary>
-    ///     Whether a seed received from another player can take the slot it was planted in, here. It cannot while this
-    ///     game's own seed still holds it: the server kept the other seed there, and this game's seed is about to move.
-    /// </summary>
+    // A remote seed waits while our own seed, about to move, still occupies the slot.
     public static bool CanTakeSlot(bool slotOccupied, bool heldBySameSeed) => !slotOccupied || heldBySameSeed;
 
-    /// <summary>
-    ///     Whether the server knows the plant as grown: only a grown plant has fruit or a health to report.
-    /// </summary>
+    // Only a grown plant has fruit or a health to report.
     public static bool HasGrown(PlantableMetadata metadata) => metadata.FruitPlantMetadata != null || metadata.Health > 0f;
 
-    /// <summary>
-    ///     The growth start this game uses for a plant. A plant grows by the game time passed since it was planted, at the
-    ///     speed of this game's fast grow cheat, so a plant that grew under the cheat counts as not grown once the cheat is
-    ///     off (the server does not keep it over a restart). It would then grow anew in front of the player, with new fruit
-    ///     and full health that replace the server's. In single player a grown plant
-    ///     stays grown, so one the server knows as grown starts early enough to be grown now.
-    /// </summary>
+    // Growth follows the local fast grow cheat's speed, so a plant grown under it would grow anew once it is off.
+    // As in single player, a plant the server knows as grown stays grown.
     public static float TimeStartGrowth(PlantableMetadata metadata, float now, float growthDuration)
     {
         if (!HasGrown(metadata))

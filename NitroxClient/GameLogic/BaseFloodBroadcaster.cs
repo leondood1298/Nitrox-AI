@@ -7,17 +7,14 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Shares how far a base is flooded, so that a player who joins later, or everybody after a restart, does not see the
-///     water start again from nothing. Every game floods its copy of the base from the leaks; the player who simulates the
-///     base (who also deals its crush damage) reports the level now and then, when it has changed.
+///     Every client floods its copy of a base from the leaks; the simulating client saves the level now and then, so that
+///     a player joining later or a restart does not start the water from nothing.
 /// </summary>
 public class BaseFloodBroadcaster(SimulationOwnership simulationOwnership, Entities entities, BaseFloodMetadataExtractor extractor)
 {
     private const float SEND_INTERVAL_SECONDS = 2f;
 
-    /// <summary>
-    ///     Total water (summed over the cells, each from 0 to 1) a report has to differ by from the last one.
-    /// </summary>
+    // Summed over the cells, each from 0 to 1
     private const float MIN_WATER_CHANGE = 0.05f;
 
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
@@ -50,9 +47,7 @@ public class BaseFloodBroadcaster(SimulationOwnership simulationOwnership, Entit
         entities.BroadcastMetadataUpdate(baseId, metadata);
     }
 
-    /// <summary>
-    ///     A dry base is not reported until it has taken in water; after that each noticeable change is, draining included.
-    /// </summary>
+    // A dry base is not reported until it has taken in water; after that each noticeable change is, draining included
     internal static bool ShouldSend(float? lastSentWater, float water)
     {
         if (!lastSentWater.HasValue)

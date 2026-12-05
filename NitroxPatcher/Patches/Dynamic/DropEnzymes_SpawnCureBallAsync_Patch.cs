@@ -5,8 +5,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A cure ball rides on the baby until the baby lets it go, and a player may click it (the cure) all that time. It is
-///     given to the other players as soon as it is made, so that its cure cinematic is played under its own id.
+///     A cure ball is sent as soon as it is made, as a player may click it while it still rides on the baby.
 /// </summary>
 public sealed partial class DropEnzymes_SpawnCureBallAsync_Patch : NitroxPatch, IDynamicPatch
 {

@@ -46,9 +46,6 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
             NitroxPrefs.ChatPositionY.Value = position.y;
         }
 
-        /// <summary>
-        ///     Keeps the whole chat window on a canvas of that size (positions are relative to its centre).
-        /// </summary>
         public static Vector2 ClampToCanvas(Vector2 position, Vector2 canvasSize, Vector2 chatSize)
         {
             float halfFreeWidth = Mathf.Max(0f, (canvasSize.x - chatSize.x) / 2f);
@@ -65,10 +62,7 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
             }
         }
 
-        /// <summary>
-        ///     The mouse position relative to the centre of the chat's canvas, which covers the whole screen. No camera is
-        ///     needed for that: the one that was Camera.main when the chat was made is gone once the game scene is loaded.
-        /// </summary>
+        // No camera: the one that was Camera.main when the chat was made is gone once the game scene is loaded
         private static Vector2 GetMouseWorldPosition(Vector2 canvasSize)
         {
             Vector3 mouse = UnityEngine.Input.mousePosition;

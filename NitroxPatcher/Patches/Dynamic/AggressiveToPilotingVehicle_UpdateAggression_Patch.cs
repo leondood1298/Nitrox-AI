@@ -7,14 +7,9 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A leviathan grows aggressive towards the nearest vehicle any player pilots within its range, not only the one its
-///     simulating player pilots. Only that game decides: a copy's aggression and target are not used.
+///     A leviathan grows aggressive towards the nearest vehicle any player pilots within its range, not only the local
+///     player's. Only the simulating client decides.
 /// </summary>
-/// <remarks>
-///     A Reaper already went for another player's Seamoth without this: its AggressiveWhenSeeTarget finds that player's
-///     body and vehicle as targets like any other, and raises its aggression for them. This adds the extra aggression
-///     and the targeting a piloted vehicle gets in the game.
-/// </remarks>
 public sealed partial class AggressiveToPilotingVehicle_UpdateAggression_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((AggressiveToPilotingVehicle t) => t.UpdateAggression());

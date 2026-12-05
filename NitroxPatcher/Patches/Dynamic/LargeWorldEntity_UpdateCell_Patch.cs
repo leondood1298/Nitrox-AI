@@ -59,21 +59,18 @@ public sealed partial class LargeWorldEntity_UpdateCell_Patch : NitroxPatch, IDy
             return;
         }
 
-        // A cell waking up puts its waiters back when it is awake. Its entity list may have come from the server before this
-        // entity got there, so destroying it would lose it for this game until the cell is loaded again.
+        // A waking cell puts its waiters back; its entity list from the server may not have this entity, so it must not be destroyed
         bool foundCell = EntityCells.TryGetCellOf(largeWorldEntity, out EntityCell entityCell);
         if (foundCell && EntityCells.IsWakingAfterLoadWasReported(entityCell.state))
         {
             return;
         }
-        // A cell about to wake near the player: the server may still have the entity in a cell loaded here (MissingEntities)
         if (foundCell && entityCell.state == EntityCell.State.QueuedForAwake && largeWorldEntity.TryGetNitroxId(out NitroxId queuedId))
         {
             Log.Info($"[MOB1] ev=removedIntoWakingCell id={queuedId} level={(int)largeWorldEntity.cellLevel} at={entityObject.transform.position}");
         }
 
-        // The server keeps the entity where it came into the sleeping cell, not where it sank to since, maybe under the
-        // floor of that cell: the next player to load the cell, with its terrain built, lets it sink on to the floor
+        // The server keeps the entity where it came into the sleeping cell, not where it sank to since, maybe under the floor
         int level = (int)largeWorldEntity.cellLevel;
         Vector3 lastPosition = EntityCells.GetEntryIntoSleep(entityObject.transform.position, velocity, position => EntityCells.IsAwakeAt(position, level));
         EntityPositionBroadcaster.Instance.SendLastUpdateAndDropOwnership(entityObject, lastPosition);

@@ -3,9 +3,7 @@ using System;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     A room's scan range and scan interval from the upgrades in its console, by the game's own formula. The numbers
-///     are read from the IL of MapRoomFunctionality.UpdateScanRangeAndInterval; the server checks reported scan
-///     ranges against the same ones.
+///     The game's formula from MapRoomFunctionality.UpdateScanRangeAndInterval; the server checks reported scan ranges against it.
 /// </summary>
 public static class MapRoomUpgradeEffects
 {

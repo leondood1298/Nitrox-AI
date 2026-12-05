@@ -5,12 +5,9 @@ using System.Text;
 namespace Nitrox.Server.Subnautica.Models.Serialization.World;
 
 /// <summary>
-///     Keeps a second server off a world folder for as long as the first one runs.
+///     Keeps a second server off a world folder. An open file the operating system releases when the process ends, so a
+///     crashed server never leaves the world locked.
 /// </summary>
-/// <remarks>
-///     Two servers on one world each save their own state over the other's. The lock is an open file the operating system
-///     releases when the process ends, so a crashed or killed server never leaves the world locked.
-/// </remarks>
 internal sealed class WorldFolderLock : IDisposable
 {
     public const string LOCK_FILE_NAME = "server.lock";
@@ -22,7 +19,6 @@ internal sealed class WorldFolderLock : IDisposable
         this.stream = stream;
     }
 
-    /// <param name="holderProcessId">The process holding the world when it is taken, if it could be read.</param>
     public static WorldFolderLock? TryAcquire(string saveDir, out int? holderProcessId)
     {
         Directory.CreateDirectory(saveDir);

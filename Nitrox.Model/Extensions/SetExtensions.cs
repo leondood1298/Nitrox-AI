@@ -6,11 +6,7 @@ namespace Nitrox.Model.Extensions;
 
 public static class SetExtensions
 {
-    /// <summary>
-    ///     Calls <paramref name="visitor" /> once for every entry and removes the entries for which it returns true.
-    ///     Unlike a RemoveWhere predicate, the visitor is expected to act on the entry, for example by moving it to
-    ///     another collection. It must not change the collection being visited: entries are removed after the last visit.
-    /// </summary>
+    // Entries are removed after the last visit; the visitor must not change the set.
     public static void VisitAndRemoveWhere<TParam, T>(this ISet<T> self, TParam parameter, Func<TParam, T, bool> visitor)
     {
         int toRemoveIndex = 0;

@@ -7,20 +7,14 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     Sent by the player who simulates a Scanner Room: the types of resources its screen offers to scan for, as that
-///     player's game sees them.
-/// </summary>
+// From the room's simulating client: the types its screen offers to scan for
 [Serializable]
 public class MapRoomScanTypesReport : Packet
 {
     public NitroxId MapRoomId { get; }
     public List<NitroxTechType> TechTypes { get; }
 
-    /// <summary>
-    ///     Every type the sender's game can scan for at all. The server uses it to add the types of resources in range
-    ///     that the sender has not loaded.
-    /// </summary>
+    // Lets the server add the types of resources in range the sender has not loaded
     public List<NitroxTechType> DetectableTechTypes { get; }
 
     public NitroxVector3 ScanOrigin { get; }

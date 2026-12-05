@@ -6,9 +6,6 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-/// <summary>
-///     Another player's weld on a radiation leak, added to this game's copy of the leak.
-/// </summary>
 internal sealed class RadiationLeakRepairProcessor(LiveMixinManager liveMixinManager) : IClientPacketProcessor<RadiationLeakRepair>
 {
     private readonly LiveMixinManager liveMixinManager = liveMixinManager;

@@ -10,38 +10,25 @@ using Nitrox.Model.Subnautica.Helper;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Server-side evidence for base power. A power source's level is whatever the player simulating it reports, and
-///     what other players consume from it is routed to that player, so nearly every base power failure is a question
-///     of who reported what for which source, and when. This keeps that per source for the <c>basepower</c> command
-///     and writes the few events worth a log line.
-///     <p />
-///     Line shape (see <see cref="DiagnosticLineFormat" />):
-///     <c>[BPD1] n= ep= side=S sid= ev= out= source= type= power=current/max owner= amount= total= reason=</c>.
-///     <c>sid</c> is the player the packet came from, <c>owner</c> who simulates the source at that moment
-///     (<c>none</c>: nobody). <c>n</c> counts every update and consumption packet, also those without a line.
+///     Who reported what for which power source, and when, for the <c>basepower</c> command and the log.
+///     Line shape: <c>[BPD1] n= ep= side=S sid= ev= out= source= type= power=current/max owner= amount= total= reason=</c>.
+///     <c>sid</c> is the sender, <c>owner</c> the simulating player; <c>n</c> counts every packet, also those without a line.
 /// </summary>
 internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger = null, SimulationOwnershipData? simulationOwnershipData = null,
     TimeProvider? timeProvider = null)
 {
     public const string PREFIX = DiagnosticLineFormat.BASE_POWER_TAG;
 
-    /// <summary>
-    ///     Sources are identified by ids a client sends, so the per-source bookkeeping must not grow without limit.
-    ///     The number is a guess at far more sources than the bases of one world have.
-    /// </summary>
+    // Source ids come from clients, so the bookkeeping is bounded well above what one world's bases have.
     internal const int SOURCE_CAPACITY = 512;
 
-    /// <summary>
-    ///     Session ids are handed out again after a disconnect, so a source only ever sees a few consumers. A guess
-    ///     as well.
-    /// </summary>
+    // Session ids are reused after a disconnect, so a source only ever sees a few consumers.
     internal const int CONSUMER_CAPACITY = 16;
 
     internal const string NO_OWNER = "none";
     internal const string UNKNOWN_OWNER = "?";
 
-    // Guesses that bound memory and line length: reasons quote values a client sent, and the keys repeats are
-    // recognised by contain ids a client can make up.
+    // Bound memory and line length: reasons and repeat keys contain values a client sent.
     private const int REPEAT_KEY_CAPACITY = 256;
     private const int REASON_LENGTH = 64;
 
@@ -70,20 +57,14 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
 
     internal string Epoch => epoch;
 
-    /// <summary>
-    ///     How often recording or writing a line failed. Such a failure is swallowed, because these calls sit in the
-    ///     middle of the packet processors they observe.
-    /// </summary>
+    // Failures are swallowed because these calls sit in the middle of the packet processors they observe.
     internal long OwnFailures => Interlocked.Read(ref ownFailures);
 
     public void RecordAccepted() => Interlocked.Increment(ref acceptedUpdates);
 
     public void RecordRejected() => Interlocked.Increment(ref rejectedUpdates);
 
-    /// <summary>
-    ///     Records an update the source's owner got accepted. Only the first update of an owner gets a line: an owner
-    ///     reports about once a second per source.
-    /// </summary>
+    // Only an owner's first update gets a line: an owner reports about once a second per source.
     public void RecordAccepted(NitroxId sourceId, SessionId ownerSessionId, PowerSourceMetadata accepted)
     {
         Interlocked.Increment(ref acceptedUpdates);
@@ -122,11 +103,9 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
     }
 
     /// <summary>
-    ///     Records an update that was refused. A client that believes it simulates a source sends one every second
-    ///     until it is told otherwise, so repeats are thinned out, and since this is how the server answers such a
-    ///     client by design, the line is information, not a warning.
+    ///     A client that believes it simulates a source sends an update every second until told otherwise, so repeats are thinned out and logged as information.
     /// </summary>
-    /// <param name="canonical">What the server holds for the source, which is also what the sender is told to restore.</param>
+    /// <param name="canonical">What the server holds for the source, which the sender is told to restore.</param>
     public void RecordRejected(NitroxId sourceId, SessionId senderSessionId, PowerSourceMetadata canonical, string reason)
     {
         Interlocked.Increment(ref rejectedUpdates);
@@ -159,11 +138,9 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
     }
 
     /// <summary>
-    ///     Records energy a player reported as consumed from a source it does not simulate, and what became of the
-    ///     report. A consumer reports several times a second, so a line is written for the first two reports of a
-    ///     kind and then for every power of two; <c>total=</c> carries what the reports in between added up to.
+    ///     Energy a player consumed from a source it does not simulate. Reports come several times a second, so lines are
+    ///     written for the first two of a kind and then every power of two; <c>total=</c> sums the ones in between.
     /// </summary>
-    /// <param name="stored">What the server holds for the source after routing the report.</param>
     public void RecordConsumption(NitroxId sourceId, SessionId consumerSessionId, SessionId? ownerSessionId, float amount, ConsumptionRoute route,
         PowerSourceMetadata? stored, string? rejectionReason)
     {
@@ -214,12 +191,9 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
     }
 
     /// <summary>
-    ///     Records that a player gave the simulation of a power source back because it cannot simulate it (the source
-    ///     does not exist on that client), and whether another player took it over. Entities that are not power
-    ///     sources are ignored: the hand-back request is the same for every kind of entity.
+    ///     A player gave back a power source it cannot simulate. Other entities are ignored: the hand-back request is the same for every kind.
     /// </summary>
-    /// <param name="released">False when the request was refused: the sender did not hold a plain simulation lock.</param>
-    /// <param name="takenOver">True when another player simulates the source now. The line's <c>owner</c> names them.</param>
+    /// <param name="released">False when the sender did not have a plain simulation lock.</param>
     public void RecordHandBack(Entity entity, SessionId senderSessionId, bool released, bool takenOver)
     {
         try
@@ -257,9 +231,6 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
         }
     }
 
-    /// <summary>
-    ///     Writes a line a tester asked for, to bracket a test step in the log.
-    /// </summary>
     public void RecordMark(string label)
     {
         try
@@ -275,9 +246,6 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
         }
     }
 
-    /// <summary>
-    ///     What was recorded per source, for the <c>basepower</c> command.
-    /// </summary>
     public IReadOnlyDictionary<NitroxId, BasePowerSourceDiagnostics> GetSources()
     {
         lock (sync)
@@ -311,9 +279,6 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
         }
     }
 
-    /// <summary>
-    ///     Who simulates <paramref name="sourceId" /> right now, in the form used by the <c>owner</c> field.
-    /// </summary>
     internal string DescribeOwner(NitroxId sourceId)
     {
         if (simulationOwnershipData == null)
@@ -325,10 +290,7 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
             : NO_OWNER;
     }
 
-    /// <param name="knownToServer">
-    ///     False for an id the server has no power source for. Such ids come straight from a client and must not use
-    ///     up the bookkeeping.
-    /// </param>
+    /// <param name="knownToServer">False for an id straight from a client that the server has no power source for; it must not use up the bookkeeping.</param>
     private SourceState? GetSource(NitroxId sourceId, bool knownToServer)
     {
         if (sources.TryGetValue(sourceId, out SourceState? state))
@@ -355,7 +317,6 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
         NitroxId? id = state?.Id ?? sourceId;
         BasePowerSourceType type = shown?.SourceType ?? state?.Type ?? BasePowerSourceType.UNKNOWN;
         float power = shown?.Power ?? state?.Power ?? 0f;
-        // A source's capacity follows from its type; zero for a type whose capacity the server does not know
         BasePowerSourceTypes.TryGetCapacity(type, out float maxPower);
         string amount = consumption is { } consumed
             ? FormattableString.Invariant($"{consumed.Amount:F3} total={consumed.Total:F3}")
@@ -368,9 +329,7 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
         $"{DiagnosticLineFormat.Header(PREFIX, null, epoch, DiagnosticLineFormat.SERVER_SIDE, null, eventName, "info")} utc={DiagnosticLineFormat.UtcStamp(timeProvider.GetUtcNow())} reason={DiagnosticLineFormat.Token(reason, REASON_LENGTH)}";
 
     /// <summary>
-    ///     Writes a line without letting a failing log sink undo the bookkeeping already done for the event. The first
-    ///     line of a server run is preceded by a marker: its UTC stamp next to the logger's own local time is what
-    ///     lets this log be lined up with the client logs, which carry the same kind of marker.
+    ///     A failing log sink must not undo the bookkeeping. The first line is preceded by a UTC marker that lines this log up with the client logs.
     /// </summary>
     private void Write(LogLevel level, string line)
     {
@@ -397,10 +356,7 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
         }
     }
 
-    /// <summary>
-    ///     Rejection reasons quote the offending value ("power 250.3 is outside 0-250"). Repeats are recognised by the
-    ///     reason without its numbers, or every packet with a slightly different value would count as a new reason.
-    /// </summary>
+    // Rejection reasons quote the offending value, so repeats are recognised by the reason without its numbers.
     private static string WithoutDigits(string? reason) =>
         string.IsNullOrEmpty(reason) ? "" : string.Concat(reason.Where(character => !char.IsDigit(character)));
 
@@ -463,7 +419,7 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
         /// <returns>What this consumer's reports of the same kind add up to so far.</returns>
         public float Add(ConsumptionRoute route, float amount)
         {
-            // A rejected amount may be the very reason for the rejection (NaN, negative), so it is counted, not summed.
+            // A rejected amount may itself be invalid (NaN, negative), so it is counted, not summed.
             float accepted = float.IsFinite(amount) && amount > 0f ? amount : 0f;
             switch (route)
             {

@@ -27,10 +27,6 @@ public sealed class BulkheadDoorRegisteredProcessorTest
         Assert.IsTrue(((BulkheadDoorMetadata)door.Metadata).Opened);
     }
 
-    /// <summary>
-    ///     Two players open the same door for the first time at once: the first registration wins and the second player is
-    ///     told which door entity to use.
-    /// </summary>
     [TestMethod]
     public async Task SecondRegistrationOfADoorIsAnsweredWithTheFirst()
     {
@@ -45,10 +41,6 @@ public sealed class BulkheadDoorRegisteredProcessorTest
         Assert.AreSame(first, scenario.SentTo<BulkheadDoorRegistered>(scenario.PlayerB).Single().Entity);
     }
 
-    /// <summary>
-    ///     A bulkhead deconstructed and built again on the same face is a new door: its first opening must not be answered
-    ///     with the old door's id and state.
-    /// </summary>
     [TestMethod]
     public async Task DoorOfARebuiltBulkheadIsNew()
     {

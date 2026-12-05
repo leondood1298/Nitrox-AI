@@ -13,10 +13,7 @@ public sealed class WaterParkDeconstructedProcessorTest
     private static readonly NitroxId middlePieceId = new("00000000-0000-0000-0000-000000000901");
     private static readonly NitroxId splitOffId = new("00000000-0000-0000-0000-000000000902");
 
-    /// <summary>
-    ///     Removing the middle of a three-high containment splits off a new one. Fish are only born, and eggs only hatch,
-    ///     in a containment somebody simulates.
-    /// </summary>
+    // Fish are only born, and eggs only hatch, in a containment somebody simulates
     [TestMethod]
     public async Task SplitOffContainmentIsSimulatedByThePlayerWhoSplitIt()
     {

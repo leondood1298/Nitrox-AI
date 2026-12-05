@@ -3,10 +3,7 @@ using System.Text;
 
 namespace Nitrox.Server.Subnautica.Models.Administration;
 
-/// <summary>
-///     Compares a typed password with the stored one in a time that does not depend on where they first differ (nor on
-///     their lengths, as both are hashed first), so timing replies does not reveal the password letter by letter.
-/// </summary>
+// Constant time, so timing replies does not reveal the password letter by letter
 internal static class SecretComparison
 {
     public static bool AreEqual(string? typed, string? stored)

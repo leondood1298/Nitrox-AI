@@ -6,13 +6,8 @@ using System.Text;
 namespace Nitrox.Model.Helper;
 
 /// <summary>
-///     Builds the command line the game is started with.
+///     Builds the game's command line. The launcher's own command line is not forwarded: joined without quotes, it splits paths with spaces.
 /// </summary>
-/// <remarks>
-///     Only what the game needs is passed on: the player's own launch arguments, the data folder (so the game writes its
-///     logs and settings where the launcher does) and the arguments the caller adds. The launcher's own command line is
-///     not forwarded: joined without quotes, it splits paths with spaces.
-/// </remarks>
 public static class GameLaunchArguments
 {
     public static string Build(string? userArguments, string? dataPath, IEnumerable<string>? extraArguments = null)
@@ -37,9 +32,6 @@ public static class GameLaunchArguments
         return string.Join(" ", parts);
     }
 
-    /// <summary>
-    ///     Quotes an argument if it holds spaces, so it reaches the program as one argument.
-    /// </summary>
     public static string Quote(string argument)
     {
         if (argument.Length > 0 && !argument.Any(c => char.IsWhiteSpace(c) || c == '"'))
@@ -70,9 +62,6 @@ public static class GameLaunchArguments
         return builder.ToString();
     }
 
-    /// <summary>
-    ///     Splits a command line into its arguments, keeping quoted parts together and dropping the quotes.
-    /// </summary>
     public static List<string> Split(string? commandLine)
     {
         List<string> result = [];

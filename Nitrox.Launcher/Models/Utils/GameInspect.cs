@@ -15,8 +15,7 @@ namespace Nitrox.Launcher.Models.Utils;
 internal static class GameInspect
 {
     /// <summary>
-    ///     Blocks game builds older than Nitrox supports (including the legacy branch) and warns, but allows, builds newer
-    ///     than any Nitrox was tested against or builds whose number can't be read.
+    ///     Blocks game builds older than Nitrox supports; warns about newer or unreadable ones.
     /// </summary>
     /// <returns>True if the game must not be started with Nitrox.</returns>
     public static async Task<bool> IsOutdatedGameAndNotify(string gameInstallPath, DialogService? dialogService = null)

@@ -7,8 +7,6 @@ public enum BasePowerSourceType
     THERMAL,
     BIOREACTOR,
     NUCLEAR,
-    /// <summary>
-    ///     A power cell of the Lifepod (a PowerSource with a RegeneratePowerSource).
-    /// </summary>
+    // A Lifepod power cell (a PowerSource with a RegeneratePowerSource)
     ESCAPE_POD
 }

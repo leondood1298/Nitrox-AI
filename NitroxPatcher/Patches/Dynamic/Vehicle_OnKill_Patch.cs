@@ -14,7 +14,7 @@ public sealed partial class Vehicle_OnKill_Patch : NitroxPatch, IDynamicPatch
         if (__instance.TryGetIdOrWarn(out NitroxId id))
         {
             bool simulatedHere = Resolve<SimulationOwnership>().HasAnyLockType(id);
-            // Why a vehicle left the world: the server logs who removed it, this game why ([VDK1] in both)
+            // The server logs who removed the vehicle, we log why
             CrushDamage crushDamage = __instance.GetComponent<CrushDamage>();
             string crushDepth = crushDamage ? crushDamage.crushDepth.ToString("0") : "-";
             bool pilotedHere = Player.main && Player.main.GetVehicle() == __instance;

@@ -4,7 +4,7 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Test.Server.Services;
 
 /// <summary>
-///     A server started with saving off ended its save loop for good, so "autosave on" changed nothing until a restart.
+///     A server started with saving off must still take up "autosave on" without a restart.
 /// </summary>
 [TestClass]
 public sealed class AutoSaveServiceTest

@@ -17,10 +17,7 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
 
     private readonly Lock pdaStateLock = new();
 
-    /// <summary>
-    ///     Fragments destroyed by their scan since the server started. Not saved: a destroyed fragment's entity is gone
-    ///     from the world, so it can only be scanned again by a game that had not heard of the scan yet.
-    /// </summary>
+    // Not saved: a destroyed fragment can only be scanned again by a client that had not heard of the scan yet
     private readonly HashSet<NitroxId> scannedDestroyedFragments = [];
 
     /// <summary>
@@ -47,10 +44,6 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
         }
     }
 
-    /// <param name="completedScannerEntries">
-    ///     Scanner entries the game marked as completely scanned when it learned the tech, so their fragments no longer
-    ///     count after a rejoin or restart.
-    /// </param>
     public void AddKnownTechType(NitroxTechType techType, List<NitroxTechType> completedScannerEntries)
     {
         bool duplicateAttempt = false;
@@ -153,15 +146,9 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
     }
 
     /// <summary>
-    ///     Counts a finished scan of the fragment <paramref name="fragmentId" />, once: in the game a fragment is scanned
-    ///     once and is then destroyed (or, if it stays, refused for a second scan). When two players finish the scan of the
-    ///     same fragment at the same moment, the first to tell the server counts and the other's scan counts nothing.
-    ///     Scans of different fragments all count (see <see cref="AddScannedFragment" />).
+    ///     Counts a scan of one fragment once: when two players finish it at the same moment, the first to tell the server counts.
     /// </summary>
-    /// <param name="fragmentId">The scanned object, or null for one without an id (always counted).</param>
-    /// <param name="destroyed">Whether the fragment is destroyed by its scan; one that stays is kept as scanned.</param>
-    /// <param name="unlocked">The count after this scan, or the count as it is when the scan did not count.</param>
-    /// <returns>True if the scan counted.</returns>
+    /// <param name="fragmentId">Null for an object without an id (always counted).</param>
     public bool TryAddScannedFragment(NitroxId? fragmentId, bool destroyed, NitroxTechType techType, int totalFragments, out int unlocked, out bool fullyResearched)
     {
         lock (pdaStateLock)
@@ -190,13 +177,7 @@ internal sealed class PdaManager(ILogger<PdaManager> logger) : ISummarize
         return PdaState.ScannerPartial.FirstOrDefault(e => e.TechType.Equals(techType))?.Unlocked ?? 0;
     }
 
-    /// <summary>
-    ///     Counts one more finished scan of a fragment of <paramref name="techType" />. The count is kept here and not by
-    ///     the clients so that two players finishing a scan of the same tech at once both count.
-    /// </summary>
-    /// <param name="totalFragments">How many scans research the tech (from the scanning player's PDAScanner data).</param>
-    /// <param name="fullyResearched">True once the count reached <paramref name="totalFragments" />.</param>
-    /// <returns>The number of scanned fragments of the tech, at most <paramref name="totalFragments" />.</returns>
+    // Counted here and not by the clients so that two players finishing a scan of the same tech at once both count
     public int AddScannedFragment(NitroxTechType techType, int totalFragments, out bool fullyResearched)
     {
         totalFragments = Math.Max(1, totalFragments);

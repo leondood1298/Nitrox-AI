@@ -4,7 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// Replace the local time calculations by the real server time, except while this game plays the rocket's ending.
+/// Replace the local time calculations by the real server time, except while this client plays the rocket's ending.
 /// </summary>
 public sealed partial class DayNightCycle_Update_Patch : NitroxPatch, IDynamicPatch
 {

@@ -1,10 +1,8 @@
 namespace NitroxClient.GameLogic.PlayerLogic;
 
 /// <summary>
-///     Tells the arms of another player's body apart from the local player's. A body is a copy of the local player's, so
-///     its <see cref="ArmsController" /> takes the local <see cref="Player" /> in <c>ArmsController.Start</c>: the
-///     animation events of its animator (a knife swing, a bash, a fast swim stroke) would act on the local player's hand
-///     and tool.
+///     A remote body's <see cref="ArmsController" /> takes the local <see cref="Player" /> in <c>ArmsController.Start</c>,
+///     so its animation events would act on the local player's hand and tool.
 /// </summary>
 public static class RemoteArms
 {

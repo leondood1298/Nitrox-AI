@@ -101,9 +101,7 @@ internal sealed partial class ServerEntry : ObservableObject
     [ObservableProperty]
     public partial string? Password { get; set; }
 
-    /// <summary>
-    ///     The password of the /login chat command; empty turns /login off.
-    /// </summary>
+    // Password of the /login chat command; empty turns /login off
     [ObservableProperty]
     public partial string? AdminPassword { get; set; }
 
@@ -132,14 +130,9 @@ internal sealed partial class ServerEntry : ObservableObject
     [ObservableProperty]
     public partial Version Version { get; set; } = NitroxEnvironment.Version;
 
-    /// <summary>
-    ///     <see cref="NitroxSaveFormat" /> of the world, or null for a world nobody has saved yet.
-    /// </summary>
+    // Null for a world nobody has saved yet
     public int? SaveFormat { get; private set; }
 
-    /// <summary>
-    ///     Why this build cannot open the world, or null when it can.
-    /// </summary>
     public string? SaveFormatMismatch => SaveFormat is { } format ? NitroxSaveFormat.DescribeMismatch(Name, format) : null;
 
     internal ServerProcess? Process { get; private set; }
@@ -260,8 +253,7 @@ internal sealed partial class ServerEntry : ObservableObject
             }
             catch (Exception)
             {
-                // An empty file is a world the launcher made and nobody has saved yet; an unreadable one is left to the
-                // server, which refuses it with the reason
+                // An empty file is a world nobody has saved yet; the server refuses an unreadable one with the reason
                 versionModel = new SaveFileVersion(NitroxEnvironment.Version);
                 saveFormat = null;
             }
@@ -396,8 +388,7 @@ internal sealed partial class ServerEntry : ObservableObject
                     {
                         if (!forced && waited.Elapsed > FORCED_STOP_AFTER)
                         {
-                            // A server that never got "quit" (hung while loading, or cut off from the launcher) would
-                            // otherwise run hidden forever, holding its port. Its last complete save stays loadable.
+                            // A server that never got "quit" would otherwise run hidden forever, holding its port
                             forced = true;
                             AddOutput(new OutputLine { LocalTime = DateTimeOffset.Now, Type = OutputLineType.WARNING_LOG, LogText = $"The server did not stop within {FORCED_STOP_AFTER.TotalMinutes:0} minutes of being asked to and is being ended. Its last complete save is kept." });
                             using ProcessEx? stuck = ProcessEx.GetFirstProcess(GetServerProcessName(), ex => ex.Id == processId);
@@ -416,7 +407,6 @@ internal sealed partial class ServerEntry : ObservableObject
                     CommandQueue = Channel.CreateUnbounded<string>();
                     PlayerCount = 0;
                     PlayerNames = [];
-                    // The output stays until the next start: when the server stopped by itself, it says why
                     LastExitCode = Process?.ExitCode;
                     AddOutput(new OutputLine { LocalTime = DateTimeOffset.Now, Type = LastExitCode is null or 0 ? OutputLineType.INFO_LOG : OutputLineType.ERROR_LOG, LogText = ServerExitCodes.Describe(LastExitCode) });
                     IsOnline = false;
@@ -433,28 +423,14 @@ internal sealed partial class ServerEntry : ObservableObject
 
     private bool CanOpenSaveFolder() => !string.IsNullOrWhiteSpace(Name);
 
-    /// <summary>
-    ///     How long a server asked to stop may take before it is ended. A save of a large world takes seconds; this only
-    ///     catches a server that cannot hear the request.
-    /// </summary>
     private static readonly TimeSpan FORCED_STOP_AFTER = TimeSpan.FromMinutes(2);
 
-    /// <summary>
-    ///     Lines of server output kept. Keeping every line for the whole session grows the launcher's memory and slows its
-    ///     console in long sessions.
-    /// </summary>
     internal const int MAX_OUTPUT_LINES = 5000;
 
-    /// <summary>
-    ///     Exit code of the last server process of this world, once it has stopped.
-    /// </summary>
     public int? LastExitCode { get; private set; }
 
     private volatile bool isManagementConnected;
 
-    /// <summary>
-    ///     Adds a line to the server console, dropping the oldest beyond <see cref="MAX_OUTPUT_LINES" />.
-    /// </summary>
     public void AddOutput(OutputLine line)
     {
         Output.Add(line);
@@ -466,11 +442,7 @@ internal sealed partial class ServerEntry : ObservableObject
 
     internal void OnManagementConnected() => isManagementConnected = true;
 
-    /// <summary>
-    ///     The server's link to the launcher dropped. This is not a stop: a server that only reconnects must not receive a
-    ///     queued "quit". The server is only marked stopped once its process is gone; while it lives, it reconnects by
-    ///     itself.
-    /// </summary>
+    // Not a stop: a server that only reconnects must not get a queued "quit", so it is marked stopped once its process is gone
     internal async Task OnManagementConnectionLostAsync(int processId)
     {
         isManagementConnected = false;
@@ -488,16 +460,7 @@ internal sealed partial class ServerEntry : ObservableObject
         }
     }
 
-    /// <summary>
-    ///     The arguments the server is started with for a world of this launcher.
-    ///     <para>
-    ///     The server works out where its worlds, logs and backups are from its own command line. Without the data folder it
-    ///     falls back to the default one, so a launcher started with another data folder (--data-path) showed its worlds but
-    ///     the server opened, or newly created, a world of the same name in the default folder.
-    ///     </para>
-    /// </summary>
-    /// <param name="saveDir">Full path of the world's folder.</param>
-    /// <param name="launcherDataPath">The launcher's own data folder, used when the world does not lie in a "saves" folder.</param>
+    // The server finds its worlds, logs and backups from its command line; without the data folder it uses the default one
     internal static List<string> GetServerArguments(string saveDir, string gamePath, string launcherDataPath)
     {
         // The server looks for a world in <data folder>/saves/<name>
@@ -517,9 +480,6 @@ internal sealed partial class ServerEntry : ObservableObject
         return arguments;
     }
 
-    /// <summary>
-    ///     The folder under the data folder in which the server keeps its worlds (NitroxDirectory.SavesPath).
-    /// </summary>
     private const string SAVES_FOLDER_NAME = "saves";
 
     internal class ServerProcess : IDisposable
@@ -591,15 +551,9 @@ internal sealed partial class ServerEntry : ObservableObject
             }
         }
 
-        /// <summary>
-        ///     Kept past <see cref="Dispose" />, which runs as soon as the server is asked to stop, so that its exit code can
-        ///     be read once it has.
-        /// </summary>
+        // Kept past Dispose, which runs as soon as the server is asked to stop, to read its exit code once it has
         private System.Diagnostics.Process? exitCodeSource;
 
-        /// <summary>
-        ///     The exit code once the server has stopped, else null.
-        /// </summary>
         public int? ExitCode
         {
             get

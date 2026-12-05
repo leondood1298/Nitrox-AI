@@ -6,8 +6,7 @@ using Nitrox.Model.MultiplayerSession;
 namespace NitroxClient.Communication.MultiplayerSession;
 
 /// <summary>
-///     The text a refused player reads, in their own language: each refusal reason is a language key here rather than the
-///     server's English description.
+///     The refusal text in the player's language: each reason is a language key rather than the server's English description.
 /// </summary>
 public static class ReservationRefusalText
 {
@@ -33,7 +32,6 @@ public static class ReservationRefusalText
         }
     }
 
-    /// <param name="translate">Turns a language key into the player's text.</param>
     /// <param name="rejectionReason">Extra detail the server gave, such as a ban's reason; shown as it came.</param>
     public static string Describe(MultiplayerSessionReservationState state, string? rejectionReason, Func<string, string> translate)
     {

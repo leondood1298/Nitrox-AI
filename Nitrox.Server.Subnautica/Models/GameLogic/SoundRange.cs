@@ -4,10 +4,7 @@ using Nitrox.Model.GameLogic.FMOD;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
-/// <summary>
-///     Who gets a sound with a position. The volume is not touched here: the receiving game fades it by its own distance,
-///     so a sound is made quieter in one place only.
-/// </summary>
+// The volume is not touched here: the receiving client fades it by its own distance
 internal static class SoundRange
 {
     public static bool Reaches(SoundData sound, NitroxVector3 soundPosition, Optional<NitroxId> senderSubRootId, NitroxVector3 listenerPosition, Optional<NitroxId> listenerSubRootId)

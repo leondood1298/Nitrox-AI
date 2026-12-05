@@ -4,8 +4,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A craft takes its ingredients and starts only once this game holds the fabricator's exclusive lock, so that two
-///     players never run two crafts on one fabricator (see <see cref="Fabricators" />).
+///     A craft takes its ingredients and starts only once we have the fabricator's exclusive lock, so that two players
+///     never run two crafts on one fabricator.
 /// </summary>
 public sealed partial class GhostCrafter_Craft_Patch : NitroxPatch, IDynamicPatch
 {

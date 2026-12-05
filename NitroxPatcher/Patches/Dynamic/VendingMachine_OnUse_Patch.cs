@@ -6,7 +6,7 @@ using NitroxClient.Communication.Abstract;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Tells the others a vending machine was used, so that its interval runs in every game.
+///     Tells the other clients a vending machine was used, so that its interval runs on every client.
 /// </summary>
 public sealed partial class VendingMachine_OnUse_Patch : NitroxPatch, IDynamicPatch
 {

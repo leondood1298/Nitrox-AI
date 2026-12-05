@@ -5,25 +5,16 @@ using Nitrox.Model.DataStructures.Unity;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     Whether a Sand Shark lies buried in the sand (BurryInSand), and where, so that a player who loads it later sees it
-///     there.
-/// </summary>
+// A Sand Shark buried in the sand (BurryInSand)
 [Serializable, DataContract]
 public class SandSharkMetadata : CreatureMetadata
 {
     [DataMember(Order = 1)]
     public bool Buried { get; }
 
-    /// <summary>
-    ///     BurryInSand.burryPosition
-    /// </summary>
     [DataMember(Order = 2)]
     public NitroxVector3 BurryPosition { get; }
 
-    /// <summary>
-    ///     BurryInSand.floorAlign
-    /// </summary>
     [DataMember(Order = 3)]
     public NitroxQuaternion FloorAlign { get; }
 

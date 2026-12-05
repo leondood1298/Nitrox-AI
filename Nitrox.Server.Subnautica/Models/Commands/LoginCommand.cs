@@ -7,9 +7,7 @@ using Nitrox.Server.Subnautica.Models.GameLogic;
 
 namespace Nitrox.Server.Subnautica.Models.Commands;
 
-/// <remarks>
-///     Usable at every rank, so that an admin can log in on a server whose default rank is <see cref="Perms.NONE" />.
-/// </remarks>
+// Usable at every rank, so that an admin can log in on a server whose default rank is NONE
 [RequiresOrigin(CommandOrigin.PLAYER)]
 [RequiresPermission(Perms.NONE)]
 internal sealed class LoginCommand(IOptions<SubnauticaServerOptions> optionsProvider, SessionManager sessionManager) : ICommandHandler<string>

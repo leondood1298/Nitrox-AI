@@ -5,10 +5,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     A player's repulsion cannon shot an object that another player simulates. Only that player's game moves it (its
-///     position is sent to the others from there), so it is given the shot: the velocity the cannon gave the object.
-/// </summary>
+// A repulsion cannon shot on an object another client simulates, which alone moves it
 [Serializable]
 public class EntityRepulsed : Packet
 {

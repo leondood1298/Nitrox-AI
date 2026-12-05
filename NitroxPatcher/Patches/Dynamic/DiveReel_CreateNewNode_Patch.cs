@@ -4,9 +4,6 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A node the player lays with a pathfinder tool is sent with the tool's trail (see <see cref="DiveReels" />).
-/// </summary>
 public sealed partial class DiveReel_CreateNewNode_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((DiveReel t) => t.CreateNewNode(default(Vector3), default(bool), default(bool)));

@@ -36,7 +36,7 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
 
         using (PacketSuppressor<EntityDestroyed>.Suppress())
         {
-            // A Scanner Room camera dies only in its simulating player's game; it is removed below as an item.
+            // A Scanner Room camera dies only on its simulating client
             if (gameObject.TryGetComponent(out MapRoomCamera camera))
             {
                 mapRoomCameraStates.ShowDestructionIfKilled(camera);
@@ -61,7 +61,7 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
             }
             else if (gameObject.TryGetComponent(out SeaEmperorBaby seaEmperorBaby))
             {
-                // A baby is removed when it leaves through the portal: a copy that has not got there yet leaves the same way
+                // A baby is removed when it leaves through the portal
                 seaEmperorBaby.Teleport();
             }
             else
@@ -131,8 +131,7 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
 
     private void DestroyCyclopsDamagePoint(CyclopsDamagePoint cyclopsDamagePoint)
     {
-        // Calls CyclopsDamagePoint.OnRepair() -> CyclopsExternalDamageManager.RepairPoint()
-        // which adds the damage point back to its object pool
+        // Through CyclopsDamagePoint.OnRepair, which returns the point to its pool
         cyclopsDamagePoint.liveMixin.AddHealth(cyclopsDamagePoint.liveMixin.maxHealth);
     }
 }

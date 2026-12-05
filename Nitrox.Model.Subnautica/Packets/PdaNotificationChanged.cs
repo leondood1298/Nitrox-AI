@@ -4,9 +4,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     A player's PDA got an unread marker or lost one because the player looked at it. Each player has their own.
-/// </summary>
+// A player's PDA got or lost an unread marker; each player has their own
 [Serializable]
 public class PdaNotificationChanged : Packet
 {

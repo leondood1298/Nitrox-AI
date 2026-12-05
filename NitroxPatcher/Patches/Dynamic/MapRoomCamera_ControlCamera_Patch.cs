@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The game shows the player a camera's view. That takes the camera's exclusive lock, which the patches on the
-///     screen have asked for; with it, everybody else is told who controls the camera.
+///     Entering a camera's view takes its exclusive lock, which the screen patches asked for; everybody else is told who controls it.
 /// </summary>
 public sealed partial class MapRoomCamera_ControlCamera_Patch : NitroxPatch, IDynamicPatch
 {

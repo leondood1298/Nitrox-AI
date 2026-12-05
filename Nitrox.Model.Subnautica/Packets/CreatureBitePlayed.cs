@@ -4,10 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     A creature of the sender's game bit something (MeleeAttack.OnTouch). The other games show the bite, its pose and
-///     sound, on their copy. What the bite does is decided by the sender's game alone.
-/// </summary>
+// A simulated creature bit something (MeleeAttack.OnTouch); the other clients only show the pose and sound
 [Serializable]
 public class CreatureBitePlayed : Packet
 {

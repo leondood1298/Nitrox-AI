@@ -7,9 +7,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The game infects 5% of the creatures that appear outside the Safe Shallows with Random.value, so every player and
-///     every load would get its own answer. The roll is fixed per creature and only made by its simulating player for a
-///     creature whose infection nobody has decided yet.
+///     The game's infection roll (Random.value) is fixed per creature and only made by its simulating client.
 /// </summary>
 public sealed partial class Creature_ProcessInfection_Patch : NitroxPatch, IDynamicPatch
 {
@@ -17,9 +15,6 @@ public sealed partial class Creature_ProcessInfection_Patch : NitroxPatch, IDyna
 
     /*
      * if (!flag && !flag2 && infectedMixin && Creature_ProcessInfection_Patch.GetInfectionRoll(this) < 0.05f)    <--- was Random.value
-     * {
-     *     infectedMixin.SetInfectedAmount(1f);
-     * }
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

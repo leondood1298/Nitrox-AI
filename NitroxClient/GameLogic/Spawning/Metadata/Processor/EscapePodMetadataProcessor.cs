@@ -32,8 +32,7 @@ public class EscapePodMetadataProcessor : EntityMetadataProcessor<EscapePodMetad
             pod.healthScalar = 1;
             pod.damageEffectsShowing = true;
             pod.UpdateDamagedEffects();
-            // Not EscapePod.OnRepair: the repairing player's game triggers the repair goal, which reaches every game. A
-            // joining player or one still in the intro is given the stored state, which is no repair to announce.
+            // Not EscapePod.OnRepair: the repairing client triggers the repair goal, which reaches every client
             if (EscapePodRepairState.IsRepairToAnnounce(Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted, Resolve<LocalPlayer>().IntroCinematicMode))
             {
                 pod.fixPanelPowerUp.Play();

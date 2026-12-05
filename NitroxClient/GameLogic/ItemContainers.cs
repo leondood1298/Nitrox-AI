@@ -68,9 +68,7 @@ public class ItemContainers
         }
 
         // If the entity existed but was deleted (for example by module remove), fall back to respawning. An item known as
-        // something else than an inventory item (a power cell taken out of a slot, an item shot into a locker by a
-        // propulsion cannon) is respawned too: moved as it was, it would keep its old kind on the server, and the others
-        // would leave it in its slot or in the world.
+        // another kind of entity is respawned too, or it would keep its old kind on the server.
         if (!entities.IsKnownEntity(itemId) || entities.RequireEntityType(itemId) != typeof(InventoryItemEntity))
         {
             items.MovedIntoInventory(pickupable.gameObject, ownerId);
@@ -147,11 +145,7 @@ public class ItemContainers
         packetSender.Send(spawnedPacket);
     }
 
-    /// <summary>
-    ///     Called after a battery or power cell left the slot of a tool or vehicle in this game. The player took it: it goes
-    ///     to this player's inventory, and the others take it out of the slot. Said before anything is put into the slot
-    ///     instead, so that the server does not find the slot taken.
-    /// </summary>
+    // Sent before anything is put into the slot instead, so that the server does not find the slot taken
     public void BatteryRemoved(EnergyMixin energyMixin, InventoryItem item)
     {
         NitroxEntity parent = energyMixin.gameObject.FindAncestor<NitroxEntity>();
@@ -161,7 +155,7 @@ public class ItemContainers
         }
 
         Pickupable battery = item?.item;
-        // A battery destroyed with its tool, or one removed because the server said so, was not taken by this player
+        // A battery destroyed with its tool, or removed because the server said so, was not taken by the local player
         if (!battery || battery.isDestroyed || PacketSuppressor<EntitySpawnedByClient>.IsSuppressed || !Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted)
         {
             return;

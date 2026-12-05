@@ -4,10 +4,7 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A copy of another player's Reaper neither bites, nor starts the player death cinematic, nor grabs a vehicle on its own:
-///     its simulating player's game decides those (<see cref="CreatureBites" />, <see cref="CreatureAttackEffects" />).
-/// </summary>
+// Only the client simulating the Reaper bites, grabs or starts the death cinematic
 public sealed partial class ReaperMeleeAttack_OnTouch_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((ReaperMeleeAttack t) => t.OnTouch(default(Collider)));

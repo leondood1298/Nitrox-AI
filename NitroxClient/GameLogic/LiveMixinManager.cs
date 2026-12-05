@@ -18,9 +18,7 @@ public class LiveMixinManager
 
     public bool IsRemoteHealthChanging { get; private set; }
 
-    /// <summary>
-    ///     The last hit this game applied to a vehicle or Cyclops it simulates, for the log line of a destruction ([VDK1]).
-    /// </summary>
+    // For the log line of a vehicle's destruction
     public string LastAppliedVehicleHit { get; set; } = "none";
 
     /// <summary>
@@ -28,10 +26,7 @@ public class LiveMixinManager
     /// </summary>
     public bool IsReplayingRemoteKill { get; private set; }
 
-    /// <summary>
-    ///     Whether a <see cref="LiveMixin.Kill" /> is running on this client right now, i.e. something is actually dying
-    ///     here. <see cref="CreatureDeath.Start" /> also sends OnKill, for a creature that was spawned already dead.
-    /// </summary>
+    // CreatureDeath.Start also sends OnKill, for a creature that was spawned already dead
     public bool IsKillInProgress => killsInProgress > 0;
 
     private int killsInProgress;
@@ -58,10 +53,7 @@ public class LiveMixinManager
     }
     
     /// <summary>
-    ///     A wild plant cut to death with a knife (one whose harvest type gives samples while it is alive) gives nothing
-    ///     more in the game of the player who cut it. Its health is not synced, so the
-    ///     others could cut it again for more: it is removed for them and kept removed. A creature keeps its own path
-    ///     (RemoveCreatureCorpse), and a plant whose scripts bring it back to life after its death is left alone.
+    ///     A wild plant cut to death with a knife gives nothing more, but its health is not synced: it is removed for everyone.
     /// </summary>
     public static bool IsHarvestedToDeath(LiveMixin liveMixin)
     {
@@ -71,7 +63,6 @@ public class LiveMixinManager
         return RemovesHarvestableForEveryone(isCreature, comesBack, TechData.GetHarvestType(CraftData.GetTechType(gameObject)));
     }
 
-    /// <inheritdoc cref="IsHarvestedToDeath" />
     public static bool RemovesHarvestableForEveryone(bool isCreature, bool comesBack, HarvestType harvestType)
     {
         return !isCreature && !comesBack && harvestType == HarvestType.DamageAlive;
@@ -148,9 +139,6 @@ public class LiveMixinManager
         return !IsDockedVehicleCollision(receiver, dealer);
     }
 
-    /// <summary>
-    ///     Whether this health change is caused by the collision of a vehicle docked in (or docking into) the receiver, which must not harm it.
-    /// </summary>
     public static bool IsDockedVehicleCollision(LiveMixin receiver, GameObject dealer)
     {
         if (!dealer)
@@ -191,11 +179,8 @@ public class LiveMixinManager
         {
             if (difference < 0)
             {
-                // LiveMixin.TakeDamage does health = Max(0, health - damage) and plays its effects only for a positive
-                // damage. A vehicle's or Cyclops' loss is passed as such so that its copies show the hit, but never
-                // down to zero: the death comes from the simulating player (EntityDestroyed, Cyclops metadata).
-                // Other objects keep the former call, which only moves the health (e.g. base cells, whose damage
-                // receivers would open leaks here).
+                // LiveMixin.TakeDamage plays its effects only for a positive damage: a vehicle's loss is passed as such, but never
+                // down to zero, as the death comes from the simulating client. Other objects (base cells) only move the health.
                 if (IsWhitelistedUpdateType(liveMixin) && remoteHealth > 0f)
                 {
                     liveMixin.TakeDamage(-difference, position, damageType);

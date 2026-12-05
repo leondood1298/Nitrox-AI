@@ -6,9 +6,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     Sent by the player who simulates a Scanner Room when its scan finds one resource, or loses one.
-/// </summary>
+// From the room's simulating client when its scan finds or loses a resource
 [Serializable]
 public class MapRoomScanResultReport : Packet
 {
@@ -17,10 +15,7 @@ public class MapRoomScanResultReport : Packet
     public MapRoomScanResultRecord Result { get; }
     public bool Removed { get; }
 
-    /// <summary>
-    ///     True when the resource is gone from the results because it moved out of scan range, false when the sender's
-    ///     game merely unloaded it. Only the server knows whether an unloaded resource still exists.
-    /// </summary>
+    // False when the sender merely unloaded it; only the server knows whether an unloaded resource still exists
     public bool IsRangeExit { get; }
 
     public NitroxVector3 ScanOrigin { get; }

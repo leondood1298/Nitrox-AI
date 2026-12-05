@@ -5,9 +5,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A creature that prefers attacking players (every playerAttackInterval since it last bit one) took only its
-///     simulating player, even with another player nearer: it takes the nearest valid player now, as the Sea Dragon does
-///     (<see cref="SeaDragonAggressiveTowardsSharks_GetAggressionTarget_Patch" />).
+///     Takes the nearest valid player, local or remote, as the Sea Dragon does (<see cref="SeaDragonAggressiveTowardsSharks_GetAggressionTarget_Patch" />).
 /// </summary>
 public sealed partial class AggressiveWhenSeePlayer_GetAggressionTarget_Patch : NitroxPatch, IDynamicPatch
 {
@@ -17,11 +15,10 @@ public sealed partial class AggressiveWhenSeePlayer_GetAggressionTarget_Patch : 
     {
         if (Time.time <= __instance.timeLastPlayerAttack + __instance.playerAttackInterval)
         {
-            // The game's own method goes on to the targets of its kind
             return true;
         }
 
-        // Players are marked with this target type, this game's own as well as the others' bodies
+        // Both the local player and remote players' bodies carry this target type
         IEcoTarget ecoTarget = EcoRegionManager.main.FindNearestTarget(RemotePlayer.PLAYER_ECO_TARGET_TYPE, __instance.transform.position, __instance.isTargetValidFilter,
                                                                        __instance.maxSearchRings);
         if (ecoTarget != null && __instance.IsTargetValid(ecoTarget.GetGameObject()))

@@ -12,8 +12,7 @@ using Nitrox.Model.Helper;
 namespace NitroxClient.Communication;
 
 /// <summary>
-///     Asks the local network for Nitrox servers, again and again for as long as it runs, so that servers started later are
-///     found and every server that still runs answers each time (see <see cref="LanServerTracker" /> for dropping the others).
+///     Asks the local network for Nitrox servers repeatedly, so servers started later are found and running ones keep answering.
 /// </summary>
 public static class LANBroadcastClient
 {
@@ -24,9 +23,6 @@ public static class LANBroadcastClient
     private static readonly object stateLock = new();
     private static CancellationTokenSource? searchCancellation;
 
-    /// <summary>
-    ///     Starts asking, unless already asking. Answers are queued until taken with <see cref="TryTakeAnswer" />.
-    /// </summary>
     public static void Start()
     {
         lock (stateLock)
