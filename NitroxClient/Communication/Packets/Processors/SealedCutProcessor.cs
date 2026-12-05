@@ -6,10 +6,7 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-/// <summary>
-///     Another player's laser cut into something sealed, or the server's word that this player's cut opened it (see
-///     <see cref="SealedCuts" />).
-/// </summary>
+// A remote player's laser cut into something sealed, or the server's word that the local player's cut opened it
 internal sealed class SealedCutProcessor(SealedCuts sealedCuts) : IClientPacketProcessor<SealedCut>
 {
     private readonly SealedCuts sealedCuts = sealedCuts;

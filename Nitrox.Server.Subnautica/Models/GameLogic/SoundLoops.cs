@@ -9,8 +9,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     The looping sounds of entities that play right now and who started them. A loop is only announced when it starts,
-///     so a player who joins later would never hear it, and one whose starter leaves would never get its stop.
+///     A loop is only announced when it starts: a joiner would never hear it, and one whose starter leaves would never stop.
 /// </summary>
 internal sealed class SoundLoops(IPacketSender packetSender) : ISessionCleaner
 {
@@ -42,9 +41,6 @@ internal sealed class SoundLoops(IPacketSender packetSender) : ISessionCleaner
         }
     }
 
-    /// <summary>
-    ///     Takes out the loops that <paramref name="starter" /> started and gives the stops to send for them.
-    /// </summary>
     public List<Packet> TakeStopsOf(SessionId starter)
     {
         lock (loopsLock)

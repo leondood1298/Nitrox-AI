@@ -40,9 +40,8 @@ public class GhostEntitySpawner(Entities entities) : EntitySpawner<GhostEntity>
     protected override bool SpawnsOwnChildren(GhostEntity entity) => true;
 
     /// <summary>
-    ///     A partly deconstructed reactor keeps its module, and the module keeps what was put in it (rods, organic
-    ///     matter). The server holds those as children of the ghost. The module has no id of its own while it is a ghost,
-    ///     so it borrows the ghost's for as long as its contents spawn into it.
+    ///     A partly deconstructed reactor keeps its contents as children of the ghost. The module has no id while it is
+    ///     a ghost, so it borrows the ghost's while its contents spawn into it.
     /// </summary>
     public static IEnumerator RestoreModuleContents(GhostEntity ghostEntity, GameObject ghostObject, Entities entities)
     {

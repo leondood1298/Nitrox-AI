@@ -1,8 +1,7 @@
 namespace NitroxClient.MonoBehaviours.Discord;
 
 /// <summary>
-///     The join secret a game publishes on Discord: the server's address and port, as "address:port". An IPv6 address
-///     holds colons itself, so the port is what follows the last one.
+///     The Discord join secret, "address:port"; an IPv6 address holds colons itself, so the port follows the last one.
 /// </summary>
 public static class DiscordJoinSecret
 {

@@ -78,8 +78,7 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
 
         yield return entities.SpawnBatchAsync(batch, true);
 
-        // A reactor without stored state was built a moment ago and has not been reported yet. It starts empty like any
-        // new one; filled up here, that level would become real if this player ends up simulating it.
+        // A reactor without stored state was just built and starts empty; filled here, that level would become real if we simulate it.
         if (entity.Metadata is not PowerSourceMetadata && result.Get().Value.TryGetComponent(out PowerSource powerSource) &&
             BasePowerSources.GetSourceType(powerSource) == BasePowerSourceType.UNKNOWN)
         {
@@ -199,9 +198,7 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
     }
 
     /// <summary>
-    ///     Spawns what a Scanner Room comes with and no client can make up by itself: its fabricator, which gets its
-    ///     id and what it is crafting, and the cameras in its docks. The game would give every dock a new camera of its
-    ///     own (see MapRoomCameraDocking_Start_Patch); these are the ones the room really has.
+    ///     Spawns a Scanner Room's fabricator and the cameras it really has in its docks (see MapRoomCameraDocking_Start_Patch).
     /// </summary>
     public static IEnumerator SpawnMapRoomParts(MapRoomEntity mapRoomEntity, Entities entities)
     {

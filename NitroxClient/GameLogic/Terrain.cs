@@ -47,9 +47,7 @@ public class Terrain
 
         if (visibleCells.Remove(cell))
         {
-            // A cell that loaded and unloaded before the server heard of it (often during the loading screen, when
-            // nothing is sent) is left out entirely: the server would otherwise generate and send its entities for a
-            // cell this game no longer has
+            // A cell that loaded and unloaded before the server heard of it is left out entirely
             if (!addedCells.Remove(cell))
             {
                 removedCells.Add(cell);
@@ -59,10 +57,8 @@ public class Terrain
         }
     }
 
-    /// <summary>The cells the next visibility packet will report as added.</summary>
     internal IReadOnlyList<AbsoluteEntityCell> PendingAddedCells => addedCells;
 
-    /// <summary>The cells the next visibility packet will report as removed.</summary>
     internal IReadOnlyList<AbsoluteEntityCell> PendingRemovedCells => removedCells;
 
     public void AddFullySpawnedCell(AbsoluteEntityCell cell)

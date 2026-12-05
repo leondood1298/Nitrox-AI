@@ -9,10 +9,8 @@ using UnityEngine;
 namespace NitroxClient.GameLogic.PlayerLogic.PlayerPreferences;
 
 /// <summary>
-///     The key pair a server ties the player's name to (see <see cref="PlayerIdentityProof" />). This game installation
-///     makes one pair per world identity and keeps it with its other preferences, so the key is the same whatever address
-///     the server is reached through, and no server learns anything usable on another world: only the public half and a
-///     signature over its own challenge ever leave the game.
+///     The key pair a server ties the player's name to (<see cref="PlayerIdentityProof" />), one per world identity. Only the
+///     public half and a signature over the server's challenge leave this client.
 /// </summary>
 public static class PlayerKeys
 {
@@ -30,15 +28,7 @@ public static class PlayerKeys
         }
     }
 
-    /// <summary>
-    ///     Signs <paramref name="challenge" /> for <paramref name="worldIdentity" /> with this installation's key for that
-    ///     world, making the key the first time.
-    /// </summary>
-    /// <remarks>
-    ///     Making an RSA key with the game's Mono runtime takes from a fraction of a second to a few seconds, so the work
-    ///     runs off the main thread; only the preferences, which Unity allows on the main thread alone, are read and written
-    ///     here. <paramref name="done" /> gets null if the key could not be made.
-    /// </remarks>
+    // Making an RSA key on Mono can take seconds, so it runs off the main thread; Unity allows preferences only on the main thread
     public static IEnumerator ProveAsync(string worldIdentity, string challenge, Action<Proof> done)
     {
         string prefName = GetPrefName(worldIdentity);
@@ -66,10 +56,6 @@ public static class PlayerKeys
         done(work.Result.Proof);
     }
 
-    /// <summary>
-    ///     Unity-free, so that it can be tested.
-    /// </summary>
-    /// <param name="storedPrivateKeyXml">The key kept for this world, or empty to make one.</param>
     /// <returns>The key to keep (a new one if none was stored or it was unreadable) and the proof.</returns>
     public static (string PrivateKeyXml, Proof Proof) Prove(string storedPrivateKeyXml, string worldIdentity, string challenge)
     {
@@ -114,9 +100,7 @@ public static class PlayerKeys
 #endif
     }
 
-    /// <summary>
-    ///     A preference name for the world: the identity is the server's text, so only a hash of it goes into the name.
-    /// </summary>
+    // The identity is the server's text, so only a hash of it goes into the name
     private static string GetPrefName(string worldIdentity)
     {
         using SHA256 sha = SHA256.Create();

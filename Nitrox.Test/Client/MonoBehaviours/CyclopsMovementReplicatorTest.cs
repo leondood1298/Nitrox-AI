@@ -3,8 +3,7 @@ using NitroxClient.MonoBehaviours.Vehicles;
 namespace Nitrox.Test.Client.MonoBehaviours;
 
 /// <summary>
-///     Whether a copy of a Cyclops another player drives counts as throttled, which sets its noise and engine heat in the
-///     game holding the copy.
+///     Whether a remote player's Cyclops counts as throttled, which sets its local noise and engine heat.
 /// </summary>
 [TestClass]
 public sealed class CyclopsMovementReplicatorTest

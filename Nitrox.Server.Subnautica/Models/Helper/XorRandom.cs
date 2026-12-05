@@ -132,10 +132,7 @@ internal sealed class XorRandom
         return (min - max) * ((float)(XorShift() << 9) / 0xFFFFFFFF) + max;
     }
 
-    /// <returns>
-    ///     A point spread evenly inside a sphere of <paramref name="radius" />, in every direction, like Unity's
-    ///     Random.insideUnitSphere scaled. Taking each axis from 0 to 1 only ever pointed into one eighth of the sphere.
-    /// </returns>
+    // Like Unity's Random.insideUnitSphere scaled
     public NitroxVector3 NextInsideSphere(float radius = 1f)
     {
         while (true)

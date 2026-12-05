@@ -4,10 +4,7 @@ using BinaryPack.Attributes;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     The strength a fire has left after it was sprayed without being put out, or has grown back to since. A fire that
-///     is put out is removed instead.
-/// </summary>
+// A fire sprayed but not put out; a fire put out is removed instead
 [Serializable]
 [DataContract]
 public class FireMetadata : EntityMetadata

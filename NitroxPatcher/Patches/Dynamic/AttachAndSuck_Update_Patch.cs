@@ -4,7 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A Bleeder's simulating game sees it touch another player's body, which nothing collides with (<see cref="Bleeders" />).
+///     The client simulating a Bleeder checks its touch of remote players' bodies, which nothing collides with (<see cref="Bleeders" />).
 /// </summary>
 public sealed partial class AttachAndSuck_Update_Patch : NitroxPatch, IDynamicPatch
 {

@@ -46,11 +46,10 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [ProtoInclude(89, typeof(OxygenMetadata))]
 [ProtoInclude(90, typeof(BulkheadDoorMetadata))]
 [ProtoInclude(91, typeof(ThermalPlantMetadata))]
-// Numbers from 200 on are kept apart from the ones official Nitrox hands out next, so that they cannot collide.
+// Numbers from 200 on stay apart from the next ones Nitrox hands out, so that they cannot collide.
 [ProtoInclude(200, typeof(PowerSourceMetadata))]
 [ProtoInclude(201, typeof(MapRoomMetadata))]
 [ProtoInclude(202, typeof(MapRoomCameraMetadata))]
-// Remove this line once the official Cyclops damage sync registers this type itself.
 [ProtoInclude(203, typeof(CyclopsDamagePointMetadata))]
 [ProtoInclude(204, typeof(MedicalCabinetMetadata))]
 [ProtoInclude(205, typeof(SupplyCrateMetadata))]

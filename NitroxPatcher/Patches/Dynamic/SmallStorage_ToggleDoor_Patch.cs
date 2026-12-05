@@ -5,10 +5,7 @@ using NitroxClient.MonoBehaviours;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     Shows the lid of a waterproof locker opening and closing to the other players (the game toggles it when the locker
-///     is opened and when its PDA closes).
-/// </summary>
+// The game toggles a waterproof locker's lid when it is opened and when its PDA closes
 public sealed partial class SmallStorage_ToggleDoor_Patch : NitroxPatch, IDynamicPatch
 {
     public const string OPENED_PARAMETER = "opened";

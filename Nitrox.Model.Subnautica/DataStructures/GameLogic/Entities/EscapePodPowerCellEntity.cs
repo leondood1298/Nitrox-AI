@@ -8,18 +8,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 
-/// <summary>
-///     One of the Lifepod's power cells, a child of its <see cref="EscapePodEntity" />. Its level is a base power
-///     source's <see cref="PowerSourceMetadata" />.
-///     <para>
-///     A cell is part of the pod's scene object, has no PrefabIdentifier and no known path, so it is named by its place
-///     among the pod's RegeneratePowerSource components (GetComponentsInChildren, inactive ones included).
-///     </para>
-///     <para>
-///     A global root entity like the base power sources, so that it gets a simulating player the same way: every global
-///     root entity is offered to a player who joins, and handed to another one when that player leaves.
-///     </para>
-/// </summary>
+// Without a PrefabIdentifier, named by its index among the pod's RegeneratePowerSource components (inactive ones included)
 [Serializable, DataContract]
 public class EscapePodPowerCellEntity : GlobalRootEntity
 {

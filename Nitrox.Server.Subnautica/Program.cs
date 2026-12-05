@@ -47,7 +47,6 @@ internal sealed class Program
                                            .Build();
         startOptions = new ServerStartOptions();
         configuration.Bind(startOptions);
-        // A server run by the launcher has a console nobody sees; waiting for a key there hangs the process forever
         ConsoleUnhandledErrorHandler.WaitForKey = !startOptions.IsEmbedded;
 
         if (startOptions.GamePath == null)
@@ -71,7 +70,6 @@ internal sealed class Program
         }
         catch (Exception ex) when (FindStartupFailure(ex) is { } startupFailure)
         {
-            // Already logged where it happened; the message is for the user as it is, without a stack trace
             Console.Error.WriteLine(startupFailure.Message);
             Environment.ExitCode = startupFailure.ExitCode;
             if (ConsoleUnhandledErrorHandler.WaitForKey && Environment.UserInteractive && !Console.IsInputRedirected)
@@ -99,8 +97,7 @@ internal sealed class Program
             ApplicationName = NitroxEnvironment.AppName
         });
         // Nitrox config can be overriden by development.json or command line args if supplied.
-        // server.cfg is read once, at start: most settings cannot change while the server runs, and the server writes the
-        // file back with its own values on every save, so an edit made meanwhile would apply only in part and then be lost.
+        // server.cfg is read once: the server writes it back on every save, so an edit made meanwhile would be lost.
         builder.Configuration
                .AddNitroxConfigFile<SubnauticaServerOptions>(startOptions.GetServerConfigFilePath(), SubnauticaServerOptions.CONFIG_SECTION_PATH, true, false)
                .AddConditionalCsharpProjectJsonFile(builder.Environment.IsDevelopment(), "server.Development.json", typeof(Program).Namespace, true, true)

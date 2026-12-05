@@ -4,25 +4,19 @@ using UnityEngine;
 namespace NitroxClient.GameLogic.PlayerLogic.PlayerModel.ColorSwap;
 
 /// <summary>
-///     The parts of a texture that take the player's colour, each with its own filter.
+///     The parts of a texture that take the player's colour. A later region wins where they overlap.
 /// </summary>
 public class ColorRegions
 {
     private readonly List<(HsvSwapper Filter, TextureBlock? Block)> regions = [];
 
-    /// <summary>
-    ///     Colours the part of the texture in <paramref name="block" />, or all of it. A later region is written over an
-    ///     earlier one where they overlap, each from the original pixels.
-    /// </summary>
     public ColorRegions Add(HsvSwapper filter, TextureBlock? block = null)
     {
         regions.Add((filter, block));
         return this;
     }
 
-    /// <summary>
-    ///     Colours <paramref name="pixels" /> (rows from the bottom, as Texture2D keeps them) in place. Runs off the main thread.
-    /// </summary>
+    // Rows from the bottom, as Texture2D keeps them. Runs off the main thread.
     public void SwapColors(Color32[] pixels, int width, int height)
     {
         // Backwards, skipping what a later region covers: each pixel is then coloured once, from its original value

@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     MedicalCabinet.Update makes the next medkit once its time has come. The server stores that the cabinet holds one,
-///     so that a player who joins later finds it there, and the timer the first game reports for a cabinet.
+///     The server stores that a cabinet has its next medkit, so that a player who joins later finds it there.
 /// </summary>
 public sealed partial class MedicalCabinet_Update_Patch : NitroxPatch, IDynamicPatch
 {

@@ -59,9 +59,7 @@ internal sealed class InitialPlayerSyncProcessor(IEnumerable<IInitialSyncProcess
 
         WaitScreen.Remove(loadingMultiplayerWaitItem);
 
-        // What changed in the world while the snapshot was applied comes on top of it, before the others are told this
-        // player is in. Replayed before InitialSyncCompleted is set, so that processors with their own loading-screen
-        // handling take the same branch as for packets applied during loading.
+        // Replayed before InitialSyncCompleted is set, so processors with their own loading handling take the same branch
         yield return Multiplayer.Main.StartCoroutine(Multiplayer.Main.ReplayHeldPackets());
         Multiplayer.Main.InitialSyncCompleted = true;
 
@@ -98,10 +96,7 @@ internal sealed class InitialPlayerSyncProcessor(IEnumerable<IInitialSyncProcess
         }
     }
 
-    /// <summary>
-    ///     The world could not be set up from the snapshot. Rather than leave the player on the loading screen for good,
-    ///     tell them and disconnect; the server then drops them from the join queue.
-    /// </summary>
+    // Rather than leave the player on the loading screen for good; the server then drops them from the join queue
     private void FailJoin(Exception exception)
     {
         Log.Error(exception, "Joining failed while applying the initial sync");

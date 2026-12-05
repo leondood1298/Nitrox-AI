@@ -9,7 +9,7 @@ using NSubstitute;
 namespace NitroxClient.GameLogic.PlayerLogic;
 
 /// <summary>
-///     This game stops treating another player's character as its intro partner once that player plays the intro alone.
+///     We stop treating a remote player as our intro partner once that player plays the intro alone.
 /// </summary>
 [TestClass]
 public sealed class PlayerCinematicsTest
@@ -35,7 +35,7 @@ public sealed class PlayerCinematicsTest
     [DataRow(IntroCinematicMode.COMPLETED)]
     public void ThePartnersOtherStepsLeaveThePartnership(IntroCinematicMode mode)
     {
-        // Its intro ending is handled where this game's intro ends
+        // Its intro ending is handled where the local intro ends
         Assert.IsFalse(PlayerCinematics.IsPartnerPlayingAlone(partner, partner, mode));
     }
 

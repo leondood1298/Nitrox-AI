@@ -46,9 +46,7 @@ public class GlobalRootEntitySpawner : SyncEntitySpawner<GlobalRootEntity>
     }
 
     /// <summary>
-    ///     Makes an entity whose game object has no prefab of the game's (<see cref="NitroxClassIds" />). By its class id, the
-    ///     prefab database finds nothing, and by its TechType another creature would be made (a void Ghost would come as the
-    ///     ordinary Ghost Leviathan).
+    ///     Makes an entity without a game prefab (<see cref="NitroxClassIds" />); by its TechType another creature would be made.
     /// </summary>
     /// <returns>True if the entity is one of them, made or not.</returns>
     private bool TrySpawnWithoutPrefab(GlobalRootEntity entity, TaskResult<Optional<GameObject>> result)
@@ -74,8 +72,7 @@ public class GlobalRootEntitySpawner : SyncEntitySpawner<GlobalRootEntity>
         LargeWorld.main.streamer.cellManager.RegisterEntity(largeWorldEntity);
         largeWorldEntity.Start();
 
-        // A place that is not a number breaks the object's colliders for good (Unity's transform matrix turns NaN); the
-        // object then keeps the place of its prefab until its simulating player moves it.
+        // A NaN position breaks the object's colliders for good
         if (entity.Transform.IsFinite())
         {
             gameObject.transform.localPosition = entity.Transform.LocalPosition.ToUnity();

@@ -4,9 +4,8 @@ using UnityEngine;
 namespace NitroxClient.GameLogic.FMOD;
 
 /// <summary>
-///     Marks an object on which this game will shortly do (through <c>Invoke</c>) what another player already did and
-///     already sends the sound of: when it happens, the game plays and sends nothing. The game's own later calls, without
-///     the mark, sound as usual.
+///     Marks an object on which we will shortly replay (through <c>Invoke</c>) what a remote player already did and sent
+///     the sound of, so the replay plays and sends nothing.
 /// </summary>
 public sealed class DelayedSilentReplay : MonoBehaviour
 {
@@ -20,7 +19,6 @@ public sealed class DelayedSilentReplay : MonoBehaviour
         }
     }
 
-    /// <returns>The silence to end once the call is over, or null when the object was not marked.</returns>
     public static Silence TakeMark(Component target)
     {
         if (!target.TryGetComponent(out DelayedSilentReplay mark))

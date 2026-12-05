@@ -219,7 +219,7 @@ public static class BuildUtils
 
     public static Int3 GetMapRoomFunctionalityCell(BaseGhost baseGhost)
     {
-        // A ghost that came from another player was built before it was moved into its base: its bounds are of that first place
+        // A remote player's ghost was built before it was moved into its base, so its bounds are stale
         baseGhost.ghostBase.RecomputeOccupiedBounds();
         // Code found from Base.GetMapRoomFunctionalityForCell
         return baseGhost.targetBase.NormalizeCell(baseGhost.targetBase.WorldToGrid(baseGhost.ghostBase.occupiedBounds.center));
@@ -246,11 +246,7 @@ public static class BuildUtils
         return mapRoomEntity;
     }
 
-    /// <summary>
-    ///     The fabricator of a Scanner Room is a part of the room's object. As an entity it is a child of the room that
-    ///     is found by its path, like the fabricator of a Cyclops. With an id of its own, crafting in it is synced and
-    ///     players take turns on it like on any other fabricator.
-    /// </summary>
+    // Part of the room's object, so it is found by its path like the fabricator of a Cyclops
     private static bool TryCreateMapRoomFabricatorEntity(MapRoomFunctionality mapRoomFunctionality, NitroxId mapRoomId, EntityMetadataManager entityMetadataManager, out PathBasedChildEntity fabricator)
     {
         fabricator = null;

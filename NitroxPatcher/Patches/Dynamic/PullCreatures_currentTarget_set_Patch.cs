@@ -5,8 +5,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A Mesmer taking or letting go of another player tells that player's game, however the game's hypnosis starts or
-///     ends (<see cref="CreatureEffects" />).
+///     A Mesmer taking or letting go of a remote player tells that player's client, however the game's hypnosis starts or ends.
 /// </summary>
 public sealed partial class PullCreatures_currentTarget_set_Patch : NitroxPatch, IDynamicPatch
 {

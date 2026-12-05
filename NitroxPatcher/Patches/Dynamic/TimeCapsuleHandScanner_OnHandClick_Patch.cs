@@ -3,9 +3,7 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     The game has one time capsule for all rockets. Opened from a rocket's cockpit, it shows that rocket's capsule.
-/// </summary>
+// The game has one time capsule for all rockets; opened from a rocket's cockpit it shows that rocket's capsule
 public sealed partial class TimeCapsuleHandScanner_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((TimeCapsuleHandScanner t) => t.OnHandClick(default));

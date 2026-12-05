@@ -11,9 +11,6 @@ internal sealed record KnownPlayer(Player Player)
     public string Name => Player.Name;
 }
 
-/// <summary>
-///     Converts a player name to any player who has joined this world under it, also one who is offline.
-/// </summary>
 internal sealed class PlayerNameToKnownPlayerArgConverter(PlayerManager playerManager) : IArgConverter<string, KnownPlayer>
 {
     private readonly PlayerManager playerManager = playerManager;
@@ -28,9 +25,6 @@ internal sealed class PlayerNameToKnownPlayerArgConverter(PlayerManager playerMa
     }
 }
 
-/// <summary>
-///     Converts the session id of an online player, as the other player arguments accept it too.
-/// </summary>
 internal sealed class SessionIdToKnownPlayerArgConverter(PlayerManager playerManager) : IArgConverter<ushort, KnownPlayer>
 {
     private readonly PlayerManager playerManager = playerManager;

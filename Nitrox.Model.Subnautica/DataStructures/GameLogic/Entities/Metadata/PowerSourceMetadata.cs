@@ -11,22 +11,14 @@ public class PowerSourceMetadata : EntityMetadata
     [DataMember(Order = 1)]
     public float Power { get; }
 
-    /// <summary>
-    ///     How much of the fuel item in use a reactor has burned (the game's _toConsume). Zero for other source types.
-    /// </summary>
+    // A reactor's _toConsume
     [DataMember(Order = 2)]
     public float FuelConsumed { get; }
 
-    /// <summary>
-    ///     Says which capacity and fuel limits apply (see <see cref="BasePowerSourceTypes" />).
-    /// </summary>
     [DataMember(Order = 3)]
     public BasePowerSourceType SourceType { get; }
 
-    /// <summary>
-    ///     Highest water temperature a thermal plant has measured (the game only ever raises it). Kept here because an
-    ///     entity has a single metadata slot, which this power state already occupies. Zero for other source types.
-    /// </summary>
+    // A thermal plant's highest measured temperature, here as an entity has a single metadata slot
     [DataMember(Order = 4)]
     public float Temperature { get; }
 

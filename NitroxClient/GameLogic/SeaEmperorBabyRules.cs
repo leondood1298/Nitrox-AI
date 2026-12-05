@@ -6,45 +6,30 @@ using Nitrox.Model.DataStructures;
 
 namespace NitroxClient.GameLogic;
 
-/// <summary>
-///     The parts of <see cref="SeaEmperorBabies" /> that do not need the game.
-/// </summary>
 public static class SeaEmperorBabyRules
 {
-    /// <summary>
-    ///     SeaEmperorBabiesSpawner lets each baby that appears outside the prison drop this many cure balls.
-    /// </summary>
+    // As SeaEmperorBabiesSpawner sets for each baby outside the prison
     public const int OUTSIDE_DROP_LIMIT = 5;
 
     /// <summary>
-    ///     The id of the baby a spawner makes at a spawn point. Every game finds the spawner in the same place, so every
-    ///     player names the same baby the same way: a baby made twice (by a player who carries on after the first one left)
-    ///     is the same entity.
+    ///     Made from the spawner's position, so every client gives the same baby the same id.
     /// </summary>
     public static NitroxId GetBabyId(float spawnerX, float spawnerY, float spawnerZ, int spawnPointIndex)
     {
         return MakeId(spawnerX, spawnerY, spawnerZ, $"baby{spawnPointIndex}");
     }
 
-    /// <summary>
-    ///     The id of the cure ball a spawner drops next to the baby of a spawn point.
-    /// </summary>
     public static NitroxId GetCureBallId(float spawnerX, float spawnerY, float spawnerZ, int spawnPointIndex)
     {
         return MakeId(spawnerX, spawnerY, spawnerZ, $"ball{spawnPointIndex}");
     }
 
-    /// <summary>
-    ///     What the player who makes a spawner's babies holds the lock on, so that only one player makes them at a time.
-    /// </summary>
     public static NitroxId GetClaimId(float spawnerX, float spawnerY, float spawnerZ)
     {
         return MakeId(spawnerX, spawnerY, spawnerZ, "claim");
     }
 
-    /// <summary>
-    ///     Whether a baby with this drop count and limit still drops cure balls (DropEnzymes.Update disables itself at the limit).
-    /// </summary>
+    // DropEnzymes.Update disables itself at the limit
     public static bool StillDrops(int dropCount, int dropLimit)
     {
         return dropLimit <= 0 || dropCount < dropLimit;
@@ -52,7 +37,7 @@ public static class SeaEmperorBabyRules
 
     private static NitroxId MakeId(float x, float y, float z, string what)
     {
-        // Rounded: the same spawner in every game, whatever tiny float difference its position has
+        // Rounded, so tiny float differences give the same id on every client
         string key = string.Join(":", "SeaEmperorBabiesSpawner", Rounded(x), Rounded(y), Rounded(z), what);
         using MD5 md5 = MD5.Create();
         return new NitroxId(new Guid(md5.ComputeHash(Encoding.UTF8.GetBytes(key))));

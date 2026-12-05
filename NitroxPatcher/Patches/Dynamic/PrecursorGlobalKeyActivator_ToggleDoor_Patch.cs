@@ -5,9 +5,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A Precursor door that opens completes its goal on the goal manager, without StoryGoal.Execute. The other games open
-///     the door when they get the goal (PrecursorGlobalKeyActivator.NotifyGoalComplete), and a joining one when it loads
-///     the door (OnEnable).
+///     A Precursor door that opens completes its goal on the goal manager, without StoryGoal.Execute. The other clients
+///     open the door when they get the goal.
 /// </summary>
 public sealed partial class PrecursorGlobalKeyActivator_ToggleDoor_Patch : NitroxPatch, IDynamicPatch
 {

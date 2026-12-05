@@ -35,8 +35,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             return;
         }
 
-        // The ending carries the player up with the rocket. As in single player, where nothing is saved after the
-        // launch, the server keeps the position in the cockpit, so the player finds itself there on rejoining.
+        // As in single player, the server keeps the position in the cockpit after the launch
         if (LaunchRocket.launchStarted)
         {
             return;
@@ -79,9 +78,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             ? bodyRotation
             : Player.main.camRoot.GetAimingTransform().rotation;
 
-        // Position and rotations go out as the world's, inside a base too. The server stores the body rotation as the
-        // player entity's world rotation and gives it back on joining; a rotation relative to the base would make a
-        // player who joins in a turned base face the wrong way.
+        // World rotations, inside a base too: the server gives the body rotation back on joining as a world rotation
         if (!movementThrottle.ShouldSend(currentPosition.ToDto(), bodyRotation.ToDto(), aimingRotation.ToDto(), playerVelocity.magnitude, Time.unscaledTime))
         {
             return;
@@ -89,10 +86,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
         localPlayer.BroadcastLocation(currentPosition, playerVelocity, bodyRotation, aimingRotation);
     }
 
-    /// <summary>
-    ///     A kicked game, or one that lost the server, stays in the world behind its message with no session: there is
-    ///     no one to tell where the player is, and the packet inside a Cyclops threw every two seconds for its session id.
-    /// </summary>
+    // A kicked client stays in the world behind its message with no session
     internal static bool IsInSession(bool initialSyncCompleted, bool hasSessionId) => initialSyncCompleted && hasSessionId;
 
     internal static PlayerMovementBroadcastMode GetBroadcastMode(bool mainCameraControlEnabled,
@@ -163,8 +157,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             Transform pawnTransform = cyclopsMotor.Pawn.Handle.transform;
             movementThrottle.Reset();
             NitroxQuaternion localAimingRotation = (Player.main.transform.parent.rotation.GetInverse() * Player.main.camRoot.GetAimingTransform().rotation).ToDto();
-            // Throttled like walking outside, not sent every frame while standing still. The packet has no
-            // speed, so a still player is one that stopped moving, turning and looking around.
+            // The packet has no speed: a still player is one that stopped moving, turning and looking around
             if (inCyclopsThrottle.ShouldSend(pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation, 0f, Time.unscaledTime))
             {
                 PlayerInCyclopsMovement packet = new(localPlayer.SessionId.Value, pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation);

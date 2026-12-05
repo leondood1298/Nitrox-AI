@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A room's object is destroyed when the room is deconstructed and when its base is built anew in a resync. What
-///     is known about its scan ends with it: a room built in its place gets the same id.
+///     What is known about a room's scan ends with its object, as a room built in its place gets the same id.
 /// </summary>
 public sealed partial class MapRoomFunctionality_OnDestroy_Patch : NitroxPatch, IDynamicPatch
 {

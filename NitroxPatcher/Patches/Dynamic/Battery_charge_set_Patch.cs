@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Reports a battery's new charge (see <see cref="BatteryCharges" />). It is read after it was set: read before, the
-///     server would always keep the charge from one step earlier, and a full battery would be stored short of full.
+///     Reports a battery's charge after it was set, so that the server does not keep the charge from one step earlier.
 /// </summary>
 public sealed partial class Battery_charge_set_Patch : NitroxPatch, IDynamicPatch
 {
@@ -18,12 +17,11 @@ public sealed partial class Battery_charge_set_Patch : NitroxPatch, IDynamicPatc
 
     public static void Postfix(Battery __instance, float __state)
     {
-        // The setter runs every frame for every battery in use; most changes are not reported, and that is the cheap test
         if (!BatteryCharges.ShouldReport(__state, __instance.charge, __instance.capacity))
         {
             return;
         }
-        // A vehicle's cells are drained and charged in the game simulating the vehicle, which reports them
+        // A vehicle's cells are reported by the client simulating the vehicle
         if (Resolve<Vehicles>().IsSimulatedElsewhere(__instance))
         {
             return;

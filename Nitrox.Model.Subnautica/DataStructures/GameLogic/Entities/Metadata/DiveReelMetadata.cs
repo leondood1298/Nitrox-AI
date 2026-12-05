@@ -6,10 +6,7 @@ using Nitrox.Model.DataStructures.Unity;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     The trail a pathfinder tool (DiveReel) laid: the positions of its nodes, first one first (DiveReel.nodePositions).
-///     The nodes are shown wherever the tool is, also to the other players, and come back after a rejoin or a restart.
-/// </summary>
+// The nodes a pathfinder tool laid, first one first (DiveReel.nodePositions)
 [Serializable]
 [DataContract]
 public class DiveReelMetadata : EntityMetadata

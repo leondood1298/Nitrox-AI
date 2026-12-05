@@ -5,9 +5,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     The server's answer to a <see cref="RocketLaunchRequest" /> when not every player in the world is aboard.
-/// </summary>
+// Not every player is aboard
 [Serializable]
 public class RocketLaunchRefused : Packet
 {

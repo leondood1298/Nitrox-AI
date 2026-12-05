@@ -12,9 +12,7 @@ public sealed partial class SeaMoth_onLightsToggled_Patch : NitroxPatch, IDynami
 
     public static void Postfix(SeaMoth __instance)
     {
-        // A SeaMoth that is being spawned gets its id only after its lights follow its power for the first time
-        // (VehicleEntitySpawner sets it a few frames after enabling it). That toggle is the game's own, the saved
-        // state comes with the metadata, so nothing is to be sent for it.
+        // A spawning SeaMoth has no id yet on its first toggle, which is the game's own and needs no broadcast
         if (__instance.TryGetNitroxId(out NitroxId id))
         {
             SeamothMetadata metadata = Resolve<SeamothMetadataExtractor>().Extract(__instance);

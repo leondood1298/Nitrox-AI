@@ -10,10 +10,7 @@ namespace NitroxClient.Communication.Packets.Processors;
 
 internal sealed class BedEnterAnimationProcessor(PlayerManager playerManager) : IClientPacketProcessor<BedEnterAnimation>
 {
-    /// <summary>
-    ///     How long to keep trying when the bed or the other player's body is not there yet. This happens right after
-    ///     joining, when the server tells us who is already asleep.
-    /// </summary>
+    // Right after joining, when the server tells us who is asleep, the bed or the body may not be there yet
     private const float RETRY_SECONDS = 15f;
 
     private readonly PlayerManager playerManager = playerManager;

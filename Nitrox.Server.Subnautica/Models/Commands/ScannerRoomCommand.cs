@@ -17,23 +17,20 @@ using Nitrox.Server.Subnautica.Models.GameLogic;
 namespace Nitrox.Server.Subnautica.Models.Commands;
 
 /// <summary>
-///     Prints what the server holds for every Scanner Room and camera. It only reads: running it must not change the
-///     counters or the history it reports, or two runs could not be compared.
+///     Prints what the server holds for every Scanner Room and camera. It only reads, so two runs can be compared.
 /// </summary>
 [RequiresPermission(Perms.ADMIN)]
 internal sealed class ScannerRoomCommand(ScannerRoomDiagnostics diagnostics, SimulationOwnershipData simulationOwnershipData, ScannerRoomManager scannerRoomManager) : ICommandHandler
 {
     /// <summary>
-    ///     How many of the kept transitions are printed. A guess at what still fits a console window below the rooms
-    ///     and cameras; the server log has the older ones.
+    ///     What still fits a console window below the rooms and cameras; the server log has the older ones.
     /// </summary>
     private const int RECENT_ENTRY_LIMIT = 25;
 
     [Description("Lists Scanner Room totals and anomalies, then every room and camera with its locks, then the recent transitions")]
     public async Task Execute(ICommandContext context)
     {
-        // Copies of all rooms and cameras from one moment, ordered by id. Nothing below can change what the server
-        // holds, and nothing here reads the entities the packet processors are changing meanwhile.
+        // Copies from one moment, so nothing here reads the entities the packet processors are changing
         IReadOnlyList<ScannerRoomSnapshot> rooms = scannerRoomManager.GetSnapshots(out IReadOnlyList<ScannerCameraSnapshot> worldCameras);
         HashSet<NitroxId> worldCameraIds = [.. worldCameras.Select(camera => camera.Id)];
         List<string> anomalies = [];
@@ -132,8 +129,7 @@ internal sealed class ScannerRoomCommand(ScannerRoomDiagnostics diagnostics, Sim
     }
 
     /// <summary>
-    ///     A request that is rejected on every packet fills the history with copies of one entry. Folding runs of the
-    ///     same entry keeps the last few real transitions on screen.
+    ///     A request rejected on every packet fills the history with copies of one entry; folding keeps real transitions on screen.
     /// </summary>
     internal static List<(ScannerRoomDiagnosticEntry Last, long First, int Count)> FoldRepeats(IReadOnlyList<ScannerRoomDiagnosticEntry> history)
     {
@@ -153,9 +149,7 @@ internal sealed class ScannerRoomCommand(ScannerRoomDiagnostics diagnostics, Sim
     }
 
     /// <summary>
-    ///     Reads a room and the cameras in its docks from a copy the Scanner Room manager took inside its gate, the gate
-    ///     the packet processors change them in, so the cameras, their state and the fingerprint of one room belong to
-    ///     the same moment.
+    ///     Reads from a copy taken inside the Scanner Room manager's gate, so one room's cameras and fingerprint belong to one moment.
     /// </summary>
     private static RoomView ReadRoom(ScannerRoomSnapshot captured)
     {
@@ -165,10 +159,6 @@ internal sealed class ScannerRoomCommand(ScannerRoomDiagnostics diagnostics, Sim
         return new RoomView(room.Id, snapshot, ScannerRoomStateFingerprint.Validate(room), cameras, captured.ScanResultCount, captured.ScanTypeCount);
     }
 
-    /// <summary>
-    ///     A camera keeps its state on its entity as one object that is replaced as a whole, so one read of it is one
-    ///     moment.
-    /// </summary>
     private static CameraView ReadDockedCamera(Entity camera)
     {
         MapRoomCameraMetadata state = ScannerRoomStateFingerprint.ReadState(camera);

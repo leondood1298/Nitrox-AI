@@ -5,11 +5,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A click opens a closed crate or takes the item from an open one. Taking the item is synced as a pickup.
+///     A click opens a closed crate or takes the item from an open one (synced as a pickup). A crate cut open is sent by Sealed_Weld_Patch.
 /// </summary>
-/// <remarks>
-///     A crate that is cut open opens from <see cref="Sealed.Weld" />, whose patch sends the crate's state.
-/// </remarks>
 public sealed partial class SupplyCrate_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((SupplyCrate t) => t.OnHandClick(default(GUIHand)));

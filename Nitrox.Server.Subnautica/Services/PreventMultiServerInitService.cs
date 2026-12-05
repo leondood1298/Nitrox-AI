@@ -3,10 +3,7 @@ namespace Nitrox.Server.Subnautica.Services;
 /// <summary>
 ///     Waits for other Nitrox servers to finish starting, if any.
 /// </summary>
-/// <remarks>
-///     A server that fails to start is never told it started or stopped: its hold ends when the host is disposed. The
-///     thread holding it must not keep the process alive either, or a server that refused its world would never end.
-/// </remarks>
+/// <remarks>A server that fails to start releases its hold when the host is disposed.</remarks>
 internal sealed class PreventMultiServerInitService(ILogger<PreventMultiServerInitService> logger) : IHostedLifecycleService, IDisposable
 {
     private readonly SemaphoreSlim callerGate = new(1);

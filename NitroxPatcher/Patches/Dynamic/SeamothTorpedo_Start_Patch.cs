@@ -4,11 +4,7 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     The copy of another player's torpedo plays the launch sound one frame after the shot was received, when Unity
-///     calls its Start: that sound repeats the other player's action (not sent, faded by distance), as if it had been
-///     played while the shot was handled.
-/// </summary>
+// A remote player's torpedo plays its launch sound in Start, a frame after the shot was received: replay it as their sound
 public sealed partial class SeamothTorpedo_Start_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((SeamothTorpedo t) => t.Start());

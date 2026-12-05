@@ -6,17 +6,12 @@ using UnityEngine;
 namespace NitroxClient.MonoBehaviours;
 
 /// <summary>
-///     Moves a Scanner Room camera that another player flies, and lets it be heard. The game plays a camera's idle
-///     loop and its engine in the game of the player who controls it. Here nobody controls it, so its own sound
-///     emitters are played from what the camera does, without packets, like the engine of a vehicle another player
-///     pilots (see <see cref="Vehicles.SeamothMovementReplicator" />).
+///     Moves a Scanner Room camera a remote player flies; its sounds are played from what the camera does, without
+///     packets (as in <see cref="Vehicles.SeamothMovementReplicator" />).
 /// </summary>
 public class MapRoomCameraMovementReplicator : MovementReplicator
 {
-    /// <summary>
-    ///     The speed in metres per second above which the game runs the engine sound of a camera a player flies, see
-    ///     <see cref="MapRoomCamera.HandleInput" />.
-    /// </summary>
+    // From MapRoomCamera.HandleInput
     internal const float ENGINE_SOUND_SPEED = 2f;
 
     private MapRoomCamera mapRoomCamera;
@@ -33,11 +28,10 @@ public class MapRoomCameraMovementReplicator : MovementReplicator
         idleSoundRadius = idleSound.Radius;
         whitelist.TryGetSoundData(mapRoomCamera.engineSound.asset.path, out SoundData engineSound);
         engineSoundRadius = engineSound.Radius;
-        // The pilot is at the camera. Everybody else has to hear it from where it is now.
         mapRoomCamera.droneIdle.followParent = true;
         mapRoomCamera.engineSound.followParent = true;
 
-        // The game starts this loop when a player takes control of the camera, and stops it when they let go.
+        // The game only starts this loop on the controlling client
         mapRoomCamera.droneIdle.Play();
         UpdateSoundVolumes();
     }
@@ -65,15 +59,13 @@ public class MapRoomCameraMovementReplicator : MovementReplicator
         {
             return;
         }
-        // This player can have taken control of the camera in the frame in which the other player let go. Then the
-        // game has started the sounds for them, and they stay.
+        // The local player may have taken control in the frame the other player let go; the game's sounds then stay
         if (!mapRoomCamera.active)
         {
-            // At once: a sound that fades out would do so at the full volume set below.
+            // A fade out would play at the full volume set below
             mapRoomCamera.droneIdle.Stop(STOP_MODE.IMMEDIATE);
             mapRoomCamera.engineSound.Stop(STOP_MODE.IMMEDIATE);
         }
-        // Whoever flies the camera from this game next hears it as the game plays it.
         SetVolume(mapRoomCamera.droneIdle, 1f);
         SetVolume(mapRoomCamera.engineSound, 1f);
     }
@@ -82,10 +74,7 @@ public class MapRoomCameraMovementReplicator : MovementReplicator
     {
     }
 
-    /// <summary>
-    ///     Whether the engine of a camera that got from one place to the other in this time is heard. The game asks the
-    ///     camera's rigidbody for its speed, which says nothing here, where the camera is put where its pilot reports it.
-    /// </summary>
+    // The game asks the rigidbody for its speed, which says nothing on a camera placed where its pilot reports it
     internal static bool EngineRuns(Vector3 positionBefore, Vector3 positionAfter, float seconds) =>
         seconds > 0f && Vector3.Distance(positionBefore, positionAfter) / seconds > ENGINE_SOUND_SPEED;
 

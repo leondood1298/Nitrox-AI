@@ -4,15 +4,10 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A creature stares at any player who comes within reach, not only at its simulating player
-///     (<see cref="CreaturePlayers" />, <see cref="StareAtNearbyPlayer_Perform_Patch" />).
-/// </summary>
+// A creature stares at any player within reach, not only the simulating client's player
 public sealed partial class StareAtNearbyPlayer_Evaluate_Patch : NitroxPatch, IDynamicPatch
 {
-    /// <summary>
-    ///     StareAtNearbyPlayer.Evaluate: within this distance (PlayerDistanceTracker.distanceToPlayer &lt; 4).
-    /// </summary>
+    // The game's PlayerDistanceTracker.distanceToPlayer < 4
     public const float STARE_DISTANCE = 4f;
 
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((StareAtNearbyPlayer t) => t.Evaluate(default, default));

@@ -4,9 +4,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     In hardcore, <see cref="Player.ResetPlayerOnDeath" /> ends the game with <see cref="Player.EndGame" /> and returns
-///     before it raises <see cref="Player.playerDeathEvent" />, so the death never reached the server or the others
-///     (<see cref="NitroxClient.MonoBehaviours.PlayerDeathBroadcaster" /> listens to that event). It is reported here.
+///     In hardcore, <see cref="Player.ResetPlayerOnDeath" /> ends the game before it raises <see cref="Player.playerDeathEvent" />,
+///     so the death is reported here.
 /// </summary>
 public sealed partial class Player_EndGame_Patch : NitroxPatch, IDynamicPatch
 {

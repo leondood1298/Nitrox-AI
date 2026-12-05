@@ -15,12 +15,10 @@ internal sealed class AnimationChangeEventProcessor(PlayerAnimationStates animat
         PlayerAnimation animation = packet.Animation;
         if (animation.Type == AnimChangeType.UNDERWATER)
         {
-            // Joining players are given this one animation with the player's details and use it to decide whether the
-            // player is swimming. Storing any other animation here would make them get that wrong.
+            // Joining players use this one animation to decide whether the player is swimming
             context.Sender.PlayerContext.Animation = animation;
         }
         animationStates.Set(context.Sender.SessionId, animation);
-        // The session comes from the connection, not from what the packet claims.
         await context.SendToOthersAsync(new AnimationChangeEvent(context.Sender.SessionId, animation));
     }
 }

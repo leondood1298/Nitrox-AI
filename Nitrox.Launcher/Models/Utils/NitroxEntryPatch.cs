@@ -11,13 +11,9 @@ using FileAttributes = System.IO.FileAttributes;
 namespace Nitrox.Launcher.Models.Utils;
 
 /// <summary>
-///     Puts the Nitrox entry point into Subnautica's Assembly-CSharp.dll and takes it out again.
+///     Puts the Nitrox entry point into Assembly-CSharp.dll in one atomic replace, keeping the vanilla file as
+///     <see cref="BACKUP_NAME" /> (refreshed whenever the game updates it) so it can be restored.
 /// </summary>
-/// <remarks>
-///     The game's own file is only ever swapped in one atomic replace, after the new file is fully written and checked.
-///     The vanilla file is kept next to it (<see cref="BACKUP_NAME" />) and refreshed whenever the game's own file
-///     changes (a game update or a file check by the store), so "restore game files" can always put it back.
-/// </remarks>
 public static class NitroxEntryPatch
 {
     public const string GAME_ASSEMBLY_NAME = "Assembly-CSharp.dll";
@@ -132,13 +128,9 @@ public static class NitroxEntryPatch
     }
 
     /// <summary>
-    ///     Copies this launcher's NitroxPatcher.dll into the game folder and makes sure the game will load that very file.
-    /// </summary>
-    /// <remarks>
-    ///     A copy refused because a running game holds the old file is fine only if the old file is this version: an older
+    ///     A copy refused because a running game holds the old file is fine only if that file is this version: an older
     ///     patcher would run against this launcher's newer dependencies.
-    /// </remarks>
-    /// <exception cref="EntryPatchException">When the game folder keeps a different NitroxPatcher.dll.</exception>
+    /// </summary>
     public static void InstallPatcher(string sourcePatcherPath, string subnauticaBasePath)
     {
         string target = Path.Combine(GetManagedPath(subnauticaBasePath), NITROX_ASSEMBLY_NAME);
@@ -181,7 +173,6 @@ public static class NitroxEntryPatch
     /// <summary>
     ///     Puts the vanilla game code back from the backup and removes the Nitrox files from the game folder.
     /// </summary>
-    /// <returns>A sentence for the player saying what was done.</returns>
     public static Task<string> RestoreGameFiles(string subnauticaBasePath) => Task.Run(() => RestoreGameFiles(subnauticaBasePath, EntryPatchFiles.Default));
 
     internal static string RestoreGameFiles(string subnauticaBasePath, EntryPatchFiles files)
@@ -284,9 +275,7 @@ public static class NitroxEntryPatch
         }
     }
 
-    /// <summary>
-    ///     After a failed replace the game's file must still be there; put the vanilla backup back if it is not.
-    /// </summary>
+    // After a failed replace, puts the vanilla backup back if the game's file is gone
     private static void EnsureGameCodePresent(EntryPatchFiles files, string assemblyCSharp, string backup)
     {
         try
@@ -402,9 +391,7 @@ public static class NitroxEntryPatch
     }
 }
 
-/// <summary>
-///     The file operations the entry patch uses, so tests can make each one fail.
-/// </summary>
+// Virtual so tests can make each file operation fail
 internal class EntryPatchFiles
 {
     public static readonly EntryPatchFiles Default = new();
@@ -420,9 +407,7 @@ internal class EntryPatchFiles
         stream.Flush(true);
     }
 
-    /// <summary>
-    ///     Swaps the target for the source in one step: the target is either the old or the new file, never missing.
-    /// </summary>
+    // In one step: the target is either the old or the new file, never missing
     public virtual void Replace(string source, string target)
     {
         // Store-installed game files can be read-only, which File.Replace refuses.

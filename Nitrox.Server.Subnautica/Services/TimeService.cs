@@ -45,11 +45,7 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
 
     public TimeSkippedEventHandler? TimeSkipped;
 
-    /// <summary>
-    ///     Builds the packet sent after a time skip, a <see cref="TimeChange" /> if not set. <see cref="StoryManager" /> sets
-    ///     it because a skip moves the Aurora's real explosion time (on <see cref="TimeSkipped" />), which the connected
-    ///     players need along with the new time.
-    /// </summary>
+    // Set by StoryManager: a skip moves the Aurora's explosion time, which the players need along with the new time
     public Func<Packet>? MakeTimeSkipPacket;
 
     /// <summary>

@@ -3,14 +3,11 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Passes the smell a player left on an item they dropped to the other players: whoever simulates a Stalker that picks
-///     the item up needs it.
+///     Whoever simulates a Stalker that picks the item up needs the dropping player's smell.
 /// </summary>
 internal sealed class DroppedItemSmellProcessor : IAuthPacketProcessor<DroppedItemSmell>
 {
-    /// <summary>
-    ///     The smell Pickupable.Drop leaves.
-    /// </summary>
+    // The smell Pickupable.Drop leaves
     private const float MAX_STRENGTH = 1f;
 
     public async Task Process(AuthProcessorContext context, DroppedItemSmell packet)

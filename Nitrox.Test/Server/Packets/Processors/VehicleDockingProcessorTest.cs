@@ -101,7 +101,7 @@ public sealed class VehicleDockingProcessorTest
         VehicleEntity prawn = AddVehicle(playerB);
         await Send(playerA, new VehicleDocking(seamoth.Id, bay.Id, playerA.SessionId));
         time.Advance(TimeSpan.FromSeconds(30));
-        // Its player sits in it without undocking it: the games keep it in the bay
+        // Its player sits in it without undocking it: the clients keep it in the bay
         playerA.PlayerContext.DrivingVehicle = seamoth.Id;
 
         await Send(playerB, new VehicleDocking(prawn.Id, bay.Id, playerB.SessionId));

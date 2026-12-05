@@ -5,9 +5,8 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The void brings in no more Ghosts around a player than the game's cap, counting those that other players' games
-///     made (<see cref="SharedCreatureSpawns.MaySpawnVoidGhostNow" />). The spawner asks for a place only when it is about
-///     to make one; with no place it makes none.
+///     Keeps the void's Ghosts around a player within the game's cap, counting those other clients spawned.
+///     The spawner asks for a place only when about to spawn one; with no place it spawns none.
 /// </summary>
 public sealed partial class VoidGhostLeviathansSpawner_TryGetSpawnPosition_Patch : NitroxPatch, IDynamicPatch
 {

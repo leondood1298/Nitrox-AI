@@ -16,9 +16,7 @@ internal sealed class SetIntroCinematicModeProcessor(PlayerManager playerManager
     {
         if (localPlayer.SessionId == packet.SessionId)
         {
-            // The server sends WAITING when the partner it paired this player with left before both played. An intro
-            // this game has started already plays on alone; one that has not waits for another partner, or for the
-            // player to start it alone.
+            // WAITING: the paired partner left. An intro already started plays on alone; otherwise we wait for another partner
             if (packet.Mode == IntroCinematicMode.WAITING)
             {
                 if (localPlayer.IntroCinematicMode == IntroCinematicMode.START)
@@ -55,11 +53,7 @@ internal sealed class SetIntroCinematicModeProcessor(PlayerManager playerManager
         return Task.CompletedTask;
     }
 
-    /// <summary>
-    ///     Whether this game takes a mode the server gives its player. A START is only for a game that waits for a partner:
-    ///     the player may have chosen to play alone at the moment the server paired it, and the server then lets the
-    ///     partner wait again (IntroCinematicPairing.ReleasePartnerAsync).
-    /// </summary>
+    // A START only applies while waiting: the player may have chosen to play alone just as the server paired them
     internal static bool TakesMode(IntroCinematicMode current, IntroCinematicMode given)
     {
         return given != IntroCinematicMode.START || current == IntroCinematicMode.WAITING;

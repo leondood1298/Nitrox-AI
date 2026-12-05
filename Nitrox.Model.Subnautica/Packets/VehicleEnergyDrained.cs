@@ -5,9 +5,7 @@ using Nitrox.Model.Packets;
 namespace Nitrox.Model.Subnautica.Packets;
 
 /// <summary>
-///     Energy something in the sender's game took from a vehicle or Cyclops that another player's game simulates: Lava
-///     Larvae attached to it, which drain it in the game simulating the larvae. The server hands it to the player simulating
-///     the vehicle, whose game takes it from the vehicle's own cells.
+///     Energy Lava Larvae simulated here drained from a vehicle another client simulates; that client takes it from the vehicle's cells.
 /// </summary>
 [Serializable]
 public sealed class VehicleEnergyDrained : Packet

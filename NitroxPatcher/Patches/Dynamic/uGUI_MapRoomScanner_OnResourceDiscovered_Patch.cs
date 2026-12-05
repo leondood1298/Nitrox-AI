@@ -3,10 +3,7 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     The game works out the types a room's screen lists from what this client's game has loaded. Only the room's
-///     simulating player lets it, and reports the list; everybody else lists what the server sent.
-/// </summary>
+// The listed types come from what is loaded locally: only the room's simulating client works them out and reports them
 public sealed partial class uGUI_MapRoomScanner_OnResourceDiscovered_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((uGUI_MapRoomScanner t) => t.OnResourceDiscovered(null));

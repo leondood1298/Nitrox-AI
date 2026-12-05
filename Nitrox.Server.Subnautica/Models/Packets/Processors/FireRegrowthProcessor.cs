@@ -9,8 +9,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Keeps the health of a fire growing back (Fire.ManagedUpdate) for players who spawn it later. Not passed on: the
-///     other clients grow their copy at the same rate.
+///     Kept for later spawns but not passed on: the other clients grow their copy at the same rate (Fire.ManagedUpdate).
 /// </summary>
 internal sealed class FireRegrowthProcessor(SimulationOwnershipData simulationOwnershipData, EntityRegistry entityRegistry, ILogger<FireRegrowthProcessor> logger)
     : IAuthPacketProcessor<FireRegrowth>
@@ -28,13 +27,11 @@ internal sealed class FireRegrowthProcessor(SimulationOwnershipData simulationOw
         }
         if (!entityRegistry.TryGetEntityById(packet.Id, out Entity? fire))
         {
-            // Put out by another player while the report was on its way
             logger.ZLogDebug($"Fire {packet.Id} grew back after it was removed");
             return Task.CompletedTask;
         }
 
-        // A Cyclops fire is grown by the game that simulates the Cyclops, which also decides when fires start
-        // (SubFire_CreateFire_Patch); a late report of a previous simulating player is dropped
+        // A Cyclops fire is grown by the client simulating the Cyclops (SubFire_CreateFire_Patch)
         NitroxId simulatedId = fire is CyclopsFireEntity && fire.ParentId != null ? fire.ParentId : fire.Id;
         Player? simulatingPlayer = simulationOwnershipData.GetPlayerForLock(simulatedId);
         if (simulatingPlayer == null || simulatingPlayer.SessionId != context.Sender.SessionId)

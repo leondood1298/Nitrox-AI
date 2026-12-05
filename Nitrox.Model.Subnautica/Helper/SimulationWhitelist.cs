@@ -16,7 +16,7 @@ public static class SimulationWhitelist
     private static readonly HashSet<NitroxTechType> movementTechTypeWhitelist =
     [
         TechType.Shocker.ToDto(),
-        // Without a simulating player a Bleeder never acts on any game
+        // Without a simulating client a Bleeder never acts
         TechType.Bleeder.ToDto(),
         TechType.ReefbackBaby.ToDto(),
         TechType.SkyrayNonRoosting.ToDto(),
@@ -91,8 +91,7 @@ public static class SimulationWhitelist
     /// </summary>
     private static readonly HashSet<NitroxTechType> utilityWhitelist = [
         TechType.CrashHome.ToDto(),
-        // Its simulating player reports its battery and health, and recharges it while it sits in a dock. Its
-        // movement is not simulated: only a player who flies it moves it.
+        // For its battery, health and dock recharge; only a player flying it moves it
         TechType.MapRoomCamera.ToDto(),
     ];
 
@@ -104,10 +103,7 @@ public static class SimulationWhitelist
         typeof(MapRoomEntity),
     ];
 
-    /// <remarks>
-    ///     A respawner has an object in a client only once it is due, and that client asks for its lock itself
-    ///     (CreatureRespawnEntitySpawner); a background lock would make it refuse that request.
-    /// </remarks>
+    // A due respawner's client asks for its lock itself (CreatureRespawnEntitySpawner); a background lock would refuse it
     public static bool ShouldSimulateEntity(Entity entity)
     {
         if (entity is CreatureRespawnEntity)

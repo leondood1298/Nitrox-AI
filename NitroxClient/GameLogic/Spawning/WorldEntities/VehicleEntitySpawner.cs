@@ -97,8 +97,7 @@ public class VehicleEntitySpawner(MobileVehicleBay mobileVehicleBay, LavaLarvae 
 
         NitroxEntity.SetNewId(gameObject, vehicleEntity.Id);
 
-        // The vehicle's sounds started (FMOD_CustomEmitter_Start_Patch) while it had no id yet: registered now, the
-        // loops another player has running on it (its engine, the Seamoth's sonar) are heard from here on
+        // Its sounds started (FMOD_CustomEmitter_Start_Patch) before it had an id
         gameObject.EnsureComponent<FMODEmitterController>().LateRegisterEmitter();
 
         if (vehicleEntity.Metadata is CyclopsMetadata cyclopsMetadata && cyclopsMetadata.IsDestroyed)
@@ -120,7 +119,6 @@ public class VehicleEntitySpawner(MobileVehicleBay mobileVehicleBay, LavaLarvae 
             vehicle.constructionFallOverride = false;
         }
 
-        // Lava Larvae loaded before their vehicle go on it now
         lavaLarvae.VehicleSpawned(vehicleEntity.Id, gameObject);
 
         result.Set(gameObject);
@@ -137,8 +135,7 @@ public class VehicleEntitySpawner(MobileVehicleBay mobileVehicleBay, LavaLarvae 
         TechType techType = vehicleEntity.TechType.ToUnity();
         ConstructorInput crafter = constructor.gameObject.RequireComponentInChildren<ConstructorInput>(true);
 
-        // The vehicle the game makes at this bay gets the entity's id there (MobileVehicleBay.BeginCrafting); asking for it
-        // by id keeps a build made meanwhile, here or at another bay, from being taken for this one
+        // The vehicle made at this bay gets the entity's id (MobileVehicleBay.BeginCrafting), so another build is not taken for it
         bays.BeginReplay(crafter, vehicleEntity.Id, techType, craftDuration);
         GameObject constructedObject;
         try

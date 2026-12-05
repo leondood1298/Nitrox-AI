@@ -4,10 +4,7 @@ using BinaryPack.Attributes;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     The infection and enzyme of a creature that has no other lasting state, and what a client sends when a creature's
-///     infection or enzyme changes (the server sets them on the creature metadata it already stores).
-/// </summary>
+// For a creature with no other lasting state; also sent when a creature's infection or enzyme changes
 [Serializable, DataContract]
 public class CreatureInfectionMetadata : CreatureMetadata
 {

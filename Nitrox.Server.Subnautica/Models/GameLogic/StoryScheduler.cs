@@ -46,18 +46,13 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
 
         public bool ContainsScheduledStory(string storyGoalKey) => scheduledStories.ContainsKey(storyGoalKey);
 
-        /// <summary>
-        ///     A goal that is already scheduled moves to the new time if that is earlier: as in the game, the earliest
-        ///     time of a goal counts.
-        /// </summary>
-        /// <returns>False if the goal was not scheduled (already scheduled for this time or earlier, already done or in the past).</returns>
+        // As in the game, the earliest time of a goal counts
         public bool ScheduleStory(NitroxScheduledGoal scheduledGoal)
         {
             if (scheduledStories.TryGetValue(scheduledGoal.GoalKey, out NitroxScheduledGoal alreadyScheduledGoal) && alreadyScheduledGoal.TimeExecute <= scheduledGoal.TimeExecute)
             {
                 return false;
             }
-            // If it's not already in any PDA stuff (completed goals or PDALog)
             if (IsTrackedStory(scheduledGoal.GoalKey) || scheduledGoal.TimeExecute <= ElapsedSecondsFloat)
             {
                 return false;
@@ -92,7 +87,6 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
 
         Task IEvent<ISummarize.Args>.OnEventAsync(ISummarize.Args args)
         {
-            // The schedule as it is now: StoryGoalData.ScheduledGoals is the copy that was loaded and is refreshed only on save
             logger.ZLogInformation($"Scheduled goals: {scheduledStories.Count}");
             return Task.CompletedTask;
         }

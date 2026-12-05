@@ -6,8 +6,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Sends a picture to a player who came close to a frame that shows it. Only a picture a frame shows, and only to a
-///     player who can see that frame.
+///     Only a picture a frame shows, and only to a player who can see that frame.
 /// </summary>
 internal sealed class PictureFrameImageRequestProcessor(PictureFrameStore store, EntityRegistry entityRegistry) : IAuthPacketProcessor<PictureFrameImageRequest>
 {

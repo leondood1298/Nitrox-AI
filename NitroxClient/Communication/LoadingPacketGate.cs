@@ -6,28 +6,14 @@ using Nitrox.Model.Subnautica.Packets;
 namespace NitroxClient.Communication;
 
 /// <summary>
-///     Decides what happens to a packet that arrives before the game is in the multiplayer world.
+///     Decides what happens to a packet that arrives before the client is in the multiplayer world. Before the join request
+///     everything but session packets is dropped; until the snapshot is applied packets are held and replayed in order.
+///     A held packet is either already in the snapshot (replaying it must change nothing) or newer than it.
 /// </summary>
-/// <remarks>
-///     <para>
-///         Before the game asks to join (main menu, name panel), the world it would apply packets to is not the
-///         multiplayer world, and the snapshot it gets later is newer, so everything but the session's own packets is
-///         dropped.
-///     </para>
-///     <para>
-///         From the join request until the snapshot is applied, packets are held and replayed in order once it is.
-///         The server only broadcasts to a session once it has become a player, right before it gathers the snapshot,
-///         so a held packet is either already in the snapshot (replaying it must change nothing) or newer than it. A
-///         packet that only shows something passing (a movement, a sound) is dropped instead, as the next one carries
-///         the state.
-///     </para>
-///     Unity-free so that it can be tested.
-/// </remarks>
 public sealed class LoadingPacketGate
 {
     public enum Policy
     {
-        /// <summary>Held until the snapshot is applied. The default.</summary>
         HOLD,
 
         /// <summary>Processed right away: the session itself, not the world.</summary>
@@ -39,13 +25,11 @@ public sealed class LoadingPacketGate
 
     public enum Phase
     {
-        /// <summary>Connected, not yet asked to join.</summary>
         NOT_JOINING,
 
         /// <summary>Asked to join: queued, loading or applying the snapshot.</summary>
         LOADING,
 
-        /// <summary>The snapshot is applied; packets pass.</summary>
         IN_GAME
     }
 
@@ -63,13 +47,11 @@ public sealed class LoadingPacketGate
 
     private static readonly HashSet<Type> droppedTypes =
     [
-        // Movements: the next one has the position
         typeof(PlayerMovement),
         typeof(PlayerInCyclopsMovement),
         typeof(VehicleMovements),
         typeof(GrapplingHookMovement),
         typeof(EntityTransformUpdates),
-        // Sounds and other passing effects
         typeof(FootstepPacket),
         typeof(FMODAssetPacket),
         typeof(FMODCustomEmitterPacket),
@@ -81,14 +63,12 @@ public sealed class LoadingPacketGate
         typeof(TorpedoTargetAcquired),
         typeof(StasisSphereShot),
         typeof(StasisSphereHit),
-        // A Cyclops decoy lives for a moment; the snapshot holds the decoys left in the tube
         typeof(CyclopsDecoyLaunch),
         typeof(CyclopsDecoyUpdate),
-        // A hit's warnings are for those aboard at that moment; the hull's health is in the snapshot
+        // The hull's health is in the snapshot
         typeof(CyclopsDamaged),
-        // Sent every few seconds
         typeof(PlayerStats),
-        // A loading player is not in bed: it must not get the sleep screen or wake up from a sleep it was not part of
+        // A loading player is not in bed and must not get the sleep screen
         typeof(SleepStatusUpdate),
         typeof(SleepComplete)
     ];
@@ -112,9 +92,6 @@ public sealed class LoadingPacketGate
         return Policy.HOLD;
     }
 
-    /// <summary>
-    ///     The game asked the server to join (it now waits in the queue or loads).
-    /// </summary>
     public void OnJoinRequested()
     {
         if (CurrentPhase == Phase.NOT_JOINING)
@@ -142,10 +119,7 @@ public sealed class LoadingPacketGate
         }
     }
 
-    /// <summary>
-    ///     Takes the oldest held packet to replay. Packets that arrive while the replay runs over several frames are
-    ///     held behind the others, so that they keep their order; <see cref="FinishLoading" /> once none is left.
-    /// </summary>
+    // Packets arriving while the replay runs are held behind the others, so they keep their order
     public bool TryTakeHeld(out Packet packet)
     {
         if (held.Count == 0)
@@ -157,17 +131,11 @@ public sealed class LoadingPacketGate
         return true;
     }
 
-    /// <summary>
-    ///     The snapshot is applied and every held packet replayed; from now on every packet passes.
-    /// </summary>
     public void FinishLoading()
     {
         CurrentPhase = Phase.IN_GAME;
     }
 
-    /// <summary>
-    ///     The snapshot is applied. Returns the held packets in the order they arrived; from now on every packet passes.
-    /// </summary>
     public List<Packet> Release()
     {
         List<Packet> released = [.. held];

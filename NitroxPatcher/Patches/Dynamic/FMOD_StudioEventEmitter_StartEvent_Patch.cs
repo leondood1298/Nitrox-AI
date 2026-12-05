@@ -5,8 +5,7 @@ using Nitrox.Model.GameLogic.FMOD;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The other way a studio emitter starts (stasis rifle charge, flare throw, Seamoth perimeter defense charge,
-///     breathing). Sent like <see cref="FMOD_StudioEventEmitter.PlayUI" />.
+///     The other way a studio emitter starts (stasis rifle charge, flare throw, breathing), sent like <see cref="FMOD_StudioEventEmitter.PlayUI" />.
 /// </summary>
 public sealed partial class FMOD_StudioEventEmitter_StartEvent_Patch : NitroxPatch, IDynamicPatch
 {

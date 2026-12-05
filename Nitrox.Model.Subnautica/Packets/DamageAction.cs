@@ -6,16 +6,13 @@ using Nitrox.Model.Packets;
 namespace Nitrox.Model.Subnautica.Packets;
 
 /// <summary>
-///     A hit dealt in one game on a creature, a vehicle or a Cyclops that another game simulates. The server sends it to
-///     the target's simulating player, the only one changing the target's health, or back to the sender when nobody
-///     simulates the target.
+///     A hit on a target another client simulates; sent to the simulating client, or back to the sender when nobody simulates it.
 /// </summary>
 [Serializable]
 public class DamageAction : Packet
 {
     /// <summary>
-    ///     How many times a player who couldn't apply the hit (target not loaded, or no longer simulated there) can send it
-    ///     back to the server so that it reaches the current simulating player.
+    ///     How many times a client that couldn't apply the hit can send it back to reach the current simulating client.
     /// </summary>
     public const byte MAX_HOPS = 2;
 
@@ -30,8 +27,7 @@ public class DamageAction : Packet
     public DamageType Type { get; }
 
     /// <summary>
-    ///     Hit position in the target's local space because the target isn't at exactly the same place for every player.
-    ///     Zero means the target's position, like when no position is given to LiveMixin.TakeDamage.
+    ///     In the target's local space, as it is not at the same place on every client. Zero means the target's position.
     /// </summary>
     public NitroxVector3 LocalPosition { get; }
 
@@ -45,10 +41,7 @@ public class DamageAction : Packet
     /// </summary>
     public byte Hops { get; }
 
-    /// <summary>
-    ///     The hit was a creature's attack, after which the game calls LiveMixin.NotifyCreatureDeathsOfCreatureAttack: a creature
-    ///     it killed spawns the respawner of creatures that only come back when a creature killed them.
-    /// </summary>
+    // The game then calls LiveMixin.NotifyCreatureDeathsOfCreatureAttack, which spawns a killed creature's respawner
     public bool ByCreatureAttack { get; }
 
     public DamageAction(NitroxId targetId, float originalDamage, DamageType type, NitroxVector3 localPosition, Optional<NitroxId> dealerId, byte hops, bool byCreatureAttack)

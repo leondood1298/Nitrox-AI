@@ -4,9 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The game's drop of an item on an equipment slot (a charger, a reactor, a vehicle's modules, the Cyclops's upgrade
-///     console or decoy tube), also reached by dropping on an item in a slot and by clicking an item to equip it. It swaps
-///     with what the slot holds, unless that arrived from another player a moment ago (see <see cref="SlotSwapGuard" />).
+///     Refuses swapping an item into an equipment slot whose item arrived from a remote player a moment ago (see <see cref="SlotSwapGuard" />).
 /// </summary>
 public sealed partial class Inventory_AddOrSwap_Patch : NitroxPatch, IDynamicPatch
 {

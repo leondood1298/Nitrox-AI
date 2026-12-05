@@ -4,10 +4,8 @@ using NitroxClient.MonoBehaviours.Vehicles;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     <see cref="SubControl.Update" /> sets <see cref="SubControl.appliedThrottle" /> from the local player's input only,
-///     so a Cyclops another player drives was unthrottled in every other game: half its noise there
-///     (<see cref="CyclopsNoiseManager.GetNoisePercent" />, which the noise bar shows and creatures simulated there hear)
-///     and no engine overheating warnings for its passengers. The copy takes the pilot's throttle.
+///     SubControl.Update sets appliedThrottle from local input only; a Cyclops a remote player drives takes their throttle,
+///     which its noise (<see cref="CyclopsNoiseManager.GetNoisePercent" />) and overheating warnings depend on.
 /// </summary>
 public sealed partial class SubControl_Update_Patch : NitroxPatch, IDynamicPatch
 {

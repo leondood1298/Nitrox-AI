@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     An item another player holds exclusively (in a propulsion cannon, or in the mouth of a Stalker they simulate) cannot
-///     be taken by hand, see <see cref="SimulationOwnership.MayBeTakenByHand" />.
+///     An item in another player's propulsion cannon, or in the mouth of a Stalker they simulate, cannot be taken by hand.
 /// </summary>
 public sealed partial class Pickupable_AllowedToPickUp_Patch : NitroxPatch, IDynamicPatch
 {

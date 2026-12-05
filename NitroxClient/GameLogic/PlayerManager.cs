@@ -22,9 +22,7 @@ public class PlayerManager
     public OnCreateDelegate OnCreate;
     public OnRemoveDelegate OnRemove;
 
-    /// <summary>
-    ///     A remote player's body exists and carries their id, some time after <see cref="OnCreate" />.
-    /// </summary>
+    // Once the body exists and carries the player's id, some time after OnCreate.
     public OnBodyCreatedDelegate OnBodyCreated;
 
     public PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist)
@@ -96,28 +94,18 @@ public class PlayerManager
 
     private readonly HashSet<SessionId> departedSessions = [];
 
-    /// <summary>
-    ///     A player announced as joining (in packet order) has not left since.
-    /// </summary>
     public void Announced(SessionId sessionId) => departedSessions.Remove(sessionId);
 
-    /// <summary>
-    ///     A player left (in packet order), maybe before the announcement of their join was acted on.
-    /// </summary>
     public void Departed(SessionId sessionId) => departedSessions.Add(sessionId);
 
-    /// <summary>
-    ///     True if the player left after their last announced join, so that a join still being acted on must not
-    ///     create them: they would stay as a frozen body.
-    /// </summary>
+    // A join still being acted on must not create a player who left since: they would stay as a frozen body.
     public bool HasDeparted(SessionId sessionId) => departedSessions.Contains(sessionId);
 
     public void RemovePlayer(SessionId sessionId)
     {
         if (sessionsById.TryGetValue(sessionId, out RemotePlayer player))
         {
-            // Forgotten first: a body that cannot be cleaned up must not leave the player behind as a ghost that a
-            // reconnect then doubles
+            // Forgotten first, so a body that cannot be cleaned up leaves no ghost for a reconnect to double
             sessionsById.Remove(sessionId);
             try
             {
@@ -132,11 +120,6 @@ public class PlayerManager
         }
     }
 
-    /// <summary>
-    ///     The hand of the remote player nearest to <paramref name="position" /> who holds a tool of type
-    ///     <typeparamref name="T" />.
-    /// </summary>
-    /// <returns>Null when no remote player holds such a tool.</returns>
     public Transform? FindNearestHandHolding<T>(Vector3 position) where T : PlayerTool
     {
         Transform? nearestHand = null;

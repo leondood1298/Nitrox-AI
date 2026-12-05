@@ -6,10 +6,7 @@ namespace Nitrox.Test.Client.GameLogic;
 [TestClass]
 public sealed class MapRoomCameraDocksTest
 {
-    /// <summary>
-    ///     A dock is named to the server by its index in its room. Every client works that index out by itself, so
-    ///     every client has to put the docks of a room in the same order.
-    /// </summary>
+    // Every client works out a dock's index in its room by itself, so all must order the docks the same way
     [TestMethod]
     [DataRow(0f, 0f, 0f, 1f, 0f, 0f, -1)]
     [DataRow(1f, -5f, -5f, 0f, 9f, 9f, 1)]

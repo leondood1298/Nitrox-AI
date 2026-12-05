@@ -23,17 +23,14 @@ using ServerPlayer = Nitrox.Server.Subnautica.Models.Player;
 namespace Nitrox.Test.Server.Helper;
 
 /// <summary>
-///     A real <see cref="PlayerManager" /> with players connected the way the server connects them, for processors that
-///     decide who receives a packet.
+///     A real <see cref="PlayerManager" /> with players connected the way the server connects them.
 /// </summary>
 internal sealed class ConnectedPlayers
 {
     private readonly SessionManager sessionManager = new(new ISessionCleaner.Trigger(() => []), NullLogger<SessionManager>.Instance);
     private int nextPort = 20000;
 
-    /// <summary>
-    ///     The private key each test key name stands for, made once: making RSA keys is slow.
-    /// </summary>
+    // Made once per key name: making RSA keys is slow
     private static readonly ConcurrentDictionary<string, string> privateKeysByName = new();
 
     private readonly WorldIdentity? worldIdentity;
@@ -42,7 +39,6 @@ internal sealed class ConnectedPlayers
     public BanService BanService { get; }
     public SubnauticaServerOptions Options { get; }
 
-    /// <param name="worldIdentity">For tests of names tied to keys across a change of the world identity.</param>
     public ConnectedPlayers(WorldIdentity? worldIdentity = null, SubnauticaServerOptions? options = null)
     {
         this.worldIdentity = worldIdentity;
@@ -58,14 +54,8 @@ internal sealed class ConnectedPlayers
 
     public SessionManager SessionManager => sessionManager;
 
-    /// <summary>
-    ///     The public key a test key name stands for.
-    /// </summary>
     public static string PublicKeyOf(string key) => PlayerKeys.Prove(PrivateKeyOf(key), "", "challenge").Proof.PublicKey;
 
-    /// <summary>
-    ///     What a game holding the test key <paramref name="key" /> sends to join with this challenge.
-    /// </summary>
     public PlayerKeys.Proof Prove(string key, string challenge) => PlayerKeys.Prove(PrivateKeyOf(key), worldIdentity?.Value ?? "", challenge).Proof;
 
     private static string PrivateKeyOf(string key) => privateKeysByName.GetOrAdd(key, _ => PlayerKeys.Prove("", "", "challenge").PrivateKeyXml);
@@ -77,10 +67,7 @@ internal sealed class ConnectedPlayers
         return PlayerManager.CreatePlayerData(sessionId, out _);
     }
 
-    /// <summary>
-    ///     Connects a session and asks for a reservation, the way a joining game does before it waits in the queue.
-    /// </summary>
-    /// <param name="key">The test key the game holds; empty for a game that proves no key.</param>
+    /// <param name="key">Empty for a client that proves no key.</param>
     public SessionId Reserve(string name, string key, out MultiplayerSessionReservation reservation, IPAddress? address = null, Optional<string> password = default)
     {
         IPEndPoint endPoint = new(address ?? IPAddress.Loopback, nextPort++);
@@ -92,9 +79,6 @@ internal sealed class ConnectedPlayers
         return sessionId;
     }
 
-    /// <summary>
-    ///     Asks for a reservation with a ready-made authentication, after the session was sent its challenge.
-    /// </summary>
     public SessionId Reserve(Func<string, AuthenticationContext> authenticationForChallenge, out MultiplayerSessionReservation reservation)
     {
         IPEndPoint endPoint = new(IPAddress.Loopback, nextPort++);
@@ -104,17 +88,11 @@ internal sealed class ConnectedPlayers
         return sessionId;
     }
 
-    /// <summary>
-    ///     Ends a session the way a lost connection does, as far as the player manager is concerned.
-    /// </summary>
     public void Disconnect(SessionId sessionId)
     {
         PlayerManager.OnEventAsync(new ISessionCleaner.Args(new SessionManager.Session(sessionId, new IPEndPoint(IPAddress.Loopback, 1)), 0)).GetAwaiter().GetResult();
     }
 
-    /// <summary>
-    ///     The packets of type <typeparamref name="T" /> a substituted sender was asked to send to one player.
-    /// </summary>
     public static List<T> SentTo<T>(IPacketSender packetSender, ServerPlayer player) where T : Packet
     {
         return packetSender.ReceivedCalls()
@@ -124,9 +102,6 @@ internal sealed class ConnectedPlayers
                            .ToList();
     }
 
-    /// <summary>
-    ///     The packets of type <typeparamref name="T" /> a substituted sender was asked to send to every player.
-    /// </summary>
     public static List<T> SentToAll<T>(IPacketSender packetSender) where T : Packet
     {
         return packetSender.ReceivedCalls()

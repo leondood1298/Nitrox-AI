@@ -7,10 +7,7 @@ namespace Nitrox.Server.Subnautica.Models;
 
 static class ConsoleUnhandledErrorHandler
 {
-    /// <summary>
-    ///     False when nobody can press a key: the launcher runs the server with a console that is never shown, so waiting
-    ///     kept a crashed server alive forever, holding its port.
-    /// </summary>
+    // False when the launcher runs the server with a hidden console: waiting would keep a crashed server holding its port
     public static bool WaitForKey { get; set; } = true;
 
     public static void Attach()

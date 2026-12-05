@@ -4,13 +4,6 @@ using System.Linq;
 
 namespace Nitrox.Server.Subnautica.Models.Logging;
 
-/// <summary>
-///     Thins out the server's log files, which roll daily and were never deleted.
-/// </summary>
-/// <remarks>
-///     The launcher and game logs already keep ten files each; the server's are written by another logger and had no
-///     limit at all.
-/// </remarks>
 internal static class ServerLogRetention
 {
     public const string SERVER_LOG_PATTERN = "*_server_*.log";
@@ -18,8 +11,7 @@ internal static class ServerLogRetention
     public const long MAX_TOTAL_BYTES = 200L * 1024 * 1024;
 
     /// <summary>
-    ///     Selects logs older than <see cref="MAX_AGE" />, then the oldest until the rest fit in
-    ///     <see cref="MAX_TOTAL_BYTES" />. Logs written in the last day are always kept: one of them is being written to.
+    ///     Logs written in the last day are always kept: one of them is being written to.
     /// </summary>
     public static IReadOnlyList<T> SelectToDelete<T>(IEnumerable<(T Item, DateTime LastWrite, long Length)> logs, DateTime now)
     {
@@ -40,7 +32,6 @@ internal static class ServerLogRetention
         return toDelete;
     }
 
-    /// <returns>How many logs were deleted.</returns>
     public static int Prune(string logsDir, DateTime now)
     {
         if (!Directory.Exists(logsDir))

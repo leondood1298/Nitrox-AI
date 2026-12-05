@@ -24,7 +24,6 @@ internal sealed class SessionManager(ISessionCleaner.Trigger sessionCleanTrigger
     /// <summary>
     ///     The next session id. Returns a prior id if <see cref="returnedSessionIds" /> are available.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Every id is in use or waiting to be reused.</exception>
     private SessionId NextSessionId
     {
         get
@@ -37,8 +36,7 @@ internal sealed class SessionManager(ISessionCleaner.Trigger sessionCleanTrigger
                     waitingSessionIds.Remove(reused);
                     return reused;
                 }
-                // The counter wraps after 65535 connections, which a script can open within the reuse delay. Wrapping
-                // must neither hand out 0 (the server's own id) nor an id still in use or still waiting out its delay.
+                // On wrapping, never hand out 0 (the server's own id) nor an id in use or waiting out its delay
                 for (int tries = 0; tries < ushort.MaxValue; tries++)
                 {
                     ushort next = (ushort)(nextFreshId % ushort.MaxValue + 1);
@@ -56,9 +54,6 @@ internal sealed class SessionManager(ISessionCleaner.Trigger sessionCleanTrigger
 
     private ushort nextFreshId;
 
-    /// <summary>
-    ///     The ids in <see cref="returnedSessionIds" />, to look them up without walking the queue.
-    /// </summary>
     private readonly HashSet<SessionId> waitingSessionIds = [];
 
     public Session GetOrCreateSession(IPEndPoint endPoint)

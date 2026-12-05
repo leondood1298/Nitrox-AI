@@ -4,12 +4,9 @@ using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
-/// <remarks>
-///     The prison cell spawns again whenever a player comes near, and with it this metadata. The game's methods for powering
-///     and hatching play sounds, trigger story goals and start the hatching (whose patch spawns new babies for the
-///     simulating player), so a state that is only being restored is set directly. The hatching is only played for a player
-///     who watched the incubator wait for it.
-/// </remarks>
+/// <summary>
+///     The game's powering and hatching methods play sounds and trigger story goals, so a state only being restored is set directly.
+/// </summary>
 public class IncubatorMetadataProcessor : EntityMetadataProcessor<IncubatorMetadata>
 {
     // From Incubator.SetPowered and Incubator.Start
@@ -39,10 +36,7 @@ public class IncubatorMetadataProcessor : EntityMetadataProcessor<IncubatorMetad
         }
     }
 
-    /// <summary>
-    ///     A player who already sees the incubator powered and waiting for the enzymes watches somebody hatch the eggs. A
-    ///     player for whom the incubator has just spawned is only given its state.
-    /// </summary>
+    // Only played for a player who already sees the incubator powered and waiting
     internal static bool IsHatchingSeenHere(bool shownPowered, bool shownHatched, bool hatched)
     {
         return hatched && shownPowered && !shownHatched;
@@ -65,7 +59,7 @@ public class IncubatorMetadataProcessor : EntityMetadataProcessor<IncubatorMetad
 
     private static void RestoreHatched(Incubator incubator)
     {
-        // What Incubator.Start does for a hatched incubator. Its eggs only exist once Start has run, and then it is up to us.
+        // What Incubator.Start does for a hatched incubator
         for (int i = 0; i < incubator.eggs.Count; i++)
         {
             incubator.eggs[i].animationController.SetHatched(incubator.hatchAnimations[i]);

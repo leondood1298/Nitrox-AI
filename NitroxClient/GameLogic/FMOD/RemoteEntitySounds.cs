@@ -4,10 +4,6 @@ using UnityEngine;
 
 namespace NitroxClient.GameLogic.FMOD;
 
-/// <summary>
-///     Plays and stops the sounds other players' games send for an entity, and keeps their loops for an entity this game
-///     loads later.
-/// </summary>
 public sealed class RemoteEntitySounds(RemoteSoundLoops loops)
 {
     private readonly RemoteSoundLoops loops = loops;

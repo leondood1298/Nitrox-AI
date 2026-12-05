@@ -43,9 +43,7 @@ public sealed class PlayerPainSoundsTest
     }
 
     /// <summary>
-    ///     Every event <see cref="PlayerPainSounds.BeforePain" /> can send, spelled as the game's PlayerSounds in the Main
-    ///     scene has them: the paths of the four FMODAssets and the Event string of the FMODUnity emitter of the light pain
-    ///     (smoke, surface, with tank, without tank, without tank light).
+    ///     Every event <see cref="PlayerPainSounds.BeforePain" /> can send, spelled as the game's PlayerSounds in the Main scene has them.
     /// </summary>
     private static readonly string[] gamePainEvents =
     [

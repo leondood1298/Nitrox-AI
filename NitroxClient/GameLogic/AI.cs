@@ -25,14 +25,11 @@ public sealed class AI
     private readonly HashSet<Type> creatureActionWhitelist =
     [
         typeof(AttackLastTarget), typeof(RangedAttackLastTarget), typeof(AttackCyclops), typeof(Poop),
-        // Their only effect beyond swimming is the creature's "attacking" pose while it goes for the meat or the peeper
+        // Only for the "attacking" pose while swimming to the meat or the peeper
         typeof(SwimToMeat), typeof(SwimToHeroPeeper)
     ];
 
-    /// <summary>
-    ///     A creature's action is repeated this often even if it did not change, for players who loaded the creature
-    ///     after it was last sent.
-    /// </summary>
+    // Resent unchanged for clients that loaded the creature after it was last sent
     private const float ACTION_RESEND_SECONDS = 5f;
 
     private readonly CreatureActionBroadcastFilter actionBroadcastFilter = new(ACTION_RESEND_SECONDS);
@@ -48,9 +45,7 @@ public sealed class AI
     }
 
     /// <summary>
-    ///     Tells the others which of the actions they replay (<see cref="IsReplayedAction" />) the creature does now, for
-    ///     every creature: only those show on another game, so any other action, or none (ChooseBestAction returns nothing
-    ///     while none of the creature's actions wants to run), is sent as none.
+    ///     An action that is not replayed on the other clients is sent as none.
     /// </summary>
     public void BroadcastNewAction(NitroxId creatureId, Creature creature, CreatureAction newAction)
     {
@@ -67,7 +62,6 @@ public sealed class AI
         {
             return;
         }
-        // Only the actions this game replays are kept; any other one means the creature does none of them now
         if (cachedCreatureActionTypeByFullName.TryGetValue(creatureActionTypeName, out Type creatureActionType) && IsReplayedAction(creatureActionType) &&
             creature.TryGetComponent(creatureActionType, out Component component) && component is CreatureAction creatureAction)
         {
@@ -79,9 +73,6 @@ public sealed class AI
         }
     }
 
-    /// <summary>
-    ///     Called where Creature.UpdateBehaviour starts, stops or performs an action.
-    /// </summary>
     public bool MayRunAction(Creature creature, CreatureAction action, bool isPerform)
     {
         bool hasId = creature.TryGetNitroxId(out NitroxId creatureId);
@@ -89,20 +80,13 @@ public sealed class AI
     }
 
     /// <summary>
-    ///     A creature that is not shared (it has no id) and one this player simulates run every action. A copy of a creature
-    ///     another player simulates only starts and stops the actions it replays, which show the creature's pose; it never
-    ///     performs one, which would steer it away from where its simulating player moves it, or attack on its own.
+    ///     A remote creature only starts and stops replayed actions (its pose); performing one would steer it or make it attack on its own.
     /// </summary>
     public static bool MayRunActionHere(bool hasId, bool simulatedLocally, bool actionReplayed, bool isPerform)
     {
         return !hasId || simulatedLocally || (actionReplayed && !isPerform);
     }
 
-    /// <summary>
-    ///     Called before Creature.TryStartAction, by which the game starts an action out of turn (a fright, a hit, landing
-    ///     on the ground). Only a creature nobody shares and one this player simulates choose their actions; a copy of
-    ///     another player's creature is told which one it shows.
-    /// </summary>
     public bool MayChooseAction(Creature creature)
     {
         bool hasId = creature.TryGetNitroxId(out NitroxId creatureId);

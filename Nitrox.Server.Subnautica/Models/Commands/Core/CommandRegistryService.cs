@@ -57,10 +57,7 @@ internal sealed class CommandRegistryService(IEnumerable<CommandHandlerEntry> di
         return validHandlers.Count > 0;
     }
 
-    /// <summary>
-    ///     The lowest rank that can run the command from this origin, if the command exists there at all: lets the reply to
-    ///     someone of too low a rank say so instead of "unknown command".
-    /// </summary>
+    // Lets the reply to someone of too low a rank say so instead of "unknown command"
     public bool TryGetRequiredPermission(ICommandContext context, ReadOnlySpan<char> commandNameOrAlias, out Perms required)
     {
         required = Perms.HOST;

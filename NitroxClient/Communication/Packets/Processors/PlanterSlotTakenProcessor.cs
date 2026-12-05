@@ -4,9 +4,7 @@ using NitroxClient.GameLogic;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-/// <summary>
-///     Another player's seed took the planter slot this game planted in a moment before (see <see cref="Planters" />).
-/// </summary>
+// A remote player's seed took the planter slot we planted in a moment before
 internal sealed class PlanterSlotTakenProcessor(Planters planters) : IClientPacketProcessor<PlanterSlotTaken>
 {
     private readonly Planters planters = planters;

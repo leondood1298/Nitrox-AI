@@ -5,7 +5,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Hands a repulsion cannon's push on an object another player simulates to that player's game (see <see cref="Repulsions" />).
+///     Sends a push on an object another client simulates to that client.
 /// </summary>
 public sealed partial class RepulsionCannon_ShootObject_Patch : NitroxPatch, IDynamicPatch
 {

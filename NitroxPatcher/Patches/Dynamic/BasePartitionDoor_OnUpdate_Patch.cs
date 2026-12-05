@@ -9,17 +9,14 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Every game moves a partition door for every player inside (see <see cref="PartitionDoors" />), so every game plays
-///     its sound itself: it is not also sent to the others, who would hear it twice.
+///     Every client moves a partition door for every player inside, so the door's sound is played locally and not sent.
 /// </summary>
 public sealed partial class BasePartitionDoor_OnUpdate_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((BasePartitionDoor t) => t.OnUpdate());
 
     /*
-     * FMODUWE.PlayOneShot(this.open ? this.soundOpen : this.soundClose, base.transform.position, 1f);
-     * becomes
-     * BasePartitionDoor_OnUpdate_Patch.PlayHere(this.open ? this.soundOpen : this.soundClose, base.transform.position, 1f);
+     * FMODUWE.PlayOneShot(...)  =>  BasePartitionDoor_OnUpdate_Patch.PlayHere(this.open ? this.soundOpen : this.soundClose, base.transform.position, 1f);
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

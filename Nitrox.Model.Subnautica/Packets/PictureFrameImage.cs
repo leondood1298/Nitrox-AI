@@ -3,9 +3,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     The JPEG bytes of a picture, for a player who asked for them.
-/// </summary>
+// Answer to PictureFrameImageRequest
 [Serializable]
 public sealed class PictureFrameImage : Packet
 {

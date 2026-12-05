@@ -5,12 +5,8 @@ using Nitrox.Model.Helper;
 namespace Nitrox.Model.Platforms.Store;
 
 /// <summary>
-///     The environment a game started by the launcher gets.
+///     Nitrox loads only when the game is told where the launcher is; a null launcher path removes the variable so the game runs vanilla.
 /// </summary>
-/// <remarks>
-///     The game's code file stays patched between runs; Nitrox loads only when the game is told where the launcher is.
-///     A single-player start passes a null launcher path, so the variable is taken away and the game runs vanilla.
-/// </remarks>
 public static class GameStartEnvironment
 {
     public static (string Key, string? Value)[] For(string? launcherPath) =>

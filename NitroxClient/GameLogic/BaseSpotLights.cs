@@ -6,9 +6,8 @@ using NitroxClient.MonoBehaviours;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     A base spotlight follows the nearest creature it finds (BaseSpotLight.UpdateTarget, every two seconds). Left alone,
-///     each game finds its own, so every player sees the lights aim elsewhere. The game that simulates the spotlight (the one
-///     drawing its power, see <see cref="BasePowerConsumptionForwarder" />) chooses and tells the others; they follow.
+///     A base spotlight follows the nearest creature it finds (BaseSpotLight.UpdateTarget). The simulating client chooses
+///     the target and the other clients follow.
 /// </summary>
 public class BaseSpotLights
 {
@@ -36,16 +35,13 @@ public class BaseSpotLights
         return Decide(hasId, hasId && simulationOwnership.HasAnyLockType(id));
     }
 
-    /// <summary>
-    ///     Called after the simulating game's spotlight looked for a target.
-    /// </summary>
     public void TargetChosen(BaseSpotLight spotLight, Creature before)
     {
         if (spotLight.trackTarget == before || !spotLight.TryGetNitroxId(out NitroxId spotLightId))
         {
             return;
         }
-        // A creature without an id cannot be found in the other games: they sweep instead
+        // A creature without an id cannot be found on the other clients: they sweep instead
         NitroxId? targetId = spotLight.trackTarget && spotLight.trackTarget.TryGetNitroxId(out NitroxId creatureId) ? creatureId : null;
         packetSender.Send(new SpotLightTargetChanged(spotLightId, targetId));
     }
@@ -63,12 +59,7 @@ public class BaseSpotLights
 
 public enum SpotLightTargeting
 {
-    /// <summary>Nobody else can know this spotlight: it acts as in the game.</summary>
     CHOOSE_LOCALLY,
-
-    /// <summary>This game simulates the spotlight: it chooses, and tells the others.</summary>
     CHOOSE_AND_SHARE,
-
-    /// <summary>Another game chooses: this one follows what it is told.</summary>
     FOLLOW
 }

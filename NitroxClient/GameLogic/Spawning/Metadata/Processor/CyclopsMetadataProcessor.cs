@@ -67,10 +67,7 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
     }
 
     /// <summary>
-    ///     <see cref="CyclopsEngineChangeState.OnClick" /> for a player aboard who is not at the helm: the helm's engine
-    ///     button is inactive in that player's game and cannot run the camera shakes of an engine start, which Unity
-    ///     refused with an error ("Coroutine couldn't be started because the game object 'EngineOff_Button' is
-    ///     inactive"). They run on the Cyclops itself.
+    ///     <see cref="CyclopsEngineChangeState.OnClick" /> for a passenger: the helm's button is inactive there, so the camera shakes run on the Cyclops.
     /// </summary>
     private static void PlayEngineChangeForPassenger(CyclopsEngineChangeState engineState)
     {
@@ -187,10 +184,7 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
 
         if (health < liveMixin.health)
         {
-            // A loss only moves the health: what the hit does (hull voices, creature-attack warning, abandon-ship countdown)
-            // is replayed from the simulating player's CyclopsDamaged, which knows the kind of hit (Cyclops.ReplayHit).
-            // Replaying it from here as well would warn twice, and of a creature attack for every kind of hit.
-            // SubRoot.oldHPPercent is left to the replayed hits, as the game leaves it to SubRoot.OnTakeDamage.
+            // A loss only moves the health: the hit's effects are replayed from the simulating client's CyclopsDamaged (Cyclops.ReplayHit)
             liveMixin.health = health;
             return;
         }
@@ -204,15 +198,13 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
         CyclopsDestructionEvent destructionEvent = gameObject.RequireComponentInChildren<CyclopsDestructionEvent>(true);
         SubRoot subRoot = destructionEvent.subRoot;
 
-        // A destroyed Cyclops is never restored: "restorecyclops" is refused and the server keeps it destroyed. An update
-        // that says otherwise was sent before the explosion; this game may already have exploded it at the end of the
-        // same countdown (Cyclops.ReplayHit), a moment before the simulating player's game did.
+        // A destroyed Cyclops is never restored; we may have exploded it a moment before the simulating client (Cyclops.ReplayHit)
         if (!isDestroyed || Cyclops.IsDestroyedOrExploding(subRoot))
         {
             return;
         }
 
-        // The simulating player's explosion came first: this game's own countdown must not explode it a second time
+        // Our own countdown must not explode it a second time
         subRoot.CancelInvoke(nameof(SubRoot.PowerDownCyclops));
         subRoot.CancelInvoke(nameof(SubRoot.DestroyCyclopsSubRoot));
 

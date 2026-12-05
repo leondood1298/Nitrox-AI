@@ -4,10 +4,8 @@ using Nitrox.Model.DataStructures;
 namespace NitroxClient.GameLogic.FMOD;
 
 /// <summary>
-///     The looping sounds other players started on entities, also those this game has not loaded. An entity that loads
-///     later (the player arrives in the area) starts its loops from here, so they are heard as by everyone else.
+///     Looping sounds remote players started on entities, so an entity we load later starts its loops from here.
 /// </summary>
-/// <remarks>Unity-free so that it can be tested.</remarks>
 public sealed class RemoteSoundLoops
 {
     private readonly Dictionary<NitroxId, Dictionary<string, float>> volumesByEntity = [];

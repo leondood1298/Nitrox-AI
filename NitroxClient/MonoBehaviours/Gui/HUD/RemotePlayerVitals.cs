@@ -19,16 +19,10 @@ public class RemotePlayerVitals : MonoBehaviour
     private static readonly Color FOOD_BAR_BORDER_COLOR = new(0.957f, 0.914f, 0.251f, 1.0f);
     private static readonly Color WATER_BAR_COLOR = new(0.212f, 0.663f, 0.855f, 1.0f);
     private static readonly Color WATER_BAR_BORDER_COLOR = new(0.227f, 0.949f, 0.969f, 1.0f);
-    /// <summary>
-    ///     The canvas turns to the camera about the middle of the bars. Turning about the feet swings the bars around as
-    ///     the camera moves.
-    /// </summary>
+    // The canvas turns about the middle of the bars; about the feet it would swing the bars around
     private const float CANVAS_HEIGHT = 0.29f;
 
-    /// <summary>
-    ///     Drawn after the game's transparent effects, so that clouds and particles behind the bars do not hide them;
-    ///     walls still do.
-    /// </summary>
+    // After the game's transparent effects, so clouds and particles do not hide the bars
     private const int OVERLAY_RENDER_QUEUE = 4000;
 
     private readonly List<Material> overlayMaterials = [];
@@ -151,9 +145,6 @@ public class RemotePlayerVitals : MonoBehaviour
         }
     }
 
-    /// <summary>
-    ///     Gives every graphic of the canvas a copy of its material that draws in the overlay queue.
-    /// </summary>
     private void DrawOverEffects(GameObject root)
     {
         foreach (Graphic graphic in root.GetComponentsInChildren<Graphic>(true))

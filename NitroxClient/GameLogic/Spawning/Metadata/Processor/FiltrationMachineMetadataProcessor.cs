@@ -20,11 +20,10 @@ public class FiltrationMachineMetadataProcessor : EntityMetadataProcessor<Filtra
         machine.timeRemainingSalt = metadata.TimeRemainingSalt;
         if (gameObject.TryGetNitroxId(out NitroxId machineId))
         {
-            // Counting down along with the simulating player goes on from here (FiltrationMachines.Follow)
             Resolve<FiltrationMachines>().ReportReceived(machineId);
         }
 
-        // Only the simulating player's update refreshes the model by itself (see FiltrationMachines.FiltersHere)
+        // Only the simulating client refreshes the model by itself (see FiltrationMachines.FiltersHere)
         BaseFiltrationMachineGeometry model = machine.GetModel();
         if (model)
         {

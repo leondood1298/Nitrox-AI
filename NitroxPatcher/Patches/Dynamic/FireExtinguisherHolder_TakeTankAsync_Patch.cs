@@ -40,8 +40,7 @@ public sealed partial class FireExtinguisherHolder_TakeTankAsync_Patch : NitroxP
             else if (instruction.opcode.Equals(FUEL_INJECTION_OPCODE) && instruction.operand.Equals(FUEL_INJECTION_OPERAND))
             {
                 /*
-                 * After: gameObject.GetComponent<FireExtinguisher>().fuel = this.fuel;
-                 * Injects: FuelSetCallback(gameObject);
+                 * Injects after the fuel is set: FuelSetCallback(gameObject);
                  */
                 yield return original.Ldloc<GameObject>();
                 yield return new CodeInstruction(OpCodes.Call, ((Action<GameObject>)FuelSetCallback).Method);

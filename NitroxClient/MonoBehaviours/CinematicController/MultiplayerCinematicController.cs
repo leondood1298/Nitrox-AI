@@ -39,9 +39,6 @@ public class MultiplayerCinematicController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    ///     Whether another player's cinematic plays on this controller or on one that shares its animator.
-    /// </summary>
     public bool IsRemoteCinematicActive()
     {
         foreach (MultiplayerCinematicController controller in GetSameAnimatorControllers())
@@ -89,9 +86,7 @@ public class MultiplayerCinematicController : MonoBehaviour
         return controller;
     }
 
-    /// <summary>
-    ///     This one and the others made under the same entity that play on its animator (a hatch's way in and out).
-    /// </summary>
+    // Controllers under the same entity that play on this animator (a hatch's way in and out)
     private IEnumerable<MultiplayerCinematicController> GetSameAnimatorControllers()
     {
         Transform root = playerController.TryGetComponentInParent(out NitroxEntity entity, true) ? entity.transform : transform;
@@ -104,9 +99,7 @@ public class MultiplayerCinematicController : MonoBehaviour
         }
     }
 
-    /// <summary>
-    ///     An object can hold several cinematics (a bulkhead's four), each with a controller of its own.
-    /// </summary>
+    // An object can hold several cinematics (a bulkhead's four), each with its own controller
     public static MultiplayerCinematicController EnsureFor(PlayerCinematicController playerController)
     {
         foreach (MultiplayerCinematicController controller in playerController.GetComponents<MultiplayerCinematicController>())

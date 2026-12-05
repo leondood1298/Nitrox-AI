@@ -21,7 +21,7 @@ internal sealed class SeamothModuleActionProcessor : IClientPacketProcessor<Seam
             {
                 case TechType.SeamothElectricalDefense:
                 {
-                    // The pilot's charge: this game's own charge of the slot is zero (only the pilot holds the key down)
+                    // The pilot's charge: ours is zero, as only the pilot holds the key down
                     GameObject gameObject = Utils.SpawnZeroedAt(seamoth.seamothElectricalDefensePrefab, seamoth.transform);
                     ElectricalDefense component = gameObject.GetComponent<ElectricalDefense>();
                     component.charge = packet.Charge;

@@ -6,8 +6,7 @@ using Nitrox.Model.DataStructures.Unity;
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
 /// <summary>
-///     Lasting state of a living creature. A creature has one metadata slot, so its infection (InfectedMixin) is carried by
-///     whichever creature metadata it has: the server merges an infection update into the stored one.
+///     A creature has one metadata slot, so every creature metadata carries its infection; the server merges updates into the stored one.
 /// </summary>
 [Serializable, DataContract]
 [ProtoInclude(50, typeof(WaterParkCreatureMetadata))]
@@ -22,78 +21,42 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [ProtoInclude(59, typeof(LavaLarvaMetadata))]
 public abstract class CreatureMetadata : EntityMetadata
 {
-    /// <summary>
-    ///     Nobody has decided this creature's infection yet: the player who simulates it rolls it from the creature's id.
-    /// </summary>
+    // Not decided yet: the simulating client rolls it from the creature's id
     public const float UNDECIDED = -1f;
 
-    /// <summary>
-    ///     InfectedMixin.infectedAmount (0 to 1) as decided by the creature's simulating player, or <see cref="UNDECIDED" />.
-    ///     Settable because the server merges an infection update into the creature metadata it stores.
-    /// </summary>
+    // InfectedMixin.infectedAmount (0 to 1)
     [DataMember(Order = 1)]
     public float InfectedAmount { get; set; }
 
-    /// <summary>
-    ///     The creature carries no enzyme, as far as anybody has decided.
-    /// </summary>
     public const float NO_ENZYME = 0f;
 
-    /// <summary>
-    ///     Enzyme that does not run out: a hero peeper in the prison's aquarium keeps its enzyme (Peeper.Update).
-    /// </summary>
+    // A hero peeper in the prison's aquarium keeps its enzyme (Peeper.Update)
     public const float LASTING_ENZYME = float.MaxValue;
 
-    /// <summary>
-    ///     The game time (DayNightCycle.timePassed) at which a hero peeper's enzyme (Peeper.enzymeAmount) runs out, as decided
-    ///     by its simulating player, <see cref="LASTING_ENZYME" /> or <see cref="NO_ENZYME" />. A later time always wins, so
-    ///     an update that does not know about the enzyme cannot take it away.
-    /// </summary>
+    // DayNightCycle.timePassed at which a hero peeper's enzyme runs out; a later time always wins
     [DataMember(Order = 2)]
     public float EnzymeEndTime { get; set; }
 
-    /// <summary>
-    ///     Whether <see cref="LeashPosition" /> is known. The server seeds it where it spawns a creature; an update that does
-    ///     not carry it leaves the stored one.
-    /// </summary>
     [DataMember(Order = 3)]
     public bool HasLeash { get; set; }
 
-    /// <summary>
-    ///     Creature.leashPosition: the place the creature stays around and returns to. The game saves it; without it every
-    ///     game that loads the creature took wherever it was then as its home.
-    /// </summary>
+    // Creature.leashPosition, the place the creature returns to; otherwise each load takes its current place
     [DataMember(Order = 4)]
     public NitroxVector3 LeashPosition { get; set; }
 
-    /// <summary>
-    ///     Whether <see cref="Size" /> is known.
-    /// </summary>
     [DataMember(Order = 5)]
     public bool HasSize { get; set; }
 
-    /// <summary>
-    ///     Creature.Size (0 to 1), which Creature.Start rolls for many creatures. Rolled on each game, a creature was a
-    ///     different size for every player and after every load.
-    /// </summary>
+    // Creature.Size (0 to 1), rolled by Creature.Start on each client otherwise
     [DataMember(Order = 6)]
     public float Size { get; set; }
 
-    /// <summary>
-    ///     <see cref="Health" /> of a creature whose simulating player has not reported any: it keeps the game's own.
-    /// </summary>
     public const float UNKNOWN_HEALTH = 0f;
 
-    /// <summary>
-    ///     LiveMixin.health as last reported by the creature's simulating player, or <see cref="UNKNOWN_HEALTH" />. Only the
-    ///     server writes it: an update a client sends carries none.
-    /// </summary>
+    // LiveMixin.health as last reported by the simulating client; only the server writes it
     [DataMember(Order = 7)]
     public float Health { get; set; }
 
-    /// <summary>
-    ///     LiveMixin.tempDamage (poison and cold damage that LiveMixin.HealTempDamage gives back) with <see cref="Health" />.
-    /// </summary>
     [DataMember(Order = 8)]
     public float TempDamage { get; set; }
 
@@ -103,10 +66,7 @@ public abstract class CreatureMetadata : EntityMetadata
         // Constructor for serialization. Has to be "protected" for json serialization.
     }
 
-    /// <remarks>
-    ///     BinaryPack needs a constructor with a parameter for every member, hence the leash, size and health parameters of every
-    ///     creature metadata's constructor.
-    /// </remarks>
+    // BinaryPack needs a parameter for every member, hence these in every creature metadata's constructor
     protected CreatureMetadata(float infectedAmount, float enzymeEndTime = NO_ENZYME, bool hasLeash = false, NitroxVector3 leashPosition = default, bool hasSize = false,
                                float size = 0f, float health = UNKNOWN_HEALTH, float tempDamage = 0f)
     {
@@ -145,10 +105,7 @@ public abstract class CreatureMetadata : EntityMetadata
     }
 
     /// <summary>
-    ///     Takes in what an update sent as <see cref="CreatureInfectionMetadata" /> decided (each such update leaves the rest
-    ///     undecided): the infection if decided, the later enzyme end, the leash if known, and the size if this metadata
-    ///     knows none yet. A creature's size is decided once, by the game that first simulated it after Creature.Start rolled
-    ///     it; a game that missed it and rolled its own must not change it for everybody later.
+    ///     The size is decided once, by the first client to simulate the creature; a later client's own roll must not change it.
     /// </summary>
     public void TakeDecidedFrom(CreatureInfectionMetadata update)
     {
@@ -167,9 +124,6 @@ public abstract class CreatureMetadata : EntityMetadata
         }
     }
 
-    /// <summary>
-    ///     Keeps what <paramref name="stored" /> knows of the leash and size where this update knows nothing.
-    /// </summary>
     public void KeepKnownBodyFrom(CreatureMetadata stored)
     {
         if (!HasLeash && stored.HasLeash)
@@ -182,9 +136,7 @@ public abstract class CreatureMetadata : EntityMetadata
         }
     }
 
-    /// <summary>
-    ///     Takes the health the server holds for the creature, or none: a client's update must not change it.
-    /// </summary>
+    // A client's update must not change the health the server holds
     public void KeepHealthFrom(CreatureMetadata? stored)
     {
         Health = stored?.Health ?? UNKNOWN_HEALTH;

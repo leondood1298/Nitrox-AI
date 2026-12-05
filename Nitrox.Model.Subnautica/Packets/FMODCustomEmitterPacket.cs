@@ -11,9 +11,7 @@ public class FMODCustomEmitterPacket : Packet
     public string AssetPath { get; }
     public bool Play { get; }
 
-    /// <summary>
-    ///     The event loops until stopped, so the server keeps it for players who arrive or join while it plays.
-    /// </summary>
+    // Kept by the server for players who arrive or join while it plays
     public bool Looping { get; }
 
     public FMODCustomEmitterPacket(NitroxId id, string assetPath, bool play, bool looping)

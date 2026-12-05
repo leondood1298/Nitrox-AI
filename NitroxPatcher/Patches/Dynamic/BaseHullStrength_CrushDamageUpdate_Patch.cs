@@ -5,8 +5,7 @@ using Nitrox.Model.DataStructures;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Only the base's holder runs crush depth damage. The damage it does to a cell is told to everyone like any other
-///     hit on a cell (see <see cref="BaseHullDamages" /> and LiveMixin_TakeDamage_Patch).
+///     Only the client simulating the base runs crush depth damage, broadcast like any other hit on a cell (see <see cref="BaseHullDamages" />).
 /// </summary>
 public sealed partial class BaseHullStrength_CrushDamageUpdate_Patch : NitroxPatch, IDynamicPatch
 {

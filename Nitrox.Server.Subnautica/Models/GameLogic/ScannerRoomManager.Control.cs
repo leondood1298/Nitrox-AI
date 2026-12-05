@@ -9,52 +9,35 @@ using Nitrox.Model.Subnautica.Helper;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Who controls which camera. A player takes a camera with an exclusive simulation lock, asked for like the lock on
-///     any other entity, and then says that it flies the camera with it (<see cref="MapRoomCameraControlChanged" />).
-///     The lock alone is not control: a client also takes it while its Stalker carries the camera.
+///     Who controls which camera. A player takes a camera with an exclusive simulation lock and then says that it flies
+///     it (<see cref="MapRoomCameraControlChanged" />). The lock alone is not control: a client also takes it while its Stalker carries the camera.
 /// </summary>
 internal sealed partial class ScannerRoomManager
 {
-    /// <summary>
-    ///     The game's GameModeOption.NoEnergy, part of Creative. Nothing needs power in such a game.
-    /// </summary>
+    // The game's GameModeOption.NoEnergy, part of Creative
     private const int NO_ENERGY_GAME_MODE_OPTION = 16;
 
-    /// <summary>
-    ///     The player controlling each camera, and whether they have used the one preview image a grant allows.
-    ///     Written inside the gate, read from anywhere.
-    /// </summary>
+    // Written inside the gate, read from anywhere
     private readonly ConcurrentDictionary<NitroxId, ControlSession> controllers = new();
 
-    /// <summary>
-    ///     The players who have said that they are about to take a camera and whose request for its lock has not been
-    ///     answered yet. The lock request itself is the same for every entity and every purpose; this is what tells a
-    ///     player who wants to control a camera from a client whose Stalker wants to carry it. Only used inside the gate.
-    /// </summary>
+    // Tells a player who wants to control a camera from a client whose Stalker wants to carry it, until the lock request is answered
     private readonly HashSet<(NitroxId CameraId, SessionId SessionId)> pendingControllers = [];
 
     /// <summary>
-    ///     The cameras whose control the server ended because their player took another one, and whose release from
-    ///     that player has not arrived yet. The game releases the old camera only once the lock on the new one is
-    ///     granted, which is when the server ended its control already, so that release is expected and changes
-    ///     nothing. Only used inside the gate.
+    ///     Cameras whose control the server ended because their player took another one. The game releases the old camera
+    ///     only once the new lock is granted, so that release is expected and changes nothing.
     /// </summary>
     private readonly HashSet<(NitroxId CameraId, SessionId SessionId)> switchedAwayFrom = [];
 
     /// <summary>
-    ///     Whether <paramref name="player" /> holds this Scanner Room camera exclusively: by controlling it, or while
-    ///     their Stalker carries it. Such a lock is only ended by the camera's own lifecycle (release, pickup, docking,
-    ///     destruction, disconnect), never as a side effect of the player losing sight of the camera or handing off
-    ///     its movement. Does not enter the gate.
+    ///     By controlling it, or while their Stalker carries it. Such a lock is only ended by the camera's own lifecycle,
+    ///     never as a side effect of the player losing sight of the camera. Does not enter the gate.
     /// </summary>
     public bool IsControlledBy(NitroxId cameraId, Player player) =>
         simulationOwnershipData.TryGetLock(cameraId, out SimulationOwnershipData.PlayerLock currentLock) &&
         currentLock.Player.SessionId == player.SessionId && currentLock.LockType == SimulationLockType.EXCLUSIVE &&
         IsScannerCamera(cameraId);
 
-    /// <summary>
-    ///     The player who said they control this camera and has not given it up. Does not enter the gate.
-    /// </summary>
     public bool TryGetController(NitroxId cameraId, out SessionId controller)
     {
         if (controllers.TryGetValue(cameraId, out ControlSession? session))
@@ -67,13 +50,8 @@ internal sealed partial class ScannerRoomManager
     }
 
     /// <summary>
-    ///     Called for a request for an exclusive lock before it is decided like for any other entity. An exclusive lock
-    ///     on a camera that no player controls the camera with is held for a Stalker that carries it. It is only given
-    ///     back when the Stalker's client says so, so it must not keep players out: a Stalker that unloads mid-carry
-    ///     would leave the camera uncontrollable until its simulating player disconnects. In the game a carried camera
-    ///     can be controlled. Such a lock gives way to a player who has said that they are taking the camera; its
-    ///     holder is told like of any other change of ownership and makes its Stalker drop the camera. It gives way to
-    ///     nobody else: not to another Stalker, and a player's own lock never does.
+    ///     A Stalker's lock on a carried camera gives way to a player who said they are taking the camera, else a Stalker
+    ///     that unloads mid-carry would leave it uncontrollable. Its client is told and makes the Stalker drop it.
     /// </summary>
     public async Task MakeWayForExclusiveRequestAsync(Player requester, SimulationOwnershipRequest request)
     {
@@ -82,8 +60,7 @@ internal sealed partial class ScannerRoomManager
             return;
         }
         using Hold held = await EnterAsync();
-        // An exclusive lock on a camera is either a player's, who controls the camera or is about to, or the lock a
-        // client takes while its Stalker carries the camera. Only the second kind gives way.
+        // Only a Stalker's lock gives way, never a player's who controls the camera or is about to
         if (pendingControllers.Contains((request.Id, requester.SessionId)) &&
             simulationOwnershipData.TryGetLock(request.Id, out SimulationOwnershipData.PlayerLock heldLock) && heldLock.Player != requester &&
             heldLock.LockType == SimulationLockType.EXCLUSIVE && !controllers.ContainsKey(request.Id) && !pendingControllers.Contains((request.Id, heldLock.Player.SessionId)) &&
@@ -94,11 +71,7 @@ internal sealed partial class ScannerRoomManager
         }
     }
 
-    /// <summary>
-    ///     Called once a request for an exclusive lock has been decided. A player who had said that they are taking the
-    ///     camera controls it from the moment the lock is theirs: nothing can come between the grant and their control,
-    ///     so nobody else's request can take the camera from them.
-    /// </summary>
+    // Control begins with the grant, so nobody else's request can come between
     public async Task ExclusiveRequestAnsweredAsync(Player requester, SimulationOwnershipRequest request, bool acquired)
     {
         if (request.LockType != SimulationLockType.EXCLUSIVE || !IsScannerCamera(request.Id))
@@ -120,10 +93,8 @@ internal sealed partial class ScannerRoomManager
     }
 
     /// <summary>
-    ///     Handles a player's word that they control a camera now, or no longer. A player says that they take a camera
-    ///     before they ask for its exclusive lock, which is what control takes; they control the camera once they hold
-    ///     the lock (<see cref="ExclusiveRequestAnsweredAsync" />). A player who holds the lock already, because their
-    ///     Stalker carries the camera, controls it at once. The other players are told when control begins and ends.
+    ///     A player says they take a camera before asking for its exclusive lock, and controls it once they hold the lock.
+    ///     A player who holds it already, because their Stalker carries the camera, controls it at once.
     /// </summary>
     public async Task SetControlAsync(Player sender, MapRoomCameraControlChanged packet)
     {
@@ -133,8 +104,7 @@ internal sealed partial class ScannerRoomManager
             CameraView camera = GetCamera(packet.CameraId);
             bool hadSaidSo = pendingControllers.Remove((packet.CameraId, sender.SessionId));
             bool switchedAway = switchedAwayFrom.Remove((packet.CameraId, sender.SessionId));
-            // A release can cross the end of control by the server (the camera was picked up, say), and another
-            // player may control the camera by the time it arrives.
+            // A release can cross the end of control by the server, and another player may control the camera by then
             if (!IsController(packet.CameraId, sender.SessionId))
             {
                 if (switchedAway)
@@ -164,21 +134,16 @@ internal sealed partial class ScannerRoomManager
     private bool HoldsExclusively(NitroxId cameraId, Player player) =>
         simulationOwnershipData.TryGetLock(cameraId, out SimulationOwnershipData.PlayerLock heldLock) && heldLock.Player == player && heldLock.LockType == SimulationLockType.EXCLUSIVE;
 
-    /// <summary>
-    ///     Makes the holder of a camera's exclusive lock its controller and tells the other players, or refuses and
-    ///     tells the holder that their control ended, because their game shows the camera's view by then or is about to.
-    /// </summary>
+    // A refusal is told to the simulating client, whose game shows the camera's view by then or is about to
     private async Task BeginControlInGateAsync(Player holder, NitroxId cameraId)
     {
         CameraView camera = GetCamera(cameraId);
-        // Only a camera in a dock or out in the world can be controlled, not one in an inventory. Battery and health
-        // are judged by what the server holds: the lock is the same for every entity and knows nothing of cameras, so
-        // this is where the game's rule for a camera (MapRoomCamera.CanBeControlled) is the server's as well.
+        // The game's MapRoomCamera.CanBeControlled, judged by the server's battery and health; not from an inventory
         string? refusal = camera.WorldCamera == null ? "invalid_assoc" : GetUnusableReason(camera.State.Energy, camera.State.Health, holder.GameMode);
         if (refusal != null)
         {
             diagnostics.RecordRejected("control_acquire", camera.DockedRoom, cameraId, holder.SessionId, camera.DockedSlot, refusal);
-            // The lock was taken to control the camera. It goes back to what is left of it: simulating the camera.
+            // The lock was taken to control the camera; what is left of it is simulating the camera
             await GiveUpExclusiveLockAsync(cameraId, holder);
             await ReplyAsync(holder, new MapRoomCameraControlChanged(cameraId, holder.SessionId, false));
             return;
@@ -189,17 +154,15 @@ internal sealed partial class ScannerRoomManager
         {
             return;
         }
-        // A controller on record who is not the holder has lost the lock without saying that their control ended.
+        // A controller on record who is not the simulating player has lost the lock without saying so
         if (controllers.TryRemove(cameraId, out ControlSession? stale))
         {
             diagnostics.RecordAccepted("control_revoke", camera.DockedRoom, cameraId, stale.SessionId, camera.DockedSlot, "lock_lost");
             await SendToAllAsync(new MapRoomCameraControlChanged(cameraId, stale.SessionId, false));
         }
-        // A player controls one camera at a time. Taking another one ends control of the previous one here: its
-        // release may still be on its way or may never come.
+        // One camera at a time: the previous one's release may still be on its way or may never come
         NitroxId[] previousCameraIds = GetCamerasControlledBy(holder.SessionId).ToArray();
         controllers[cameraId] = new ControlSession(holder.SessionId);
-        // A release for this camera from before is no longer one this player owes for a switch
         switchedAwayFrom.Remove((cameraId, holder.SessionId));
         diagnostics.RecordAccepted("control_acquire", camera.DockedRoom, cameraId, holder.SessionId, camera.DockedSlot);
         await SendToOthersAsync(holder, new MapRoomCameraControlChanged(cameraId, holder.SessionId, true));
@@ -214,19 +177,14 @@ internal sealed partial class ScannerRoomManager
         }
     }
 
-    /// <summary>
-    ///     Handles the one picture a player may publish of what a camera sees after taking control of it. It goes to
-    ///     the other players, and is kept for players who join while the camera is still controlled. Anything else is
-    ///     dropped: a picture from a player who does not control the camera, a second one, or one that is no picture.
-    /// </summary>
+    // The one picture a controller may publish per control, kept for players who join while it is still controlled
     public async Task PublishPreviewAsync(Player sender, MapRoomCameraPreview packet)
     {
         using Hold held = await EnterAsync();
         CameraView camera = GetCamera(packet.CameraId);
         int width = 0;
         int height = 0;
-        // The one opportunity is used up even by malformed data. A controller cannot use an invalid payload to turn
-        // this presentation packet into an unbounded retry channel.
+        // Used up even by malformed data, so it cannot become an unbounded retry channel
         string? refusal = packet.CameraId == null || !controllers.TryGetValue(packet.CameraId, out ControlSession? session) || session.SessionId != sender.SessionId ? "not_controller" :
                           !TryUsePreview(session) ? "already_published" :
                           !MapRoomCameraPreviewImage.TryValidate(packet.JpegBytes, out width, out height) ? "invalid_jpeg" : null;
@@ -240,11 +198,7 @@ internal sealed partial class ScannerRoomManager
         await SendToOthersAsync(sender, packet);
     }
 
-    /// <summary>
-    ///     Tells a player who has just joined which cameras are being controlled, and by whom. Control is announced
-    ///     when it is taken, which they missed: such a camera would stay frozen for them while its controller flies
-    ///     it, and their Scanner Room screen would offer it for control.
-    /// </summary>
+    // Control is only announced when taken: a joiner would otherwise see the camera frozen and offered for control
     public async Task SendControlGrantsAsync(SessionId joinedSessionId)
     {
         if (controllers.IsEmpty)
@@ -252,8 +206,7 @@ internal sealed partial class ScannerRoomManager
             return;
         }
 
-        // Read and sent inside the gate: a release could otherwise slip in between reading a controller and sending
-        // it, which would leave the joined player with a controller for good.
+        // Inside the gate: a release slipping in between would leave the joined player with a controller for good
         using Hold held = await EnterAsync();
         foreach ((NitroxId cameraId, ControlSession session) in controllers.ToArray())
         {
@@ -266,18 +219,12 @@ internal sealed partial class ScannerRoomManager
             await packetSender.SendPacketAsync(new MapRoomCameraControlChanged(cameraId, session.SessionId, true), joinedSessionId);
             if (session.Preview != null)
             {
-                // What the screens of everyone else show for this camera.
                 await packetSender.SendPacketAsync(new MapRoomCameraPreview(cameraId, session.Preview), joinedSessionId);
             }
         }
     }
 
-    /// <summary>
-    ///     Takes every simulation lock from a session that ended and announces the end of its camera control. Both
-    ///     happen inside the gate, so no other player can take one of the cameras before everyone has been told that
-    ///     the previous control ended.
-    /// </summary>
-    /// <returns>The locks that were taken, for the caller to hand the entities on to other players.</returns>
+    // Inside the gate, so no other player can take one of the cameras before everyone was told the control ended
     public async Task<List<SimulationOwnershipData.RevokedLock>> RevokeLocksOfSessionAsync(SessionId sessionId)
     {
         using Hold held = await EnterAsync();
@@ -304,13 +251,7 @@ internal sealed partial class ScannerRoomManager
         return energy <= 0f && requiresPower ? "empty" : null;
     }
 
-    /// <summary>
-    ///     Ends the control of a camera by the player whose lock on it ends, if that player controlled it, and makes
-    ///     the packet that tells everyone. A change of simulation ownership cannot stand in for it, because it says
-    ///     nothing about control. Call inside the gate.
-    /// </summary>
-    /// <param name="removedCamera">The camera, if it has left the entity registry already and cannot be looked up.</param>
-    /// <returns>Null if that player did not control the camera.</returns>
+    // A change of simulation ownership says nothing about control, so this packet is needed too. Call inside the gate
     private MapRoomCameraControlChanged? EndControlOfLock(NitroxId cameraId, SessionId holder, string reason, CameraView? removedCamera = null)
     {
         if (!IsController(cameraId, holder))
@@ -323,18 +264,10 @@ internal sealed partial class ScannerRoomManager
         return new MapRoomCameraControlChanged(cameraId, holder, false);
     }
 
-    /// <summary>
-    ///     Ends whatever control there is of a camera that goes away, see <see cref="EndControlOfLock" />.
-    /// </summary>
     private MapRoomCameraControlChanged? EndAnyControl(NitroxId cameraId, string reason, CameraView? removedCamera = null) =>
         controllers.TryGetValue(cameraId, out ControlSession? session) ? EndControlOfLock(cameraId, session.SessionId, reason, removedCamera) : null;
 
-    /// <summary>
-    ///     Turns the exclusive lock of <paramref name="holder" /> on a camera into what is left when the reason for it
-    ///     is gone, and tells everyone. A camera in a dock or out in the world keeps them as its simulating player:
-    ///     battery and health reports are only accepted from that player, who also recharges a docked camera. Nobody
-    ///     simulates a camera in an inventory.
-    /// </summary>
+    // A camera in a dock or the world keeps the player as its simulating client; nobody simulates one in an inventory
     private async Task GiveUpExclusiveLockAsync(NitroxId cameraId, Player holder)
     {
         if (!simulationOwnershipData.TryGetLock(cameraId, out SimulationOwnershipData.PlayerLock heldLock) || heldLock.Player != holder || heldLock.LockType != SimulationLockType.EXCLUSIVE)
@@ -374,9 +307,6 @@ internal sealed partial class ScannerRoomManager
         return true;
     }
 
-    /// <summary>
-    ///     The cameras this player controls right now. The game lets a player control one camera at a time.
-    /// </summary>
     private IEnumerable<NitroxId> GetCamerasControlledBy(SessionId controllerSessionId) =>
         controllers.Where(controller => controller.Value.SessionId == controllerSessionId).Select(controller => controller.Key);
 
@@ -384,14 +314,9 @@ internal sealed partial class ScannerRoomManager
     {
         public SessionId SessionId { get; } = sessionId;
 
-        /// <summary>
-        ///     Only read and written inside the gate.
-        /// </summary>
+        // Only read and written inside the gate
         public bool PreviewUsed { get; set; }
 
-        /// <summary>
-        ///     The picture this controller published, for players who join while they still control the camera.
-        /// </summary>
         public byte[]? Preview { get; set; }
     }
 }

@@ -51,9 +51,7 @@ public class WatchedEntry
 
     public MovementData GetMovementData(NitroxId id)
     {
-        // Packets should be filled with more data if the vehicle is being driven by the local player. A docked vehicle
-        // cannot move, even with a player in its seat (one can enter it without undocking it): the server takes driven
-        // movement as proof that the vehicle left its bay.
+        // More data if the local player drives the vehicle; the server takes driven movement as proof it left its bay
         if (IsDrivenVehicle() && !vehicle.docked)
         {
             // Those two values are set between -1 and 1 so we can easily scale them up while still in range for sbyte
@@ -88,8 +86,6 @@ public class WatchedEntry
             sbyte steeringWheelYaw = (sbyte)Mathf.Clamp(subControl.steeringWheelYaw, -90, 90);
             sbyte steeringWheelPitch = (sbyte)Mathf.Clamp(subControl.steeringWheelPitch, -90, 90);
 
-            // The game's own flag (SubControl.Update): only a throttle that got power drives the Cyclops, makes its full
-            // noise and heats its engine
             bool throttleApplied = subControl.appliedThrottle;
 
             return new DrivenVehicleMovementData(id, transform.position.ToDto(), transform.rotation.ToDto(), steeringWheelYaw, steeringWheelPitch, throttleApplied);

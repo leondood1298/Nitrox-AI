@@ -4,8 +4,7 @@ using NitroxClient.GameLogic.PlayerLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The terminal is only marked as used when the inserting player's cinematic ends. Until then another player's click
-///     would take that player's tablet for nothing.
+///     Until the inserting player's cinematic ends, another player's click would take their tablet for nothing.
 /// </summary>
 public sealed partial class PrecursorKeyTerminal_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {

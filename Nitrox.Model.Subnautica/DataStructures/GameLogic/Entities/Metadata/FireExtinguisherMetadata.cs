@@ -4,10 +4,7 @@ using BinaryPack.Attributes;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     The fuel left in a fire extinguisher (FireExtinguisher.fuel), spent while it sprays. An extinguisher on a wall holder
-///     is no item of its own: the holder keeps its fuel (<see cref="FireExtinguisherHolderMetadata" />).
-/// </summary>
+// FireExtinguisher.fuel; on a wall holder, FireExtinguisherHolderMetadata keeps it instead
 [Serializable]
 [DataContract]
 public class FireExtinguisherMetadata : EntityMetadata

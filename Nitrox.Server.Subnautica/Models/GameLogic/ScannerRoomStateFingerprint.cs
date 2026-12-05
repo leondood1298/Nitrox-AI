@@ -11,27 +11,17 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Produces a deterministic digest of the Scanner Room state that the server saves and sends to joining players:
-///     the cameras in its docks with their state, the scan target with its progress, and what its fabricator is
-///     crafting. Two rooms with the same digest are saved identically. What a scan found and the types it offers are left out on purpose: the server only holds
-///     them in memory, and a digest that changed with them would differ between a save and the same save loaded again.
+///     A deterministic digest of the Scanner Room state that is saved and sent to joining players. Scan results and types
+///     are left out: they are held in memory only, so a save and the same save loaded again would differ.
 /// </summary>
 /// <remarks>
-///     The room handed in must not change while it is read: it is either the copy in a
-///     <see cref="ScannerRoomSnapshot" />, or the live room read by <see cref="ScannerRoomManager" /> inside its gate.
+///     The room must not change while it is read: a snapshot's copy, or the live room inside the manager's gate.
 /// </remarks>
 internal static class ScannerRoomStateFingerprint
 {
-    /// <summary>
-    ///     Part of what is hashed. Raised whenever the fields below or their order change, so that digests written by
-    ///     two versions of this class are never taken for the same state.
-    /// </summary>
+    // Raise whenever the fields below or their order change
     private const string FORMAT_VERSION = "5";
 
-    /// <summary>
-    ///     How much of the SHA-256 is printed: 8 bytes, 16 hex digits. A guess at what is short enough for a log line
-    ///     and long enough that two states of the handful of rooms in a world do not get the same digest by chance.
-    /// </summary>
     private const int FINGERPRINT_BYTES = 8;
 
     public static string? Validate(MapRoomEntity room)
@@ -100,15 +90,9 @@ internal static class ScannerRoomStateFingerprint
             metadata?.Generation ?? 0, crafting is { Amount: > 0 }, GetDockedCameraId(cameras, 0), GetDockedCameraId(cameras, 1));
     }
 
-    /// <summary>
-    ///     The cameras in the room's docks: the children of the room that are cameras.
-    /// </summary>
     public static Entity[] GetCameras(MapRoomEntity room) => room.ChildEntities?.Where(ScannerRoomManager.IsCamera).ToArray() ?? [];
 
-    /// <summary>
-    ///     What the room's fabricator is crafting. The fabricator is the child of the room that is found by its path
-    ///     in the room's game object.
-    /// </summary>
+    // The fabricator is the room's child found by its path in the room's game object
     public static CrafterMetadata? GetFabricatorState(MapRoomEntity room) =>
         room.ChildEntities?.OfType<PathBasedChildEntity>().Select(part => part.Metadata).OfType<CrafterMetadata>().FirstOrDefault();
 

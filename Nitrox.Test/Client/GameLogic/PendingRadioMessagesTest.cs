@@ -38,7 +38,7 @@ public sealed class PendingRadioMessagesTest
     [TestMethod]
     public void TryReadyClickedMessage_AnotherPlayersClickPlayedItMeanwhile_PlaysNotTheNextMessage()
     {
-        // Two clicks for RadioA: the other player's packet played it here before this game's delayed play
+        // Two clicks for RadioA: the other player's packet played it here before our delayed play
         List<string> pending = ["RadioB", "RadioC"];
 
         PendingRadioMessages.TryReadyClickedMessage(pending, "RadioA").Should().BeFalse();

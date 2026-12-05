@@ -4,11 +4,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Only the simulating game's Crashfish explodes as the game does; the others show it when told
-///     (<see cref="CreatureEffects" />, <see cref="CrashExplosion" />). Its DamageSystem.RadiusDamage names no dealer, so in the
-///     simulating game it is marked as an attack of this game: <see cref="CreatureHealthManager" /> then sends its hit on a vehicle,
-///     Cyclops or creature another game simulates to that game, and <see cref="CreatureAttacksOnPlayers" /> its hit on another
-///     player's body to that player.
+///     Only the simulating client's Crashfish explodes; the others show it when told. Its DamageSystem.RadiusDamage names no
+///     dealer, so it is marked as a local attack: its hits on what other clients simulate, or on remote players, are sent to them.
 /// </summary>
 public sealed partial class Crash_Detonate_Patch : NitroxPatch, IDynamicPatch
 {

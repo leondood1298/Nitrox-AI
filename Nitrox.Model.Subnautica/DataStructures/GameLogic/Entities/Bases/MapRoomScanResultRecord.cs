@@ -5,10 +5,7 @@ using Nitrox.Model.DataStructures.Unity;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
-/// <summary>
-///     One resource the scan of a Scanner Room has found. Only sent in packets: the server holds what a scan found in
-///     memory and does not save it.
-/// </summary>
+// A resource found by a Scanner Room scan; kept in server memory only, never saved
 [Serializable, DataContract]
 public class MapRoomScanResultRecord
 {

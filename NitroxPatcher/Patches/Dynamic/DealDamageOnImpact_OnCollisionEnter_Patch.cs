@@ -6,7 +6,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Skips the impacts of a contact with another player's vehicle or Cyclops that are only its copy being put back (see <see cref="CopyImpacts" />).
+///     Skips the impacts of a contact with a remote player's vehicle or Cyclops that are only its copy being put back (see <see cref="CopyImpacts" />).
 /// </summary>
 public sealed partial class DealDamageOnImpact_OnCollisionEnter_Patch : NitroxPatch, IDynamicPatch
 {

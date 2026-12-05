@@ -7,25 +7,12 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Keeps a creature's leash (Creature.leashPosition, the place it stays around) and its size (Creature.Size) the same on
-///     every game and on the server, in its creature metadata (<see cref="CreatureMetadata.LeashPosition" />,
-///     <see cref="CreatureMetadata.Size" />).<br />
-///     - the server seeds the leash where it spawns a creature, as Creature.InitializeOnce does in the game<br />
-///     - every game applies what it receives; a leash received before the creature started is applied once Creature.Start
-///     has run InitializeOnce, which would otherwise put it where the creature is<br />
-///     - only the creature's simulating player sends: its leash when it moves (fleeing, a Stalker's nest, a Cuddlefish
-///     following) and the size Creature.Start rolled when nobody had decided it
+///     Syncs a creature's leash (Creature.leashPosition) and size through its <see cref="CreatureMetadata" />. Only the simulating client sends.
+///     A leash received before Creature.Start is applied after it, as InitializeOnce would otherwise reset it.
 /// </summary>
-/// <remarks>
-///     Sea Treaders keep their leash with their path (SeaTreaderMetadata); contained fish grow (WaterParkCreatureMetadata).
-///     Unity-bound but for <see cref="LeashMovedEnough" />.
-/// </remarks>
 public sealed class CreatureLeashes(SimulationOwnership simulationOwnership, Entities entities)
 {
-    /// <summary>
-    ///     A leash that moved less than this is not sent again. Some creatures move it all the time (a Skyray, a Cuddlefish
-    ///     following a player).
-    /// </summary>
+    // Some creatures move their leash all the time (a Skyray, a Cuddlefish following a player)
     public const float LEASH_RESEND_DISTANCE = 2f;
 
     private const float LEASH_THROTTLE_SECONDS = 2f;
@@ -40,16 +27,10 @@ public sealed class CreatureLeashes(SimulationOwnership simulationOwnership, Ent
     public static bool LeashMovedEnough(float distance) => distance >= LEASH_RESEND_DISTANCE;
 
     /// <summary>
-    ///     Whether a creature takes the size its simulating player's game rolled. Only a creature that grows (GrowMixin) or
-    ///     is in an alien containment (WaterParkCreature scales it there by its age) does not. Every fish that can hatch from
-    ///     an egg or live in a containment has a WaterParkCreature in the wild too (Peeper, Stalker, Gasopod, ...): those
-    ///     ignored the size they were sent, kept their own roll and were a different size in every game.
+    ///     A creature that grows (GrowMixin) or is in an alien containment (scaled by its age) keeps its own size.
     /// </summary>
     public static bool TakesSharedSize(bool grows, bool insideWaterPark) => !grows && !insideWaterPark;
 
-    /// <summary>
-    ///     Applies the leash and size carried by a creature's metadata.
-    /// </summary>
     public void ApplyReceived(GameObject gameObject, CreatureMetadata metadata)
     {
         if (!gameObject.TryGetComponent(out Creature creature) || !gameObject.TryGetNitroxId(out NitroxId creatureId) || creature is SeaTreader)
@@ -78,9 +59,7 @@ public sealed class CreatureLeashes(SimulationOwnership simulationOwnership, Ent
         }
     }
 
-    /// <summary>
-    ///     Called after Creature.Start, and when this player starts simulating a creature.
-    /// </summary>
+    // Called after Creature.Start, and when we start simulating a creature
     public void OnStarted(Creature creature)
     {
         if (!creature || !creature.TryGetNitroxId(out NitroxId creatureId) || creature is SeaTreader)
@@ -105,9 +84,6 @@ public sealed class CreatureLeashes(SimulationOwnership simulationOwnership, Ent
         }
     }
 
-    /// <summary>
-    ///     Called after Creature.UpdateBehaviour: sends a leash its simulating player's game moved.
-    /// </summary>
     public void OnBehaviourUpdated(Creature creature)
     {
         if (!creature.TryGetNitroxId(out NitroxId creatureId) || creature is SeaTreader || !simulationOwnership.HasAnyLockType(creatureId) ||

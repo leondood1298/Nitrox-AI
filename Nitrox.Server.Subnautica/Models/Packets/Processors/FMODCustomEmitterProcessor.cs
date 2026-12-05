@@ -4,8 +4,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     A 3D emitter on an entity: every other game plays it on its copy of the entity, where the event's own distance
-///     falloff applies. Loops are remembered for players who join while they play.
+///     Loops are remembered for players who join while they play.
 /// </summary>
 internal sealed class FMODCustomEmitterProcessor(SoundLoops soundLoops) : IAuthPacketProcessor<FMODCustomEmitterPacket>
 {

@@ -14,9 +14,6 @@ public sealed partial class Player_OnKill_Patch : NitroxPatch, IDynamicPatch
 
     private static readonly MethodInfo SKIP_METHOD = Reflect.Method(() => GameModeUtils.IsPermadeath());
 
-    /// <summary>
-    ///     Shows other players the same death animation as the one <see cref="Player.OnKill" /> picked for this player.
-    /// </summary>
     public static void Postfix(DamageType damageType)
     {
         AnimChangeType animation = damageType switch

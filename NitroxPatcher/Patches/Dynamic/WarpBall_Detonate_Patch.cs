@@ -3,10 +3,7 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     Only the game of the Warper's simulating player brings creatures in where its ball bursts: the copies of the ball
-///     elsewhere just vanish, and the creatures come as entities (<see cref="SharedCreatureSpawns" />).
-/// </summary>
+// Only the client simulating the Warper brings creatures in, as entities; the ball's copies elsewhere just vanish
 public sealed partial class WarpBall_Detonate_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((WarpBall t) => t.Detonate());

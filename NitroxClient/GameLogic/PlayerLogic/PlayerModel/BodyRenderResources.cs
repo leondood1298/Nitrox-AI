@@ -4,21 +4,13 @@ using UnityEngine;
 namespace NitroxClient.GameLogic.PlayerLogic.PlayerModel;
 
 /// <summary>
-///     Frees the materials and textures made for one player's body. Unity does not destroy them with the body: the
-///     colour swap instances a material on each suit renderer and clones its texture, which stayed in memory after every
-///     player who left.
+///     Frees the materials and textures the colour swap made for one player's body, which Unity does not destroy with it.
 /// </summary>
 public static class BodyRenderResources
 {
-    /// <summary>
-    ///     Starts the name of every texture cloned for a player's colour, so that only those are ever destroyed.
-    /// </summary>
     public const string CLONED_TEXTURE_PREFIX = "NitroxPlayerColor_";
 
-    /// <summary>
-    ///     A material on the body that the prototype it was copied from does not have was made for this body. Materials of
-    ///     anything else the body carries (a held tool, an item) are not touched: they may be shared with other objects.
-    /// </summary>
+    // A material the prototype does not have was made for this body; what else the body carries may be shared
     public static void Release(GameObject body, GameObject prototype)
     {
         if (!body || !prototype)

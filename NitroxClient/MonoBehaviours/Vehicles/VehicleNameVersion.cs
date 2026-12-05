@@ -4,8 +4,7 @@ using UnityEngine;
 namespace NitroxClient.MonoBehaviours.Vehicles;
 
 /// <summary>
-///     The <see cref="VehicleMetadata.NameVersion" /> this game knows for a Seamoth or Prawn suit: the last one it received,
-///     raised by one for each rename or recolour made here.
+///     The last <see cref="VehicleMetadata.NameVersion" /> received, raised by one for each local rename or recolour.
 /// </summary>
 public sealed class VehicleNameVersion : MonoBehaviour
 {

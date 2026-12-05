@@ -37,12 +37,9 @@ public class NitroxMainMenuModifications : MonoBehaviour
         }
     }
 
-    /// <summary>
-    ///     Tells the player once per run when Nitrox may misbehave: an untested game build or patches that failed.
-    /// </summary>
     private static IEnumerator ShowStartupWarnings()
     {
-        // The menu opens its home panel during its own start; showing the message before that would be covered at once.
+        // The menu opens its home panel during its own start, which would cover the message
         yield return new WaitForSecondsRealtime(1);
 
         int? gameBuild = GameBuild.TryRead(Application.dataPath);
@@ -102,6 +99,5 @@ public class NitroxMainMenuModifications : MonoBehaviour
 
         GameObject serverCreate = CloneMainMenuLoadPanel(MainMenuCreateServerPanel.NAME, "Nitrox_AddServer");
         serverCreate.AddComponent<MainMenuCreateServerPanel>().Setup(savedGamesRef);
-        // The single-player Play button stays: every patch that changes single-player play acts only during a multiplayer session.
     }
 }

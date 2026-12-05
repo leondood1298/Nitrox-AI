@@ -4,11 +4,7 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     The spawner makes the Sea Emperor babies that appear outside after leaving the prison, and the game saves them and
-///     forgets the spawner. Here every game would make its own babies every session. They are made once, by one player, as
-///     entities (see <see cref="SeaEmperorBabies" />).
-/// </summary>
+// Otherwise every client would spawn its own babies every session; they are spawned once, as entities
 public sealed partial class SeaEmperorBabiesSpawner_Start_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((SeaEmperorBabiesSpawner t) => t.Start());

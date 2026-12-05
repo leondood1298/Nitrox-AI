@@ -4,9 +4,7 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     The ball of another player's Warper warps only this game's player (<see cref="SharedCreatureSpawns.MayWarp" />).
-/// </summary>
+// The ball of a Warper another client simulates warps only the local player
 public sealed partial class WarpBall_Warp_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((WarpBall t) => t.Warp(default(GameObject), default(Vector3)));

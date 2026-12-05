@@ -38,9 +38,6 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
     /// </summary>
     private readonly Dictionary<NitroxId, SplineTransformUpdate> splineUpdatesById = [];
 
-    /// <summary>
-    ///     Where and when each spline entity was last sent.
-    /// </summary>
     private readonly Dictionary<NitroxId, LastSent> lastSplineSentById = [];
 
     /// <summary>
@@ -118,9 +115,7 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
     }
 
     /// <summary>
-    ///     A creature's spline movement is otherwise sent only when its game gives it a new destination (SwimBehaviour.GoTo).
-    ///     Anything else that moves it, a crashfish lunging, a hit pushing it, a creature carrying it, never reached the
-    ///     others. A creature that moved since it was last sent is sent again, with the destination it has.
+    ///     Spline movement is otherwise sent only on a new destination (SwimBehaviour.GoTo), missing a lunge, a push or being carried.
     /// </summary>
     private void AddSplineRefreshes()
     {
@@ -146,9 +141,6 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
         }
     }
 
-    /// <summary>
-    ///     How long after it was last sent, and how far it must have moved, for a creature to be sent again without a new destination.
-    /// </summary>
     public const float SPLINE_REFRESH_SECONDS = 1f;
 
     public const float SPLINE_REFRESH_DISTANCE = 1f;

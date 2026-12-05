@@ -62,8 +62,7 @@ public class ExosuitModuleEvent
                 drillArm.StopEffects();
                 break;
             case ExosuitArmAction.DRILL_HIT_START:
-                // What ExosuitDrillArm.OnHit shows while the pilot's drill bites (it runs for the pilot only). The rock-hit
-                // loop is not in the sound whitelist, so this is the only time the others hear it.
+                // What ExosuitDrillArm.OnHit shows, which runs for the pilot only
                 drillArm.loopHit.Play();
                 if (drillArm.fxControl && drillArm.fxControl.emitters.Length > 0 && drillArm.fxControl.emitters[0].fxPS &&
                     !drillArm.fxControl.emitters[0].fxPS.emission.enabled)
@@ -91,10 +90,7 @@ public class ExosuitModuleEvent
             case ExosuitArmAction.START_USE_TOOL:
                 grapplingArm.animator.SetBool(UseToolAnimation, true);
                 LaunchHookCopy(grapplingArm);
-                // The shot is heard from this replay, as the game plays it in the pilot's game (ExosuitGrapplingArm.OnHit),
-                // and not sent on: the pilot's game does not send its own either (ExosuitGrapplingArm_OnHit_Patch). Sent
-                // by the pilot it only reached players within the sound list's 20 m of the pilot, so a watcher a little
-                // farther away heard the hook fly but not its shot.
+                // Each client plays the shot itself; the pilot's client does not send it (ExosuitGrapplingArm_OnHit_Patch)
                 using (PacketSuppressor<FMODAssetPacket>.Suppress())
                 {
                     Utils.PlayFMODAsset(grapplingArm.shootSound, grapplingArm.front, 15f);
@@ -107,10 +103,8 @@ public class ExosuitModuleEvent
     }
 
     /// <summary>
-    ///     Sends a copy of another player's hook out of its arm as ExosuitGrapplingArm.OnHit does; its flight then follows
-    ///     the pilot's (GrapplingHookMovement). Also for a movement that comes before the shot, or after this game's copy
-    ///     of the arm put the hook back by itself (it measures its 35 m from its own copy of the Prawn Suit): a hook still
-    ///     in its arm would ignore the movement and stay there while the pilot's flies on.
+    ///     Launches a remote player's hook as ExosuitGrapplingArm.OnHit does; its flight then follows GrapplingHookMovement.
+    ///     A hook still in its arm would ignore the movement.
     /// </summary>
     public static void LaunchHookCopy(ExosuitGrapplingArm grapplingArm)
     {

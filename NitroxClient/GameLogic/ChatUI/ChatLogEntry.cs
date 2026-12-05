@@ -11,9 +11,7 @@ namespace NitroxClient.GameLogic.ChatUI
         public string Time { get; set; }
         public GameObject EntryObject { get; set; }
 
-        /// <summary>
-        ///     Lines from the server, which may carry formatting; a player's lines are always shown as plain text.
-        /// </summary>
+        // Server lines may carry formatting; a player's lines are always plain text
         public bool IsServer { get; }
 
         public int LineCount { get; set; } = 1;

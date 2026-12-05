@@ -11,10 +11,8 @@ using static System.Reflection.Emit.OpCodes;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A Prawn Suit's claw picks a fruit or sample into the suit's storage: the game makes a new item for it, which is
-///     reported here before it goes into the storage, as <see cref="Inventory.Pickup" /> does for a player's hand. It
-///     names what it was picked from, so that two suits picking the same fruit at the same moment do not both keep it
-///     (see <see cref="ItemSources" />).
+///     An item a Prawn Suit's claw picks is reported before it goes into storage, as <see cref="Inventory.Pickup" /> does
+///     for a hand, naming what it was picked from (see <see cref="ItemSources" />).
 /// </summary>
 public sealed partial class PickPrefab_AddToContainerAsync_Patch : NitroxPatch, IDynamicPatch
 {
@@ -28,8 +26,6 @@ public sealed partial class PickPrefab_AddToContainerAsync_Patch : NitroxPatch, 
     /*
      * component.Initialize();
      * ItemMade(pickPrefab, this.container, component);      <------- [INSERTED LINE]
-     * InventoryItem item = new InventoryItem(component);
-     * container.UnsafeAdd(item);
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

@@ -3,9 +3,8 @@ using System.Reflection;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The void Ghost Leviathan's attack holds an Animator of another asset bundle, not one of its own; at quit that
-///     Animator is destroyed first, and MeleeAttack.OnDisable, which sets it unconditionally, threw once per Ghost in every
-///     game holding Ghosts. With the Animator gone, the rest of OnDisable is done without it.
+///     The void Ghost Leviathan's attack uses an Animator of another asset bundle, destroyed first at quit, which
+///     MeleeAttack.OnDisable sets unconditionally. Without the Animator, the rest of OnDisable is done here.
 /// </summary>
 public sealed partial class MeleeAttack_OnDisable_Patch : NitroxPatch, IDynamicPatch
 {

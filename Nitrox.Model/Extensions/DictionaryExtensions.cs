@@ -54,11 +54,7 @@ public static class DictionaryExtensions
         }
     }
 
-    /// <summary>
-    ///     Calls <paramref name="visitor" /> once for every entry and removes the entries for which it returns true.
-    ///     Unlike a RemoveWhere predicate, the visitor is expected to act on the entry, for example by moving it to
-    ///     another collection. It must not change the collection being visited: entries are removed after the last visit.
-    /// </summary>
+    // Entries are removed after the last visit; the visitor must not change the dictionary.
     public static void VisitAndRemoveWhere<TParam, TKey, TValue>(this IDictionary<TKey, TValue> dictionary, TParam parameter, Func<TParam, KeyValuePair<TKey, TValue>, bool> visitor)
     {
         int toRemoveIndex = 0;

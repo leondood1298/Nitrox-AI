@@ -11,30 +11,19 @@ using static Nitrox.Model.Subnautica.Packets.CreatureEffectPlayed;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     What a creature does beyond moving and biting, decided by the game of the player simulating it and played on every
-///     game's copy (<see cref="CreatureEffectPlayed" />):<br />
-///     - a Gasopod's pods: every game's copy released its own, when something near it on that game scared it. Only the
-///     simulating game decides now, and every game makes the same pods, which hurt whoever is in their gas there<br />
-///     - a Crabsquid's EMP blast: it only reached what was on the simulating player's game. Every game casts it now, so it
-///     shuts down the vehicle and tools of each player it reaches<br />
-///     - a Mesmer's hypnosis: the game only hypnotizes its own player, so a Mesmer hypnotized nobody but its simulating
-///     player. It may now pick another player, whose game is told and plays the hypnosis on its copy
+///     Creature effects beyond moving and biting, decided on the simulating client and played on every client
+///     (<see cref="CreatureEffectPlayed" />): Gasopod pods, Crabsquid EMP blasts, Mesmer hypnosis, Bleeder latches and Crashfish states.
 /// </summary>
-/// <remarks>Also carries a Bleeder latching onto another player (see <see cref="Bleeders" />). Unity-bound.</remarks>
 public sealed class CreatureEffects
 {
     private readonly IPacketSender packetSender;
     private readonly SimulationOwnership simulationOwnership;
     private readonly Bleeders bleeders;
 
-    /// <summary>
-    ///     On the simulating game: the other player each Mesmer of this game hypnotizes.
-    /// </summary>
+    // Remote players hypnotized by the Mesmers we simulate
     private readonly Dictionary<PullCreatures, NitroxId> hypnotizedByMesmer = [];
 
-    /// <summary>
-    ///     On the hypnotized player's game: the copies of other games' Mesmers that hypnotize this player.
-    /// </summary>
+    // Remote Mesmers hypnotizing the local player
     private readonly Dictionary<NitroxId, PullCreatures> localHypnosisByMesmer = [];
 
     private bool applyingReceived;
@@ -47,15 +36,9 @@ public sealed class CreatureEffects
         simulationOwnership.SimulationChanged += SimulationChanged;
     }
 
-    /// <summary>
-    ///     Called before GasoPod.Update, which releases pods when the Gasopod is scared.
-    /// </summary>
     public bool MayReleaseGas(GasoPod gasoPod) => IsDecidedHere(gasoPod.gameObject, out _);
 
-    /// <summary>
-    ///     Called before GasoPod.DropGasPods: seeds the game's random numbers and sends the seed, so every game makes the
-    ///     same pods. Returns the random state to put back afterwards.
-    /// </summary>
+    // Seeds and sends the random numbers of GasoPod.DropGasPods, so every client makes the same pods
     public Random.State BeginGasRelease(GasoPod gasoPod)
     {
         Random.State previous = Random.state;
@@ -68,9 +51,6 @@ public sealed class CreatureEffects
         return previous;
     }
 
-    /// <summary>
-    ///     Called after GasoPod.DropGasPods. The pods' directions come from the seed, which only holds while they are made.
-    /// </summary>
     public void EndGasRelease(Random.State previous)
     {
         if (!applyingReceived)
@@ -79,9 +59,6 @@ public sealed class CreatureEffects
         }
     }
 
-    /// <summary>
-    ///     Called after EMPAttack.CastEMPBlast.
-    /// </summary>
     public void EmpBlastCast(EMPAttack empAttack)
     {
         if (!applyingReceived && IsDecidedHere(empAttack.gameObject, out NitroxId creatureId) && creatureId != null)
@@ -90,11 +67,7 @@ public sealed class CreatureEffects
         }
     }
 
-    /// <summary>
-    ///     Called around Crash.AttackLastTarget and Crash.Inflate: the simulating game tells the others when its Crashfish
-    ///     starts attacking or swelling up (both do nothing if already so). Only the simulating game decides them
-    ///     (ProtectCrashHome and Crash.Update need the fish's target), so another game's copy stayed resting and silent.
-    /// </summary>
+    // Crash.AttackLastTarget and Crash.Inflate are decided only where the fish's target is known (ProtectCrashHome, Crash.Update)
     public void CrashStateChanged(Crash crash, bool changed, CreatureEffect effect)
     {
         if (changed && !applyingReceived && IsDecidedHere(crash.gameObject, out NitroxId crashId) && crashId != null)
@@ -103,12 +76,7 @@ public sealed class CreatureEffects
         }
     }
 
-    /// <summary>
-    ///     Called before Crash.Detonate. The simulating game explodes as the game does, hurting its own player and what it
-    ///     holds, and tells the others; a copy waits to be told (its own Inflate also asks for a Detonate), then shows the
-    ///     explosion and hurts its own player only (see <see cref="CrashExplosion" />).
-    /// </summary>
-    /// <returns>Whether the game's Detonate runs.</returns>
+    // A copy waits to be told, as its own Inflate also asks for a Detonate (see CrashExplosion)
     public bool MayDetonate(Crash crash)
     {
         if (applyingReceived || !IsDecidedHere(crash.gameObject, out NitroxId crashId))
@@ -122,10 +90,7 @@ public sealed class CreatureEffects
         return true;
     }
 
-    /// <summary>
-    ///     Called after PullCreatures.IsValidTarget, which only lets the game's own player be hypnotized: another player's
-    ///     body passes the same checks.
-    /// </summary>
+    // PullCreatures.IsValidTarget only accepts the local player: a remote player's body passes the same checks here
     public bool IsValidHypnosisTarget(PullCreatures pullCreatures, GameObject target, bool validForTheGame)
     {
         if (validForTheGame || !target || !target.TryGetComponent(out RemotePlayerIdentifier remotePlayerIdentifier))
@@ -142,11 +107,8 @@ public sealed class CreatureEffects
     }
 
     /// <summary>
-    ///     Called before PullCreatures.currentTarget is set, on every game: on the simulating game, tells the player taken
-    ///     or let go. Every end of the game's hypnosis goes through this setter: StartPerform sets the target, and
-    ///     StopPerform, Evaluate (the target no longer valid: out of reach, looked away, dead, gone) and OnMeleeAttack clear
-    ///     it. Watching StopPerform alone missed the end whenever Evaluate had cleared the target first, and the other player
-    ///     stayed hypnotized.
+    ///     Called before PullCreatures.currentTarget is set. Every start and end of a hypnosis goes through this setter
+    ///     (StartPerform, StopPerform, Evaluate and OnMeleeAttack).
     /// </summary>
     public void HypnosisTargetChanging(PullCreatures pullCreatures, GameObject? newTarget)
     {
@@ -167,7 +129,7 @@ public sealed class CreatureEffects
         if (end)
         {
             hypnotizedByMesmer.Remove(pullCreatures);
-            // A game that no longer simulates the Mesmer leaves the end to SimulationChanged
+            // A client that no longer simulates the Mesmer leaves the end to SimulationChanged
             if (decidedHere)
             {
                 packetSender.Send(new CreatureEffectPlayed(creatureId!, CreatureEffect.HYPNOSIS_ENDED, 0, Optional.Of(hypnotizedBefore!)));
@@ -181,13 +143,8 @@ public sealed class CreatureEffects
     }
 
     /// <summary>
-    ///     Who simulates a creature changed (told to every game). On the hypnotized player's game, the Mesmer's copy lets go
-    ///     at once, whichever game simulates it now: a game that left or lost the Mesmer can no longer end it, and when this
-    ///     game takes it over, the hypnosis its copy plays was started by a message and not by the game's own choice of
-    ///     action, so the game would never stop it (Creature.UpdateBehaviour only stops the action it chose itself; the
-    ///     screen effect stayed on for good). Should the Mesmer still want this player, the game's own choice starts it
-    ///     again. The game that loses the Mesmer lets go of the other player on its copy too; the game that keeps it tells
-    ///     again whom it holds.
+    ///     The hypnotized player's copy of the Mesmer lets go on any simulation change: the old client can no longer end it, and
+    ///     Creature.UpdateBehaviour only stops an action it chose itself. If the Mesmer still wants the player it starts again.
     /// </summary>
     public void SimulationChanged(NitroxId entityId, bool simulatedHere)
     {
@@ -209,17 +166,14 @@ public sealed class CreatureEffects
             }
             else
             {
-                // The new simulating game decides; the player's game let go by itself
+                // The new simulating client decides; the player's client let go by itself
                 hypnotizedByMesmer.Remove(hypnosis.Key);
                 LetGo(hypnosis.Key);
             }
         }
     }
 
-    /// <summary>
-    ///     The local player died: the copies of other games' Mesmers let go of them (their own game would have seen it
-    ///     too, but its message may come late or not at all if it left).
-    /// </summary>
+    // The simulating client's message may come late, or not at all if it left
     public void LocalPlayerDied()
     {
         foreach (PullCreatures localCopy in localHypnosisByMesmer.Values.ToList())
@@ -229,11 +183,7 @@ public sealed class CreatureEffects
         localHypnosisByMesmer.Clear();
     }
 
-    /// <summary>
-    ///     Ends a Mesmer copy's hypnosis without telling anyone: the target's pull and slowing (the currentTarget setter)
-    ///     and the screen effect and sound (StopPerform). A target set without the action running (isActive false) is
-    ///     cleared too.
-    /// </summary>
+    // StopPerform ends the screen effect and sound, the currentTarget setter the pull and slowing
     private void LetGo(PullCreatures? copy)
     {
         if (!copy)
@@ -341,10 +291,7 @@ public sealed class CreatureEffects
         }
     }
 
-    /// <summary>
-    ///     On the hypnotized player's game, its copy's target is this player (its aim is sent with the rest): the game's
-    ///     own start and stop of the hypnosis then pull this player and its view.
-    /// </summary>
+    // With the local player as the copy's target, the game's own start and stop of the hypnosis pull the player and the view
     private void Hypnotize(GameObject creatureObject, CreatureEffectPlayed packet)
     {
         if (!packet.TargetId.HasValue || !Player.main || !Player.main.TryGetNitroxId(out NitroxId localPlayerId) || localPlayerId != packet.TargetId.Value ||
@@ -360,7 +307,7 @@ public sealed class CreatureEffects
         if (packet.Effect == CreatureEffect.HYPNOSIS_STARTED)
         {
             localHypnosisByMesmer[packet.CreatureId] = pullCreatures;
-            // Told again (its simulating game changed to the same one): already pulling
+            // Told again after a simulation change: already pulling
             if (pullCreatures.isActive && pullCreatures.currentTarget == Player.main.gameObject)
             {
                 return;

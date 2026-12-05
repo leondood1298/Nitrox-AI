@@ -4,10 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     A player put a picture (JPEG bytes) into a picture frame. The server keeps it with the world and tells the others
-///     which picture the frame shows, or refuses it with <see cref="PictureFrameRefused" />.
-/// </summary>
+// Kept by the server with the world, or refused with PictureFrameRefused
 [Serializable]
 public sealed class PictureFrameUpload : Packet
 {

@@ -50,27 +50,15 @@ namespace Nitrox.Server.Subnautica.Models
 
         public string Name { get; }
 
-        /// <summary>
-        ///     The public key this name first joined with (see <see cref="Nitrox.Model.MultiplayerSession.PlayerIdentityProof" />),
-        ///     or null if no key is tied to the name yet. A player who joins with this name and another key is refused.
-        /// </summary>
         public string? IdentityPublicKey { get; set; }
 
         /// <summary>
-        ///     True if this session proved it holds the key the name was already tied to, rather than tying a free name to
-        ///     its key. Only then is <see cref="GrantedPermissions" /> trusted (see <see cref="GameLogic.PlayerRanks" />).
+        ///     Only then is <see cref="GrantedPermissions" /> trusted (see <see cref="GameLogic.PlayerRanks" />).
         /// </summary>
         public bool IdentityVerifiedThisSession { get; set; }
 
-        /// <summary>
-        ///     The rank given to this player by op, deop, promote or /login, kept across joins; null if none was given and
-        ///     the server's default applies. <see cref="Permissions" /> is the rank in effect now.
-        /// </summary>
         public Perms? GrantedPermissions { get; set; }
 
-        /// <summary>
-        ///     Kept across joins, so that leaving and coming back does not lift a mute.
-        /// </summary>
         public bool IsMuted { get; set; }
 
         public bool IsPermaDeath { get; set; }
@@ -82,9 +70,6 @@ namespace Nitrox.Server.Subnautica.Models
         public PlayerStatsData Stats { get; set; }
         public SubnauticaGameMode GameMode { get; set; }
 
-        /// <summary>
-        ///     Changes the player's game mode, also in the connection's context that players who join later are sent.
-        /// </summary>
         public void SetGameMode(SubnauticaGameMode gameMode)
         {
             GameMode = gameMode;
@@ -100,38 +85,18 @@ namespace Nitrox.Server.Subnautica.Models
         public ThreadSafeList<int> PinnedRecipePreferences { get; set; }
         public ThreadSafeDictionary<string, NitroxId> EquippedItems { get; set; }
         public ThreadSafeSet<NitroxId> OutOfCellVisibleEntities { get; set; } = [];
-        /// <summary>
-        ///     The PDA's unread markers of this player. A brand-new player has none, like a new game.
-        /// </summary>
         public ThreadSafeSet<PdaNotification> UnreadPdaNotifications { get; set; } = [];
-        /// <summary>
-        ///     False while the player is still loading the world. Entities handed to such a player are not simulated
-        ///     until it is done, so players who are already in the world are preferred.
-        /// </summary>
         public bool HasFinishedInitialSync { get; set; }
 
-        /// <summary>
-        ///     Where the player was when the server last looked at who should simulate the vehicles and bases around
-        ///     them (see <c>EntitySimulation.HandOverBySurroundings</c>); null in a new session.
-        /// </summary>
         public NitroxVector3? LastSurroundingsCheckPosition { get; set; }
 
         /// <summary>
-        ///     False until the game has said in this session where the player is. A new player's
-        ///     <see cref="Position" /> is the world's origin until then, which is a real place others can be near.
+        ///     Until then <see cref="Position" /> is the world's origin, which is a real place others can be near.
         /// </summary>
         public bool HasReportedPosition { get; set; }
 
-        /// <summary>
-        ///     What this player's game reported about the world around each Seamoth and Prawn Suit. Cleared when a
-        ///     session starts or ends.
-        /// </summary>
         public GameLogic.Entities.ReportedVehicleSurroundings ReportedVehicleSurroundings { get; } = new();
 
-        /// <summary>
-        ///     Where this player died and has not been back since, each shown to them alone as a beacon. Kept so that the
-        ///     beacons are still there after the player rejoins.
-        /// </summary>
         public ThreadSafeList<NitroxVector3> DeathMarkers { get; } = new();
         public bool InPrecursor { get; set; }
         public bool DisplaySurfaceWater { get; set; }
@@ -224,15 +189,12 @@ namespace Nitrox.Server.Subnautica.Models
         }
 
         /// <summary>
-        ///     How long a report that this player's client has no object for an entity (SimulationOwnershipRelease) counts, and how
-        ///     long after the entity was sent to it again a new report is taken as its spawn failing again rather than a new loss.
-        ///     A new loss after that is answered again; a client whose spawn keeps failing reports at most this often.
+        ///     How long a client's report that it has no object for an entity counts, and how long after a resend a new report is taken as the spawn failing again.
         /// </summary>
         public static readonly TimeSpan MISSING_REPORT_SPAN = TimeSpan.FromSeconds(5);
 
         public void RememberMissing(NitroxId id, DateTimeOffset now) => missingReportedAtById[id] = now;
 
-        /// <summary>A player who just reported the entity missing would only hand it back.</summary>
         public bool ReportedMissingRecently(NitroxId id, DateTimeOffset now) =>
             missingReportedAtById.TryGetValue(id, out DateTimeOffset reportedAt) && now - reportedAt < MISSING_REPORT_SPAN;
 
@@ -241,7 +203,6 @@ namespace Nitrox.Server.Subnautica.Models
         public bool WasSentAgainRecently(NitroxId id, DateTimeOffset now) =>
             sentAgainAtById.TryGetValue(id, out DateTimeOffset sentAt) && now - sentAt < MISSING_REPORT_SPAN;
 
-        /// <summary>The cells changed: what the client lacked may have come with them, or left with them.</summary>
         private void ForgetMissingReports()
         {
             missingReportedAtById.Clear();
@@ -271,20 +232,15 @@ namespace Nitrox.Server.Subnautica.Models
         }
 
         /// <summary>
-        ///     True if the player sees the entity now, or had loaded the cell it just left. A player who saw it leave has to
-        ///     hear of the move: their game then puts it where it went (in a cell it does not have, which removes it) instead of
-        ///     keeping it frozen at the edge of the cell, where a later destroy would never reach it.
+        ///     A player who saw the entity leave its cell has to hear of the move, or it stays frozen at the cell's edge.
         /// </summary>
-        /// <param name="previousCell">The cell the entity left with this move, or null if it stayed in its cell.</param>
         public bool SeesMove(WorldEntity entity, AbsoluteEntityCell? previousCell)
         {
             return CanSee(entity) || (previousCell != null && HasCellLoaded(previousCell));
         }
 
         /// <summary>
-        ///     Where the player is now. Inside a base or Cyclops the body is held by the sub, so a Cyclops that moved since
-        ///     the player last walked has taken the player along; <see cref="Position" /> only changes when the player
-        ///     moves.
+        ///     Inside a moving Cyclops this differs from <see cref="Position" />, which only changes when the player moves.
         /// </summary>
         public NitroxVector3 CurrentPosition => Entity?.Transform is { Parent: not null } transform ? transform.Position : Position;
 
@@ -292,7 +248,7 @@ namespace Nitrox.Server.Subnautica.Models
         {
             PlayerTeleported playerTeleported = new(Name, Position, destination, subRootID);
 
-            // "back" returns to where the player was, so it needs the sub the player was in, not the one of the destination
+            // "back" needs the sub the player was in, not the one of the destination
             LastStoredPosition = playerTeleported.DestinationFrom;
             LastStoredSubRootID = SubRootId;
             Position = playerTeleported.DestinationTo;

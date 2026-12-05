@@ -18,13 +18,7 @@ using Nitrox.Model.Platforms.OS.Shared;
 
 namespace Nitrox.Launcher.ViewModels;
 
-/// <summary>
-///     Shows this build's version and the launcher's installation backups.
-/// </summary>
-/// <remarks>
-///     No update check, download or changelog: these builds do not come from the official Nitrox releases, and an
-///     "update" from there replaces their files with official Nitrox, whose code cannot open their worlds.
-/// </remarks>
+// No update check: an official release would replace these files with code that cannot open their worlds
 internal partial class UpdatesViewModel(DialogService dialogService, Func<Window> mainWindowProvider, BackupService backupService) : RoutableViewModelBase
 {
     private readonly DialogService dialogService = dialogService;

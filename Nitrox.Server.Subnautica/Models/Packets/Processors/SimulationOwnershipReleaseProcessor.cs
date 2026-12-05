@@ -8,9 +8,8 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Handles a player's report that its game has no object for an entity. The simulation moves away from that player if it
-///     held it: without this the entity stays frozen for everyone, a base power source would neither generate nor lose what others
-///     take from it. An entity of a cell the player sees is sent to it again.
+///     A client's report that it has no object for an entity. The simulation moves away from it, or the entity stays
+///     frozen for everyone; an entity of a cell it sees is sent to it again.
 /// </summary>
 internal sealed class SimulationOwnershipReleaseProcessor(PlayerManager playerManager, EntitySimulation entitySimulation, EntityRegistry entityRegistry, BasePowerDiagnostics? basePowerDiagnostics = null)
     : IAuthPacketProcessor<SimulationOwnershipRelease>

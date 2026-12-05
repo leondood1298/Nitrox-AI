@@ -5,8 +5,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A trail the player reels in is gone for everybody (see <see cref="DiveReels" />), and other players see the arm and
-///     reel animation of calling it back (<c>DiveReel.UpdateEquipped</c> pulls the divereel_reset triggers right after this).
+///     A reeled-in trail is gone for everybody, and remote players see the reel-back animation (DiveReel.UpdateEquipped
+///     pulls the divereel_reset triggers right after this).
 /// </summary>
 public sealed partial class DiveReel_ResetNodes_Patch : NitroxPatch, IDynamicPatch
 {

@@ -11,43 +11,22 @@ using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Decides what is stored as the state of a base power source (solar panel, thermal plant, bioreactor, nuclear
-///     reactor). The level and fuel progress are simulated by one player, the source's simulating player, and only that
-///     player may set them; everything else is checked against that here.
+///     Stored state of base power sources. Only the simulating player may set the level and fuel progress.
 /// </summary>
 internal sealed class BasePowerManager(EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, BasePowerDiagnostics diagnostics, ILogger<BasePowerManager> logger)
 {
-    /// <summary>
-    ///     How far a reported level or fuel progress may lie outside its range and still be taken (it is clamped). A
-    ///     guess at more than float rounding can add to a value the game itself keeps inside the range.
-    /// </summary>
+    // Slack for float rounding outside the range; the value is clamped
     private const float POWER_TOLERANCE = 0.01f;
 
-    /// <summary>
-    ///     Upper bound for one consumption request. Clients batch a fraction of a second of use, so anything near the
-    ///     largest source capacity (a nuclear reactor) is not a real request.
-    /// </summary>
+    // Clients batch a fraction of a second of use, so a nuclear reactor's full capacity is never a real request
     internal const float MAX_CONSUMPTION_PER_REQUEST = BasePowerSourceTypes.NUCLEAR_MAX_POWER;
 
-    /// <summary>
-    ///     Highest thermal plant temperature that is stored. The game has no upper limit for the water temperature
-    ///     itself (a biome setting plus curves, plus up to 60 near a heat source), but a thermal plant treats everything
-    ///     from here up the same: ThermalPlant.AddPower gives full output and ThermalPlant.UpdateUI a full gauge. A
-    ///     higher stored value changes nothing, so no report needs to be believed beyond it.
-    /// </summary>
+    // From here up ThermalPlant.AddPower gives full output and ThermalPlant.UpdateUI a full gauge
     internal const float MAX_THERMAL_TEMPERATURE = 100f;
 
-    /// <summary>
-    ///     Guards every read-then-write of a source's stored state, so that a level update, a temperature report and a
-    ///     consumption the server applies itself cannot overwrite each other.
-    /// </summary>
     private readonly Lock stateLock = new();
 
-    /// <summary>
-    ///     The gate for a source's level and fuel progress. The simulating player already holds what it sent, so an
-    ///     accepted state only goes to the others. A sender that is refused keeps showing what it sent unless it is
-    ///     given the stored state back.
-    /// </summary>
+    // A refused sender keeps showing what it sent unless it is given the stored state back
     public MetadataUpdateResult AcceptState(Player sender, Entity source, PowerSourceMetadata requested)
     {
         if (TryAccept(sender, source, requested, out PowerSourceMetadata? accepted, out string reason))
@@ -61,25 +40,17 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
         }
 
         PowerSourceMetadata? stored = source.Metadata as PowerSourceMetadata;
-        // A simulating player sends a source's state up to once a second, so the diagnostics thin out the repeats of a
-        // rejection
         diagnostics.RecordRejected(source.Id, sender.SessionId, stored ?? WithinLimits(requested), reason);
         return stored != null ? MetadataUpdateResult.RejectAndCorrect(stored) : MetadataUpdateResult.Reject;
     }
 
-    /// <summary>
-    ///     Records a state sent for a source the server does not have: it was destroyed while the state travelled, or it
-    ///     only exists on that client. There is nothing to store and no stored state to answer with.
-    /// </summary>
+    // The source was destroyed while the state travelled, or only exists on that client
     public void RejectUnknownSource(Player sender, NitroxId sourceId)
     {
         diagnostics.RecordRejected(sourceId, sender.SessionId, new PowerSourceMetadata(0f, 0f, BasePowerSourceType.UNKNOWN), "unknown source entity");
     }
 
-    /// <summary>
-    ///     The gate for a thermal plant's temperature, which every player near the plant measures and reports. It is a
-    ///     ratchet (see ThermalPlant.QueryTemperature's Mathf.Max), so only the first report of a rise is news.
-    /// </summary>
+    // Every player near the plant reports it. It only rises (ThermalPlant.QueryTemperature uses Mathf.Max), so only a rise is news.
     public MetadataUpdateResult AcceptTemperature(Entity source, ThermalPlantMetadata report)
     {
         return TryApplyTemperature(source, report)
@@ -87,21 +58,13 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
             : MetadataUpdateResult.Reject;
     }
 
-    /// <summary>
-    ///     The gate for metadata of any other kind sent for an entity that holds power state. An entity has one
-    ///     metadata slot: taking it would erase the level and fuel progress, and the source would come back full for
-    ///     the next player who joins.
-    /// </summary>
+    // An entity has one metadata slot: other metadata would erase the power state and the source would come back full on the next join
     public MetadataUpdateResult RejectReplacement(Player sender, Entity source, EntityMetadata metadata)
     {
         logger.ZLogWarning($"[BasePower] Player {sender.Name} tried replacing the power state of source {source.Id} with {metadata.GetType().Name}");
         return MetadataUpdateResult.Reject;
     }
 
-    /// <summary>
-    ///     Stores <paramref name="requested" /> as the source's level and fuel progress when it comes from the player
-    ///     simulating the source and is possible for that kind of source.
-    /// </summary>
     public bool TryAccept(Player sender, Entity source, PowerSourceMetadata requested, [NotNullWhen(true)] out PowerSourceMetadata? accepted, out string reason)
     {
         lock (stateLock)
@@ -115,8 +78,7 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
 
             BasePowerSourceTypes.TryGetMaxPower(requested.SourceType, out float maxPower);
             BasePowerSourceTypes.TryGetMaxFuelProgress(requested.SourceType, out float maxFuelProgress);
-            // The thermal plant temperature shares this metadata slot. It comes from temperature reports, which any
-            // player sends, so the simulating player's state must not reset it.
+            // The thermal plant temperature shares this slot and comes from any player's reports, so keep it
             accepted = new PowerSourceMetadata(Math.Clamp(requested.Power, 0f, maxPower), Math.Clamp(requested.FuelConsumed, 0f, maxFuelProgress),
                 requested.SourceType, GetStoredTemperature(source.Metadata));
             source.Metadata = accepted;
@@ -124,15 +86,10 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
         }
     }
 
-    /// <summary>
-    ///     Stores a thermal plant temperature report: inside the power state when the source has one, so that the report
-    ///     does not take the place of that state, otherwise as the entity's metadata.
-    /// </summary>
-    /// <returns>False when the report is not a number, not higher than what is stored, or not for a thermal plant.</returns>
+    // Stored inside the power state when the source has one, so the report does not replace that state
     public bool TryApplyTemperature(Entity source, ThermalPlantMetadata report)
     {
-        // Any player may report a temperature, so without the second check a report could take the place of the
-        // metadata of anything: a vehicle, a Scanner Room camera, another kind of power source
+        // Any player may report a temperature; it must not replace the metadata of anything else
         if (!float.IsFinite(report.Temperature) || !IsThermalPlant(source))
         {
             return false;
@@ -157,12 +114,8 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
     }
 
     /// <summary>
-    ///     Decides what happens with energy that <paramref name="consumer" /> took from a source it does not simulate.
-    ///     Only the simulating player's level counts, so the request normally goes to that player to apply. When nobody
-    ///     simulates the source, the server takes it from the stored state itself.
+    ///     Energy taken from a source the consumer does not simulate goes to the simulating player; when nobody simulates it, the server applies it.
     /// </summary>
-    /// <param name="simulator">The player to pass the request to.</param>
-    /// <param name="accepted">The new stored state when the server applied the consumption.</param>
     public ConsumptionRoute RouteConsumption(Player consumer, Entity source, float amount, out Player? simulator, out PowerSourceMetadata? accepted)
     {
         ConsumptionRoute route = ConsumptionRoute.REJECTED;
@@ -174,8 +127,7 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
             accepted = null;
             if (!IsPowerSource(source))
             {
-                // Passing this on would make the player simulating the entity look for a power source that is not
-                // there and give the entity's simulation up
+                // Passed on, the simulating client would find no power source and give the entity's simulation up
                 reason = $"{source.GetType().Name} {source.TechType?.Name ?? "None"} is not a base power source";
             }
             else if (!float.IsFinite(amount) || amount <= 0f || amount > MAX_CONSUMPTION_PER_REQUEST)
@@ -184,7 +136,7 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
             }
             else if (simulator == consumer)
             {
-                // The simulating player's own consumption is already part of the level it simulates and sends
+                // Already part of the level it simulates
                 reason = "sender simulates this source itself";
             }
             else if (simulator != null)
@@ -204,14 +156,10 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
             stored = source.Metadata as PowerSourceMetadata;
         }
 
-        // A consumer reports several times a second. The diagnostics count every report and thin out the lines.
         diagnostics.RecordConsumption(source.Id, consumer.SessionId, simulator?.SessionId, amount, route, stored, reason);
         return route;
     }
 
-    /// <summary>
-    ///     The stored state of every source with the player simulating it, for the basepower command.
-    /// </summary>
     public List<SourceSnapshot> GetSources()
     {
         lock (stateLock)
@@ -223,10 +171,7 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
         }
     }
 
-    /// <summary>
-    ///     What a rejection is recorded with when the source has no stored state yet: the request, cut down to what a
-    ///     source of that type can hold.
-    /// </summary>
+    // What a rejection is recorded with when the source has no stored state yet
     private static PowerSourceMetadata WithinLimits(PowerSourceMetadata requested)
     {
         BasePowerSourceTypes.TryGetMaxPower(requested.SourceType, out float maxPower);
@@ -243,8 +188,7 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
 
     private string Validate(Player sender, Entity source, PowerSourceMetadata requested)
     {
-        // Without this a client whose simulation was handed on, or that never had it, could put a stale level in
-        // place of the one the simulating player keeps
+        // A client that lost or never had the simulation would otherwise overwrite the level with a stale one
         if (simulationOwnershipData.GetPlayerForLock(source.Id) != sender)
         {
             return "sender does not own source simulation";
@@ -290,16 +234,12 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
         string techType = entity.TechType?.Name ?? "None";
         if (techType == "None" && entity is not EscapePodPowerCellEntity)
         {
-            // The entity carries no tech type to check against
             return true;
         }
         return GetSourceType(entity) == sourceType;
     }
 
-    /// <summary>
-    ///     The kind of power source an entity's tech type says it is. A Lifepod cell carries no tech type; its entity type
-    ///     says what it is.
-    /// </summary>
+    // A Lifepod cell carries no tech type; its entity type says what it is.
     private static BasePowerSourceType GetSourceType(Entity entity) => entity is EscapePodPowerCellEntity ? BasePowerSourceType.ESCAPE_POD : entity.TechType?.Name switch
     {
         "SolarPanel" => BasePowerSourceType.SOLAR,
@@ -309,10 +249,7 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
         _ => BasePowerSourceType.UNKNOWN
     };
 
-    /// <summary>
-    ///     A source that has reported its state holds it as metadata. One that was just built, or a Lifepod cell that
-    ///     has not been reported yet, is known by what its entity is.
-    /// </summary>
+    // A source that has not reported its state yet (just built, or a Lifepod cell) is known by its entity type.
     private static bool IsPowerSource(Entity entity) =>
         entity.Metadata is PowerSourceMetadata ||
         (entity is ModuleEntity or InteriorPieceEntity or EscapePodPowerCellEntity && GetSourceType(entity) != BasePowerSourceType.UNKNOWN);

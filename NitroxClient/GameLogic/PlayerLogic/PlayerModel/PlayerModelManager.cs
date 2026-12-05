@@ -21,10 +21,7 @@ public class PlayerModelManager
         this.colorSwapManagers = colorSwapManagers;
     }
 
-    /// <summary>
-    ///     Textures being read, coloured or made at once. Each holds a pixel buffer, and the reading and the making take
-    ///     main-thread time, so a join with several bodies does not do them all in one frame.
-    /// </summary>
+    // Each holds a pixel buffer and takes main-thread time, so a join with several bodies does not do them all in one frame
     private const int MAX_TEXTURES_IN_FLIGHT = 2;
 
     private int texturesInFlight;
@@ -36,10 +33,7 @@ public class PlayerModelManager
         Multiplayer.Main.StartCoroutine(ApplyPlayerColor(player));
     }
 
-    /// <summary>
-    ///     One inactive copy of the signal prefab, cloned for every remote player. A new one per player stayed behind each
-    ///     time.
-    /// </summary>
+    // One inactive copy of the signal prefab, cloned for every remote player
     private GameObject signalPrototype;
 
     private bool loadingSignalPrototype;
@@ -67,8 +61,7 @@ public class PlayerModelManager
             go.transform.localPosition = new Vector3(0, 0.8f, 0);
             go.SetActive(false);
             // SignalPing is not required for player as we don't need to display text or anchor to a specific world position.
-            // The ping preferences also tell a remote player's signal from a story signal by its lack of SignalPing, so it
-            // must be gone before the ping registers.
+            // The ping preferences also tell a player's signal by its lack of SignalPing.
             Object.DestroyImmediate(go.GetComponent<SignalPing>());
             signalPrototype = go;
         }
@@ -113,9 +106,7 @@ public class PlayerModelManager
     }
 
     /// <summary>
-    ///     Puts the player's colour on their suit and gear. Each texture is read back from the GPU, coloured on a worker
-    ///     thread and made again over several frames, at most one main-thread step a frame; the body shows the coloured
-    ///     textures together once all are done.
+    ///     Each texture is read back from the GPU, coloured on a worker thread and made again, at most one main-thread step a frame.
     /// </summary>
     public IEnumerator ApplyPlayerColor(INitroxPlayer player)
     {
@@ -256,10 +247,7 @@ public class PlayerModelManager
         return true;
     }
 
-    /// <summary>
-    ///     A buffer for a texture's pixels, used again for the next texture of that size: they are large enough that
-    ///     making new ones for every body would bring on garbage collections.
-    /// </summary>
+    // Reused per size: new buffers for every body would bring on garbage collections
     private Color32[] RentPixels(int length)
     {
         if (!pixelBuffers.TryGetValue(length, out Stack<Color32[]> buffers))

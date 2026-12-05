@@ -6,8 +6,7 @@ namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
 ///     <see cref="FMOD_CustomEmitter.Play" /> starts the event before it calls <see cref="FMOD_CustomEmitter.OnPlay" />, so
-///     silencing has to happen here. A non-positional sound repeated for another player's action is faded by the distance
-///     to the emitter.
+///     silencing has to happen here. A non-positional sound replayed for a remote player is faded by distance.
 /// </summary>
 public sealed partial class FMOD_CustomEmitter_Play_Patch : NitroxPatch, IDynamicPatch
 {

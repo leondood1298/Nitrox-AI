@@ -48,14 +48,9 @@ public abstract class MovementReplicator : MonoBehaviour
         timeManager = this.Resolve<TimeManager>();
     }
 
-    /// <summary>
-    ///     The last movement received, kept after its snapshot has been used or has expired.
-    /// </summary>
     private MovementData latestReceived;
 
-    /// <summary>
-    ///     Puts the object at the last place its simulating player sent, for a game that takes the simulation over.
-    /// </summary>
+    // For when we take the simulation over
     public void MoveToLatestReceived()
     {
         if (latestReceived != null)
@@ -185,16 +180,11 @@ public abstract class MovementReplicator : MonoBehaviour
     {
         NOTHING,
         INTERPOLATE,
-        /// <summary>The copy is put exactly at the snapshot given as <c>from</c>.</summary>
         REST
     }
 
     /// <summary>
-    ///     Decides what the copy does this frame. A copy always ends exactly at the last place received: when the last
-    ///     snapshot is due and no newer one follows (the holder's vehicle came to rest, or froze in mid-fall and sends
-    ///     nothing more), or when the last one expires unused after a long frame. Waiting for a second snapshot to
-    ///     interpolate towards left the copy where the previous interpolation ended, metres short of a falling vehicle,
-    ///     until the holder's next safety broadcast.
+    ///     The copy always ends exactly at the last place received, also when no newer snapshot follows or the last one expires unused.
     /// </summary>
     internal static StepResult Step(ExpandableRingBuffer<Snapshot> buffer, float realTime, out Snapshot from, out Snapshot to, out float t)
     {
@@ -206,7 +196,7 @@ public abstract class MovementReplicator : MonoBehaviour
             return StepResult.NOTHING;
         }
 
-        // Sorting out expired nodes; the last one is the place to end at
+        // Sorting out expired nodes
         while (!buffer.IsEmpty() && buffer.First.IsExpired(realTime))
         {
             if (buffer.Count == 1)
@@ -237,7 +227,6 @@ public abstract class MovementReplicator : MonoBehaviour
             }
         }
 
-        // Nothing newer to interpolate towards: stay exactly at the last place received
         if (buffer.Count < 2)
         {
             from = buffer.First;

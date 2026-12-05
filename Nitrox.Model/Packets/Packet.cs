@@ -97,21 +97,13 @@ namespace Nitrox.Model.Packets
         public static Packet? Deserialize(byte[] data) => BinaryConverter.Deserialize<Wrapper>(data).Packet;
 
         /// <summary>
-        ///     Reads a packet from the first <paramref name="length" /> bytes of <paramref name="data" />, which may be a
-        ///     larger pooled buffer. Lengths and nesting inside the packet are held to those bytes.
+        ///     <paramref name="data" /> may be a larger pooled buffer; lengths inside the packet are held to its first <paramref name="length" /> bytes.
         /// </summary>
         /// <exception cref="InvalidDataException">The data is not a packet that fits in it.</exception>
         public static Packet? Deserialize(byte[] data, int length) => BinaryConverter.Deserialize<Wrapper>(new ReadOnlySpan<byte>(data, 0, length)).Packet;
 
-        /// <summary>
-        ///     The packet types in the order of the index the serializer writes before each packet.
-        /// </summary>
         private static Type[] packetTypesByUnionIndex = [];
 
-        /// <summary>
-        ///     Which type of packet serialized data holds, read from its first bytes without reading the packet.
-        /// </summary>
-        /// <returns>False if the data is too short or names no packet type.</returns>
         public static bool TryPeekType(ReadOnlySpan<byte> data, out Type? packetType)
         {
             packetType = null;

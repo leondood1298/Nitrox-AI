@@ -8,10 +8,7 @@ namespace Nitrox.Test;
 [TestClass]
 public static class SetupAssemblyInitializer
 {
-    /// <summary>
-    ///     Tests write logs, caches and settings like the real programs do; they must never land in the player's own
-    ///     Nitrox folder (%APPDATA%\Nitrox), so every test run gets a data folder of its own.
-    /// </summary>
+    // Keeps test logs, caches and settings out of the player's own Nitrox folder.
     public static string TestDataPath { get; } = Path.Combine(Path.GetTempPath(), $"NitroxTestData_{Guid.NewGuid():N}");
 
     [AssemblyInitialize]
@@ -32,7 +29,7 @@ public static class SetupAssemblyInitializer
         }
         catch (IOException)
         {
-            // The log file can still be held open by the logger; the folder is in the temp folder anyway.
+            // The logger may still hold the log file open.
         }
         catch (UnauthorizedAccessException)
         {

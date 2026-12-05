@@ -2,9 +2,7 @@ using NitroxClient.GameLogic.InitialSync.Abstract;
 
 namespace NitroxClient.GameLogic.InitialSync;
 
-/// <summary>
-///     Restores the active precursor teleporters before any teleporter spawns: a teleporter reads them once, when it starts.
-/// </summary>
+// Runs before any teleporter spawns: a teleporter reads the active ones once, when it starts
 public sealed class PrecursorTeleporterInitialSyncProcessor : InitialSyncProcessor
 {
     public PrecursorTeleporterInitialSyncProcessor(PrecursorTeleporters precursorTeleporters)

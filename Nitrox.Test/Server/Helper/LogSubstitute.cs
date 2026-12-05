@@ -4,15 +4,10 @@ using NSubstitute.Core;
 
 namespace Nitrox.Test.Server.Helper;
 
-/// <summary>
-///     Substituted loggers for tests of what is logged, and of what happens when logging fails.
-/// </summary>
 internal static class LogSubstitute
 {
     /// <summary>
-    ///     A logger that takes every level and adds each line it is given to <paramref name="entries" />. The line is
-    ///     formatted while the call runs: what ZLogger passes as the state goes back to its pool right after the call,
-    ///     so it cannot be read from the substitute's received calls later.
+    ///     Formats each line during the call: ZLogger returns the state to its pool right after it.
     /// </summary>
     public static ILogger<T> Capturing<T>(List<(LogLevel Level, string Message)> entries)
     {
@@ -29,9 +24,6 @@ internal static class LogSubstitute
         return logger;
     }
 
-    /// <summary>
-    ///     A logger whose sink is gone: every line that is written to it throws.
-    /// </summary>
     public static ILogger<T> Throwing<T>()
     {
         ILogger<T> logger = Substitute.For<ILogger<T>>();

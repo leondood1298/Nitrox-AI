@@ -45,10 +45,7 @@ internal sealed class SleepManager(IPacketSender packetSender, PlayerManager pla
         await BroadcastStatus();
     }
 
-    /// <summary>
-    ///     Everyone who has finished joining must be in bed for the night to pass. A player queued or on the loading
-    ///     screen does not count (their game drops the sleep packets until it is in the world).
-    /// </summary>
+    // A player queued or loading does not count: their client drops the sleep packets until it is in the world
     internal static int CountPlayersInGame(IEnumerable<Player> connectedPlayers, SessionId? leaving = null) =>
         connectedPlayers.Count(player => player.HasFinishedInitialSync && (!leaving.HasValue || !player.SessionId.Equals(leaving.Value)));
 
@@ -91,7 +88,6 @@ internal sealed class SleepManager(IPacketSender packetSender, PlayerManager pla
             return;
         }
 
-        // Players in the game, not sessions: a session may be in the main menu or the join queue
         int playersInGame = CountPlayersInGame(playerManager.ConnectedPlayers(), args.Session.Id);
 
         // Send to all players except the disconnecting one

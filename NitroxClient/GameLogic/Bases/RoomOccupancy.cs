@@ -5,9 +5,7 @@ using UnityEngine;
 namespace NitroxClient.GameLogic.Bases;
 
 /// <summary>
-///     Decides whether a piece of a base may be deconstructed in multiplayer: not while the base was just changed by
-///     another player or is out of sync (see <see cref="BuildUtils.DeconstructionAllowed" />), and a room or corridor not
-///     while any player, this one or another, is inside it.
+///     Blocks deconstructing a room or corridor while any player is inside it.
 /// </summary>
 public class RoomOccupancy(PlayerManager playerManager)
 {
@@ -53,9 +51,6 @@ public class RoomOccupancy(PlayerManager playerManager)
         }
     }
 
-    /// <summary>
-    ///     Whether a cell is in the cells a piece takes up, bounds included.
-    /// </summary>
     internal static bool IsWithin(int x, int y, int z, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) =>
         x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ;
 }

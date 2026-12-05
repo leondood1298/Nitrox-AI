@@ -24,9 +24,6 @@ public abstract class Modal
 
     private const float WINDOW_WIDTH = 700f;
     private const float TEXT_SIDE_PADDING = 30f;
-    /// <summary>
-    ///     How much of the screen a modal may cover at most, so its edges and buttons stay in view.
-    /// </summary>
     private const float SCREEN_SHARE = 0.9f;
 
     private GameObject modalSubWindow;
@@ -86,8 +83,7 @@ public abstract class Modal
 
     public IEnumerator ShowAsync()
     {
-        // Without the in-game menu (on the main menu) nothing can be shown, and a modal recorded as current would then block
-        // closing the in-game menu in the next world
+        // A modal recorded as current without the in-game menu would block closing it in the next world
         if (!IngameMenu.main)
         {
             Log.Warn($"Not showing {SubWindowName}: the in-game menu does not exist");
@@ -98,9 +94,6 @@ public abstract class Modal
         yield return ShowImplementation();
     }
 
-    /// <summary>
-    ///     Forgets the modal that was on screen, for when the in-game menu it lived in is gone or about to be replaced.
-    /// </summary>
     public static void ClearCurrent()
     {
         CurrentModal = null;
@@ -149,12 +142,10 @@ public abstract class Modal
             modalSubWindow = UnityEngine.Object.Instantiate(derivedSubWindow, IngameMenu.main.transform, false);
             modalSubWindow.name = SubWindowName;
 
-            // Styling. The sizes follow the text in ApplyLayout, once the window is shown.
             RectTransform main = modalSubWindow.GetComponent<RectTransform>();
             main.sizeDelta = new Vector2(WINDOW_WIDTH, Height);
 
-            // The text hangs from the window's top edge, so that a taller text grows the window instead of spilling over its
-            // top edge and the buttons
+            // Hung from the top edge, so a taller text grows the window instead of spilling over the buttons
             RectTransform messageTransform = modalSubWindow.FindChild("Header").GetComponent<RectTransform>();
             messageTransform.anchorMin = new Vector2(0.5f, 1f);
             messageTransform.anchorMax = new Vector2(0.5f, 1f);
@@ -165,7 +156,6 @@ public abstract class Modal
             TextMeshProUGUI header = messageTransform.GetComponent<TextMeshProUGUI>();
             header.enableWordWrapping = true;
             header.alignment = TextAlignmentOptions.Center;
-            // A text longer than the screen can hold (a server may give any kick reason) ends in "…" rather than running out
             header.overflowMode = TextOverflowModes.Ellipsis;
         }
 
@@ -181,7 +171,6 @@ public abstract class Modal
     private void UpdateModal()
     {
         text = modalSubWindow.FindChild("Header").GetComponent<TextMeshProUGUI>();
-        // Texts may be language keys, read in the language of the moment; any other text comes back unchanged
         text.text = Language.main.Get(ModalText);
 
         GameObject buttonYesObject = modalSubWindow.FindChild("ButtonYes");
@@ -210,9 +199,7 @@ public abstract class Modal
         }
     }
 
-    /// <summary>
-    ///     Sizes the window to its text. Runs while the window is active: TextMeshPro measures text reliably only then.
-    /// </summary>
+    // Runs while the window is active: TextMeshPro measures text reliably only then
     private void ApplyLayout()
     {
         RectTransform window = modalSubWindow.GetComponent<RectTransform>();
@@ -220,7 +207,6 @@ public abstract class Modal
 
         float windowWidth = Mathf.Min(WINDOW_WIDTH, available.x * SCREEN_SHARE);
         float textWidth = windowWidth - 2 * TEXT_SIDE_PADDING;
-        // Height given as a very large number: only the width may wrap the text while it is measured
         float preferredTextHeight = text.GetPreferredValues(text.text, textWidth, 100000f).y;
 
         RectTransform yesButtonTransform = modalSubWindow.FindChild("ButtonYes").GetComponent<RectTransform>();
@@ -243,9 +229,6 @@ public abstract class Modal
         }
     }
 
-    /// <summary>
-    ///     The screen's size in the window's own units, whatever the resolution and the canvas scaling.
-    /// </summary>
     private static Vector2 GetAvailableSize(RectTransform window)
     {
         Canvas canvas = window.GetComponentInParent<Canvas>();
@@ -273,7 +256,6 @@ public abstract class Modal
         IngameMenu.main.Select();
         yield return new WaitForEndOfFrame();
         IngameMenu.main.ChangeSubscreen(SubWindowName);
-        // Same frame as the activation, so the window is never drawn at its old size
         ApplyLayout();
         yield return new WaitForEndOfFrame();
         if (FreezeGame)

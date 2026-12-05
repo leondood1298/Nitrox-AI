@@ -9,9 +9,6 @@ public class AnimationController : MonoBehaviour
 {
     private const float SMOOTHING_SPEED = 4f;
 
-    /// <summary>
-    ///     A few frames at any frame rate the game is playable at.
-    /// </summary>
     private const float MINIMUM_SWITCH_ON_SECONDS = 0.1f;
 
     private static readonly int VIEW_TURN = Animator.StringToHash("view_turn");
@@ -25,10 +22,7 @@ public class AnimationController : MonoBehaviour
     public Quaternion AimingRotation { get; set; }
     public Vector3 Velocity { get; set; }
 
-    /// <summary>
-    ///     When set, gives the world velocity each physics step instead of <see cref="Velocity" />: inside a Cyclops the
-    ///     speed is worked out from packets as they arrive and has to fall to zero when they stop.
-    /// </summary>
+    // Used instead of Velocity inside a Cyclops, where the speed has to fall to zero when packets stop
     public Func<Vector3>? VelocityProvider { get; set; }
 
     public Quaternion BodyRotation { get; set; }
@@ -51,10 +45,7 @@ public class AnimationController : MonoBehaviour
         ApplyCinematicsEnabled();
     }
 
-    /// <summary>
-    ///     <c>ArmsController.Update</c> keeps <c>cinematics_enabled</c> at "not in VR" for the local player every frame,
-    ///     in and out of cinematics. It does not run for this body, so it is set here, once and after every rebind.
-    /// </summary>
+    // ArmsController.Update sets this every frame for the local player only
     public void ApplyCinematicsEnabled()
     {
         SafeAnimator.SetBool(animator, "cinematics_enabled", !GameOptions.GetVrAnimationMode());
@@ -92,10 +83,6 @@ public class AnimationController : MonoBehaviour
 		set => animator.SetBool(name, value);
 	}
 
-    /// <summary>
-    ///     Like the game's <see cref="SafeAnimator" />: a parameter that this animator does not have is left alone instead
-    ///     of logging a warning every time.
-    /// </summary>
     public void SetBoolIfPresent(string name, bool value)
     {
         SafeAnimator.SetBool(animator, name, value);
@@ -122,10 +109,8 @@ public class AnimationController : MonoBehaviour
     }
 
     /// <summary>
-    ///     What the arms aim a held tool at (the AimIK of each arm). The body is a copy of the local player's, whose aim
-    ///     follows the local camera's look target: this one is placed the same way in front of this player's eyes.
+    ///     What the arms' AimIK aims a held tool at, placed in front of this player's eyes like the local camera's look target.
     /// </summary>
-    /// <param name="offsetFromEyes">Where the target rests in front of the camera, in the camera's frame.</param>
     public void SetLookTarget(Transform lookTarget, Vector3 offsetFromEyes)
     {
         this.lookTarget = lookTarget;
@@ -139,16 +124,12 @@ public class AnimationController : MonoBehaviour
         {
             return;
         }
-        // The camera pivots on the player's origin, which is also this model's (the body is a copy of Player/body).
-        // Its pitch is the one the animation is given (view_pitch), turned with the body.
+        // The camera pivots on the player's origin with the animation's view_pitch
         Quaternion view = transform.rotation * Quaternion.Euler(-smoothViewPitch, 0f, 0f);
         lookTarget.position = transform.position + view * lookTargetOffset;
     }
 
-    /// <summary>
-    ///     As <c>ArmsController.SetPlayerSpeedParameters</c> does from the local camera: how fast the player turns, from
-    ///     how fast this body turns.
-    /// </summary>
+    // As ArmsController.SetPlayerSpeedParameters, from how fast this body turns
     private void UpdateViewTurn()
     {
         float deltaTime = Time.deltaTime;
@@ -162,8 +143,7 @@ public class AnimationController : MonoBehaviour
     }
 
     /// <summary>
-    ///     Sets a switch that the player's own game may only have on for a single frame, such as a tool swing. It is kept
-    ///     on long enough for the animator to act on it.
+    ///     A switch the remote client may only have on for a frame (a tool swing) is kept on long enough for the animator to act on it.
     /// </summary>
     public void SetSwitch(string name, bool value)
     {

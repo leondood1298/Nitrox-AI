@@ -4,9 +4,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Marks the power cost of starting a craft as coming from a consumer that runs on one client only, so it is
-///     reported to whoever simulates the power source. GhostCrafter.Craft is the only caller and runs for the crafting
-///     player alone; other players replay the craft through CrafterLogic.Craft, which does not charge power.
+///     The power cost of starting a craft is paid on the crafting client only (GhostCrafter.Craft is the only caller),
+///     so it is reported to whoever simulates the power source.
 /// </summary>
 public sealed partial class CrafterLogic_ConsumeEnergy_Patch : NitroxPatch, IDynamicPatch
 {

@@ -31,36 +31,31 @@ internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, Joinin
 
         if (context.Sender.HasFinishedInitialSync)
         {
-            // A game reports this once per join; a repeat would announce the player again
+            // A repeat would announce the player again
             return;
         }
         context.Sender.HasFinishedInitialSync = true;
         await joiningManager.SyncFinishedAsync(context.Sender);
 
-        // A vehicle hanging next to a player who joins is held by a far player; the cells this player reported while
-        // loading did not count yet.
+        // The cells this player reported while loading did not count yet
         List<SimulatedEntity> handOvers = [];
         entitySimulation.HandOverBySurroundings(context.Sender, EntitySimulation.HandOverTrigger.SYNC_FINISHED, handOvers);
         await entitySimulation.BroadcastSimulationChanges(handOvers);
 
-        // The world and the other players exist on the joining client now, so it can show who is lying in bed.
+        // The world and the other players exist on the joining client now, so it can show what they are doing
         foreach (BedEnterAnimation lyingDown in bedOccupancy.GetAnnouncementsFor(context.Sender.SessionId))
         {
             await context.ReplyAsync(lyingDown);
         }
-        // And who is holding up their PDA or using a tool.
         foreach (AnimationChangeEvent switchedOn in animationStates.GetAnnouncementsFor(context.Sender.SessionId))
         {
             await context.ReplyAsync(switchedOn);
         }
-        // And what everyone holds and where they sit.
         foreach (Packet holdingOrSeated in handAndSeatStates.GetAnnouncementsFor(context.Sender.SessionId))
         {
             await context.ReplyAsync(holdingOrSeated);
         }
-        // And who is controlling which Scanner Room camera.
         await scannerRoomManager.SendControlGrantsAsync(context.Sender.SessionId);
-        // And which looping sounds play (a heated knife, a gun terminal): their start was announced before this player came.
         FMODActiveLoops activeLoops = soundLoops.GetActiveLoops();
         if (activeLoops.Loops.Count > 0)
         {

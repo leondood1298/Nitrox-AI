@@ -12,14 +12,10 @@ public class PowerSourceMetadataProcessor : EntityMetadataProcessor<PowerSourceM
     {
         if (gameObject.TryGetComponent(out PowerSource powerSource))
         {
-            // Whatever arrives here is the newest state: updates come in order, and one that arrived before this
-            // object had spawned was kept for it (see EntityMetadataManager.TakeNewest)
-            // What PowerSource.SetPower does, without it: that is the game's regeneration of a Lifepod cell, which only
-            // the player simulating the cell may run (PowerSource_SetPower_Patch)
+            // Not PowerSource.SetPower, which only the simulating client may run (PowerSource_SetPower_Patch)
             powerSource.power = Mathf.Clamp(metadata.Power, 0f, powerSource.maxPower);
             BasePowerSources.SetFuelConsumed(powerSource, metadata.SourceType, metadata.FuelConsumed);
-            // The game only ever raises the temperature. Without the stored one a restored thermal plant forgets the
-            // peak it reached (e.g. from a geyser).
+            // The game only ever raises the temperature, so a restored thermal plant would forget its peak
             if (metadata.Temperature > 0f && gameObject.TryGetComponent(out ThermalPlant thermalPlant))
             {
                 thermalPlant.temperature = Mathf.Max(thermalPlant.temperature, metadata.Temperature);
@@ -33,10 +29,7 @@ public class PowerSourceMetadataProcessor : EntityMetadataProcessor<PowerSourceM
         }
     }
 
-    /// <summary>
-    ///     Diagnostics only: the states applied while this player joins, and afterwards the states the server sent
-    ///     back in place of one it refused.
-    /// </summary>
+    // Diagnostics: states applied while joining, and afterwards the server's answers to refused states
     private void RecordApply(NitroxId? sourceId, PowerSourceMetadata metadata, bool objectFound)
     {
         if (!Multiplayer.Active)
@@ -52,7 +45,6 @@ public class PowerSourceMetadataProcessor : EntityMetadataProcessor<PowerSourceM
         }
         if (sourceId != null && BasePowerSources.IsAnswerToRefusedState(Resolve<SimulationOwnership>().HasAnyLockType(sourceId), !BasePowerSources.IsRebuildingBases()))
         {
-            // The answer carries the stored state and no reason; the server's own line for this source has it
             Resolve<BasePowerClientDiagnostics>().RecordSourceRejected(sourceId, metadata, "server_restored_stored_state");
         }
     }

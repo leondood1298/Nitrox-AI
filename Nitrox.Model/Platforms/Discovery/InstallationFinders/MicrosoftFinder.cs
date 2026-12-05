@@ -27,10 +27,7 @@ public sealed class MicrosoftFinder : IGameFinder
         return Error($"Game installation directory was not found in {string.Join(", ", candidates)}. Please enter the path to the '{gameInfo.Name}' installation");
     }
 
-    /// <summary>
-    ///     The store's default folder on every drive. The drive root keeps its separator: "C:" alone would mean the current
-    ///     folder of drive C.
-    /// </summary>
+    // The drive root keeps its separator: "C:" alone would mean the current folder of drive C.
     internal static IEnumerable<string> CandidatePaths(IEnumerable<string> driveRoots, string gameName) =>
         driveRoots.Select(root => Path.Combine(root, "XboxGames", gameName, "Content"));
 

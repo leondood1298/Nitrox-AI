@@ -4,8 +4,7 @@ using NitroxClient.GameLogic.Settings;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The game saves its options with the static settings as they are; during a session PDA pause is forced off, so the
-///     player's own value is put in place while the options are read or written.
+///     PDA pause is forced off during a session, so the player's own value is put back while the options are read or written.
 /// </summary>
 public sealed partial class GameSettings_SerializeMiscSettings_Patch : NitroxPatch, IDynamicPatch
 {

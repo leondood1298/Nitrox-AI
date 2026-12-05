@@ -4,15 +4,12 @@ using Nitrox.Model.DataStructures;
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
 /// <summary>
-///     Leaks of base cells that were welded shut. A cell damaged again opens a leak with a new id, so a
-///     <see cref="BaseLeakEntity" /> naming a repaired leak was sent before its sender heard of the repair. Applied after
-///     the repair, it would open the leak again where nothing closes it any more.
+///     Welded leaks. A new leak gets a new id, so a <see cref="BaseLeakEntity" /> naming a repaired one is stale and must not reopen it.
 /// </summary>
 public sealed class RepairedBaseLeaks
 {
     private readonly HashSet<NitroxId> leakIds = [];
 
-    /// <returns>False if the leak was repaired before (two welders closed it at the same moment).</returns>
     public bool Add(NitroxId leakId)
     {
         lock (leakIds)

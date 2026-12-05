@@ -6,8 +6,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Remembers the cinematic each player is in, for players who join during it, and relays it under the sender's own
-///     session.
+///     Remembers each player's cinematic for players who join during it.
 /// </summary>
 internal sealed class PlayerCinematicControllerCallProcessor(PlayerHandAndSeatStates handAndSeatStates) : IAuthPacketProcessor<PlayerCinematicControllerCall>
 {

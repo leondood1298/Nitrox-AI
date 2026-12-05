@@ -5,9 +5,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A Sea Dragon's hold hurts the Prawn Suit without naming a dealer to LiveMixin.TakeDamage, and only in the game that simulates
-///     the Sea Dragon (the others cancel it, see SeaDragonGrabExosuitProcessor): marks it as an attack of this game so that
-///     <see cref="CreatureHealthManager" /> sends it to the Prawn Suit's simulating player.
+///     A Sea Dragon's hold calls LiveMixin.TakeDamage without a dealer, only on the client simulating the Sea Dragon. Marks it
+///     as our attack so <see cref="CreatureHealthManager" /> sends it to the client simulating the Prawn Suit.
 /// </summary>
 public sealed partial class SeaDragon_DamageExosuit_Patch : NitroxPatch, IDynamicPatch
 {

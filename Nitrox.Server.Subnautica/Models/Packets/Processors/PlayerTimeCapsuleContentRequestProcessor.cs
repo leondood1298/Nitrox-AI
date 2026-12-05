@@ -8,8 +8,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Sends a rocket's time capsule as it is now to a player who opens it, when that player's game showed another
-///     rocket's capsule before. The items of a capsule nobody shows stay its children here.
+///     Sent when the player's client showed another rocket's capsule before. A capsule nobody shows keeps its items as children here.
 /// </summary>
 internal sealed class PlayerTimeCapsuleContentRequestProcessor(EntityRegistry entityRegistry, ILogger<PlayerTimeCapsuleContentRequestProcessor> logger)
     : IAuthPacketProcessor<PlayerTimeCapsuleContentRequest>

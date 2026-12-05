@@ -7,16 +7,11 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A creature bites, which the other games show if it is a Stalker or Sand Shark, see <see cref="CreatureBites" />.
-/// </summary>
 public sealed partial class MeleeAttack_OnTouch_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((MeleeAttack t) => t.OnTouch(default(Collider)));
 
     /*
-     * if (this.CanBite(target))
-     * {
      *     this.timeLastBite = Time.time;
      *     MeleeAttack_OnTouch_Patch.Bit(this);   <--- [INSERTED LINE]
      */

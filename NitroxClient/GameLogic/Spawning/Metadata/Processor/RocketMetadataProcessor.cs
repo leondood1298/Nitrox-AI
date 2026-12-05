@@ -34,7 +34,6 @@ public class RocketMetadataProcessor : EntityMetadataProcessor<RocketMetadata>
 
         using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
         {
-            // The elevator only exists from the gantry on, and a rocket that has just spawned is at stage 0
             UpdateStage(rocket, metadata);
             UpdateElevator(rocket, metadata);
             UpdatePreflightChecks(rocket, metadata);
@@ -71,7 +70,6 @@ public class RocketMetadataProcessor : EntityMetadataProcessor<RocketMetadata>
             // For all others, just force the completion of that stage.
             if (lastStageToBuild && allowConstructorBots)
             {
-                // Another player builds this stage now: it sounds as it does for the builder
                 GameObject build = rocket.StartRocketConstruction();
                 rocketConstructor.SendBuildBots(build);
             }
@@ -85,8 +83,7 @@ public class RocketMetadataProcessor : EntityMetadataProcessor<RocketMetadata>
     }
 
     /// <summary>
-    ///     What <see cref="Rocket.StartRocketConstruction" /> does without its stage sounds: a rocket that is restored for
-    ///     a player who joins or arrives would play them once for every stage built before.
+    ///     <see cref="Rocket.StartRocketConstruction" /> without its stage sounds, which a restored rocket would play for every stage.
     /// </summary>
     private static GameObject StartRocketConstructionSilently(Rocket rocket)
     {
@@ -134,8 +131,7 @@ public class RocketMetadataProcessor : EntityMetadataProcessor<RocketMetadata>
     }
 
     /// <summary>
-    ///     What <see cref="RocketPreflightCheckManager.CompletePreflightCheck" /> does without its voice lines: they belong to
-    ///     the player who completed the check, and a joiner would hear every completed check again.
+    ///     <see cref="RocketPreflightCheckManager.CompletePreflightCheck" /> without its voice lines, which belong to the player who completed the check.
     /// </summary>
     private static void MarkPreflightCheckComplete(RocketPreflightCheckManager rocketPreflightCheckManager, PreflightCheck preflightCheck)
     {

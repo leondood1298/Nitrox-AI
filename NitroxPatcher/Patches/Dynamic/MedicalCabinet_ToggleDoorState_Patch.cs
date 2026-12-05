@@ -4,8 +4,7 @@ using NitroxClient.GameLogic.FMOD;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The door of a cabinet whose medkit another player took closes here two seconds later, through <c>Invoke</c>: the
-///     player who took it already plays and sends that sound (see MedicalCabinetMetadataProcessor).
+///     A cabinet whose medkit a remote player took closes its door here later through Invoke, silently: that player sends the sound.
 /// </summary>
 public sealed partial class MedicalCabinet_ToggleDoorState_Patch : NitroxPatch, IDynamicPatch
 {

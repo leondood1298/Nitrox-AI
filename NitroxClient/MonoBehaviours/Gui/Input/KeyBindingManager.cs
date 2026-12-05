@@ -15,9 +15,7 @@ public static class KeyBindingManager
         new PingKeyBindingAction()
     ];
 
-    /// <summary>
-    ///     The game button a Nitrox binding was registered as: they are numbered from <see cref="NITROX_BASE_ID" /> in list order.
-    /// </summary>
+    // Nitrox bindings are numbered from NITROX_BASE_ID in list order
     public static GameInput.Button GetButton<T>() where T : KeyBinding
     {
         int index = KeyBindings.FindIndex(binding => binding is T);

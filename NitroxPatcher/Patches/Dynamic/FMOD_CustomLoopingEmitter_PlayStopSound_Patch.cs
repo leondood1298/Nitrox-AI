@@ -4,8 +4,7 @@ using NitroxClient.GameLogic.FMOD;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The closing sound of a looping emitter is a sound like any other: silenced while sounds are. It is not sent: the
-///     other games stop their copy of the emitter, which plays its own closing sound.
+///     Not sent: the other clients stop their copy of the emitter, which plays its own closing sound.
 /// </summary>
 public sealed partial class FMOD_CustomLoopingEmitter_PlayStopSound_Patch : NitroxPatch, IDynamicPatch
 {

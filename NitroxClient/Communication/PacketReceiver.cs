@@ -30,11 +30,7 @@ public class PacketReceiver
     /// </summary>
     public void ConsumePackets<TExtra>(Action<Packet, TExtra> consumer, TExtra extraParameter) => ConsumePackets(consumer, extraParameter, static _ => false);
 
-    /// <summary>
-    ///     Like <see cref="ConsumePackets{TExtra}(Action{Packet, TExtra}, TExtra)" />, but stops once
-    ///     <paramref name="outOfTime" /> says so, leaving the rest queued in order for the next call. At least one packet is
-    ///     handled per call, so that the queue always moves.
-    /// </summary>
+    // Leaves the rest queued once out of time; at least one packet is handled per call so the queue always moves
     public void ConsumePackets<TExtra>(Action<Packet, TExtra> consumer, TExtra extraParameter, Func<TExtra, bool> outOfTime)
     {
         Packet? packet = GetNextPacket();

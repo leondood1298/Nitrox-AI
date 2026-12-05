@@ -4,10 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     A player opened or closed the lid of a waterproof locker. It carries the state, not a toggle, so that a game that
-///     missed a change does not show the lid the wrong way round from then on.
-/// </summary>
+// Carries the lid state rather than a toggle, so a client that missed a change does not stay inverted
 [Serializable]
 public sealed class SmallStorageLidChanged : Packet
 {

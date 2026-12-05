@@ -4,9 +4,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     An item given to a player whose inventory is full (a crafted item, a battery swapped out of a tool, the water of a
-///     stillsuit) waits until there is room. The server is told at once that the player has it: hearing of it only once
-///     there is room, it would lose the item if the player left first.
+///     An item for a full inventory waits until there is room. The server is told at once, or it would lose the item if
+///     the player left first.
 /// </summary>
 public sealed partial class Inventory_AddPending_Patch : NitroxPatch, IDynamicPatch
 {

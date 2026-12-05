@@ -10,21 +10,11 @@ using NitroxClient.Communication.Abstract;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Compact client-side evidence for Scanner Room requests and canonical applies.
-///     It intentionally omits movement, and battery and health that stay within their band.
-///     <p />
-///     Line shape (see <see cref="DiagnosticLineFormat" />):
-///     <c>[SRD1] n= ep= side=C sid= ev= out= room= cam= slot= rev= reason=</c>. <c>sid</c> is this client's own
-///     session id, the same number the server prints for this player's requests. <c>rev</c> is the revision of the
-///     preview a preview event is about. Outcomes: <c>ok</c> (applied or sent), <c>reject</c> (refused by the server or
-///     by this client), <c>stale</c> (older than what is already applied), <c>pending</c> (waiting for a game object),
-///     <c>diverge</c> (the game object does not match the server's state). Everything but <c>ok</c> is thinned out
-///     when it repeats and then says how often it happened (<c>rep=</c>).
+///     Client-side [SRD1] log lines for Scanner Room requests and applies (see <see cref="DiagnosticLineFormat" />).
+///     Outcomes: <c>ok</c>, <c>reject</c>, <c>stale</c>, <c>pending</c> (waiting for a game object), <c>diverge</c> (the game object does not match the server's state).
 /// </summary>
 public sealed class ScannerRoomClientDiagnostics
 {
-    // Guesses, not measurements: enough lines to follow a test step, and a fixed bound on what a long session keeps
-    // in memory.
     internal const int HISTORY_CAPACITY = 128;
     private const int REPEAT_KEY_CAPACITY = 128;
 
@@ -41,20 +31,12 @@ public sealed class ScannerRoomClientDiagnostics
 
     internal string Epoch => epoch;
 
-    /// <summary>
-    ///     How often recording or writing a line failed. Such a failure is swallowed, because these calls sit in the
-    ///     middle of the game code they observe.
-    /// </summary>
     internal long OwnFailures => Interlocked.Read(ref ownFailures);
 
     public ScannerRoomClientDiagnostics() : this(static () => null, static () => DateTimeOffset.UtcNow)
     {
     }
 
-    /// <summary>
-    ///     Used by the client's service container, so every line can carry the session id the server knows this
-    ///     player by.
-    /// </summary>
     public ScannerRoomClientDiagnostics(IMultiplayerSession multiplayerSession) : this(() => multiplayerSession.Reservation?.SessionId,
         static () => DateTimeOffset.UtcNow)
     {
@@ -67,7 +49,7 @@ public sealed class ScannerRoomClientDiagnostics
     }
 
     /// <summary>
-    ///     Never throws: a failure in here must not abort the dock, control or restore step that reported the event.
+    ///     Never throws: a failure here must not abort the step that reported the event.
     /// </summary>
     internal string Record(string eventName, string outcome, NitroxId? cameraId = null, NitroxId? roomId = null,
         long? revision = null, int? slot = null, string? reason = null)
@@ -94,8 +76,7 @@ public sealed class ScannerRoomClientDiagnostics
             string room = DiagnosticLineFormat.ShortId(roomId, false);
             string camera = DiagnosticLineFormat.ShortId(cameraId, true);
             string reasonToken = DiagnosticLineFormat.Token(reason);
-            // A transition that went through is always written. Anything else can repeat for as long as its cause
-            // lasts (a rejection on every packet, a camera object that never arrives), so its repeats are thinned out.
+            // Anything but "ok" can repeat for as long as its cause lasts, so its repeats are thinned out
             long occurrences = 1;
             bool write = outcome == "ok" || repeatSampler.Observe($"{eventName}|{outcome}|{room}|{camera}|{DiagnosticLineFormat.Number(slot)}|{reasonToken}", out occurrences);
             line = $"{DiagnosticLineFormat.Header(DiagnosticLineFormat.SCANNER_ROOM_TAG, sequence, epoch, DiagnosticLineFormat.CLIENT_SIDE, sessionId, eventName, outcome)} room={room} cam={camera} slot={DiagnosticLineFormat.Number(slot)} rev={DiagnosticLineFormat.Number(revision)}{(occurrences > 1 ? $" rep={DiagnosticLineFormat.Number(occurrences)}" : "")} reason={reasonToken}";
@@ -144,9 +125,7 @@ public sealed class ScannerRoomClientDiagnostics
     internal static int HealthBand(float health) => MapRoomCameraMetadata.GetComponentBand(health, MapRoomCameraMetadata.MAX_HEALTH);
 
     /// <summary>
-    ///     Writes one marker before the first event of a session. Its UTC stamp, next to the log's own local time,
-    ///     lines this log up with the server log and the other client's log; its <c>sid</c> says which of the server's
-    ///     players this log belongs to.
+    ///     Writes one marker before the first event; its UTC stamp lines this log up with the server's and the other clients' logs.
     /// </summary>
     private void AnnounceEpoch(SessionId? sessionId)
     {
@@ -166,7 +145,7 @@ public sealed class ScannerRoomClientDiagnostics
         }
         catch (Exception)
         {
-            // The session is torn down while late packets are still being applied. The event is still worth a line.
+            // The session may be torn down while late packets are still being applied
             return null;
         }
     }
@@ -183,9 +162,6 @@ public sealed class ScannerRoomClientDiagnostics
         }
     }
 
-    /// <summary>
-    ///     Writes a line without letting a failing log sink undo the bookkeeping already done for the event.
-    /// </summary>
     private void Write(string line, bool warning)
     {
         try

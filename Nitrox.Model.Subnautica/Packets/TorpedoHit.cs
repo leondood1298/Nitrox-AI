@@ -13,8 +13,7 @@ public class TorpedoHit : Packet
     public NitroxQuaternion Rotation { get; }
 
     /// <summary>
-    ///     True when the torpedo struck something, which the game explodes twice (Bullet.Update calls OnHit, then Deactivate empties
-    ///     its energy and the same Update calls OnEnergyDepleted). False when it ran out of energy, which explodes it once.
+    ///     A struck torpedo explodes twice in the game (Bullet.Update calls OnHit, then OnEnergyDepleted); one out of energy explodes once.
     /// </summary>
     public bool Collided { get; }
 

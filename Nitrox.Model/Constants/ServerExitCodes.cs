@@ -9,9 +9,6 @@ public static class ServerExitCodes
     public const int PORT_UNAVAILABLE = 4;
     public const int WORLD_IN_USE = 5;
 
-    /// <summary>
-    ///     What the launcher shows below the server's output once it has stopped.
-    /// </summary>
     public static string Describe(int? exitCode) => exitCode switch
     {
         null or 0 => "Server stopped.",

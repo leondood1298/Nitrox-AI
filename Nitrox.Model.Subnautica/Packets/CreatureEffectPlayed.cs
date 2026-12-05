@@ -4,12 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     Something a creature of the sender's game did beyond moving and biting, which the other games play on their copy:
-///     a Gasopod releasing its pods, a Crabsquid's EMP blast, a Mesmer starting or ending its hypnosis of a player, a Bleeder
-///     latching onto a player, a Crashfish attacking, swelling up and exploding. Only the creature's simulating player
-///     sends it.
-/// </summary>
+// A creature effect beyond moving and biting, sent by the simulating client for the others to play on their copy
 [Serializable]
 public class CreatureEffectPlayed : Packet
 {
@@ -17,14 +12,9 @@ public class CreatureEffectPlayed : Packet
 
     public CreatureEffect Effect { get; }
 
-    /// <summary>
-    ///     Seeds the game's random numbers while the effect plays, so that every game makes the same pods.
-    /// </summary>
+    // Seeds the game's random numbers while the effect plays, so every client makes the same pods
     public int Seed { get; }
 
-    /// <summary>
-    ///     The player the effect is on, for a hypnosis.
-    /// </summary>
     public Optional<NitroxId> TargetId { get; }
 
     public CreatureEffectPlayed(NitroxId creatureId, CreatureEffect effect, int seed, Optional<NitroxId> targetId)
@@ -42,24 +32,15 @@ public class CreatureEffectPlayed : Packet
         HYPNOSIS_STARTED,
         HYPNOSIS_ENDED,
 
-        /// <summary>
-        ///     A Bleeder touched the player <see cref="TargetId" />, who takes it on their arm.
-        /// </summary>
         BLEEDER_ATTACHED,
 
-        /// <summary>
-        ///     A Crashfish darted out of its home to attack (Crash.AttackLastTarget): angry, lunging, its attack sound.
-        /// </summary>
+        // Crash.AttackLastTarget
         CRASH_ATTACKING,
 
-        /// <summary>
-        ///     A Crashfish started to swell up (Crash.Inflate), to explode 2.5 s later.
-        /// </summary>
+        // Crash.Inflate
         CRASH_INFLATING,
 
-        /// <summary>
-        ///     A Crashfish exploded (Crash.Detonate). Each game shows the explosion and hurts its own player with it.
-        /// </summary>
+        // Crash.Detonate; each client hurts its own local player with it
         CRASH_DETONATED
     }
 }

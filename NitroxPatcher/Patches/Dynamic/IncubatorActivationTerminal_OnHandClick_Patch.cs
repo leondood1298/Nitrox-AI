@@ -4,8 +4,7 @@ using NitroxClient.GameLogic.PlayerLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The incubator is only powered when the inserting player's cinematic ends. Until then another player's click would
-///     take that player's ion cube for nothing.
+///     Until the inserting player's cinematic ends, another player's click would take their ion cube for nothing.
 /// </summary>
 public sealed partial class IncubatorActivationTerminal_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {

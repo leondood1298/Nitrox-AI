@@ -117,9 +117,6 @@ public class LocalPlayer : ILocalNitroxPlayer
         }
     }
 
-    /// <summary>
-    ///     The player reached one of their death beacons, which is then gone for their next sessions too.
-    /// </summary>
     public void DeathMarkerReached(NitroxVector3 position)
     {
         packetSender.Send(new DeathMarkerReached(position));
@@ -182,9 +179,8 @@ public class LocalPlayer : ILocalNitroxPlayer
             }
         }
 
-        // These follow the local player whichever body they are on (BreathingSound.Start takes Utils.GetLocalPlayer,
-        // PlayerBreathBubbles.Start the Player above it, which a copy has none of): a copy would breathe with the local
-        // player. A remote body gets its own breathing and bubbles (RemotePlayer.SetupPlayerSounds).
+        // BreathingSound and PlayerBreathBubbles follow the local player whichever body they are on;
+        // a remote body gets its own (RemotePlayer.SetupPlayerSounds)
         int removed = 0;
         foreach (BreathingSound breathing in clone.GetComponentsInChildren<BreathingSound>(true))
         {

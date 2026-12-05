@@ -9,22 +9,12 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
 /// <summary>
-///     The server's side of a crash home and its crashfish. The crashfish is a stored entity of its cell: unloading the
-///     home or the fish never removes it, and the home is paired with it again when both are loaded (see the client's
-///     CrashHomes). Only when the crashfish itself is gone does its home wait <see cref="RESPAWN_DELAY_SECONDS" /> and
-///     make a new one, as in the game.
+///     Only when a crash home's crashfish is gone does the home wait <see cref="RESPAWN_DELAY_SECONDS" /> and make a new one, as in the game.
+///     The many ways a crashfish goes all end in <see cref="EntityRegistry.RemoveEntity" />, so the home is released there.
 /// </summary>
-/// <remarks>
-///     A crashfish leaves the server in many ways (it explodes or is killed, its corpse goes, it is destroyed by a game
-///     script), each a different packet. They all end in <see cref="EntityRegistry.RemoveEntity" />, so the home is
-///     released there, through <see cref="EntityRegistry.EntityRemoved" />, and not by each packet's processor: one that
-///     forgot would leave the home naming a dead fish for good.
-/// </remarks>
 internal sealed class CrashHomeRespawns
 {
-    /// <summary>
-    ///     CrashHome.respawnDelay.
-    /// </summary>
+    // CrashHome.respawnDelay
     public const float RESPAWN_DELAY_SECONDS = 1200f;
 
     private static readonly NitroxTechType crashTechType = new("Crash");
@@ -46,10 +36,6 @@ internal sealed class CrashHomeRespawns
     /// <inheritdoc cref="RepairAfterLoad(IReadOnlyCollection{Entity})" />
     public int RepairAfterLoad() => RepairAfterLoad(entityRegistry.GetAllEntities());
 
-    /// <summary>
-    ///     Gives each home whose crashfish was <paramref name="crashId" /> a new one after the game's delay.
-    /// </summary>
-    /// <returns>The homes changed.</returns>
     internal static List<Entity> ReleaseHomesOf(IEnumerable<Entity> entities, NitroxId crashId, float now)
     {
         List<Entity> homes = [.. entities.Where(entity => entity.Metadata is CrashHomeMetadata { SpawnedCrashId.HasValue: true } metadata && metadata.SpawnedCrashId.Value.Equals(crashId))];
@@ -61,14 +47,10 @@ internal sealed class CrashHomeRespawns
     }
 
     /// <summary>
-    ///     A home that has no crashfish and none on the way (its fish is not in the world, or it never recorded one) makes
-    ///     one at once when next loaded, as the game's CrashHome.Start does. Saves of builds that released a home only for
-    ///     some of the ways a fish can go have such homes.
+    ///     A home with no crashfish and none on the way makes one at once when next loaded, as CrashHome.Start does.
     /// </summary>
-    /// <returns>How many homes were repaired.</returns>
     internal static int RepairAfterLoad(IReadOnlyCollection<Entity> entities)
     {
-        // Only a crashfish counts: an id that is now something else does not keep the home waiting
         HashSet<NitroxId> crashIds = [.. entities.Where(IsCrash).Select(entity => entity.Id)];
         int repaired = 0;
         foreach (Entity home in entities)
@@ -107,10 +89,7 @@ internal sealed class CrashHomeRespawns
         }
     }
 
-    /// <summary>
-    ///     Tells every player when the released homes make their next crashfish. The removal that released them runs
-    ///     inside the registry and cannot wait for the network.
-    /// </summary>
+    // Async because the removal that released the homes runs inside the registry and cannot wait for the network
     private async Task BroadcastAsync(List<Entity> homes)
     {
         try

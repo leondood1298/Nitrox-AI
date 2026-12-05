@@ -5,10 +5,7 @@ using Nitrox.Model.DataStructures.Unity;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     The state the server gives a creature it spawns that has no metadata of its own: where its leash is (see
-///     <see cref="CreatureMetadata.LeashPosition" />), with nothing decided yet about the rest.
-/// </summary>
+// Given by the server to a creature it spawns that has no metadata of its own
 [Serializable, DataContract]
 public class StayAtLeashPositionMetadata : CreatureMetadata
 {

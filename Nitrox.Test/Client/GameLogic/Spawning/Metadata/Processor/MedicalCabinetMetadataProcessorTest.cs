@@ -4,9 +4,7 @@ using DoorChange = NitroxClient.GameLogic.Spawning.Metadata.Processor.MedicalCab
 namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
 /// <summary>
-///     What a medical cabinet's door does when another player's state for it arrives, or when a joiner gets the stored
-///     state. The game closes the door two seconds after its medkit is taken; the cabinet state already counts that door
-///     as closed.
+///     The game closes the door two seconds after its medkit is taken; the cabinet state already counts that door as closed.
 /// </summary>
 [TestClass]
 public sealed class MedicalCabinetMetadataProcessorTest
@@ -48,7 +46,7 @@ public sealed class MedicalCabinetMetadataProcessorTest
     [TestMethod]
     public void ADoorThatIsAboutToCloseIsLeftToClose()
     {
-        // This player took the medkit itself a moment ago, and another player's game reports the closed door.
+        // The local player took the medkit a moment ago, and another client reports the closed door.
         Assert.AreEqual(DoorChange.NONE, MedicalCabinetMetadataProcessor.GetDoorChange(true, true, false, new MedicalCabinetMetadata(false, false, NEXT_MEDKIT)));
     }
 

@@ -16,23 +16,15 @@ namespace NitroxClient.GameLogic
 {
     public class Cyclops
     {
-        /// <summary>What a game that does not simulate a Cyclops shows of a hit on its hull.</summary>
+        // What a client that does not simulate a Cyclops shows of a hit on its hull
         public enum HitReplay
         {
-            /// <summary>Nothing: this game took the hit itself, or the Cyclops is already a wreck here.</summary>
             NONE,
 
-            /// <summary>
-            ///     The hull's own reaction (SubRoot.OnTakeDamage): shield flash, leaks, the abandon-ship countdown at zero
-            ///     so that the Cyclops explodes here when it does in the simulating player's game. Its voices only play
-            ///     aboard, its camera shake only near the hull, as in the game.
-            /// </summary>
+            // SubRoot.OnTakeDamage: shield flash, leaks, the abandon-ship countdown at zero
             HULL,
 
-            /// <summary>
-            ///     The hull's reaction and the crew's warnings (SubFire.OnTakeDamage): creature-attack alarm, siren, sound
-            ///     and camera shake, or the collision reaction. Interior effects, for a player aboard.
-            /// </summary>
+            // Also SubFire.OnTakeDamage: the crew's alarms and camera shake, for a player aboard
             HULL_AND_CREW
         }
 
@@ -41,10 +33,6 @@ namespace NitroxClient.GameLogic
         private readonly IPacketSender packetSender;
         private readonly SimulationOwnership simulationOwnership;
 
-        /// <summary>
-        ///     True while a hit taken in the simulating player's game is replayed here (see <see cref="ReplayHit" />), so
-        ///     that SubRoot.OnTakeDamage runs in a game that does not simulate the Cyclops.
-        /// </summary>
         public bool IsReplayingHit { get; private set; }
 
         public Cyclops(IPacketSender packetSender, EntityMetadataManager entityMetadataManager, Entities entities, SimulationOwnership simulationOwnership)
@@ -55,20 +43,11 @@ namespace NitroxClient.GameLogic
             this.simulationOwnership = simulationOwnership;
         }
 
-        /// <summary>
-        ///     Whether SubRoot.OnTakeDamage's shock of the shield on the attacker is dealt only by this game: in the simulating game's own
-        ///     run. A replayed hit carries no attacker, so the others never shock.
-        /// </summary>
         public static bool IsShieldShockDealtOnlyHere(bool simulatedHere, bool replayingHit) => simulatedHere && !replayingHit;
 
         /// <summary>
-        ///     Whether a Cyclops' voice manager (VoiceNotificationManager) is left unable to speak again. After a voice it waits
-        ///     (ready false) for TryPlayNext, which the game plans 5 s later; when the player is not aboard at that moment,
-        ///     TryPlayNext empties the queue and returns without making it ready again, and no later call plans another one.
-        ///     Every voice that is not forced (creature attack, hull damage, hull low, fire) then stays silent in that game for
-        ///     good. One player alone rarely leaves within 5 s of a voice; a passenger whose game plays every hit of the
-        ///     Cyclops, and who boards and leaves on their own, does: in the re-check the passenger heard none of these while
-        ///     the pilot heard them all.
+        ///     VoiceNotificationManager.TryPlayNext, run 5 s after a voice, returns without making it ready again when the
+        ///     player is not aboard; every voice that is not forced then stays silent for good.
         /// </summary>
         public static bool IsVoiceManagerStuck(bool ready, bool nextVoicePlanned) => !ready && !nextVoicePlanned;
 
@@ -81,10 +60,7 @@ namespace NitroxClient.GameLogic
             return localPlayerAboard ? HitReplay.HULL_AND_CREW : HitReplay.HULL;
         }
 
-        /// <summary>
-        ///     True from the moment the Cyclops explodes (<see cref="CyclopsDestructionEvent.DestroyCyclops" />): the game
-        ///     sets <see cref="SubRoot.subDestroyed" /> only when it swaps to the wreck's model a few seconds later.
-        /// </summary>
+        // The game sets SubRoot.subDestroyed only when it swaps to the wreck's model, seconds after the explosion
         public static bool IsDestroyedOrExploding(SubRoot subRoot)
         {
             if (subRoot.subDestroyed)
@@ -95,19 +71,13 @@ namespace NitroxClient.GameLogic
             return destructionEvent && destructionEvent.IsInvoking(nameof(CyclopsDestructionEvent.SwapToDamagedModels));
         }
 
-        /// <summary>
-        ///     The simulating player's game took a hit on the hull (SubRoot.OnTakeDamage); the others show its consequences.
-        /// </summary>
         public void BroadcastHit(NitroxId id, SubRoot subRoot, DamageInfo damageInfo)
         {
             packetSender.Send(new CyclopsDamaged(id, subRoot.live.health, damageInfo.damage, (int)damageInfo.type, damageInfo.position.ToDto()));
         }
 
         /// <summary>
-        ///     Runs here what the game runs on a hit on the hull (LiveMixin.TakeDamage notifies SubRoot and SubFire), with the
-        ///     hull's health as it was right after that hit in the simulating player's game. Nothing the hit creates is
-        ///     created here: breaches and fires come from the simulating player (their patches refuse them here), and the
-        ///     shield's shock needs the attacker, which is not sent.
+        ///     Replays the simulating client's hull hit with the health it had then. Breaches and fires come from the simulating client.
         /// </summary>
         public void ReplayHit(CyclopsDamaged packet)
         {
@@ -171,10 +141,7 @@ namespace NitroxClient.GameLogic
             packetSender.Send(packet);
         }
 
-        /// <summary>
-        ///     Another player launched a decoy from this Cyclops: the voice line and the button's cooldown. The decoy itself
-        ///     is made in that player's game only and shown here as a copy (see <see cref="CyclopsDecoys" />).
-        /// </summary>
+        // The decoy itself is shown through CyclopsDecoys
         public void LaunchDecoy(NitroxId id)
         {
             if (!NitroxEntity.TryGetObjectFrom(id, out GameObject cyclops))
@@ -187,8 +154,8 @@ namespace NitroxClient.GameLogic
                 decoyManager.decoyLaunchButton.UpdateText();
                 decoyManager.subRoot.voiceNotificationManager.PlayVoiceNotification(decoyManager.subRoot.decoyNotification, false, true);
                 decoyManager.subRoot.BroadcastMessage(nameof(CyclopsDecoyManager.UpdateTotalDecoys), decoyManager.decoyCount, SendMessageOptions.DontRequireReceiver);
-                // The helm's buttons are inactive in the game of every player who is not at the helm: their Start, which
-                // takes the cooldown from the Cyclops, may not have run, and a cooldown of 0 let the button back at once
+                // The helm's buttons are inactive unless the local player is at the helm: their Start, which takes the
+                // cooldown from the Cyclops, may not have run
                 CyclopsDecoyLaunchButton decoyLaunchButton = cyclops.RequireComponentInChildren<CyclopsDecoyLaunchButton>(true);
                 decoyLaunchButton.cooldown = decoyManager.subRoot.decoyCD;
                 decoyLaunchButton.StartCooldown();
@@ -198,7 +165,7 @@ namespace NitroxClient.GameLogic
         public void StartFireSuppression(NitroxId id)
         {
             GameObject cyclops = NitroxEntity.RequireObjectFrom(id);
-            // The helm's buttons are inactive in the game of every player who is not at the helm
+            // The helm's buttons are inactive unless the local player is at the helm
             CyclopsFireSuppressionSystemButton fireSuppButton = cyclops.RequireComponentInChildren<CyclopsFireSuppressionSystemButton>(true);
             using (PacketSuppressor<CyclopsFireSuppression>.Suppress())
             {
@@ -210,13 +177,9 @@ namespace NitroxClient.GameLogic
             }
         }
 
-        /// <summary>
-        ///     The leak effect of a damage point, which CyclopsExternalDamageManager.CreatePoint picks at random: taken from
-        ///     the point's place among the Cyclops' damage points instead, which every client knows, so all show the same.
-        /// </summary>
+        // CyclopsExternalDamageManager.CreatePoint picks the effect at random; the point's index gives every client the same one
         public static int GetDamagePointEffectIndex(int damagePointIndex, int effectCount) => damagePointIndex % effectCount;
 
-        /// <returns>The effect for the point, or null when the point is not one of the manager's.</returns>
         public static GameObject GetDamagePointEffect(CyclopsExternalDamageManager damageManager, CyclopsDamagePoint damagePoint)
         {
             int index = Array.IndexOf(damageManager.damagePoints, damagePoint);

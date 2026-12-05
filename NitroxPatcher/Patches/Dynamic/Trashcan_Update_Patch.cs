@@ -33,9 +33,6 @@ public sealed partial class Trashcan_Update_Patch : NitroxPatch, IDynamicPatch
                                             .InstructionEnumeration();
     }
 
-    /// <summary>
-    ///     See <see cref="Trashcans" /> for which game reports the deletion.
-    /// </summary>
     public static void BroadcastDeletion(Trashcan trashcan, GameObject gameObject)
     {
         Resolve<Trashcans>().Destroyed(trashcan, gameObject);

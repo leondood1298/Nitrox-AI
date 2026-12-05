@@ -8,11 +8,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
-/// <summary>
-///     Pairs two new players who wait for the intro so that they play it together, and puts a player whose partner
-///     leaves or chooses to play alone before both play back to waiting: its game would otherwise start the intro with a
-///     partner who is not in it.
-/// </summary>
+// A player whose partner leaves before the intro starts waits again, or its client would start the intro with a missing partner
 internal sealed class IntroCinematicPairing(PlayerManager playerManager, EscapePodManager escapePodManager, IPacketSender packetSender, ILogger<IntroCinematicPairing> logger) : ISessionCleaner
 {
     private readonly PlayerManager playerManager = playerManager;
@@ -22,26 +18,19 @@ internal sealed class IntroCinematicPairing(PlayerManager playerManager, EscapeP
     private readonly Dictionary<SessionId, SessionId> partnerBySession = [];
     private readonly Lock partnersLock = new();
 
-    /// <summary>
-    ///     Whether a client moves its intro from <paramref name="current" /> to <paramref name="requested" />
-    ///     (uGUI_SceneIntro_IntroSequence_Patch, uGUI_SceneIntro_HandleInput_Patch). START is only given by the server.
-    /// </summary>
+    // START is only given by the server
     public static bool IsTransitionAllowed(IntroCinematicMode current, IntroCinematicMode requested) => requested switch
     {
         IntroCinematicMode.WAITING => current is IntroCinematicMode.NONE or IntroCinematicMode.LOADING,
-        // From LOADING too: a mode set before the client has joined is sent once it has, and only the last one.
+        // A mode set before the client has joined is sent once it has
         IntroCinematicMode.SINGLEPLAYER => current is IntroCinematicMode.NONE or IntroCinematicMode.LOADING or IntroCinematicMode.WAITING or IntroCinematicMode.START,
-        // From WAITING too: the server may have put the player back to waiting when the partner left while its game
-        // was starting the intro already.
+        // The server may have put the player back to waiting while its client was already starting the intro
         IntroCinematicMode.PLAYING => current is IntroCinematicMode.START or IntroCinematicMode.WAITING,
-        // From NONE or LOADING: a game that skips the intro (creative, debug) goes there straight away.
+        // A client that skips the intro (creative, debug) goes there straight away
         IntroCinematicMode.COMPLETED => current is IntroCinematicMode.NONE or IntroCinematicMode.LOADING or IntroCinematicMode.PLAYING or IntroCinematicMode.SINGLEPLAYER,
         _ => false
     };
 
-    /// <summary>
-    ///     Starts the intro for the first two players who wait for it.
-    /// </summary>
     public async Task PairWaitingPlayersAsync()
     {
         Player[] allWaitingPlayers = playerManager.ConnectedPlayers().Where(p => p.PlayerContext.IntroCinematicMode == IntroCinematicMode.WAITING).ToArray();
@@ -70,10 +59,6 @@ internal sealed class IntroCinematicPairing(PlayerManager playerManager, EscapeP
 
     public Task OnEventAsync(ISessionCleaner.Args args) => ReleasePartnerAsync(args.Session.Id);
 
-    /// <summary>
-    ///     Ends the pairing of a player who leaves, or who chose to play the intro alone at the moment it was paired. Its
-    ///     partner waits again if its intro has not started yet.
-    /// </summary>
     public async Task ReleasePartnerAsync(SessionId sessionId)
     {
         SessionId partnerId;
@@ -86,7 +71,7 @@ internal sealed class IntroCinematicPairing(PlayerManager playerManager, EscapeP
             partnerBySession.Remove(partnerId);
         }
 
-        // A partner who plays already plays on alone; the game copes with the other player's model being gone.
+        // A partner already playing plays on alone
         if (!playerManager.TryGetPlayerBySessionId(partnerId, out Player? partner) || partner.PlayerContext.IntroCinematicMode != IntroCinematicMode.START)
         {
             return;
@@ -94,7 +79,6 @@ internal sealed class IntroCinematicPairing(PlayerManager playerManager, EscapeP
 
         logger.ZLogInformation($"The intro partner of {partner.PlayerContext.PlayerName} is gone before the intro started; waiting for another one");
         partner.PlayerContext.IntroCinematicMode = IntroCinematicMode.WAITING;
-        // Without a partner id: the client takes it as "wait again" (SetIntroCinematicModeProcessor).
         await packetSender.SendPacketToAllAsync(new SetIntroCinematicMode(partner.SessionId, IntroCinematicMode.WAITING));
         await PairWaitingPlayersAsync();
     }

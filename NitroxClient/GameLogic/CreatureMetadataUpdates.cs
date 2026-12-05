@@ -6,16 +6,11 @@ using NitroxClient.Helpers;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     A creature's infection, enzyme, leash and size all travel as <see cref="CreatureInfectionMetadata" />, each update
-///     leaving the others undecided, and share the creature's slot in <see cref="ThrottledPacketSender" />. A pending update
-///     replaced by the next one would lose its change (a leash that moved, then an infection that rose), so the two are
-///     merged field by field instead: what the newer one decided wins, the rest is kept from the older one.
+///     Merges throttled <see cref="CreatureInfectionMetadata" /> updates field by field so a pending one replaced by the next
+///     does not lose its change: what the newer one decided wins.
 /// </summary>
 public static class CreatureMetadataUpdates
 {
-    /// <summary>
-    ///     What to send in place of a pending update and the next one for the same entity.
-    /// </summary>
     public static EntityMetadataUpdate Merge(EntityMetadataUpdate pending, EntityMetadataUpdate next)
     {
         if (pending.Id != next.Id || pending.NewValue is not CreatureInfectionMetadata older || next.NewValue is not CreatureInfectionMetadata newer)

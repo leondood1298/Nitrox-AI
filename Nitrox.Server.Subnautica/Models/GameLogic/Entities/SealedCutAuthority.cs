@@ -4,26 +4,11 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
 /// <summary>
-///     The cut state of something sealed (a wreck's door, a sealed supply crate), which several players can cut with laser
-///     cutters at the same moment. Each game sends what it cut (see <see cref="Nitrox.Model.Subnautica.Packets.SealedCut" />);
-///     here the cuts add up, as two cutters on one door in one game would, and the total decides when it is open.
-///     <list type="bullet">
-///         <item>The total only grows, up to the amount at which the thing is open.</item>
-///         <item>Once open, it stays open: a game that has not heard of the opening yet cannot seal it again.</item>
-///     </list>
-///     The cut state lives in the metadata of the door or crate it belongs to (one metadata slot per entity).
+///     Each client sends what it cut of a sealed door or crate, so several laser cutters add up. Once open, it stays open.
 /// </summary>
 internal static class SealedCutAuthority
 {
-    /// <summary>
-    ///     Adds <paramref name="amount" /> to the cut state.
-    /// </summary>
-    /// <param name="stored">The server's metadata of the entity, if any.</param>
-    /// <param name="sent">
-    ///     The cutting game's own metadata of it after this cut, used when the server has no cut state stored yet.
-    /// </param>
-    /// <param name="opened">True if this cut completed the total.</param>
-    /// <returns>The new metadata, or null when there is nothing to cut (not sealed metadata, or already open).</returns>
+    /// <param name="sent">The cutting client's metadata after this cut, used when the server has no cut state stored yet.</param>
     public static EntityMetadata? AddCut(EntityMetadata? stored, EntityMetadata? sent, float amount, float maxAmount, out bool opened)
     {
         opened = false;
@@ -44,11 +29,7 @@ internal static class SealedCutAuthority
         return WithCutState(current!, !opened, total);
     }
 
-    /// <summary>
-    ///     A metadata update of a door or crate from a game, which carries that game's cut state: the stored cut state is
-    ///     kept where it is further along (more cut, or open).
-    /// </summary>
-    /// <returns>The update with the cut state merged, or the update itself when either has no cut state.</returns>
+    // The stored cut state is kept where it is further along (more cut, or open)
     public static EntityMetadata Merge(EntityMetadata? stored, EntityMetadata requested)
     {
         if (!TryGetCutState(stored, out bool storedSealed, out float storedAmount) || !TryGetCutState(requested, out bool requestedSealed, out float requestedAmount) ||

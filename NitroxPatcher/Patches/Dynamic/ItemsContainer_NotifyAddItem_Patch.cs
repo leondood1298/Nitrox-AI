@@ -19,11 +19,8 @@ public sealed partial class ItemsContainer_NotifyAddItem_Patch : NitroxPatch, ID
             return;
         }
 
-        // A planter's container is broadcast only while the Planter has subscribed to onAddItem: otherwise it is an
-        // "unofficial" operation which every game does itself. Planter.ReplaceItem puts a grown pickable plant (an Acid
-        // Mushroom, a Gel Sack) in place of its seed so, and the plant takes the seed's id (Planter_ReplaceItem_Patch). In
-        // a small containment, whose storage is not under its planter, it would be sent as a new item by every game that
-        // saw it grow, and each join of the containment's holder would make one more.
+        // A planter's container is broadcast only while the Planter has subscribed to onAddItem: otherwise every client
+        // does it itself (Planter.ReplaceItem puts a grown plant in place of its seed so)
         if (__instance.TryGetPlanter(out Planter planter) && !planter.subscribed)
         {
             return;

@@ -7,41 +7,22 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Reports energy this client consumed from base power sources that another player simulates.
-///     <para>
-///     A power source's level is owned by the player simulating it: that player generates, and broadcasts the level to
-///     everyone else. Things that draw power (docked vehicles, chargers, Scanner Rooms, fabricators) run on the player
-///     simulating the consumer instead. When those are different players the draw alone would only change the consumer's
-///     local copy and be overwritten by the owner's next broadcast, so the base would never lose power.
-///     </para>
-///     <para>
-///     Only consumers that run on exactly one client report here, by wrapping their update in
-///     <see cref="EnterConsumer" /> and <see cref="ExitConsumer" />. Consumers whose update runs on every client (base
-///     spotlights, floodlights, water filtration) draw through <see cref="ConsumeEnergy" />, which lets only the
-///     player simulating the consumer draw.
-///     </para>
+///     Reports energy we consumed from base power sources a remote player simulates, whose next broadcast would otherwise
+///     overwrite the draw. Consumers that run on every client draw through <see cref="ConsumeEnergy" />.
 /// </summary>
 public sealed class BasePowerConsumptionForwarder(IPacketSender packetSender, SimulationOwnership simulationOwnership)
 {
     private readonly BasePowerConsumptionLedger ledger = new();
     private int consumerDepth;
 
-    /// <summary>
-    ///     True while a single-client consumer is drawing power.
-    /// </summary>
     public bool IsConsumerActive => consumerDepth > 0;
 
     public void EnterConsumer() => consumerDepth++;
 
-    /// <summary>
-    ///     Starts the update of a consumer that only draws in the game of the player who simulates it, if this client
-    ///     is that player.
-    /// </summary>
-    /// <param name="consumer">The component carrying the consumer's Nitrox id.</param>
-    /// <returns>Whether this client simulates the consumer. Only then does <see cref="ExitConsumer" /> have to follow.</returns>
+    /// <returns>Whether we simulate the consumer. Only then does <see cref="ExitConsumer" /> have to follow.</returns>
     public bool EnterConsumerIfSimulated(Component consumer)
     {
-        // A consumer without an id draws on every client, which must not be reported once per player.
+        // A consumer without an id draws on every client and must not be reported once per player
         if (!consumer.TryGetNitroxId(out NitroxId consumerId) || !simulationOwnership.HasAnyLockType(consumerId))
         {
             return false;
@@ -58,15 +39,7 @@ public sealed class BasePowerConsumptionForwarder(IPacketSender packetSender, Si
         }
     }
 
-    /// <summary>
-    ///     Decides whether this client draws for a consumer whose update runs on every client.
-    ///     <para>
-    ///     Letting every client draw and trusting the source's owner to be the one that counts does not work: a relay
-    ///     drains its first source that has power, in an order that differs per client (PowerSource.Start connects
-    ///     after a random delay), and a base's sources can have different owners. Each client could then drain a source
-    ///     it owns (counted once per player) or one it does not own (never counted).
-    ///     </para>
-    /// </summary>
+    // A relay drains its sources in an order that differs per client (PowerSource.Start connects after a random delay)
     public static SharedConsumerDraw GetSharedConsumerDraw(bool hasId, bool simulatedLocally)
     {
         if (!hasId)
@@ -76,10 +49,6 @@ public sealed class BasePowerConsumptionForwarder(IPacketSender packetSender, Si
         return simulatedLocally ? SharedConsumerDraw.DRAW_AND_REPORT : SharedConsumerDraw.NONE;
     }
 
-    /// <summary>
-    ///     Stands in for PowerSystem.ConsumeEnergy in the update of a consumer that every client runs.
-    /// </summary>
-    /// <param name="consumer">The component carrying the consumer's Nitrox id.</param>
     public bool ConsumeEnergy(Component consumer, IPowerInterface powerInterface, float amount, out float amountConsumed)
     {
         NitroxId consumerId = null;
@@ -104,13 +73,7 @@ public sealed class BasePowerConsumptionForwarder(IPacketSender packetSender, Si
         }
     }
 
-    /// <summary>
-    ///     Called after the game changed a power source's level (PowerSource.ModifyPower). Every draw on a base ends
-    ///     there: PowerSystem.ConsumeEnergy calls the relay's ModifyPower with a negative amount, and the relay spreads
-    ///     it over its sources. What the game gives out as consumed cannot be used to measure the draw, because it is
-    ///     the requested amount, whatever happened to the level, in modes that do not require power.
-    /// </summary>
-    /// <param name="levelBefore">The source's level before the change.</param>
+    // After PowerSource.ModifyPower; the consumed amount the game gives out is the requested one in modes without power requirements
     public void SourceLevelChanged(PowerSource source, float levelBefore)
     {
         float consumed = levelBefore - source.power;
@@ -121,17 +84,14 @@ public sealed class BasePowerConsumptionForwarder(IPacketSender packetSender, Si
         if (IsConsumerActive && source.TryGetNitroxId(out NitroxId sourceId) && !simulationOwnership.HasAnyLockType(sourceId))
         {
             RecordConsumption(sourceId, consumed);
-            // The copy keeps the owner's last level: the owner takes the draw off and sends what is left
+            // The simulating client takes the draw off and sends what is left
             source.power = levelBefore;
         }
     }
 
-    /// <summary>
-    ///     Called when a power source's level dropped locally by <paramref name="consumed" />.
-    /// </summary>
     public void RecordConsumption(NitroxId sourceId, float consumed)
     {
-        // Our own simulation of this source already includes the draw and will broadcast it.
+        // Our own simulation of this source already includes the draw and will broadcast it
         if (!IsConsumerActive || simulationOwnership.HasAnyLockType(sourceId))
         {
             return;
@@ -139,9 +99,6 @@ public sealed class BasePowerConsumptionForwarder(IPacketSender packetSender, Si
         ledger.Record(sourceId, consumed);
     }
 
-    /// <summary>
-    ///     Sends what has accumulated. Call once per frame.
-    /// </summary>
     public void Flush(float now)
     {
         foreach (KeyValuePair<NitroxId, float> due in ledger.TakeDue(now))

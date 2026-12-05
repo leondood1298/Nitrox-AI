@@ -6,25 +6,16 @@ using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Light, battery, health and number of every camera. A camera keeps them on its own entity as
-///     <see cref="MapRoomCameraMetadata" />, whether it is docked, loose in the world or in an inventory, so they are
-///     saved and sent to joining players with it. Players change them with an entity metadata update like the state of
-///     any other entity; <see cref="TryAcceptCameraMetadata" /> decides which parts of an update count.
+///     Light, battery, health and number of every camera, kept on its own entity as <see cref="MapRoomCameraMetadata" />.
 /// </summary>
 internal sealed partial class ScannerRoomManager
 {
-    /// <summary>
-    ///     The highest camera number handed out so far. Numbers are unique in the world and never reused while the
-    ///     server runs: the game has one list of all cameras, and every screen cycles through all of them.
-    /// </summary>
+    // Never reused while the server runs: the game has one list of all cameras, and every screen cycles through all of them
     private int lastCameraNumber;
 
     /// <summary>
-    ///     The gate for a camera's state sent as entity metadata. A client sends everything it has for the camera, and
-    ///     only part of that is its to decide: the light belongs to the player who holds the camera exclusively (who
-    ///     flies it), battery and health to the player who simulates it, the number and the dock to the server. What
-    ///     the sender may set is stored and goes to the other players. If it sent something else that it may not set,
-    ///     it shows a state nobody else has, and is sent what the server holds.
+    ///     The light belongs to the player who simulates the camera exclusively (who flies it), battery and health to the
+    ///     simulating player, the number and the dock to the server. A sender that set something else is sent the server's state.
     /// </summary>
     public MetadataUpdateResult TryAcceptCameraMetadata(Player sender, Entity target, MapRoomCameraMetadata requested)
     {
@@ -32,14 +23,13 @@ internal sealed partial class ScannerRoomManager
         CameraView camera = GetCamera(target.Id);
         if (camera.WorldCamera is not { } worldCamera)
         {
-            // In an inventory nothing happens to a camera, and the id may be of something that is no camera at all.
+            // In an inventory nothing happens to a camera, and the id may be of something that is no camera at all
             diagnostics.RecordRejected("component", cameraId: target.Id, sessionId: sender.SessionId, reason: "invalid_assoc");
             return camera.Exists ? MetadataUpdateResult.RejectAndCorrect(camera.State) : MetadataUpdateResult.Reject;
         }
 
         MapRoomCameraMetadata stored = camera.State;
-        // Who the sender is to the camera is read, and what it may set is stored, while the lock cannot change hands:
-        // two players' updates can then never end up as a state that is partly the one's and partly the other's.
+        // Read and stored while the lock cannot change hands, so two players' updates never end up mixed
         (bool simulates, MapRoomCameraMetadata accepted) = simulationOwnershipData.ExecuteForOwner(sender, [worldCamera.Id], ownedIds =>
         {
             bool isSimulatingPlayer = ownedIds.Contains(worldCamera.Id);
@@ -70,20 +60,14 @@ internal sealed partial class ScannerRoomManager
         return changed ? MetadataUpdateResult.Accept(accepted) : MetadataUpdateResult.Reject;
     }
 
-    /// <summary>
-    ///     Records an update for a camera the server does not have. Its simulating player can report its battery once
-    ///     more while the camera's removal is on its way to that player, which is no error.
-    /// </summary>
+    // The simulating player can report the battery once more while the camera's removal is on its way, which is no error
     public void RejectMetadataForUnknownCamera(Player sender, NitroxId cameraId) =>
         diagnostics.RecordRejected("component", cameraId: cameraId, sessionId: sender.SessionId, reason: "removed");
 
     /// <summary>
-    ///     Called before a camera's entity is replaced by another one with the same id (picked up into an inventory,
-    ///     dropped back into the world), and before a camera a client made is stored for the first time. The entity is
-    ///     built by a client; whatever camera state it carries is dropped and the state the server holds moves over to
-    ///     it. A camera that is new to the server gets its number.
+    ///     Called before a camera's entity is replaced by one with the same id (picked up, dropped) or first stored: the
+    ///     state the client built it with is dropped and the server's moves over. A new camera gets its number.
     /// </summary>
-    /// <returns>The state the camera has now, for the client that built the entity, or null if it is no camera.</returns>
     public MapRoomCameraMetadata? KeepCameraStateOnReplacement(Entity replacement)
     {
         if (!IsCamera(replacement))
@@ -94,10 +78,6 @@ internal sealed partial class ScannerRoomManager
         return KeepCameraStateOnReplacementInGate(replacement);
     }
 
-    /// <summary>
-    ///     Which parts of a client's update count, like <see cref="CyclopsMetadataAuthority.Merge" /> does for a
-    ///     Cyclops. The number and the dock are never the client's to set.
-    /// </summary>
     /// <returns>The state to store, which is <paramref name="stored" /> itself if nothing changes.</returns>
     internal static MapRoomCameraMetadata Merge(MapRoomCameraMetadata stored, MapRoomCameraMetadata requested, bool senderMaySetLight, bool senderMaySetComponents)
     {
@@ -122,17 +102,14 @@ internal sealed partial class ScannerRoomManager
     private MapRoomCameraMetadata KeepCameraStateOnReplacementInGate(Entity replacement)
     {
         MapRoomCameraMetadata state = entityRegistry.TryGetEntityById(replacement.Id, out Entity? current) && IsCamera(current) ? ReadState(current) : new MapRoomCameraMetadata();
-        // The entity that takes a camera's place is one in an inventory or one out in the world, never one in a dock.
+        // A replacement is in an inventory or out in the world, never in a dock
         state = EnsureCameraNumber(state).WithDockingIndex(MapRoomCameraMetadata.NOT_DOCKED);
         SetState(replacement, state);
         knownCameraIds.TryAdd(replacement.Id, 0);
         return state;
     }
 
-    /// <summary>
-    ///     Writes the lines for what an accepted update changed: the light, and battery and health when they cross
-    ///     into another band. The battery of a camera that is flown drains all the time, which is not worth a line.
-    /// </summary>
+    // Battery and health only when they cross into another band: a flown camera's battery drains all the time
     private void RecordStateChange(CameraView camera, MapRoomCameraMetadata previous, MapRoomCameraMetadata stored, Player sender)
     {
         NitroxId cameraId = camera.Entity!.Id;
@@ -152,9 +129,6 @@ internal sealed partial class ScannerRoomManager
         }
     }
 
-    /// <summary>
-    ///     Gives a camera that has none the next free number.
-    /// </summary>
     private MapRoomCameraMetadata EnsureCameraNumber(MapRoomCameraMetadata state) =>
         state.CameraNumber > 0 ? state : state.WithCameraNumber(++lastCameraNumber);
 

@@ -12,7 +12,7 @@ internal sealed class PlayerMovementProcessor(EntityRegistry entityRegistry, Ent
 
     public async Task Process(AuthProcessorContext context, PlayerMovement packet)
     {
-        // A place that is not a number would be stored, saved and passed on to every other game.
+        // A place that is not a number would be stored, saved and passed on to every other client.
         if (!packet.Position.IsFinite() || !packet.BodyRotation.IsFinite())
         {
             return;

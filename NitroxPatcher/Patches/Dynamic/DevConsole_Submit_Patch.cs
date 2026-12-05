@@ -6,8 +6,7 @@ using Nitrox.Model.Subnautica.Packets;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// Disables the DevConsole's submit functionality for players with insufficient permissions, and refuses the commands that
-/// change only this game (see <see cref="ConsoleCommandPolicy" />).
+/// Disables the DevConsole's submit functionality for players with insufficient permissions, and refuses the commands that change only this client.
 /// TODO: Implement https://github.com/SubnauticaNitrox/Nitrox/issues/1689
 /// </summary>
 public sealed partial class DevConsole_Submit_Patch : NitroxPatch, IDynamicPatch

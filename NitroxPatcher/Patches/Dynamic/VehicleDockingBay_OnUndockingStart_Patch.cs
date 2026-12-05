@@ -7,11 +7,8 @@ using Nitrox.Model.Subnautica.Packets;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Tells the server of an undocking at the moment this game has committed to it. The game's only way to start an undocking
-///     is a click on the bay's <see cref="DockedVehicleHandTarget" />, which reaches this method only after every one of the
-///     game's checks passed (clearance below the bay, a valid hand target, no cinematic still playing, the held item put
-///     away). Announcing it earlier, at the click, made the server free the bay for clicks the game then ignored (for
-///     example during the docking's own climb-out cinematic).
+///     The bay's <see cref="DockedVehicleHandTarget" /> click reaches this only after all the game's checks passed, so the
+///     undocking is sent here rather than at the click, which the game may still ignore.
 /// </summary>
 public sealed partial class VehicleDockingBay_OnUndockingStart_Patch : NitroxPatch, IDynamicPatch
 {

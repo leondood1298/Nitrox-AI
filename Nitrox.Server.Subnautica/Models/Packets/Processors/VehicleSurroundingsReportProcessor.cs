@@ -7,14 +7,12 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Mirrors what a game reports about the world around its Seamoths and Prawn Suits, and hands a vehicle over when
-///     that decides who can simulate it (see <see cref="EntitySimulation.HandOverByReport" />).
+///     What a client reports about the world around its Seamoths and Prawn Suits (see <see cref="EntitySimulation.HandOverByReport" />).
 /// </summary>
 internal sealed class VehicleSurroundingsReportProcessor(EntityRegistry entityRegistry, EntitySimulation entitySimulation) : IAuthPacketProcessor<VehicleSurroundingsReport>
 {
     /// <summary>
-    ///     More than any world holds; a report beyond it is not read, so that a modified game cannot fill the server's
-    ///     memory with ids.
+    ///     More than any world holds, so that a modified client cannot fill our memory with ids.
     /// </summary>
     internal const int MAX_VEHICLES_PER_REPORT = 512;
 
@@ -37,7 +35,6 @@ internal sealed class VehicleSurroundingsReportProcessor(EntityRegistry entityRe
     {
         foreach (NitroxId vehicleId in vehicleIds)
         {
-            // Only what is a Seamoth or a Prawn Suit on the server is kept
             if (vehicleId == null || !entityRegistry.TryGetEntityById(vehicleId, out VehicleEntity vehicle) || !SimulationSurroundings.ReportsSurroundings(vehicle))
             {
                 continue;

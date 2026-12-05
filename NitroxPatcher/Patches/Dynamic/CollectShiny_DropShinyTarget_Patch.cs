@@ -4,9 +4,6 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A Stalker that drops what it carries gives the item's lock back, see <see cref="StalkerShinyGrabs" />.
-/// </summary>
 public sealed partial class CollectShiny_DropShinyTarget_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((CollectShiny t) => t.DropShinyTarget(default(GameObject)));

@@ -6,8 +6,7 @@ using NitroxClient.Communication.Abstract;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Keeps the game's set of active teleporters (TeleporterManager) the same for every player. A teleporter reads it when
-///     it spawns, and only the teleporters loaded for the activating player hear of an activation.
+///     Syncs TeleporterManager's active set: a teleporter reads it when it spawns, and only loaded teleporters hear of an activation.
 /// </summary>
 public class PrecursorTeleporters
 {
@@ -18,9 +17,7 @@ public class PrecursorTeleporters
         this.packetSender = packetSender;
     }
 
-    /// <summary>
-    ///     To be called before the game adds <paramref name="identifier" /> to its active teleporters.
-    /// </summary>
+    // Called before the game adds the identifier to its active teleporters.
     public void BroadcastActivation(string identifier)
     {
         if (TeleporterManager.main && !TeleporterManager.main.activeTeleporters.Contains(identifier))
@@ -29,9 +26,6 @@ public class PrecursorTeleporters
         }
     }
 
-    /// <summary>
-    ///     Another player activated a teleporter pair: the ends loaded here open as they would for that player.
-    /// </summary>
     public void ActivateFromRemote(string identifier)
     {
         if (!TeleporterManager.main)
@@ -48,9 +42,6 @@ public class PrecursorTeleporters
         }
     }
 
-    /// <summary>
-    ///     For a joining player, before any teleporter has spawned and read the set.
-    /// </summary>
     public void SetActive(IEnumerable<string> identifiers)
     {
         if (!TeleporterManager.main)

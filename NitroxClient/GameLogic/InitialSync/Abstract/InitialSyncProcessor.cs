@@ -11,11 +11,7 @@ public abstract class InitialSyncProcessor : IInitialSyncProcessor
     public virtual List<Func<InitialPlayerSync, IEnumerator>> Steps { get; } = new();
     public virtual HashSet<Type> DependentProcessors { get; } = new();
 
-    /// <remarks>
-    ///     A step that throws ends this processor with an <see cref="InitialSyncStepException" />, which
-    ///     <see cref="NitroxClient.Communication.Packets.Processors.InitialPlayerSyncProcessor" /> turns into a failed
-    ///     join, instead of a coroutine that just stops and a game that waits on the loading screen forever.
-    /// </remarks>
+    // A failing step throws so the join fails, rather than the loading screen waiting forever
     public virtual IEnumerator Process(InitialPlayerSync packet, WaitScreen.ManualWaitItem waitScreenItem)
     {
         for (int i = 0; i < Steps.Count; i++)

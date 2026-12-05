@@ -15,7 +15,6 @@ public sealed partial class StoryGoalScheduler_Schedule_Patch : NitroxPatch, IDy
     // __state is true if the entry was already scheduled for this time or earlier, in which case we cancel the scheduling
     public static bool Prefix(StoryGoal goal, out bool __state)
     {
-        // A goal can have a second trigger with a shorter delay. As in the game, the earliest time counts
         float timeExecute = (DayNightCycle.main ? DayNightCycle.main.timePassedAsFloat : 0f) + goal.delay;
         bool isSameGoal(ScheduledGoal scheduledGoal) => string.Equals(scheduledGoal.goalKey, goal.key, StringComparison.OrdinalIgnoreCase);
 
@@ -38,8 +37,7 @@ public sealed partial class StoryGoalScheduler_Schedule_Patch : NitroxPatch, IDy
 
     public static void Postfix(StoryGoal goal, bool __state)
     {
-        // The ending schedules the rocket's launch goal and then pauses the scheduler. Sent on, the server would run and
-        // save that goal, which single player never saves since nothing is saved after the launch.
+        // The ending schedules the launch goal and pauses the scheduler; the server must not run and save that goal
         if (__state || goal.delay == 0f || !Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted || LaunchRocket.launchStarted)
         {
             return;

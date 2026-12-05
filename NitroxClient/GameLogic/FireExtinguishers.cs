@@ -14,10 +14,7 @@ namespace NitroxClient.GameLogic;
 
 public class FireExtinguishers
 {
-    /// <summary>
-    ///     The fuel is reported each time it crosses a multiple of this while the extinguisher sprays, and exactly once
-    ///     the spraying stops. A report per unit would be several packets a second.
-    /// </summary>
+    // While spraying, the fuel is reported at each multiple of this; exactly once when it stops
     private const float FUEL_REPORT_STEP = 5f;
 
     private readonly IPacketSender packetSender;
@@ -56,7 +53,6 @@ public class FireExtinguishers
             packetSender.Send(packet);
             if (!fireExtinguisher.fxIsPlaying)
             {
-                // The spraying stopped: the fuel left is stored exactly
                 ReportFuel(fireExtinguisher, id);
             }
         }
@@ -64,9 +60,6 @@ public class FireExtinguishers
         localUsingState[id] = fireExtinguisher.fxIsPlaying;
     }
 
-    /// <summary>
-    ///     Called after the local player's extinguisher ran a frame, in which it may have spent fuel.
-    /// </summary>
     public void FuelChanged(FireExtinguisher fireExtinguisher, NitroxId id, float previousFuel)
     {
         if (ShouldReportFuel(previousFuel, fireExtinguisher.fuel, fireExtinguisher.maxFuel))
@@ -75,10 +68,7 @@ public class FireExtinguishers
         }
     }
 
-    /// <summary>
-    ///     Called after the game gave an extinguisher taken from a wall holder the holder's fuel. That happens after it was
-    ///     picked up, so the server got the fuel of a new extinguisher with it.
-    /// </summary>
+    // The game gives the tank the holder's fuel after it was picked up, so the pickup carried a new tank's fuel
     public void FuelTakenFromHolder(GameObject tank)
     {
         if (tank && tank.TryGetComponent(out FireExtinguisher fireExtinguisher) && tank.TryGetNitroxId(out NitroxId id))
@@ -87,10 +77,6 @@ public class FireExtinguishers
         }
     }
 
-    /// <summary>
-    ///     The fuel is reported each time it crosses a multiple of <see cref="FUEL_REPORT_STEP" />, and when it runs out
-    ///     or is full.
-    /// </summary>
     public static bool ShouldReportFuel(float previous, float current, float maxFuel)
     {
         if (previous == current)

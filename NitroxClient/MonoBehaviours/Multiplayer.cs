@@ -92,8 +92,7 @@ namespace NitroxClient.MonoBehaviours
                 if (multiplayerSession.CurrentState.CurrentStage == MultiplayerSessionConnectionStage.SESSION_JOINED &&
                     InitialSyncCompleted)
                 {
-                    // The server takes the simulation of what is in unloaded cells away: a creature's last health report
-                    // has to reach it before, or it is dropped as coming from a player who no longer simulates it
+                    // Pending reports must reach the server before it takes away the simulation of unloaded cells
                     if (terrain.PendingRemovedCells.Count > 0)
                     {
                         throttledPacketSender.FlushPending();
@@ -111,7 +110,6 @@ namespace NitroxClient.MonoBehaviours
 
         public static void SubnauticaLoadingStarted()
         {
-            // A modal of an earlier attempt would otherwise block closing this world's in-game menu
             Gui.Modals.Modal.ClearCurrent();
             OnBeforeMultiplayerStart?.Invoke();
         }
@@ -125,12 +123,10 @@ namespace NitroxClient.MonoBehaviours
             }
             else if (Main)
             {
-                // A multiplayer start whose connection dropped while loading
                 SetLoadingComplete();
                 OnLoadingComplete?.Invoke();
             }
-            // Otherwise this is a single-player game: the game finishes loading on its own. SetLoadingComplete needs a
-            // session and threw here, which skipped the rest of MainGameController.StartGame, the new game's intro with it.
+            // Otherwise a single-player game, which finishes loading on its own
         }
 
         public static IEnumerator LoadAsync()
@@ -157,10 +153,7 @@ namespace NitroxClient.MonoBehaviours
             OnLoadingComplete?.Invoke();
         }
 
-        /// <summary>
-        ///     How long packets may be handled in one frame. What is left over of a burst (many players busy, a big
-        ///     base resynced) waits for the next frame, in order, instead of holding up a single frame however long it takes.
-        /// </summary>
+        // What is left over of a burst waits for the next frame, in order
         private const double PACKET_TIME_PER_FRAME_SECONDS = 0.008;
 
         private static readonly long packetTicksPerFrame = (long)(PACKET_TIME_PER_FRAME_SECONDS * Stopwatch.Frequency);
@@ -179,14 +172,8 @@ namespace NitroxClient.MonoBehaviours
         }
 
         /// <summary>
-        ///     Processes the packets that arrived while the game loaded, in the order they arrived, now that the snapshot
-        ///     is applied. Called before the game reports that it finished joining.
+        ///     Processes the packets that arrived while loading, in order and spread over frames, as they can be thousands.
         /// </summary>
-        /// <remarks>
-        ///     Spread over frames like other packets: with others playing during a long load these can be thousands, and
-        ///     all in one frame they froze the game as the loading screen went. Packets arriving meanwhile are held behind
-        ///     them until none is left.
-        /// </remarks>
         public IEnumerator ReplayHeldPackets()
         {
             Log.Info($"Replaying {loadingPacketGate.HeldCount} packets that arrived while loading");
@@ -213,7 +200,7 @@ namespace NitroxClient.MonoBehaviours
                 {
                     throw new Exception($"Failed to find packet processor for packet {packet.GetType()}");
                 }
-                // What another player did is repeated here: its sounds are that player's to send, not this game's
+                // The sounds of a remote player's action are theirs to send, not ours
                 using (ReplayedSoundScope.Enter())
                 {
                     processor.Execute(packetProcessorContext, packet).ContinueWithHandleError();

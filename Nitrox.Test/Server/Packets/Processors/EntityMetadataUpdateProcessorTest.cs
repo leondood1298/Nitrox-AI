@@ -17,14 +17,8 @@ using NSubstitute;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     The gate every entity metadata update passes on the server. Covered here: the arms for base power, whose state
-///     only the player simulating the source decides, and the arms for Scanner Rooms, whose scan target any player who
-///     sees the room may choose while scan progress belongs to the room's simulating player. A room's fabricator is a
-///     child entity whose state any player may set, like any other fabricator's. A Lifepod's repair state can only be
-///     merged with another repair state, never replaced. A medical cabinet's state comes from any player and is only kept
-///     for a cabinet, and so is the text of a rocket's time capsule for the capsule. A water filtration machine's timers
-///     come from its simulating player only and are not replaced by another kind of metadata. The first answer about a
-///     time capsule in the world is kept for everybody.
+///     The gate every entity metadata update passes on the server: which player may set which state, and which kinds of
+///     metadata may replace each other.
 /// </summary>
 [TestClass]
 public sealed class EntityMetadataUpdateProcessorTest
@@ -733,7 +727,7 @@ public sealed class EntityMetadataUpdateProcessorTest
     {
         WorldEntity beacon = AddVisibleWorldEntity(new BeaconMetadata("Bravo"));
 
-        // Each game shows its own name at once; the server gets the other player's first
+        // Each client shows its own name at once; the server gets the other player's first
         await Send(otherPlayer, beacon, new BeaconMetadata("Delta"));
         await Send(simulator, beacon, new BeaconMetadata("Charlie"));
 

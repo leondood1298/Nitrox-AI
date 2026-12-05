@@ -4,18 +4,14 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     The server did not keep a picture a player put into a frame. The other players never see it.
-/// </summary>
+// The server did not keep an uploaded picture; the other players never see it
 [Serializable]
 public sealed class PictureFrameRefused : Packet
 {
     public NitroxId FrameId { get; }
     public PictureFrameRefusal Reason { get; }
 
-    /// <summary>
-    ///     The limit that was exceeded, in bytes: of one picture, or of what is left of the world's room for pictures.
-    /// </summary>
+    // In bytes: of one picture, or what is left of the world's room for pictures
     public long Limit { get; }
 
     public PictureFrameRefused(NitroxId frameId, PictureFrameRefusal reason, long limit)
@@ -28,12 +24,10 @@ public sealed class PictureFrameRefused : Packet
 
 public enum PictureFrameRefusal
 {
-    /// <summary>The frame is not known to the server, or not a picture frame.</summary>
+    // Unknown to the server, or not a picture frame
     NO_FRAME,
 
-    /// <summary>The picture is larger than one picture may be.</summary>
     TOO_LARGE,
 
-    /// <summary>The world holds as many pictures as it may.</summary>
     WORLD_FULL
 }

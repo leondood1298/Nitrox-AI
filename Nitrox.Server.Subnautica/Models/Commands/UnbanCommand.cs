@@ -7,15 +7,11 @@ using Nitrox.Server.Subnautica.Services;
 
 namespace Nitrox.Server.Subnautica.Models.Commands;
 
-/// <remarks>
-///     A ban can be lifted only by the rank that issued it or higher, so a moderator cannot undo an admin's ban.
-/// </remarks>
+// A ban can be lifted only by the rank that issued it or higher
 [RequiresPermission(Perms.MODERATOR)]
 internal sealed class UnbanCommand(BanService banService) : ICommandHandler<string>
 {
-    /// <remarks>
-    ///     One text argument for both forms: a handler taking an address would lose to this one, which matches any text.
-    /// </remarks>
+    // One text argument for both forms: a handler taking an address would lose to this one
     [Description("Removes a ban by IP address or by player name (see banlist)")]
     public async Task Execute(ICommandContext context, [Description("Banned IP address or player name")] string target)
     {

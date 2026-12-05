@@ -6,9 +6,8 @@ using Nitrox.Model.GameLogic.FMOD;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     An animation event of a world object (a moonpool docking a vehicle, a door) plays in every game, because the
-///     animation is synced: its sound is each game's own and not sent, and a non-positional one fades by distance. See
-///     <see cref="WorldAnimationSounds" /> for another player's body and tool.
+///     A synced world animation (a door, a moonpool docking) plays on every client, so its sound is each client's own and
+///     not sent. See <see cref="WorldAnimationSounds" />.
 /// </summary>
 public sealed partial class AnimationSound_OnAnimationSound_Patch : NitroxPatch, IDynamicPatch
 {

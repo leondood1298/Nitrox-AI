@@ -3,10 +3,7 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A Cyclops' voice manager that spoke while its player left gets ready again, so that its later warnings are heard
-///     (see <see cref="Cyclops.IsVoiceManagerStuck" />).
-/// </summary>
+// A Cyclops' voice manager that spoke while its player left gets ready again, so its later warnings are heard
 public sealed partial class VoiceNotificationManager_TryPlayNext_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((VoiceNotificationManager t) => t.TryPlayNext());

@@ -8,9 +8,6 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [DataContract]
 public class PlantableMetadata : EntityMetadata
 {
-    /// <summary>
-    ///     <see cref="Health" /> of a plant that has not grown yet, or whose health was never reported.
-    /// </summary>
     public const float NO_HEALTH = -1f;
 
     [DataMember(Order = 1)]
@@ -23,9 +20,7 @@ public class PlantableMetadata : EntityMetadata
     [DataMember(Order = 3)]
     public FruitPlantMetadata FruitPlantMetadata { get; set; }
 
-    /// <summary>
-    ///     Health of the grown plant (a knife takes it away), or <see cref="NO_HEALTH" />.
-    /// </summary>
+    // Of the grown plant (a knife takes it away)
     [DataMember(Order = 4)]
     public float Health { get; set; } = NO_HEALTH;
 

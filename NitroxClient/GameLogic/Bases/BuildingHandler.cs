@@ -27,8 +27,7 @@ public partial class BuildingHandler : MonoBehaviour
     public Dictionary<NitroxId, DateTimeOffset> BasesCooldown;
 
     /// <summary>
-    ///     Ghosts another player is building or unbuilding right now, and their bases. They hold back deconstruction only:
-    ///     both players may build the same ghost, but one must not unbuild what the other is working on.
+    ///     Ghosts and bases a remote player is working on. Only deconstruction waits: both may build the same ghost.
     /// </summary>
     public Dictionary<NitroxId, DateTimeOffset> DeconstructionCooldown;
 
@@ -38,10 +37,6 @@ public partial class BuildingHandler : MonoBehaviour
     /// </summary>
     public TemporaryBuildData Temp;
 
-    /// <summary>
-    ///     The ghost this player last finished on each base, with the operation it sent for it (see
-    ///     <see cref="IsOwnFinishOfTheSameGhost" />).
-    /// </summary>
     private readonly Dictionary<NitroxId, (NitroxId GhostId, int OperationId)> lastFinishHereByBase = [];
 
     /// <summary>
@@ -82,7 +77,7 @@ public partial class BuildingHandler : MonoBehaviour
         if (TryGetOrderedBase(packet, out NitroxId baseId, out int operationId) && Operations.TryGetValue(baseId, out OperationTracker tracker) &&
             tracker.IsAlreadyApplied(operationId))
         {
-            // Held while this player joined or resynced: the snapshot of that base already has it
+            // Held during a join or resync: the base's snapshot already has it
             Log.Info($"Skipping build operation {operationId} on base {baseId}, which is already at operation {tracker.LastOperationId}");
             working = false;
             yield break;
@@ -161,7 +156,7 @@ public partial class BuildingHandler : MonoBehaviour
     public IEnumerator BuildGhost(PlaceGhost placeGhost)
     {
         GhostEntity ghostEntity = placeGhost.GhostEntity;
-        // Held while this player joined or resynced, and already in the snapshot
+        // Held during a join or resync, and already in the snapshot
         if (NitroxEntity.TryGetObjectFrom(ghostEntity.Id, out _))
         {
             yield break;
@@ -230,8 +225,7 @@ public partial class BuildingHandler : MonoBehaviour
         constructableBase.SetState(true, true);
         NitroxEntity.SetNewId(baseGhost.targetBase.gameObject, placeBase.FormerGhostId);
 
-        // A Scanner Room built as the first piece of a base. The server sends it along for its cameras and the id of
-        // its fabricator, which are made by the player who built it.
+        // A Scanner Room built as the first piece of a base, sent along for its cameras and fabricator id
         if (placeBase.BuildEntity != null)
         {
             foreach (MapRoomEntity builtRoom in placeBase.BuildEntity.ChildEntities.OfType<MapRoomEntity>())
@@ -277,8 +271,7 @@ public partial class BuildingHandler : MonoBehaviour
         {
             if (IsOwnFinishOfTheSameGhost(updateBase.BaseId, updateBase.FormerGhostId, updateBase.OperationId))
             {
-                // Both players finished this ghost at the same moment: this game made the same piece itself. If the
-                // server finds the two differ, it says so and this base is fetched again.
+                // Both players finished this ghost at the same moment; if the pieces differ, the server has the base fetched again
                 Log.Info($"Ghost {updateBase.FormerGhostId} of base {updateBase.BaseId} was finished here as well");
                 yield break;
             }
@@ -288,15 +281,14 @@ public partial class BuildingHandler : MonoBehaviour
         }
         if (!constructableBase.model)
         {
-            // The local player finished this ghost in the same frame: Constructable.SetState drops its model and the object
-            // goes at the frame's end. This player's own update for it follows, and the server settles which one stands.
+            // The local player finished this ghost in the same frame; the server settles which update stands
             Log.Warn($"Ghost {updateBase.FormerGhostId} of base {updateBase.BaseId} was finished here in the same frame");
             yield break;
         }
         BaseGhost baseGhost = constructableBase.model.GetComponent<BaseGhost>();
         constructableBase.SetState(true, true);
-        // SetState lets WaterPark_TransferValue_Patch note the transfer of this remote build. It is the builder's to send,
-        // and kept here it would ride along with this player's next build and empty a water park's planter on the server.
+        // SetState let WaterPark_TransferValue_Patch note this remote build's transfer; it is the builder's to send.
+        // Kept, it would ride along with our next build and empty a water park's planter on the server.
         Temp.ChildrenTransfer = (null, null);
         BasesCooldown[updateBase.BaseId] = DateTimeOffset.UtcNow;
         // In the case the built piece was an interior piece, we'll want to transfer the id to it.
@@ -305,8 +297,7 @@ public partial class BuildingHandler : MonoBehaviour
             yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, updateBase.FormerGhostId);
             if (updateBase.BuiltPieceEntity is MapRoomEntity builtRoom)
             {
-                // The cameras that come with a Scanner Room, and the id of its fabricator, are made by the player who
-                // built it. The server sends the room along for them.
+                // The room's cameras and fabricator id are made by the player who built it
                 yield return InteriorPieceEntitySpawner.SpawnMapRoomParts(builtRoom, this.Resolve<Entities>());
             }
         }
@@ -453,18 +444,12 @@ public partial class BuildingHandler
         return tracker;
     }
 
-    /// <summary>
-    ///     Called when this player finished a ghost of a base and sent the operation for it.
-    /// </summary>
     public void NoteFinishedHere(NitroxId baseId, NitroxId ghostId, int operationId)
     {
         lastFinishHereByBase[baseId] = (ghostId, operationId);
     }
 
-    /// <summary>
-    ///     Whether another player's finish of a ghost that is gone here is the very finish this player made: the same ghost
-    ///     of the same base, as the same operation.
-    /// </summary>
+    // Whether a remote finish of a ghost already gone here is our own finish: same ghost, base and operation
     public bool IsOwnFinishOfTheSameGhost(NitroxId baseId, NitroxId ghostId, int operationId)
     {
         return lastFinishHereByBase.TryGetValue(baseId, out (NitroxId GhostId, int OperationId) last) && IsSameFinish(last, ghostId, operationId);
@@ -484,15 +469,9 @@ public partial class BuildingHandler
         return -1;
     }
 
-    /// <summary>
-    ///     Bases whose resync was asked for and has not arrived yet.
-    /// </summary>
     private readonly HashSet<NitroxId> baseResyncsInFlight = [];
 
-    /// <param name="partial">
-    ///     True when only the given entities are rebuilt. The queued build packets of other bases then stay; those of the
-    ///     rebuilt ones that the rebuild already contains are dropped by their operation id (see <see cref="OperationTracker.IsAlreadyApplied" />).
-    /// </param>
+    /// <param name="partial">True when only the given entities are rebuilt; queued build packets of other bases then stay.</param>
     public void StartResync<T>(Dictionary<T, int> entities, bool partial = false) where T : Entity
     {
         Resyncing = true;
@@ -505,10 +484,7 @@ public partial class BuildingHandler
         InitializeOperations(entities.ToDictionary(pair => pair.Key.Id, pair => pair.Value));
     }
 
-    /// <summary>
-    ///     Asks the server for one base as it holds it, after an operation of this player's on it was refused. The
-    ///     player's copy of that base is then rebuilt and building on it can go on.
-    /// </summary>
+    // After the server refused one of our operations on the base
     public void AskForBaseResync(NitroxId baseId)
     {
         if (!Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted || !baseResyncsInFlight.Add(baseId))

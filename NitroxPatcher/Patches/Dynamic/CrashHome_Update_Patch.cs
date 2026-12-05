@@ -31,10 +31,9 @@ public sealed partial class CrashHome_Update_Patch : NitroxPatch, IDynamicPatch
                                             .InstructionEnumeration();
     }
 
-    /// <remarks>
-    ///     A home without its crashfish here does not start a new one: the fish is a stored entity which may just not be
-    ///     loaded yet. The server says when a home makes a new one, once its fish is gone (CrashHomeRespawns).
-    /// </remarks>
+    /// <summary>
+    ///     A home without its crashfish does not start a new one: the fish may just not be loaded yet. The server decides (CrashHomeRespawns).
+    /// </summary>
     public static void PairWithItsCrash(CrashHome crashHome)
     {
         Resolve<CrashHomes>().TryPair(crashHome);

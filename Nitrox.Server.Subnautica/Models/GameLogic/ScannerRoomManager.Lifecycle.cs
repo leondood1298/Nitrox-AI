@@ -16,17 +16,13 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 /// </summary>
 internal sealed partial class ScannerRoomManager
 {
-    /// <summary>
-    ///     Called for a newly built room before it becomes reachable.
-    /// </summary>
+    // Called for a newly built room before it becomes reachable
     public void RoomBuilt(MapRoomEntity room)
     {
         using Hold held = Enter();
         roomsById[room.Id] = room;
-        // The builder's client made the cameras that come with the room. It cannot know which numbers are free, and
-        // what else it says about them does not count: a new camera is full, intact, dark and in the next free dock.
-        // A camera that comes with a room is new. One with the id of an entity that exists would take that entity's
-        // place in the registry: a way to dock any camera without simulating it, or to replace something else.
+        // The builder's client cannot know which numbers are free: a new camera is full, intact, dark and in the next free dock.
+        // A camera with the id of an existing entity would take its place in the registry, so it is dropped.
         bool[] taken = new bool[MapRoomCameraMetadata.DOCK_COUNT];
         foreach (WorldEntity camera in room.ChildEntities.OfType<WorldEntity>().Where(IsCamera).ToArray())
         {
@@ -42,7 +38,7 @@ internal sealed partial class ScannerRoomManager
             SetState(camera, EnsureCameraNumber(new MapRoomCameraMetadata(dockingIndex: dockingIndex)));
             if (camera is GlobalRootEntity globalRootCamera)
             {
-                // Tracked like every camera of a loaded world, so that it is given a simulating player.
+                // Tracked so that it is given a simulating player
                 worldEntityManager.AddOrUpdateGlobalRootEntity(globalRootCamera, false);
             }
         }
@@ -50,9 +46,7 @@ internal sealed partial class ScannerRoomManager
     }
 
     /// <summary>
-    ///     Called once a new room is stored. The cameras that came with it need a simulating player, who recharges
-    ///     them: that is the builder, like for the room. The builder is told the numbers the cameras were given;
-    ///     everyone else is sent the room after the numbers were set.
+    ///     The builder simulates (and recharges) the new cameras and is told the numbers they were given.
     /// </summary>
     public async Task CamerasBuiltAsync(Player builder, MapRoomEntity room)
     {
@@ -68,9 +62,6 @@ internal sealed partial class ScannerRoomManager
         }
     }
 
-    /// <summary>
-    ///     Stores where rooms are in their base after the base changed shape.
-    /// </summary>
     public void MoveRooms(IEnumerable<KeyValuePair<NitroxId, NitroxInt3>> cellsByRoomId)
     {
         using Hold held = Enter();
@@ -84,9 +75,7 @@ internal sealed partial class ScannerRoomManager
     }
 
     /// <summary>
-    ///     Called after a room was deconstructed and taken out of the entity registry. Ends its scan and everything
-    ///     that depended on the room: subscriptions, its simulation lock, and control and locks of its cameras. The
-    ///     cameras in its docks are destroyed with it, as in the game; a camera out in the world outlives it.
+    ///     Called after the room left the entity registry. Cameras in its docks are destroyed with it, as in the game.
     /// </summary>
     public async Task RoomDeconstructedAsync(Player sender, MapRoomEntity room)
     {
@@ -94,9 +83,6 @@ internal sealed partial class ScannerRoomManager
         await RemoveRoomInGateAsync(sender, room);
     }
 
-    /// <summary>
-    ///     Called after a whole base was deconstructed and taken out of the entity registry, for the rooms it had.
-    /// </summary>
     public async Task BaseDeconstructedAsync(Player sender, NitroxId formerBaseId)
     {
         using Hold held = await EnterAsync();
@@ -106,18 +92,14 @@ internal sealed partial class ScannerRoomManager
         }
     }
 
-    /// <summary>
-    ///     Called before an entity is destroyed. A camera loses its controller; any entity leaves the scan results of
-    ///     the rooms that had found it. A docked camera leaves its room when its entity is removed.
-    /// </summary>
+    // Called before an entity is destroyed
     public async Task EntityRemovedAsync(Player sender, NitroxId id)
     {
         using Hold held = await EnterAsync();
         CameraView camera = GetCamera(id);
         if (camera.Exists)
         {
-            // Remembered beyond its removal: a request for it that is still on its way is then refused as one for a
-            // camera that is gone, instead of being granted as a lock on an unknown id.
+            // So a lock request still on its way is refused instead of granted as a lock on an unknown id
             knownCameraIds.TryAdd(id, 0);
             simulationOwnershipData.RevokeOwnerOfId(id);
             if (EndAnyControl(id, "destroy") is { } release)
@@ -134,9 +116,7 @@ internal sealed partial class ScannerRoomManager
     }
 
     /// <summary>
-    ///     Handles what picking an item up means for Scanner Rooms. Any item leaves the scan results of the rooms that
-    ///     had found it. A camera also leaves its dock and its controller behind, in an order clients rely on, and its
-    ///     light goes off, so its whole pickup is done here. Its state goes with it into the inventory.
+    ///     A camera's whole pickup is done here: it leaves its dock and controller in an order clients rely on.
     /// </summary>
     /// <returns>True if the item is a camera and nothing is left for the caller to do.</returns>
     public async Task<bool> EntityPickedUpAsync(Player sender, Entity item)
@@ -165,8 +145,7 @@ internal sealed partial class ScannerRoomManager
         {
             if (camera.DockedRoom is { } room)
             {
-                // The game takes a docked camera out of its dock before it goes into an inventory
-                // (MapRoomCamera.OnPickedUp), and the player's report of that can still be on its way.
+                // MapRoomCamera.OnPickedUp undocks the camera; the player's report of that can still be on its way
                 diagnostics.RecordAccepted("pickup", room, id, sender.SessionId, camera.DockedSlot, "undocked");
                 Undock(worldCamera, camera.State);
                 await SendToAllAsync(new MapRoomCameraUndocked(id, room.Id));
@@ -176,9 +155,7 @@ internal sealed partial class ScannerRoomManager
         await RemoveFromScanResultsAsync(id);
 
         MapRoomCameraMetadata state = KeepCameraStateOnReplacementInGate(item);
-        // The game switches a camera's light off when it is picked up (MapRoomCamera.OnPickedUp), in the game of the
-        // player who picks it up. The stored state follows and reaches everyone else with the item, or they would be
-        // shown a lit camera when it is dropped again.
+        // MapRoomCamera.OnPickedUp switches the light off on the picking client only; others would see it lit when dropped
         if (state.LightOn)
         {
             SetState(item, state.WithLight(false));
@@ -186,14 +163,12 @@ internal sealed partial class ScannerRoomManager
         }
         entityRegistry.AddOrUpdate(item);
 
-        // Have other players respawn the item inside the inventory.
         await SendToOthersAsync(sender, new SpawnEntities(item, forceRespawn: true));
         return true;
     }
 
     /// <summary>
-    ///     Whether the Scanner Rooms a base update names are the rooms of that base. A room that is not registered yet
-    ///     must be the piece the update builds, taking the place of its construction ghost.
+    ///     A room that is not registered yet must be the piece the update builds, taking the place of its construction ghost.
     /// </summary>
     internal static bool IsValidRoomTopology(EntityRegistry entityRegistry, UpdateBase update)
     {
@@ -245,20 +220,17 @@ internal sealed partial class ScannerRoomManager
     private async Task RemoveRoomInGateAsync(Player sender, MapRoomEntity mapRoom)
     {
         RememberCameras(mapRoom);
-        // Nobody is told that the results are gone: every client drops them together with its own copy of the room.
+        // Every client drops the results together with its own copy of the room
         scansByRoomId.Remove(mapRoom.Id);
         subscribers.RemoveWhere(subscriber => subscriber.RoomId == mapRoom.Id);
 
-        // The room may have been removed together with its base, which only stops tracking the base itself. A room
-        // that stayed tracked would be handed to every joining player as something to simulate.
+        // Removing the base only stops tracking the base itself; a tracked room would be handed to joiners to simulate
         worldEntityManager.RemoveGlobalRootEntity(mapRoom.Id, false);
         simulationOwnershipData.RevokeOwnerOfId(mapRoom.Id);
         await SendToAllAsync(new DropSimulationOwnership([mapRoom.Id]));
 
-        // The room took its children out of the entity registry with it, the cameras in its docks among them. That is
-        // what the game does (MapRoomCameraDocking.OnDestroy), and a room that is built again comes with two new
-        // cameras. What is left of them here is who simulated and who flew them. A camera that was out of its dock
-        // is an entity of the world and stays.
+        // Docked cameras left the registry with the room, as in the game (MapRoomCameraDocking.OnDestroy); what is left
+        // here is who simulated and flew them. A camera out of its dock stays
         WorldEntity[] cameras = GetDockedCameras(mapRoom);
         foreach (WorldEntity camera in cameras)
         {
@@ -275,7 +247,7 @@ internal sealed partial class ScannerRoomManager
             await RemoveFromScanResultsAsync(camera.Id);
             await SendToAllAsync(new EntityDestroyed(camera.Id));
         }
-        // Players take turns on the room's fabricator with a lock on it, which would outlive the fabricator.
+        // A lock on the room's fabricator would outlive it
         NitroxId[] heldPartIds = mapRoom.ChildEntities.OfType<PathBasedChildEntity>().Where(part => simulationOwnershipData.RevokeOwnerOfId(part.Id)).Select(part => part.Id).ToArray();
         if (heldPartIds.Length > 0)
         {

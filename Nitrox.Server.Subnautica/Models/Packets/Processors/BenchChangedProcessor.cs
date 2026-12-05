@@ -3,9 +3,6 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-/// <summary>
-///     Remembers who sits where, so that a player joining later sees them seated and cannot deconstruct their bench.
-/// </summary>
 internal sealed class BenchChangedProcessor(PlayerHandAndSeatStates handAndSeatStates) : IAuthPacketProcessor<BenchChanged>
 {
     private readonly PlayerHandAndSeatStates handAndSeatStates = handAndSeatStates;

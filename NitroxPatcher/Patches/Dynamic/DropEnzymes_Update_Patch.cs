@@ -4,8 +4,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Every player's copy of a Sea Emperor baby counted its own drops on its own timer. A baby that is an entity drops on its
-///     simulating player's timer only, and an outside baby's count is shared (it may drop only so many balls).
+///     A Sea Emperor baby that is an entity drops on its simulating client's timer only, and an outside baby's count is
+///     shared (it may drop only so many balls).
 /// </summary>
 public sealed partial class DropEnzymes_Update_Patch : NitroxPatch, IDynamicPatch
 {

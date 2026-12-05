@@ -14,10 +14,7 @@ namespace NitroxClient.Communication.Packets.Processors;
 
 internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<PlayerHeldItemChanged>
 {
-    /// <summary>
-    ///     The item entity may have just been spawned by another client and not exist here yet: it is waited for this many
-    ///     frames before concluding that it does not exist.
-    /// </summary>
+    // The item may have just been spawned by another client and not exist here yet
     private const int MAX_WAIT_FRAMES = 10;
 
     private readonly PlayerManager playerManager;
@@ -41,7 +38,6 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
     public Task Process(ClientProcessorContext context, PlayerHeldItemChanged packet)
     {
         long update = remoteHeldItems.Received(packet.SessionId);
-        // Runs up to its first yield right away, so an item that exists is shown in this frame
         CoroutineHost.StartCoroutine(ProcessWhenReady(packet, update));
         return Task.CompletedTask;
     }
@@ -52,13 +48,12 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
         {
             if (!remoteHeldItems.IsNewest(packet.SessionId, update))
             {
-                // A newer update of this player was received (or they left): applying this one would undo it
+                // A newer update of this player was received, or they left
                 yield break;
             }
 
             if (NitroxEntity.TryGetObjectFrom(packet.ItemId, out GameObject item) && item.TryGetComponent(out Pickupable pickupable) &&
-                // An item just spawned may not be in the remote inventory yet; one held without an inventory (the Mobile
-                // Vehicle Bay) never will be, so after the wait it is shown all the same
+                // One held without an inventory (the Mobile Vehicle Bay) never gets there, so after the wait it is shown anyway
                 (pickupable.inventoryItem != null || frame == MAX_WAIT_FRAMES))
             {
                 Process(packet, item, pickupable);
@@ -85,8 +80,7 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
         ItemsContainer inventory = player.Inventory;
         PlayerTool tool = item.GetComponent<PlayerTool>();
 
-        // A player who changes what they hold stops spraying the extinguisher they held before, even if the packet
-        // saying they stopped was lost. Only this player's previous item: another player's extinguisher keeps spraying.
+        // Their previous extinguisher stops spraying, even if the packet saying they stopped was lost
         Optional<NitroxId> previousItemId = remoteHeldItems.Applied(packet.SessionId, packet.ItemId);
         if (previousItemId.HasValue)
         {
@@ -150,8 +144,6 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
                 SetToolAnimatorCullingMode(tool, AnimatorCullingMode.CullUpdateTransforms);
                 break;
 
-            // inventoryItem.item is the pickupable itself; an item held without being in an inventory (the Mobile
-            // Vehicle Bay) has no inventoryItem
             case PlayerHeldItemChanged.ChangeType.DRAW_AS_ITEM:
                 pickupable.Reparent(player.ItemAttachPoint);
                 pickupable.SetVisible(true);
@@ -169,11 +161,7 @@ internal sealed class PlayerHeldItemChangedProcessor : IClientPacketProcessor<Pl
         }
     }
 
-    /// <remarks>
-    ///     QuickSlots searches the tool before switching it on and after switching it off, when a search without inactive
-    ///     objects finds no animator on a tool stored switched off; here the search runs after the switch and includes inactive objects, such as the view model
-    ///     FPModel switches.
-    /// </remarks>
+    // Unlike QuickSlots this runs after the switch, so it includes inactive objects such as the view model FPModel switches
     private static void SetToolAnimatorCullingMode(PlayerTool tool, AnimatorCullingMode cullingMode)
     {
         foreach (Animator animator in tool.GetComponentsInChildren<Animator>(true))

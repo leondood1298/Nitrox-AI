@@ -45,8 +45,7 @@ namespace Nitrox.Model.DataStructures.Unity
                     LocalPosition = value;
                     return;
                 }
-                // A parent without size in some direction cannot be inverted, and its inverse is all NaN. Such a place
-                // cannot be stored relative to it, and the last one is kept rather than one that is not a number.
+                // A parent without size in some direction cannot be inverted; keep the last position rather than NaN.
                 if (!TryGetWorldToParent(out Matrix4x4 worldToParent))
                 {
                     return;
@@ -94,20 +93,10 @@ namespace Nitrox.Model.DataStructures.Unity
             }
         }
 
-        /// <summary>
-        ///     Whether this is the transform <c>new NitroxTransform()</c> makes: no position, a rotation of all zeros (no
-        ///     rotation at all) and no size. Entities that have no place of their own keep it, a Scanner Room among
-        ///     them. It is no place anything could be relative to.
-        /// </summary>
+        // What new NitroxTransform() makes, kept by entities without a place of their own (a Scanner Room).
         public bool IsEmpty() => LocalPosition == NitroxVector3.Zero && LocalRotation == default && LocalScale == NitroxVector3.Zero;
 
-        /// <param name="parent">
-        ///     The transform this one is to be relative to. An empty one (see <see cref="IsEmpty" />) is no place, so a
-        ///     child of it stays relative to the world: linked to it, every place of the child would collapse into one
-        ///     point that cannot be inverted, and the next place given would turn into NaN. A child of an entity with an
-        ///     empty transform, such as a camera docked in a Scanner Room, holds a place in the world while the server
-        ///     runs, and so it stays after a load.
-        /// </param>
+        // An empty parent cannot be inverted, so a child of it stays relative to the world.
         public void SetParent(NitroxTransform? parent, bool worldPositionStays = true)
         {
             if (parent != null && parent.IsEmpty())
@@ -136,14 +125,9 @@ namespace Nitrox.Model.DataStructures.Unity
             new NitroxQuaternion(m.M11, m.M12, m.M13, m.M14).IsFinite() && new NitroxQuaternion(m.M21, m.M22, m.M23, m.M24).IsFinite() &&
             new NitroxQuaternion(m.M31, m.M32, m.M33, m.M34).IsFinite() && new NitroxQuaternion(m.M41, m.M42, m.M43, m.M44).IsFinite();
 
-        /// <summary>
-        ///     A rotation with a NaN in it would turn the position composed with it into NaN as well (0 * NaN is NaN).
-        /// </summary>
+        // A NaN in the rotation would turn the composed position into NaN as well.
         private static NitroxQuaternion ToFiniteRotation(NitroxQuaternion rotation) => rotation.IsFinite() ? rotation : NitroxQuaternion.Identity;
 
-        /// <summary>
-        ///     False if the stored position, rotation or scale holds a NaN or an infinite number.
-        /// </summary>
         public bool IsFinite() => LocalPosition.IsFinite() && LocalRotation.IsFinite() && LocalScale.IsFinite();
 
         public NitroxTransform() { }

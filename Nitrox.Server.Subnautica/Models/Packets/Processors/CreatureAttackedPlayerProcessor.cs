@@ -3,9 +3,6 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-/// <summary>
-///     Passes a creature's hit on a player from the creature's simulating player to the player who was hit.
-/// </summary>
 internal sealed class CreatureAttackedPlayerProcessor(IPacketSender packetSender, PlayerManager playerManager, SimulationOwnershipData simulationOwnershipData)
     : IAuthPacketProcessor<CreatureAttackedPlayer>
 {
@@ -28,8 +25,7 @@ internal sealed class CreatureAttackedPlayerProcessor(IPacketSender packetSender
     }
 
     /// <summary>
-    ///     Only the player simulating a creature knows what it attacked. Anyone else's report would let them hurt other
-    ///     players at will.
+    ///     Anyone else's report would let them hurt other players at will.
     /// </summary>
     internal static bool IsReportFromSimulatingPlayer(CreatureAttackedPlayer packet, Player? simulatingPlayer, Player sender)
     {
@@ -38,7 +34,7 @@ internal sealed class CreatureAttackedPlayerProcessor(IPacketSender packetSender
             return false;
         }
 
-        // A hit on the simulating player themselves is applied by their own game
+        // A hit on the simulating player themselves is applied by their own client
         if (packet.TargetSessionId == sender.SessionId)
         {
             return false;

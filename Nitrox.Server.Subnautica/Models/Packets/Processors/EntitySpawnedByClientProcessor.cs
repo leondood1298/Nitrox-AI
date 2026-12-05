@@ -28,7 +28,7 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
     {
         Entity entity = packet.Entity;
 
-        // Its sender's game closes the leak when the repair reaches it; kept here, the leak would come back on a join
+        // Kept here, a leak repaired before its report arrived would come back on a join
         if (entity is BaseLeakEntity && repairedBaseLeaks.Contains(entity.Id))
         {
             logger.ZLogDebug($"Dropped a report from {context.Sender.Name} of leak {entity.Id}, which was repaired before it arrived");
@@ -40,7 +40,6 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
             return;
         }
 
-        // Who saw the entity where it was, before it is replaced. An item someone carries is seen by everyone.
         List<Player> sawItBefore = entityRegistry.TryGetEntityById(entity.Id, out Entity? previous)
             ? playerManager.GetConnectedPlayers().Where(player => player.CanSee(previous)).ToList()
             : [];
@@ -51,8 +50,7 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
         entityRegistry.AddOrUpdate(entity);
         if (cameraState != null)
         {
-            // The others are sent the entity with this state. The client that made the entity has to be told as well:
-            // the number of a new camera is the server's to give.
+            // The maker is told as well: a new camera's number is ours to give
             await context.ReplyAsync(new EntityMetadataUpdate(entity.Id, cameraState));
         }
 
@@ -63,8 +61,7 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
 
             if (packet.RequireSimulation)
             {
-                // The player who made a Seamoth or Prawn Suit stands where it is. Until that game's first report
-                // arrives the vehicle would count as loaded by nobody, and a bystander's report would take it away.
+                // Until the maker's first report the vehicle would count as loaded by nobody
                 if (SimulationSurroundings.ReportsSurroundings(worldEntity) && context.Sender.ReportedVehicleSurroundings.Get(worldEntity.Id) == null)
                 {
                     context.Sender.ReportedVehicleSurroundings.Set(worldEntity.Id, true);
@@ -72,8 +69,7 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
                 simulatedEntities = [.. entitySimulation.AssignEntityToPlayer(worldEntity, context.Sender, true)];
                 SimulationOwnershipChange ownershipChangePacket = new(simulatedEntities);
                 await context.SendToOthersAsync(ownershipChangePacket);
-                // The client that made the entity is told too: otherwise it does not know that it simulates it, and a
-                // creature it made (a CrashHome's crashfish, a hatched baby) would neither act nor send its position.
+                // Otherwise a creature the sender made (a crashfish, a hatched baby) would neither act nor send its position
                 List<SimulatedEntity> sendersEntities = simulatedEntities.Where(simulated => simulated.SessionId == context.Sender.SessionId).ToList();
                 if (sendersEntities.Count > 0)
                 {
@@ -96,8 +92,7 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
                     await context.SendAsync(spawnEntities, player.SessionId);
                     break;
                 case SpawnView.SAW_IT_LEAVE:
-                    // Forced, so that their game takes away its old copy and finds no awake cell to put the new one in.
-                    // It spawns again when that game loads the cell.
+                    // Forced, so that the client removes its old copy; it spawns again when the cell loads
                     goneFromView ??= new SpawnEntities(entity, simulatedEntities, true);
                     logger.ZLogInformation($"[DDV1] {entity.TechType} {entity.Id} left {previous?.GetType().Name} under {previous?.ParentId} for a cell {player.Name} has not loaded; telling them to remove their copy");
                     await context.SendAsync(goneFromView, player.SessionId);
@@ -114,29 +109,25 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
     }
 
     /// <summary>
-    ///     Who hears of an entity a game spawned. A player who saw the entity where it was hears of it also when they do
-    ///     not see where it went: an item dropped in a cell another game has not loaded otherwise stays in that game's
-    ///     copy of the dropping player's inventory until a rejoin.
+    ///     A player who saw the entity where it was hears of it too, or an item dropped into a cell they have not loaded stays in their copy of the dropper's inventory.
     /// </summary>
     internal static SpawnView GetSpawnView(bool seesItNow, bool sawItBefore) => seesItNow ? SpawnView.SEES_IT : sawItBefore ? SpawnView.SAW_IT_LEAVE : SpawnView.NONE;
 
     /// <summary>
-    ///     Decides between two games that did the same thing at the same moment (see <see cref="ItemClaims" />). The loser
-    ///     is corrected.
+    ///     Decides between two clients that did the same thing at the same moment (see <see cref="ItemClaims" />).
     /// </summary>
-    /// <returns>True if the entity is to be kept.</returns>
     private async Task<bool> IsClaimWonAsync(AuthProcessorContext context, EntitySpawnedByClient packet)
     {
         Entity entity = packet.Entity;
 
-        // An item made from a source (a fruit picked, an outcrop broken) that another game got first
+        // An item made from a source (a fruit picked, an outcrop broken) that another client got first
         if (packet.Source != null && !itemClaims.TryClaimSource(packet.Source, context.Sender, out string? winnerName, out bool reserved))
         {
             await ItemClaimCorrections.RemoveMadeItemAsync(context, entity, winnerName, reserved);
             return false;
         }
 
-        // An item another player holds is dropped, installed or moved by a game that has not heard of it yet
+        // An item another player holds, moved by a client that has not heard of it yet
         entityRegistry.TryGetEntityById(entity.Id, out Entity? current);
         if (current != null && itemClaims.TryGetOtherHolder(current, context.Sender, out string? holderName))
         {
@@ -144,8 +135,7 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
             return false;
         }
 
-        // One plant stands on one ground: the later of two seeds planted over each other at the same moment goes to the
-        // free slot the server gives it, in every game
+        // The later of two seeds planted in one slot at the same moment goes to the free slot we give it
         if (entity.ParentId != null && entityRegistry.TryGetEntityById(entity.ParentId, out Entity? planter) && PlanterSlots.IsTaken(planter, entity, out int slotToTake))
         {
             PlantableMetadata planted = (PlantableMetadata)entity.Metadata;

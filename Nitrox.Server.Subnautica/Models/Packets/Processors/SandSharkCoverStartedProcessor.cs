@@ -5,9 +5,6 @@ using Nitrox.Server.Subnautica.Models.Packets.Processors.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-/// <summary>
-///     Passes a Sand Shark going under the sand to the players who see the shark.
-/// </summary>
 internal sealed class SandSharkCoverStartedProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData)
     : TransmitIfCanSeePacketProcessor<SandSharkCoverStarted>(playerManager, entityRegistry)
 {

@@ -5,17 +5,13 @@ using BinaryPack.Attributes;
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic;
 
 /// <summary>
-///     A time capsule of another player of the game that was found in the world and collected. Its content comes from the
-///     game's online service to the player who found it only, and the encyclopedia shows it from there
-///     (TimeCapsuleContentProvider). The picture is an image on that service, named by <see cref="ImageUrl" />.
+///     A collected time capsule. Its content comes from the game's online service to the finder only (TimeCapsuleContentProvider).
 /// </summary>
 [Serializable]
 [DataContract]
 public class CollectedTimeCapsule
 {
-    /// <summary>
-    ///     The capsule's content id, which is also its encyclopedia key (TimeCapsule.id).
-    /// </summary>
+    // Also the encyclopedia key (TimeCapsule.id)
     [DataMember(Order = 1)]
     public string Id { get; set; }
 

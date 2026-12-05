@@ -21,8 +21,7 @@ public class PlantableMetadataProcessor(FruitPlantMetadataProcessor fruitPlantMe
         if (plantable.growingPlant)
         {
             plantable.growingPlant.timeStartGrowth = Planters.TimeStartGrowth(metadata, now, plantable.growingPlant.GetGrowthDuration());
-            // The grown plant is made some frames later and takes the server's fruit and health from this reference
-            // (GrowingPlant_SpawnGrownModelAsync_Patch); without it, it grew with new fruit and full health
+            // The grown plant is made frames later and takes its fruit and health from this (GrowingPlant_SpawnGrownModelAsync_Patch)
             if (!plantable.linkedGrownPlant && Planters.HasGrown(metadata))
             {
                 plantable.growingPlant.AddReference(metadata);
@@ -48,8 +47,7 @@ public class PlantableMetadataProcessor(FruitPlantMetadataProcessor fruitPlantMe
     }
 
     /// <summary>
-    ///     The fruit and health of the grown plant. Also called once the plant has grown (see
-    ///     GrowingPlant_SpawnGrownModelAsync_Patch), as the grown plant is made some frames after the seed is planted.
+    ///     Also called once the plant has grown (see GrowingPlant_SpawnGrownModelAsync_Patch).
     /// </summary>
     public void ApplyToGrownPlant(Plantable plantable, PlantableMetadata metadata)
     {

@@ -16,25 +16,13 @@ public class RemotelyControlled : MonoBehaviour
 
     private bool disabledWorldForces;
 
-    /// <summary>
-    ///     The interpolation the body had before it was moved for another player. Interpolation only suits a body that
-    ///     physics moves: a kinematic body moved through its transform, as an item a Stalker carries in its mouth, is put
-    ///     back where physics last had it every frame, and so stays behind its parent.
-    /// </summary>
     private RigidbodyInterpolation originalInterpolation;
 
-    /// <summary>
-    ///     The swim behaviours of remotely controlled creatures. Asked every frame for every creature around
-    ///     (SwimBehaviour.ManagedUpdate), where a set is far cheaper than looking for this component each time.
-    /// </summary>
+    // Asked every frame for every creature around (SwimBehaviour.ManagedUpdate)
     private static readonly HashSet<SwimBehaviour> controlledSwimBehaviours = [];
 
-    /// <summary>
-    ///     Where the simulating game last said the entity is, ahead of where it is shown while it gets there. Null until told.
-    /// </summary>
     public Vector3? LastReceivedPosition { get; private set; }
 
-    /// <summary>Whether the creature with <paramref name="swimBehaviour" /> is moved by the game that simulates it.</summary>
     public static bool Controls(SwimBehaviour swimBehaviour) => controlledSwimBehaviours.Contains(swimBehaviour);
 
     public void Awake()
@@ -102,7 +90,7 @@ public class RemotelyControlled : MonoBehaviour
 
     public void OnDestroy()
     {
-        // By reference: the swim behaviour may be destroyed first, and a destroyed Unity object still hashes the same
+        // By reference: the swim behaviour may be destroyed first
         if (!ReferenceEquals(swimBehaviour, null))
         {
             controlledSwimBehaviours.Remove(swimBehaviour);
@@ -113,9 +101,7 @@ public class RemotelyControlled : MonoBehaviour
         {
             worldForces.enabled = true;
         }
-        // This runs at the end of the frame in which this game took the entity over, after a Stalker of this game may
-        // already have put it in its mouth (kinematic): as the game's own UWE.Utils.SetIsKinematicAndUpdateInterpolation
-        // does, a kinematic body gets no interpolation.
+        // A Stalker may already have it in its mouth: like UWE.Utils.SetIsKinematicAndUpdateInterpolation, no interpolation when kinematic
         if (rigidbody)
         {
             rigidbody.interpolation = rigidbody.isKinematic ? RigidbodyInterpolation.None : originalInterpolation;

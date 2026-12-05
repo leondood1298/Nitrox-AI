@@ -53,15 +53,7 @@ internal sealed class SpawnEntitiesProcessor(Entities entities, SimulationOwners
         return Task.CompletedTask;
     }
 
-    /// <summary>
-    ///     The entities of a forced respawn whose objects are destroyed before they are spawned again.
-    /// </summary>
-    /// <remarks>
-    ///     The answer to cells this game loaded lists everything the server has in them, including what this game
-    ///     simulates and moved into a cell between the cell waking up and the answer. That object is the newest copy:
-    ///     replacing it with the server's put the creature back where the server last heard of it, reset its behaviour and
-    ///     could stop its movement being sent. Any other forced respawn (a correction from the server) replaces everything.
-    /// </remarks>
+    // In an answer to cells we loaded, what we simulate is the newest copy and stays; any other forced respawn replaces everything
     internal static List<Entity> SelectForCleanup(SpawnEntities packet, Func<NitroxId, bool> isSimulatedHere)
     {
         if (packet.SpawnedCells.Count == 0)

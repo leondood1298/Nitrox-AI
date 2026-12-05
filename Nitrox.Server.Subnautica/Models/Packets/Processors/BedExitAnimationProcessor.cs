@@ -4,9 +4,6 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-/// <summary>
-///     Relays a player getting out of bed and stops telling joining players that they are lying in it.
-/// </summary>
 internal sealed class BedExitAnimationProcessor(BedOccupancy bedOccupancy) : IAuthPacketProcessor<BedExitAnimation>
 {
     public async Task Process(AuthProcessorContext context, BedExitAnimation packet)

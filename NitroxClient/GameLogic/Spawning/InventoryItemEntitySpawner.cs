@@ -18,9 +18,6 @@ namespace NitroxClient.GameLogic.Spawning;
 
 public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataManager) : SyncEntitySpawner<InventoryItemEntity>
 {
-    /// <summary>
-    ///     How long a seed of another player waits for this game's own seed to leave the slot they were both planted in.
-    /// </summary>
     private const float SLOT_WAIT_SECONDS = 10f;
 
     private readonly EntityMetadataManager entityMetadataManager = entityMetadataManager;
@@ -99,8 +96,7 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
 
         InventoryItem inventoryItem = new(pickupable);
 
-        // Whether the item is lost when its player dies is the item's own state, as in single player: an item picked up in
-        // the open stays at risk after a rejoin until the player enters a base or vehicle (see Items.InventorySecured)
+        // Whether the item is lost on death is the item's own state (see Items.InventorySecured)
         pickupable.destroyOnDeath = entity.DestroyOnDeath;
 
         bool isPlanter = parentObject.TryGetComponent(out Planter planter);
@@ -139,8 +135,7 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
                         Plant(planter, plantable, metadata.SlotID, metadata);
                         return;
                     }
-                    // This game planted its own seed in that slot at the same moment: the server kept this seed there and
-                    // the own seed moves away (Planters.SlotTaken)
+                    // We planted in that slot at the same moment; our seed moves away (Planters.SlotTaken)
                     CoroutineHost.StartCoroutine(PlantOnceSlotIsFree(planter, plantable, slot, metadata));
                 });
             }
@@ -158,21 +153,14 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
     {
         planter.AddItem(plantable, slotId);
 
-        // Apply the plantable metadata after the GrowingPlant (or the GrownPlant) is spawned
-        // this will allow the GrowingPlant to know about its progress
         entityMetadataManager.ApplyMetadata(plantable.gameObject, metadata);
 
-        // Plant spawning occurs in multiple steps over frames:
-        // spawning the item, adding it to the planter, having the GrowingPlant created, and eventually having it create a GrownPlant (when progress == 1)
-        // therefore we give the metadata to the object so it can be used when required
+        // The GrownPlant is created frames later, so it gets the metadata to use when it is
         if (plantable.growingPlant && plantable.growingPlant.GetProgress() == 1f)
         {
             plantable.growingPlant.AddReference(metadata);
         }
         PlantFruitDiagnostics.ReportPlanted(plantable, metadata);
-
-        // NB: Entities.SpawnBatchAsync (which is the function calling the current spawner)
-        // will still apply the metadata another time but we don't care as it's not destructive
     }
 
     private IEnumerator PlantOnceSlotIsFree(Planter planter, Plantable plantable, Planter.PlantSlot slot, PlantableMetadata metadata)
@@ -183,9 +171,7 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
         {
             yield break;
         }
-        // The server gives every plant its own ground (PlanterSlots), so this game's own seed moves away within moments of
-        // a race. A slot still taken means this game shows a plant where the server has none; the seed is then shown in
-        // a free slot rather than not at all, and the next join shows it where the server keeps it.
+        // A slot still taken shows a plant the server does not have; the seed is then shown in a free slot rather than not at all
         int slotId = metadata.SlotID;
         if (slot.isOccupied)
         {

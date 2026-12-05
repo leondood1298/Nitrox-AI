@@ -6,10 +6,7 @@ using Nitrox.Model.Packets;
 namespace Nitrox.Model.Subnautica.Packets;
 
 /// <summary>
-///     Sent by a game for the Seamoths and Prawn Suits whose surroundings changed in that game: whether the world around
-///     each is built there (its WorldSettledTracker), which is when that game could simulate it. The game holds an
-///     unpiloted vehicle still where the world is not built. One packet carries every vehicle that changed at once, as
-///     after a join.
+///     Seamoths and Prawn Suits whose surrounding world is now built (or no longer) on the sending client, which is when it could simulate them.
 /// </summary>
 [Serializable]
 public sealed class VehicleSurroundingsReport(List<NitroxId> settled, List<NitroxId> unsettled) : Packet

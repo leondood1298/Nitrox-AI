@@ -4,9 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     A player came close enough to a frame to see its picture and does not have it yet.
-/// </summary>
+// Sent when a player comes close enough to a frame and does not have its picture yet
 [Serializable]
 public sealed class PictureFrameImageRequest : Packet
 {

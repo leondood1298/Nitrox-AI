@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Putting out the intro fire ends a played intro: the game then fades the pod to its emergency lighting, even when
-///     another player has repaired the pod already. The repair state the server sent is put back afterwards.
+///     The end of the intro fades the pod to emergency lighting even when it was repaired already, so the server's repair state is put back.
 /// </summary>
 public sealed partial class IntroLifepodDirector_ConcludeIntroSequence_Patch : NitroxPatch, IDynamicPatch
 {

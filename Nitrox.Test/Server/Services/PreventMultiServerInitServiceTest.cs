@@ -8,10 +8,7 @@ namespace Nitrox.Test.Server.Services;
 [TestClass]
 public sealed class PreventMultiServerInitServiceTest
 {
-    /// <summary>
-    ///     A server that fails to start (a world it refuses, a port in use) is never told that it started or stopped. It
-    ///     kept its hold then: the process never ended and every other server on the machine waited for it.
-    /// </summary>
+    // A server that fails to start (a world it refuses, a port in use) is never told that it started or stopped
     [TestMethod]
     public async Task HoldEndsWhenTheServerFailedToStart()
     {
@@ -35,10 +32,7 @@ public sealed class PreventMultiServerInitServiceTest
         CanTakeHold().Should().BeTrue();
     }
 
-    /// <summary>
-    ///     Whether another server could start now. A mutex belongs to the thread that took it, so it is taken and given
-    ///     back on a thread of its own.
-    /// </summary>
+    // A mutex belongs to the thread that took it, so it is taken and given back on a thread of its own
     private static bool CanTakeHold()
     {
         bool taken = false;

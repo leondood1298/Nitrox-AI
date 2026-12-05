@@ -7,9 +7,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A blueprint that is looked at in the hand before it is learned (BlueprintHandTarget with a disable delay) gives the 2
-///     titanium of an already known blueprint at the end of that view: given once, whoever used it first (see
-///     <see cref="ItemSources.ExpectReward" />).
+///     A blueprint viewed in the hand before it is learned gives the reward of a known blueprint at the end of the view,
+///     once, to whoever used it first (see <see cref="ItemSources.ExpectReward" />).
 /// </summary>
 public sealed partial class BlueprintHandTarget_DisableGameObjectAsync_Patch : NitroxPatch, IDynamicPatch
 {

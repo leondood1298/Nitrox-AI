@@ -5,9 +5,6 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-/// <summary>
-///     A vehicle docked in its simulating player's game. See <see cref="VehicleDockingAuthority" />.
-/// </summary>
 internal sealed class VehicleDockingProcessor(
     EntityRegistry entityRegistry,
     SimulationOwnershipData simulationOwnershipData,

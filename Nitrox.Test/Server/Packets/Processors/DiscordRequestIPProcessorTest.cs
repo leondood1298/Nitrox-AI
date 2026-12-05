@@ -10,8 +10,7 @@ using NSubstitute;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     A game asking for the server's address to publish on Discord. The address reaches whoever a player accepts there,
-///     so the host decides.
+///     The address published on Discord reaches whoever a player accepts there, so the host decides.
 /// </summary>
 [TestClass]
 public sealed class DiscordRequestIPProcessorTest

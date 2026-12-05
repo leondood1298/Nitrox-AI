@@ -8,8 +8,8 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Hands a repulsion cannon's shot to the player whose game moves the object. An object nobody simulates becomes the
-///     shooter's to simulate, so that its flight is seen by everybody.
+///     Hands a repulsion cannon's shot to the simulating player. An object nobody simulates becomes the shooter's, so that
+///     its flight is seen by everybody.
 /// </summary>
 internal sealed class EntityRepulsedProcessor(SimulationOwnershipData simulationOwnershipData, EntityRegistry entityRegistry) : IAuthPacketProcessor<EntityRepulsed>
 {

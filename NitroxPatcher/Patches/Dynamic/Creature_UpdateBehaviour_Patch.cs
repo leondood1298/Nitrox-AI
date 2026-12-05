@@ -7,9 +7,8 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Decides, where the game starts, stops and performs a creature's action, whether this game may run it (see
-///     <see cref="AI.MayRunAction" />). Every action of the game overrides these three methods without calling the base, so
-///     patching <see cref="CreatureAction" /> itself never stopped a copy of another player's creature from running them.
+///     Decides whether we may run a creature's action where the game starts, stops and performs it (<see cref="AI.MayRunAction" />).
+///     Every action overrides these methods without calling the base, so <see cref="CreatureAction" /> itself cannot be patched.
 /// </summary>
 public sealed partial class Creature_UpdateBehaviour_Patch : NitroxPatch, IDynamicPatch
 {
@@ -35,9 +34,6 @@ public sealed partial class Creature_UpdateBehaviour_Patch : NitroxPatch, IDynam
                                             .InstructionEnumeration();
     }
 
-    /// <summary>
-    ///     A leash its actions moved (fleeing, a Stalker's nest) is sent by the creature's simulating player.
-    /// </summary>
     public static void Postfix(Creature __instance)
     {
         Resolve<CreatureLeashes>().OnBehaviourUpdated(__instance);

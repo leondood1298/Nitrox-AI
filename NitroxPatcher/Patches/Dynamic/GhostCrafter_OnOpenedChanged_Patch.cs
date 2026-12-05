@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Opening a fabricator's menu asks for the fabricator's lock, so that the craft the player picks starts at once;
-///     closing it without a craft gives the lock back (see <see cref="Fabricators" />).
+///     Opening a fabricator's menu asks for its lock, so that the picked craft starts at once; closing it without a craft gives it back.
 /// </summary>
 public sealed partial class GhostCrafter_OnOpenedChanged_Patch : NitroxPatch, IDynamicPatch
 {

@@ -13,13 +13,8 @@ using NSubstitute;
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
 /// <summary>
-///     Who gets an entity when its simulating player leaves or cannot simulate it. An entity nobody can simulate stays
-///     frozen for everyone: a base power source neither generates nor loses what other players take from it.
-///     <para>
-///         An exclusive lock means a player is piloting or controlling the entity right now. The server's bookkeeping
-///         (cells coming into view, reassignment, forced assignment, movement hand-off) must not weaken or remove it;
-///         only the player's own explicit request or the control lifecycle may.
-///     </para>
+///     Who gets an entity when its simulating player leaves or cannot simulate it. An exclusive lock (piloting or
+///     controlling) is only removed by the player's own request or the control lifecycle, never by the server's bookkeeping.
 /// </summary>
 [TestClass]
 public sealed class EntitySimulationTest
@@ -243,7 +238,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void NothingMovesWhenNobodyHasTheSurroundingsLoaded()
     {
-        // The far holder's game holds the vehicle still, but nobody would do better: a base keeps running as before.
+        // The far simulating client holds the vehicle still, but nobody would do better: a base keeps running as before.
         HandOverScenario scenario = new();
         Player holder = scenario.Player(1, "Holder", 1000f);
         Player other = scenario.Player(2, "Other", -1000f);
@@ -460,7 +455,7 @@ public sealed class EntitySimulationTest
         Player returning = scenario.Player(2, "Returning", 10f);
         GlobalRootEntity vehicle = scenario.AddVehicle();
         scenario.Hold(vehicle, far);
-        // Joined where the server last had them: the game has not said so yet, and nothing was taken at the join
+        // Joined where the server last had them: the client has not said so yet, and nothing was taken at the join
         returning.HasReportedPosition = false;
         returning.LastSurroundingsCheckPosition = returning.Position;
 
@@ -549,7 +544,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void NothingMovesWhileTheHoldersGameIsSettled()
     {
-        // The server's distances do not count for a Prawn Suit: the holder 60 m away says its world is built there
+        // The server's distances do not count for a Prawn Suit: the simulating client 60 m away says its world is built there
         HandOverScenario scenario = new();
         Player holder = scenario.Player(1, "Holder", 60f);
         Player nearer = scenario.Player(2, "Nearer", 5f);
@@ -584,7 +579,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void PrawnIsNotHandedToAPlayerWhoLeftWithItsHolderAndWhoseSettledReportIsStale()
     {
-        // Both stood beside it and left together: "unsettled" takes five seconds, the holder's came first
+        // Both stood beside it and left together: "unsettled" takes five seconds, the simulating client's came first
         HandOverScenario scenario = new();
         Player holder = scenario.Player(1, "Holder", 900f);
         Player leftToo = scenario.Player(2, "LeftToo", 890f);
@@ -599,7 +594,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void HolderKeepsThePrawnWhenNobodyIsSettledAroundIt()
     {
-        // Also the first player of an empty server, who holds everything by the join: nothing reported counts as no
+        // Also the first player of an empty server, who simulates everything by the join: nothing reported counts as no
         HandOverScenario scenario = new();
         Player holder = scenario.Player(1, "Holder", 1500f);
         Player nextToIt = scenario.Player(2, "NextToIt", 5f);
@@ -736,9 +731,6 @@ public sealed class EntitySimulationTest
     private static WorldEntity Camera() =>
         new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("MapRoomCamera"), 0, "camera-class-id", false, new NitroxId(), null);
 
-    /// <summary>
-    ///     A world of global entities and players at known places, without a network.
-    /// </summary>
     private sealed class HandOverScenario
     {
         internal static readonly NitroxVector3 Place = new(-200f, -3f, 150f);
@@ -764,12 +756,12 @@ public sealed class EntitySimulationTest
             SimulationSurroundingsTest.CreatePlayer(sessionId, name, Place + new NitroxVector3(distance, 0f, 0f), inTheWorld);
 
         /// <summary>
-        ///     A Cyclops, which no game reports the surroundings of: the distance rule decides who has them loaded.
+        ///     A Cyclops, which no client reports the surroundings of: the distance rule decides who has them loaded.
         /// </summary>
         internal GlobalRootEntity AddVehicle() => AddVehicle("Cyclops");
 
         /// <summary>
-        ///     A Prawn Suit, whose surroundings the games report (see <see cref="Report" />).
+        ///     A Prawn Suit, whose surroundings the clients report (see <see cref="Report" />).
         /// </summary>
         internal GlobalRootEntity AddPrawn() => AddVehicle("Exosuit");
 
@@ -782,8 +774,7 @@ public sealed class EntitySimulationTest
         }
 
         /// <summary>
-        ///     What the player's game reports about the world around the vehicle, as the report processor stores it and
-        ///     acts on it.
+        ///     What the player's client reports about the world around the vehicle, stored and acted on as the report processor does.
         /// </summary>
         internal List<SimulatedEntity> Report(Player reporter, GlobalRootEntity vehicle, bool settled, List<Player> otherPlayers)
         {

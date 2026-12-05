@@ -4,13 +4,7 @@ using System.Net;
 
 namespace Nitrox.Server.Subnautica.Models.Communication;
 
-/// <summary>
-///     How many connections that have not joined as a player yet the server keeps open.
-/// </summary>
-/// <remarks>
-///     A friend's game needs one such connection while it joins; a handful from one address covers retries. Players who
-///     have joined do not count, so a full server of friends is never refused here.
-/// </remarks>
+// Players who have joined do not count, so a full server of friends is never refused here
 internal static class PendingConnectionLimit
 {
     public const int MAX_PENDING = 16;

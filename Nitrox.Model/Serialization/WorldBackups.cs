@@ -8,29 +8,18 @@ using Nitrox.Model.Constants;
 
 namespace Nitrox.Model.Serialization;
 
-/// <summary>
-///     Backups of a world: "backups/Backup - {time}.zip" in the world folder, made by the server after a save and by the
-///     launcher before it restores one.
-/// </summary>
 public static class WorldBackups
 {
     public const string FOLDER_NAME = "backups";
     public const string FILE_PREFIX = "Backup - ";
 
-    /// <summary>
-    ///     Not world state: the settings hold the server and admin passwords, and the lock belongs to a running server.
-    /// </summary>
+    // The settings hold the server and admin passwords, and the lock belongs to a running server.
     private static readonly string[] excludedFileNames = ["server.cfg", "server.lock"];
 
-    /// <summary>
-    ///     Left behind by a write that was cut short.
-    /// </summary>
+    // Left behind by a write that was cut short.
     private static readonly string[] excludedExtensions = [".tmp", ".bak"];
 
-    /// <summary>
-    ///     Whether a file in the world folder belongs in a backup. Only files directly in the world folder are world state;
-    ///     its subfolders hold backups and the save's own working copies.
-    /// </summary>
+    // Only files directly in the world folder are world state; subfolders hold backups and the save's working copies.
     public static bool IsWorldFile(string fileName) =>
         !excludedFileNames.Contains(fileName, StringComparer.OrdinalIgnoreCase) &&
         !excludedExtensions.Contains(Path.GetExtension(fileName), StringComparer.OrdinalIgnoreCase);
@@ -38,11 +27,7 @@ public static class WorldBackups
     public static IEnumerable<string> GetWorldFiles(string saveDir) =>
         Directory.EnumerateFiles(saveDir).Where(path => IsWorldFile(Path.GetFileName(path)));
 
-    /// <summary>
-    ///     Zips the world's files straight into a new backup. The zip only gets its name once it is complete, so a backup
-    ///     cut short is never mistaken for one.
-    /// </summary>
-    /// <returns>The backup's path.</returns>
+    // The zip only gets its name once complete, so a backup cut short is never mistaken for one.
     public static string Create(string saveDir, DateTime time)
     {
         string backupsDir = Path.Combine(saveDir, FOLDER_NAME);
@@ -71,14 +56,7 @@ public static class WorldBackups
         return backupPath;
     }
 
-    /// <summary>
-    ///     Replaces the world's files with those of a backup, after keeping the current ones as a backup of their own.
-    /// </summary>
-    /// <remarks>
-    ///     Settings are left as they are: newer backups do not hold them, and an older backup would bring back old passwords.
-    ///     The save's working folders go, so that nothing from before can be taken for a newer or a fallback generation.
-    /// </remarks>
-    /// <returns>The backup of the state that was replaced, or null when the world had no files yet.</returns>
+    // Backs up the current files first and returns that backup. Settings stay: an older backup would bring back old passwords.
     public static string? Restore(string saveDir, string backupPath, DateTime now)
     {
         // Read the backup first: a damaged one must not cost the current files
@@ -105,15 +83,9 @@ public static class WorldBackups
         return safetyBackup;
     }
 
-    /// <summary>
-    ///     Start of the names of the folders the server keeps in the world folder while saving.
-    /// </summary>
+    // Folders the server keeps in the world folder while saving.
     public const string SAVE_WORKING_FOLDER_PREFIX = ".save-";
 
-    /// <summary>
-    ///     Deletes the backups <see cref="SelectToDelete{T}" /> does not keep.
-    /// </summary>
-    /// <returns>The deleted backups.</returns>
     public static IReadOnlyList<string> Prune(string saveDir, int keepLast, DateTime now)
     {
         string backupsDir = Path.Combine(saveDir, FOLDER_NAME);
@@ -137,14 +109,7 @@ public static class WorldBackups
         return toDelete;
     }
 
-    /// <summary>
-    ///     Keeps the newest <paramref name="keepLast" /> backups, then the newest of each hour of the last 24 hours, then the
-    ///     newest of each day of the last 7 days, and selects the rest.
-    /// </summary>
-    /// <remarks>
-    ///     A save every two minutes with only the last ten kept covered twenty minutes: damage noticed later was in every
-    ///     backup already.
-    /// </remarks>
+    // Keeps the newest keepLast backups, then the newest of each hour of the last 24 hours and of each day of the last 7 days.
     public static IReadOnlyList<T> SelectToDelete<T>(IReadOnlyList<(T Item, DateTime Time)> backups, int keepLast, DateTime now)
     {
         HashSet<DateTime> hoursKept = [];
@@ -173,18 +138,12 @@ public static class WorldBackups
         return toDelete;
     }
 
-    /// <summary>
-    ///     Whether a save made at <paramref name="now" /> is to be backed up: once <paramref name="interval" /> has passed
-    ///     since the newest backup, so that a save every two minutes does not zip the whole world every two minutes.
-    /// </summary>
+    // So that frequent saves do not zip the whole world every time.
     public static bool IsBackupDue(string saveDir, DateTime now, TimeSpan interval) => IsBackupDue(NewestTime(saveDir), now, interval);
 
     internal static bool IsBackupDue(DateTime? newestBackup, DateTime now, TimeSpan interval) =>
         newestBackup is not { } newest || interval <= TimeSpan.Zero || now - newest >= interval || newest > now;
 
-    /// <summary>
-    ///     When the newest backup was made, or null if there is none.
-    /// </summary>
     public static DateTime? NewestTime(string saveDir)
     {
         string backupsDir = Path.Combine(saveDir, FOLDER_NAME);
@@ -203,9 +162,7 @@ public static class WorldBackups
         return newest;
     }
 
-    /// <summary>
-    ///     The time in a backup's name, else when it was written.
-    /// </summary>
+    // The time in a backup's name, else when it was written.
     public static bool TryGetTime(string path, out DateTime time)
     {
         string name = Path.GetFileNameWithoutExtension(path);

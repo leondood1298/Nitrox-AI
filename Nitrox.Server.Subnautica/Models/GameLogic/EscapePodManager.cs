@@ -18,10 +18,7 @@ internal class EscapePodManager(RandomFactory randomFactory, EntityRegistry enti
 {
     private const int PLAYERS_PER_ESCAPEPOD = 50;
 
-    /// <summary>
-    ///     The vanilla Lifepod has three power cells (RegeneratePowerSource components). A client that finds fewer logs it
-    ///     and leaves the rest unsynchronized.
-    /// </summary>
+    // The vanilla Lifepod's RegeneratePowerSource components
     internal const int POWER_CELLS_PER_ESCAPEPOD = 3;
 
     private readonly EntityRegistry entityRegistry = entityRegistry;
@@ -39,8 +36,7 @@ internal class EscapePodManager(RandomFactory randomFactory, EntityRegistry enti
             return (podEntity.Id, null);
         }
 
-        // Only a pod made here is new to the players already in the game; one that was there gets sent to them again
-        // as a whole otherwise, for every player who joins for the first time.
+        // Only a pod made here is new to the players already in the game
         EscapePodEntity? newlyCreatedPod = null;
         if (!HasEmptySlot(podForNextPlayer))
         {
@@ -68,12 +64,7 @@ internal class EscapePodManager(RandomFactory randomFactory, EntityRegistry enti
         return escapePod;
     }
 
-    /// <summary>
-    ///     Gives a pod an entity for each of its power cells it has none for: a new pod, and one from a save made before
-    ///     the cells were synchronized. A cell without stored state keeps the level of the game's prefab until the player
-    ///     who simulates it reports it.
-    /// </summary>
-    /// <returns>The cells that were added.</returns>
+    // A cell without stored state keeps the prefab's level until its simulating player reports it
     internal static List<EscapePodPowerCellEntity> AddMissingPowerCells(EscapePodEntity escapePod)
     {
         HashSet<int> present = escapePod.ChildEntities.OfType<EscapePodPowerCellEntity>().Select(cell => cell.CellIndex).ToHashSet();

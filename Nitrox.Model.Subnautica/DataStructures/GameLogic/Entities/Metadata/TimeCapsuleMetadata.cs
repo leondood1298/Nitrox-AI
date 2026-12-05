@@ -6,9 +6,7 @@ using BinaryPack.Attributes;
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
 /// <summary>
-///     What the game's online service answered for a time capsule lying in the world: whether a capsule is there and,
-///     if so, what it holds. Every game asks with its own account and can get another answer; the first answer is kept
-///     for everybody.
+///     The online service's answer for a time capsule in the world. Each client asks with its own account; the first answer is kept for everyone.
 /// </summary>
 [Serializable]
 [DataContract]
@@ -17,15 +15,11 @@ public class TimeCapsuleMetadata : EntityMetadata
     [DataMember(Order = 1)]
     public bool HasCapsule { get; }
 
-    /// <summary>
-    ///     The capsule's instance at the online service, which the game reports when it is opened.
-    /// </summary>
+    // Reported to the online service when the capsule is opened
     [DataMember(Order = 2)]
     public string InstanceId { get; }
 
-    /// <summary>
-    ///     The content's id, under which the game keeps the content and the encyclopedia entry.
-    /// </summary>
+    // Key of the content and the encyclopedia entry
     [DataMember(Order = 3)]
     public string ContentId { get; }
 
@@ -58,9 +52,6 @@ public class TimeCapsuleMetadata : EntityMetadata
         Items = items;
     }
 
-    /// <summary>
-    ///     A spot where the online service placed no capsule.
-    /// </summary>
     public static TimeCapsuleMetadata Empty() => new(false, "", "", "", "", "", new List<Item>());
 
     public override string ToString()
@@ -68,9 +59,6 @@ public class TimeCapsuleMetadata : EntityMetadata
         return $"[{nameof(TimeCapsuleMetadata)} HasCapsule: {HasCapsule}, InstanceId: {InstanceId}, ContentId: {ContentId}, Title: {Title}, Items: {Items?.Count ?? 0}]";
     }
 
-    /// <summary>
-    ///     An item the capsule gives to the player who opens it.
-    /// </summary>
     [Serializable]
     [DataContract]
     public class Item

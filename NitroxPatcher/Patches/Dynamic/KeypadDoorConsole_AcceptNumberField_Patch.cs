@@ -7,8 +7,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The game calls this once the right code was typed (it unlocks without a check). The keypad's state is the metadata
-///     of the keypad prefab's entity, which holds one or two keypads: see <see cref="KeypadEntityObject" />.
+///     The game calls this once the right code was typed. The state is kept on the keypad prefab's root entity.
 /// </summary>
 public sealed partial class KeypadDoorConsole_AcceptNumberField_Patch : NitroxPatch, IDynamicPatch
 {
@@ -23,13 +22,6 @@ public sealed partial class KeypadDoorConsole_AcceptNumberField_Patch : NitroxPa
         }
     }
 
-    /// <summary>
-    ///     The object that carries the keypad's id. Every keypad prefab has the console either on its root (the Aurora's
-    ///     bedroom and captain's quarters keypads, the Degasi base's door console; their <see cref="KeypadDoorConsole.root" />
-    ///     is unset) or on a child, with <see cref="KeypadDoorConsole.root" /> naming the prefab's root (the Aurora's cargo
-    ///     room, living area, Prawn Suit bay and lab keypads; the last two have a keypad on each side of the door). The id
-    ///     is on the prefab's root either way.
-    /// </summary>
     private static GameObject KeypadEntityObject(KeypadDoorConsole keypad)
     {
         return keypad.root ? keypad.root : keypad.gameObject;

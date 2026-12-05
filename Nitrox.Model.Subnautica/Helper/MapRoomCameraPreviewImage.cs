@@ -1,44 +1,27 @@
 namespace Nitrox.Model.Subnautica.Helper;
 
 /// <summary>
-///     Bounds and validates the small JPEG payload used for the Scanner Room's session-only camera preview.
-///     The parser deliberately stops at the start-of-scan marker; dimensions and total encoded size are the
-///     security-relevant properties before a Unity client decodes the image.
+///     Validates the Scanner Room camera preview JPEG before a client decodes it. Stops at the start of scan: only the
+///     dimensions and the encoded size matter.
 /// </summary>
 public static class MapRoomCameraPreviewImage
 {
-    /// <summary>
-    ///     Width and height of the picture a client takes and the largest it accepts. A guess, not measured: the
-    ///     picture is shown small on a room's screen.
-    /// </summary>
     public const int MAX_DIMENSION = 256;
 
-    /// <summary>
-    ///     64 KiB. A guess at well above what a picture of <see cref="MAX_DIMENSION" /> needs, and little enough to
-    ///     pass on to every player.
-    /// </summary>
     public const int MAX_ENCODED_BYTES = 64 * 1024;
 
-    /// <summary>
-    ///     A first, loose bound that makes the reads of the first and last two bytes safe: no picture is this short
-    ///     (the markers that open and close a file and one frame header are 17 bytes). The exact checks follow.
-    /// </summary>
+    // Loose bound making the reads of the first and last two bytes safe; the exact checks follow
     private const int MIN_ENCODED_BYTES = 14;
 
-    // The JPEG format, ITU-T T.81 Annex B. A marker is MARKER_PREFIX followed by one of the bytes below. All but the
-    // ones noted are followed by a segment that starts with its own length in two bytes, high byte first.
+    // JPEG, ITU-T T.81 Annex B. Every marker but the ones noted is followed by a segment starting with its two-byte length, high byte first.
     private const byte MARKER_PREFIX = 0xFF;
     private const int MARKER_LENGTH = 2;
     private const int SEGMENT_LENGTH_FIELD_SIZE = 2;
 
-    /// <summary>
-    ///     MARKER_PREFIX followed by this is a data byte of a scan and no marker. The parser stops before any scan.
-    /// </summary>
+    // A data byte of a scan, not a marker
     private const byte STUFFED_ZERO = 0x00;
 
-    /// <summary>
-    ///     TEM, a marker without a segment.
-    /// </summary>
+    // TEM, without a segment
     private const byte TEMPORARY = 0x01;
 
     // SOF0 to SOF15. Three bytes of that range are other markers: DHT, JPG and DAC.
@@ -56,20 +39,19 @@ public static class MapRoomCameraPreviewImage
     private const byte END_OF_IMAGE = 0xD9;
     private const byte START_OF_SCAN = 0xDA;
 
-    // A frame header: length (2 bytes), sample precision (1), height (2), width (2), number of components (1), then
-    // 3 bytes for every component.
+    // Frame header: length (2), precision (1), height (2), width (2), component count (1), 3 per component
     private const int FRAME_HEIGHT_OFFSET = 3;
     private const int FRAME_WIDTH_OFFSET = 5;
     private const int FRAME_COMPONENT_COUNT_OFFSET = 7;
     private const int FRAME_FIXED_LENGTH = 8;
     private const int FRAME_BYTES_PER_COMPONENT = 3;
 
-    // A scan header: length (2 bytes), number of components (1), 2 bytes for every component, then 3 more bytes.
+    // Scan header: length (2), component count (1), 2 per component, then 3 more
     private const int SCAN_COMPONENT_COUNT_OFFSET = 2;
     private const int SCAN_FIXED_LENGTH = 6;
     private const int SCAN_BYTES_PER_COMPONENT = 2;
 
-    // Grey has one component, colour three, CMYK four. The format allows more in a frame; no picture here has them.
+    // Grey has one component, colour three, CMYK four
     private const int MIN_COMPONENTS = 1;
     private const int MAX_COMPONENTS = 4;
 

@@ -4,10 +4,7 @@ using BinaryPack.Attributes;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic;
 
-/// <summary>
-///     The groups of the game's <c>NotificationManager</c> whose unread markers are kept for each player. The values are
-///     the game's.
-/// </summary>
+// NotificationManager groups whose unread markers are kept per player; the values are the game's
 public enum PdaNotificationGroup
 {
     BLUEPRINTS = 2,
@@ -17,10 +14,7 @@ public enum PdaNotificationGroup
     ENCYCLOPEDIA = 7
 }
 
-/// <summary>
-///     An unread marker in the PDA, keyed as the game's <c>NotificationManager</c> keys it: a blueprint by its tech type's
-///     number, a log or encyclopedia entry by the entry's key.
-/// </summary>
+// An unread PDA marker, keyed as NotificationManager does: a blueprint by its tech type's number, an entry by its key
 [Serializable]
 [DataContract]
 public class PdaNotification : IEquatable<PdaNotification>
@@ -43,17 +37,13 @@ public class PdaNotification : IEquatable<PdaNotification>
         Key = key;
     }
 
-    /// <summary>
-    ///     Whether the game's group with this number is one whose markers are kept.
-    /// </summary>
     public static bool IsKept(int group)
     {
         return Enum.IsDefined(typeof(PdaNotificationGroup), group);
     }
 
     /// <summary>
-    ///     The markers the game raises when it learns a blueprint (KnownTech.UnreadAdd). The game itself only raises the
-    ///     builder and craft tree ones for tech that can be built or crafted; it drops the others when it restores them.
+    ///     As KnownTech.UnreadAdd; the game drops the builder or craft tree marker on restore where it does not apply.
     /// </summary>
     public static PdaNotification[] ForBlueprint(string techTypeKey)
     {

@@ -4,9 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     The player came back to where they died: the beacon there is gone, also after they rejoin.
-/// </summary>
+// The player came back to where they died, which removes the beacon there
 [Serializable]
 public sealed class DeathMarkerReached : Packet
 {

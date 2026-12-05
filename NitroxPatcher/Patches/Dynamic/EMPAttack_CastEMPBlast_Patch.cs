@@ -4,7 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A Crabsquid's EMP blast is cast on every game, so it reaches every player's vehicle and tools (<see cref="CreatureEffects" />).
+///     A Crabsquid's EMP blast is cast on every client, so it reaches every player's vehicle and tools (<see cref="CreatureEffects" />).
 /// </summary>
 public sealed partial class EMPAttack_CastEMPBlast_Patch : NitroxPatch, IDynamicPatch
 {

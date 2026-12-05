@@ -3,14 +3,10 @@ using System.Linq;
 namespace Nitrox.Server.Subnautica.Models.Commands.Core;
 
 /// <summary>
-///     The text of a command as it may be written to the log: the arguments of commands that take a password are hidden,
-///     since logs are kept and often shared to report problems.
+///     Hides the arguments of commands that take a password, since logs are often shared to report problems.
 /// </summary>
 internal static class CommandLogText
 {
-    /// <summary>
-    ///     Commands (and aliases) whose arguments are secrets.
-    /// </summary>
     private static readonly string[] SECRET_COMMANDS = ["login", "changeserverpassword", "changeadminpassword"];
 
     private const string HIDDEN = "***";

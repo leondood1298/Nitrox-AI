@@ -4,10 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     With several rockets the game's single time capsule shows one rocket's capsule at a time. A player who opens it
-///     from another rocket's cockpit asks for that capsule's current text and items (<see cref="PlayerTimeCapsuleContent" />).
-/// </summary>
+// The game has one time capsule, so opening it from another rocket's cockpit asks for that rocket's content
 [Serializable]
 public class PlayerTimeCapsuleContentRequest : Packet
 {

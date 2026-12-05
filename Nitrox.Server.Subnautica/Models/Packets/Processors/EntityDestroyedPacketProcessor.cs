@@ -24,15 +24,14 @@ internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager
 
     public async Task Process(AuthProcessorContext context, EntityDestroyed packet)
     {
-        // A player whose game ate or used an item that another player got first would destroy that player's item
+        // An item eaten or used by a client after another player got it first
         if (entityRegistry.TryGetEntityById(packet.Id, out Entity? held) && itemClaims.TryGetOtherHolder(held, context.Sender, out string? holderName))
         {
             await ItemClaimCorrections.PutBackAsync(context, held, holderName);
             return;
         }
 
-        // A vehicle leaves the world only through here: say who removed it, before its lock is released below.
-        // The reason (the last damage, the depth) is in the sender's game log ([VDK1]).
+        // Logged before its lock is released below; the reason is in the sender's log ([VDK1])
         if (held is VehicleEntity destroyedVehicle)
         {
             logger.ZLogInformation($"[VDK1] {DescribeVehicleDestruction(destroyedVehicle, context.Sender.Name, simulationOwnershipData.GetPlayerForLock(destroyedVehicle.Id)?.Name)}");
@@ -49,8 +48,7 @@ internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager
                 worldEntityManager.MovePlayerChildrenToRoot(vehicleEntity);
             }
 
-            // Like a corpse (RemoveCreatureCorpseProcessor): the cell the server has for a creature that moves can be behind the
-            // one where a client has it, and a reefback's children stay loaded with their reefback wherever it swims
+            // Our cell for a moving creature can be behind the client's (see RemoveCreatureCorpseProcessor)
             bool toEveryone = IsMovingCreature(entity);
             foreach (Player player in playerManager.GetConnectedPlayers())
             {
@@ -68,9 +66,6 @@ internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager
         }
     }
 
-    /// <summary>
-    ///     A creature whose death destroys it (LiveMixin.destroyOnDeath), or anything else that may be a creature and moves.
-    /// </summary>
     internal static bool IsMovingCreature(Entity entity)
     {
         return entity is WorldEntity worldEntity && RemoveCreatureCorpseProcessor.MayBeCreature(entity) && SimulationWhitelist.ShouldSimulateEntityMovement(worldEntity);

@@ -15,22 +15,16 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Handles all of the <see cref="Fire" />s in the game. Currently, the only known Fire spawning is in
-///     <see cref="SubFire.CreateFire(SubFire.RoomFire)" />. The
-///     fires in the Aurora come loaded with the map and do not grow in size. If we want to create a Fire spawning mechanic
-///     outside of Cyclops fires, it should be
-///     added to <see cref="Fires.Create(CyclopsFireData)" />. Fire dousing goes by Id and does not need to be
-///     modified
+///     Handles all of the <see cref="Fire" />s in the game. The only known Fire spawning is in <see cref="SubFire.CreateFire(SubFire.RoomFire)" />;
+///     the fires in the Aurora come loaded with the map.
 /// </summary>
 public class Fires
 {
     // Which fires we are currently broadcasting as dousing
     private readonly HashSet<NitroxId> currentlyDousing = [];
 
-    // Whether Douse() was called on a fire this frame
     private readonly HashSet<NitroxId> dousedThisFrame = [];
 
-    // The last douse rate per second of a fire
     private readonly Dictionary<NitroxId, float> localDouseRates = [];
 
     private readonly LocalPlayer localPlayer;
@@ -41,7 +35,6 @@ public class Fires
 
     private readonly SimulationOwnership simulationOwnership;
 
-    // How much other players are dousing fires
     private readonly Dictionary<NitroxId, Dictionary<SessionId, float>> remoteDouseRates = [];
 
     private const float REGROWTH_REPORT_INTERVAL = 1f;
@@ -54,10 +47,6 @@ public class Fires
         this.simulationOwnership = simulationOwnership;
     }
 
-    /// <summary>
-    ///     Triggered when <see cref="SubFire.CreateFire(SubFire.RoomFire)" /> is executed. To create a new fire manually,
-    ///     call <see cref="Create(CyclopsFireData)" />
-    /// </summary>
     public void OnCreate(Fire fire, SubFire.RoomFire room, int nodeIndex)
     {
         if (!fire.fireSubRoot.TryGetIdOrWarn(out NitroxId subRootId))
@@ -91,7 +80,6 @@ public class Fires
 
         if (fire.livemixin.health <= 0f || fire.IsExtinguished())
         {
-            // OneShot is true so SessionId and DouseRate are unused
             FireDoused packet = new(fireId, fire.livemixin.health, null, 0f, true);
             packetSender.Send(packet);
             Unregister(fireId);
@@ -117,12 +105,7 @@ public class Fires
             return;
         }
 
-        // Fires don't track whether they are currently being doused.
-        // Instead, the FireExtinguisher just calls Douse() on the fire every
-        // frame, or not at all if the extinguisher is not in use.
-        // We detect this method call by continuously updating dousedThisFrame,
-        // then convert that into a more stable flag in currentlyDoused.
-
+        // The FireExtinguisher calls Douse() every frame while in use; dousedThisFrame becomes the stabler currentlyDousing
         bool isDousing = dousedThisFrame.Contains(fireId);
         bool wasDousing = currentlyDousing.Contains(fireId);
 
@@ -140,7 +123,6 @@ public class Fires
             packetSender.Send(packet);
         }
 
-        // Smoothly apply damage effect from other players
         float douseAmount = GetRemoteDouseRate(fireId) * Time.deltaTime;
         if (douseAmount > 0f)
         {
@@ -153,8 +135,7 @@ public class Fires
             }
             else
             {
-                // We should be about to receive an extinguish packet. If not,
-                // something has gone wrong, so reset everything in case the rates are now invalid
+                // An extinguish packet should be on its way; reset the rates in case they are now invalid
                 remoteDouseRates.Remove(fireId);
             }
         }
@@ -180,8 +161,7 @@ public class Fires
 
         throttledPacketSender.RemovePendingPackets(RegrowthKey(fireId));
 
-        // Prevents a desync where the fire could extinguish for one player but not another:
-        // this way we can never bring the fire to below 0.1 health without an explicit extinguish
+        // Never below 0.1 health without an explicit extinguish, or the fire could go out on one client only
         float newHealth = Math.Max(health, 0.1f);
         float douseAmount = fire.livemixin.health - newHealth;
 
@@ -194,7 +174,6 @@ public class Fires
         }
         else if (!fire.IsExtinguished())
         {
-            // Fire health went up
             fire.livemixin.health = health;
             using (PacketSuppressor<FireDoused>.Suppress())
             {
@@ -204,8 +183,7 @@ public class Fires
 
         if (health <= 0f)
         {
-            // Not again when the local player put it out at the same moment: for the escape pod's fire,
-            // Fire.Extinguished ends the intro (IntroLifepodDirector.ConcludeIntroSequence), which opens the PDA
+            // Not twice: for the escape pod's fire, Fire.Extinguished ends the intro, which opens the PDA
             if (!fire.IsExtinguished())
             {
                 fire.Extinguished();
@@ -226,15 +204,12 @@ public class Fires
         remoteDouseRates[fireId][sessionId] = douseRate;
     }
 
-    /// <returns>How much remote players take from the fire per second, together.</returns>
     public float GetRemoteDouseRate(NitroxId fireId)
     {
         return remoteDouseRates.TryGetValue(fireId, out Dictionary<SessionId, float> rates) ? rates.Values.Sum() : 0f;
     }
 
-    /// <summary>
-    ///     A player who leaves while spraying never sends that they stopped: their rate would go on putting out the fire here.
-    /// </summary>
+    // A player who leaves while spraying never sends that they stopped
     public void ForgetPlayer(SessionId sessionId)
     {
         foreach (Dictionary<SessionId, float> rates in remoteDouseRates.Values)
@@ -243,17 +218,13 @@ public class Fires
         }
     }
 
-    /// <summary>
-    ///     Gives a fire that is loaded the strength it had left when it was last sprayed.
-    /// </summary>
     public void RestoreHealth(Fire fire, float health)
     {
         // As in Douse(): never below 0.1 without an explicit extinguish
         fire.livemixin.health = Mathf.Clamp(health, 0.1f, fire.livemixin.maxHealth);
         ShowHealth(fire);
 
-        // Fire.Start() creates the flames a moment after the fire is loaded, at full size; they take the fire's
-        // strength the next time it is doused
+        // Fire.Start() creates the flames a moment after the fire is loaded, at full size
         if (!fire.fireFX)
         {
             UWE.CoroutineHost.StartCoroutine(ShowHealthOnceFlamesExist(fire));
@@ -272,9 +243,7 @@ public class Fires
         }
     }
 
-    /// <summary>
-    ///     Douse(0) sizes the fire, its flames and its sound by its health.
-    /// </summary>
+    // Douse(0) sizes the fire, its flames and its sound by its health
     private static void ShowHealth(Fire fire)
     {
         using (PacketSuppressor<FireDoused>.Suppress())
@@ -283,19 +252,15 @@ public class Fires
         }
     }
 
-    /// <summary>
-    ///     Called after a fire grew back (Fire.ManagedUpdate, from half a second after its last douse). Every client grows
-    ///     its copy at the same rate; the simulating player tells the server, which spawns the fire for later players.
-    /// </summary>
+    // Every client grows its copy at the same rate; the simulating client tells the server, for players joining later
     public void OnRegrown(Fire fire)
     {
-        // A fire without an id (the intro fire before it is synced) is not shared
         if (!fire.transform.parent || !fire.transform.parent.TryGetNitroxId(out NitroxId fireId))
         {
             return;
         }
 
-        // A Cyclops fire belongs to the Cyclops' simulating player, who also starts fires (SubFire_CreateFire_Patch)
+        // A Cyclops fire belongs to the Cyclops' simulating client, which also starts fires (SubFire_CreateFire_Patch)
         NitroxId simulatedId = fireId;
         if (fire.fireSubRoot && !fire.fireSubRoot.TryGetIdOrWarn(out simulatedId))
         {

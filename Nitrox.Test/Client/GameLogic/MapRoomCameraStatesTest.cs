@@ -9,7 +9,7 @@ namespace Nitrox.Test.Client.GameLogic;
 
 /// <summary>
 ///     Which of a camera's light, battery and health a client takes from the server and which it reports, and how fast
-///     a docked camera is recharged, with a camera that needs no game.
+///     a docked camera is recharged.
 /// </summary>
 [TestClass]
 public sealed class MapRoomCameraStatesTest
@@ -133,7 +133,7 @@ public sealed class MapRoomCameraStatesTest
     {
         states.Apply(camera, new MapRoomCameraMetadata(false, 100f, 400f, 2, 1));
         simulationOwnership.SimulateEntity(camera.Id, SimulationLockType.TRANSIENT);
-        // Whatever switched it on in this game, it is not this player's to tell the server.
+        // Whatever switched it on locally, it is not this player's to tell the server.
         camera.LightOn = true;
         states.ReportIfChanged(camera);
         camera.Energy = 90f;

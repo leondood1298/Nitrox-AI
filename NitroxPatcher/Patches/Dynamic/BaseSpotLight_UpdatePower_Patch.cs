@@ -7,18 +7,14 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A spotlight's power update runs on every client. Only the player simulating the spotlight draws base power for
-///     it (see <see cref="BasePowerConsumptionForwarder.ConsumeEnergy" />); everyone still switches the light with the
-///     base's power state.
+///     Only the client simulating the spotlight draws base power for it; every client still switches the light with the base's power.
 /// </summary>
 public sealed partial class BaseSpotLight_UpdatePower_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((BaseSpotLight t) => t.UpdatePower());
 
     /*
-     * PowerSystem.ConsumeEnergy(this.powerRelay, BaseSpotLight.powerPerSecond * BaseSpotLight.updateInterval, out float _);
-     * becomes
-     * BaseSpotLight_UpdatePower_Patch.ConsumeEnergy(this.powerRelay, BaseSpotLight.powerPerSecond * BaseSpotLight.updateInterval, out float _, this);
+     * PowerSystem.ConsumeEnergy(...)  =>  BaseSpotLight_UpdatePower_Patch.ConsumeEnergy(this.powerRelay, BaseSpotLight.powerPerSecond * BaseSpotLight.updateInterval, out float _, this);
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

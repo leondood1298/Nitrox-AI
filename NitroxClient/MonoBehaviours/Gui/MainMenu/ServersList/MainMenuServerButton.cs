@@ -33,9 +33,6 @@ public class MainMenuServerButton : MonoBehaviour
         deleteButtonRef = _loadButtonRef.deleteButton;
     }
 
-    /// <summary>
-    ///     The server list entry this button shows; removing the button removes this entry, wherever it now is in the list.
-    /// </summary>
     public ServerList.Entry Entry { get; private set; }
 
     public void Init(ServerList.Entry entry)
@@ -44,7 +41,7 @@ public class MainMenuServerButton : MonoBehaviour
         string serverName = entry.Name;
         string ip = entry.Address;
         int port = entry.Port;
-        // Servers found on the network are not saved and come and go with the search; only saved ones can be deleted
+        // Only saved servers can be deleted, not ones found on the network
         bool isReadOnly = !entry.Persist;
         joinIp = ip;
         joinPort = port;

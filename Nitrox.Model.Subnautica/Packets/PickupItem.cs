@@ -10,10 +10,7 @@ public class PickupItem : Packet
 {
     public InventoryItemEntity Item { get; }
 
-    /// <summary>
-    ///     Set when the game made the item from a source (see <see cref="ItemSource" />); the server then decides whether
-    ///     this player got it.
-    /// </summary>
+    // Set for an item made from a source; the server then decides whether this player got it
     public ItemSource? Source { get; }
 
     public PickupItem(InventoryItemEntity item, ItemSource? source = null)

@@ -5,10 +5,7 @@ using Nitrox.Server.Subnautica.Models.GameLogic;
 
 namespace Nitrox.Server.Subnautica.Models.Commands;
 
-/// <summary>
-///     A name is tied to the game installation it first joined from. A player who moved to another computer, reset their
-///     game or joins through another address is refused until an admin unties the name.
-/// </summary>
+// A name is tied to the game installation it first joined from; a player who moved to another computer is refused until this
 [RequiresPermission(Perms.ADMIN)]
 internal sealed class ForgetKeyCommand(PlayerManager playerManager, IOptions<SubnauticaServerOptions> options) : ICommandHandler<string>
 {

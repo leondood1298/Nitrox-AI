@@ -46,7 +46,7 @@ internal class WorldService : IHostedService
     public IServerSerializer Serializer { get; private set; }
 
     /// <summary>
-    ///     False when the last save wrote exactly what was saved before, so there is nothing new to back up.
+    ///     False when the last save wrote exactly what was saved before.
     /// </summary>
     public bool LastSaveChangedWorld { get; private set; } = true;
     private string FileEnding => Serializer?.FileEnding ?? "";
@@ -72,7 +72,7 @@ internal class WorldService : IHostedService
         CrashHomeRespawns crashHomeRespawns,
         ILogger<WorldService> logger)
     {
-        // Made here, at startup, so that it hears of every crashfish that leaves the registry from the first one on
+        // Made at startup, so that it hears of every crashfish that leaves the registry
         this.crashHomeRespawns = crashHomeRespawns;
         this.options = options;
         this.entityRegistry = entityRegistry;
@@ -107,9 +107,7 @@ internal class WorldService : IHostedService
             return false;
         }
 
-        // The save is written on this thread while packet processors keep changing the Scanner Rooms on theirs. It is
-        // given a copy of every room, all taken at one moment, so the serializer needs to hold nothing still and
-        // packet handling never waits for a save.
+        // A copy of every room taken at one moment, so packet handling never waits for a save
         List<GlobalRootEntity> globalRootEntities = scannerRoomManager.DetachRooms(worldEntityManager.GetPersistentGlobalRootEntities(),
             out IReadOnlyList<ScannerRoomSnapshot> savedRooms);
         (List<NitroxInt3> spawnedBatches, List<Entity> entities) = worldEntityManager.SnapshotForSave();
@@ -124,9 +122,7 @@ internal class WorldService : IHostedService
             GlobalRootData = GlobalRootData.From(globalRootEntities),
             EntityData = EntityData.From(PersistedEntities.SelectForSave(entities))
         };
-        // Once files are being written the save must finish, so the stopping token is not passed on. Honoring it here
-        // aborted a shutdown save after PlayerData/WorldData were written but before GlobalRootData/EntityData, leaving
-        // a mixed-generation save.
+        // Once files are being written the save must finish, so the stopping token is not passed on
         bool saved = Save(persistedWorld, saveDir);
         if (saved)
         {
@@ -213,13 +209,9 @@ internal class WorldService : IHostedService
     }
 
     /// <summary>
-    ///     Writes one file of the save from the live game state.
+    ///     Packet processors keep changing entities on other threads, so a list can change under the serializer and throw.
+    ///     The file goes into the unfinished generation only, so it is simply written again.
     /// </summary>
-    /// <remarks>
-    ///     Packet processors keep changing entities on other threads while this runs, so a list can change under the
-    ///     serializer and throw. The file is written into the unfinished generation only, so a throw cannot damage the
-    ///     saved world; writing it again a moment later normally succeeds.
-    /// </remarks>
     private void SerializeSnapshot(string path, object? data)
     {
         const int ATTEMPTS = 3;
@@ -284,8 +276,6 @@ internal class WorldService : IHostedService
 
         void EntityDataPostProcessing(EntityData entityData)
         {
-            // Each entity once, children inside their parents again, whether the file was written this way or by an older
-            // build which also listed every child at the top
             PersistedEntities.LoadedEntities loadedEntities = PersistedEntities.PrepareLoaded(entityData.Entities, persistedData.GlobalRootData.Entities);
             entityData.Entities = loadedEntities.Entities;
             if (loadedEntities.Orphans > 0)
@@ -388,12 +378,9 @@ internal class WorldService : IHostedService
     }
 
     /// <summary>
-    ///     Gives every entity of the global root data whose transform holds a NaN or an infinite number a finite one: at
-    ///     its parent if it has one, otherwise at the origin of the world. Sent like that, it would break the object in
-    ///     every game. Scanner Room cameras are left to <see cref="ScannerRoomManager.WorldLoaded" />, which knows
-    ///     better places for them (a free dock, or the base of a room).
+    ///     Puts an entity whose transform is not finite at its parent or the world's origin, as it would break the object on
+    ///     every client. Scanner Room cameras are left to <see cref="ScannerRoomManager.WorldLoaded" />.
     /// </summary>
-    /// <returns>Each entity changed, with where it was put.</returns>
     internal static List<(WorldEntity Entity, string Place)> HealTransformsThatAreNotFinite(IEnumerable<GlobalRootEntity> entities)
     {
         List<(WorldEntity, string)> healed = [];
@@ -499,9 +486,6 @@ internal class WorldService : IHostedService
         logger.ZLogInformation($"World finished loading");
     }
 
-    /// <summary>
-    ///     See <see cref="PlanterSlots.RepairAfterLoad" />.
-    /// </summary>
     private void RepairPlanters()
     {
         PlanterRepair repair = PlanterSlots.RepairAfterLoad(entityRegistry.GetAllEntities());
@@ -517,18 +501,16 @@ internal class WorldService : IHostedService
     }
 
     /// <summary>
-    ///     Loads the newest whole save of the world: the last save, else the one before it, else the newest backup.
+    ///     Loads the last save, else the one before it, else the newest backup.
     /// </summary>
-    /// <returns>False if the world has never been saved, so a new one is to be made.</returns>
-    /// <exception cref="WorldLoadException">The world is of another save format, or none of its saves can be loaded.</exception>
+    /// <returns>False if the world has never been saved.</returns>
     private async Task<bool> LoadWorldFromSavePathAsync(string saveDir)
     {
         string worldName = Path.GetFileName(saveDir);
         string versionFileName = $"Version{FileEnding}";
         IReadOnlyList<ResolvedGeneration> generations = Directory.Exists(saveDir) ? generationStore.FindGenerations(saveDir) : [];
 
-        // The newest files decide whether this build can read the world at all; falling back to an older save of a world
-        // from another build would only find that build's format again.
+        // The newest files decide whether this build can read the world at all
         string newestVersionPath = generations.Count > 0 ? generations[0].PathOf(versionFileName) : Path.Combine(saveDir, versionFileName);
         if (generations.Count == 0 && (!File.Exists(newestVersionPath) || new FileInfo(newestVersionPath).Length == 0))
         {
@@ -640,12 +622,8 @@ internal class WorldService : IHostedService
     }
 
     /// <summary>
-    ///     Reads the <see cref="NitroxSaveFormat" /> number from a Version file, or null when the file cannot be read.
+    ///     Read by hand: the serializer leaves the get-only properties of <see cref="SaveFileVersion" /> at this build's values.
     /// </summary>
-    /// <remarks>
-    ///     Read by hand because <see cref="SaveFileVersion" /> has get-only properties, which the server's serializer
-    ///     leaves at this build's values instead of filling from the file.
-    /// </remarks>
     internal static int? TryReadSaveFormat(string versionPath)
     {
         try

@@ -7,8 +7,7 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Adds up the welds of players on a radiation leak (see <see cref="RadiationLeakRepairs" />) and passes each one on to
-///     the others, whose games add it to their own copy of the leak.
+///     Adds up the players' welds on a radiation leak (see <see cref="RadiationLeakRepairs" />) and passes each one on.
 /// </summary>
 internal sealed class RadiationLeakRepairProcessor(EntityRegistry entityRegistry, TimeService timeService, ILogger<RadiationLeakRepairProcessor> logger) : IAuthPacketProcessor<RadiationLeakRepair>
 {
@@ -33,7 +32,7 @@ internal sealed class RadiationLeakRepairProcessor(EntityRegistry entityRegistry
         {
             logger.ZLogInformation($"Radiation leak {packet.Id} was sealed, last by {context.Sender.Name}");
         }
-        // What the weld added here, which is less than sent when another player's weld already filled the leak
+        // Less than sent when another player's weld already filled the leak
         await context.SendToOthersAsync(new RadiationLeakRepair(packet.Id, repaired.Health - stored.Health, packet.MaxHealth));
     }
 }

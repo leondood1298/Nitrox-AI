@@ -4,10 +4,6 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A copy of another player's Stalker or Sand Shark shows the bites that player's game sends instead of biting on its
-///     own, see <see cref="CreatureBites" />.
-/// </summary>
 public sealed partial class MeleeAttack_CanBite_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((MeleeAttack t) => t.CanBite(default(GameObject)));

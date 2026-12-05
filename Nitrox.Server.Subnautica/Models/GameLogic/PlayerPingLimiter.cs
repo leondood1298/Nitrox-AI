@@ -5,14 +5,11 @@ using Nitrox.Model.Core;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     Bounds how many pings a player can send. The game keeps three of a player's pings at a time and lets one be sent
-///     every half second; a modified client could otherwise fill everybody's screen.
+///     Bounds how many pings a player can send; a modified client could otherwise fill everybody's screen.
 /// </summary>
 internal sealed class PlayerPingLimiter
 {
-    /// <summary>
-    ///     How many pings a player may send within <see cref="WINDOW" />: the three the game shows and a little more.
-    /// </summary>
+    // The game shows three of a player's pings at a time
     public const int BURST = 5;
 
     public static readonly TimeSpan WINDOW = TimeSpan.FromSeconds(5);
@@ -30,7 +27,6 @@ internal sealed class PlayerPingLimiter
         this.clock = clock;
     }
 
-    /// <returns>Whether the ping may be relayed; a refused ping does not count.</returns>
     public bool TryPing(SessionId sessionId)
     {
         lock (locker)

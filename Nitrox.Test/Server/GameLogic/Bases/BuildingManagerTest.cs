@@ -16,8 +16,7 @@ public sealed class BuildingManagerTest
     private static readonly NitroxId reactorId = new("00000000-0000-0000-0000-000000000501");
 
     /// <summary>
-    ///     A player whose deconstruction of a reactor was refused still has a ghost with the reactor's id and goes on
-    ///     unbuilding it. That must not remove the server's reactor, which everybody else still has.
+    ///     A player whose deconstruction was refused still has a ghost with the reactor's id; unbuilding it must not remove the server's reactor.
     /// </summary>
     [TestMethod]
     public void ConstructedAmountForABuiltPieceIsRefused()
@@ -91,8 +90,7 @@ public sealed class BuildingManagerTest
     }
 
     /// <summary>
-    ///     A partly deconstructed reactor keeps what is in it, in the game as on the server: a joiner, a restart and the
-    ///     player who finishes it again all get the rods back.
+    ///     A joiner, a restart and the player who finishes it again all get the rods back.
     /// </summary>
     [TestMethod]
     public void PartlyDeconstructedReactorKeepsItsContents()
@@ -119,8 +117,7 @@ public sealed class BuildingManagerTest
     }
 
     /// <summary>
-    ///     Two players finish pieces of one base at the same moment: the later one is refused and told which base, so that
-    ///     its game resyncs that base by itself.
+    ///     The later of two simultaneous finishes is told which base, so that its client resyncs that base by itself.
     /// </summary>
     [TestMethod]
     public void LateOperationNamesItsBase()
@@ -140,8 +137,7 @@ public sealed class BuildingManagerTest
     }
 
     /// <summary>
-    ///     A removes the last room while B attaches a corridor to it. The corridor came first: the base must not become a
-    ///     ghost of one room and lose it.
+    ///     B's corridor came before A removed the last room: the base must not become a ghost of one room and lose it.
     /// </summary>
     [TestMethod]
     public void LastPieceRemovalAfterAnotherPlayersBuildIsRefused()
@@ -181,7 +177,7 @@ public sealed class BuildingManagerTest
         new(BuildingScenarioFixture.BaseId, pieceId, default, BuildingScenarioFixture.Ghost(pieceId), new BaseData(), operationId);
 
     /// <summary>
-    ///     A builder whose game failed to spawn a containment does not list it; the fish in it must not be removed for that.
+    ///     A builder whose client failed to spawn a containment does not list it; the fish in it must not be removed for that.
     /// </summary>
     [TestMethod]
     public void UnlistedWaterParkWithFishIsKept()
@@ -225,8 +221,7 @@ public sealed class BuildingManagerTest
             new Dictionary<NitroxId, NitroxInt3>(), transfer, operationId);
 
     /// <summary>
-    ///     A deconstructed bulkhead gives its ghost the id of its door, so the server keeps no door for a face that has no
-    ///     bulkhead any more. One built again there and opened is a new door.
+    ///     A deconstructed bulkhead gives its ghost its door's id, so the server keeps no door for a face without a bulkhead.
     /// </summary>
     [TestMethod]
     public void DeconstructedBulkheadTakesItsDoorAlong()
@@ -248,8 +243,7 @@ public sealed class BuildingManagerTest
     }
 
     /// <summary>
-    ///     Both players finish the same ghost within milliseconds. The second finish is the same piece on the same base: it
-    ///     is refused quietly instead of an error and a resync of the whole base.
+    ///     A second finish of the same piece on the same base is refused quietly, without a resync of the whole base.
     /// </summary>
     [TestMethod]
     public void SecondFinishOfTheSameGhostIsRefusedWithoutDesync()

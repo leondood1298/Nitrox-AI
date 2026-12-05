@@ -77,8 +77,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
 #endif
         if (!server.Start(options.Value.ServerPort))
         {
-            // Running on without the port served nobody while still saving the world, possibly next to the server
-            // that holds the port
+            // Running on would serve nobody while still saving the world
             string message = $"Port {options.Value.ServerPort} UDP is in use by another program, often another Nitrox server. Close it or choose another port in the server settings.";
             logger.ZLogCritical($"{message}");
             throw new StartupFailureException(message, StartupFailureException.PORT_UNAVAILABLE);
@@ -152,10 +151,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
     }
 
     /// <summary>
-    ///     A broadcast is about the world, which a session only has once it is a player: from right before its
-    ///     snapshot is gathered (<see cref="PlayerManager.CreatePlayerData" />). Before that, while on the main menu or
-    ///     in the join queue, its game would apply it to a world that is not the multiplayer one. That the server
-    ///     stops is still everyone's business.
+    ///     Before it is a player, a session's client would apply a broadcast to a world that is not the multiplayer one.
     /// </summary>
     internal static bool ReceivesBroadcast(Packet packet, bool isPlayer) => isPlayer || packet is ServerStopped;
 
@@ -229,8 +225,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
 
         try
         {
-            // Every accepted peer holds a session and buffers before it ever joins; anyone who knows the key could
-            // otherwise open them without end
+            // Every accepted peer holds a session and buffers before it ever joins
             lock (contextLock)
             {
                 if (!PendingConnectionLimit.Allows(contextBySessionId.Values.Where(IsPending).Select(pending => pending.Peer.Address), request.RemoteEndPoint.Address))
@@ -255,7 +250,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         }
         catch (Exception ex)
         {
-            // Out of session ids, for one: refuse this peer rather than leave LiteNetLib's thread to swallow it
+            // Out of session ids, for one: refuse rather than leave LiteNetLib's thread to swallow it
             logger.ZLogError(ex, $"Refused a connection from {request.RemoteEndPoint.Address:@Address}");
             request.Reject();
         }
@@ -285,12 +280,10 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         }
     }
 
-    /// <remarks>
-    ///     Everything here runs on LiteNetLib's receive thread, whose own catch-all swallows exceptions without a log line
-    ///     and can leave the peer's ordered channel stuck. So nothing may escape: data that cannot be read is logged (rate
-    ///     limited, as a hostile peer can send it endlessly) and its sender is dropped, as nothing it sends after a broken
-    ///     packet on an ordered channel can be trusted to line up.
-    /// </remarks>
+    /// <summary>
+    ///     Nothing may escape LiteNetLib's receive thread, whose catch-all swallows exceptions and can leave the channel stuck.
+    ///     A sender of unreadable data is dropped: nothing after it on an ordered channel can be trusted to line up.
+    /// </summary>
     private void NetworkDataReceived(NetPeer peer, NetDataReader reader, byte channel, DeliveryMethod deliveryMethod)
     {
         PeerContext? context;
@@ -345,26 +338,14 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         PacketReadGate.Verdict verdict = packetReadGate.Check(packetType, length, hasJoined);
         if (verdict == PacketReadGate.Verdict.SKIP && hasJoined && receiveErrorThrottle.ShouldLog(DateTimeOffset.UtcNow, out int suppressed))
         {
-            // Only a player's skip is news: a session that has not joined sending a player's packet was always ignored
             logger.ZLogError($"Dropped a {packetType?.Name:@TypeName} of {length} bytes from {peer.Address:@Address}:{peer.Port:@Port}: larger than the {packetReadGate.MaxBytesOf(packetType!)} bytes such a packet may have{(suppressed > 0 ? $"; {suppressed} more such errors were not logged" : "")}");
         }
         return verdict;
     }
 
-    /// <summary>
-    ///     Reads one packet: a length, then that many bytes of a serialized packet.
-    /// </summary>
-    /// <exception cref="InvalidDataException">The length does not fit the data received, or the data is no known packet.</exception>
     internal static Packet ReadPacket(NetDataReader reader) => ReadPacket(reader, static (_, _) => PacketReadGate.Verdict.READ)!;
 
-    /// <summary>
-    ///     Reads one packet if <paramref name="checkBeforeReading" />, given the type named in its first bytes and its
-    ///     size, lets it be read.
-    /// </summary>
     /// <returns>The packet, or null if it was left unread.</returns>
-    /// <exception cref="InvalidDataException">
-    ///     The length does not fit the data received, the data is no known packet, or the check refused it.
-    /// </exception>
     internal static Packet? ReadPacket(NetDataReader reader, Func<Type?, int, PacketReadGate.Verdict> checkBeforeReading)
     {
         if (reader.AvailableBytes < sizeof(int))
@@ -372,7 +353,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
             throw new InvalidDataException($"{reader.AvailableBytes} bytes are too few for a packet length");
         }
         int packetDataLength = reader.GetInt();
-        // The length comes from the peer: unchecked, it could ask for a 2 GB buffer per packet or read past the data
+        // Unchecked, the peer's length could ask for a 2 GB buffer or read past the data
         if (packetDataLength <= 0 || packetDataLength > reader.AvailableBytes)
         {
             throw new InvalidDataException($"Packet length {packetDataLength} does not fit the {reader.AvailableBytes} bytes received");
@@ -392,7 +373,6 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         try
         {
             reader.GetBytes(packetData, packetDataLength);
-            // Only the packet's own bytes: the rest of the pooled buffer is not the peer's data
             return Packet.Deserialize(packetData, packetDataLength) ?? throw new InvalidDataException("The data holds no packet");
         }
         finally
@@ -496,7 +476,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
 
             if (packet is InitialPlayerSync && bytesWritten >= InitialSyncTransfer.ANNOUNCED_FROM_BYTES)
             {
-                // Ahead of it on the same ordered channel, so that the joining game can show how much of it has come
+                // Ahead of it on the same ordered channel, so that the joining client can show the progress
                 SendPacket(new InitialSyncTransfer(bytesWritten), peer);
             }
 
@@ -510,7 +490,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
                 peer.Send(dataWriter, (byte)packet.UdpChannel, NitroxDeliveryMethod.ToLiteNetLib(packet.DeliveryMethod));
                 if (dataWriter.Capacity > MAX_KEPT_BUFFER_BYTES)
                 {
-                    // Grown for one large packet (a first sync); kept, it held that much memory for good
+                    // Grown for one large packet (a first sync)
                     dataWriter = new NetDataWriter();
                 }
             }
@@ -526,7 +506,6 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         }
     }
 
-    /// <summary>The largest send buffer kept between packets.</summary>
     private const int MAX_KEPT_BUFFER_BYTES = 1024 * 1024;
 
     private enum ProcessorTarget

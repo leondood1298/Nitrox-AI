@@ -4,8 +4,7 @@ using Nitrox.Model.Subnautica.Helper;
 namespace Nitrox.Test.Model.Subnautica;
 
 /// <summary>
-///     The server and every client decide with this rule who is aboard, so a player the server counted for a launch also
-///     takes part in it.
+///     The server and every client use this rule, so a player the server counted for a launch also takes part in it.
 /// </summary>
 [TestClass]
 public sealed class RocketCockpitTest

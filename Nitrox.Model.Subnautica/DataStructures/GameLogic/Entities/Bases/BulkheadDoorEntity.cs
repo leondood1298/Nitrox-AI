@@ -10,16 +10,12 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
 /// <summary>
-/// A bulkhead door built into a base. Base geometry is rebuilt by the game, so the door GameObject has no identity of its own:
-/// this entity gives it a server-owned id, matched to the door through the face it sits on.
-/// The open state is stored in <see cref="Entity.Metadata"/> as a <see cref="BulkheadDoorMetadata"/>.
+/// Gives a bulkhead door, rebuilt with the base geometry by the game, an id matched through the face it sits on.
 /// </summary>
 [Serializable, DataContract]
 public class BulkheadDoorEntity : GlobalRootEntity
 {
-    /// <summary>
-    /// Face holding the door. The cell is relative to the base's anchor (anchor-independent, like <see cref="InteriorPieceEntity.BaseFace"/>)
-    /// </summary>
+    // Cell relative to the base's anchor, like InteriorPieceEntity.BaseFace
     [DataMember(Order = 1)]
     public NitroxBaseFace Face { get; set; }
 
@@ -37,10 +33,7 @@ public class BulkheadDoorEntity : GlobalRootEntity
         Metadata = metadata;
     }
 
-    /// <remarks>
-    /// Used for deserialization.
-    /// <see cref="WorldEntity.SpawnedByServer"/> is set to true because this entity is meant to receive simulation locks
-    /// </remarks>
+    /// <remarks>Used for deserialization; SpawnedByServer is true so that this entity receives simulation locks</remarks>
     public BulkheadDoorEntity(NitroxBaseFace face, NitroxTransform transform, int level, string classId, bool spawnedByServer, NitroxId id, NitroxTechType techType, EntityMetadata metadata, NitroxId parentId, List<Entity> childEntities) :
         base(transform, level, classId, true, id, techType, metadata, parentId, childEntities)
     {

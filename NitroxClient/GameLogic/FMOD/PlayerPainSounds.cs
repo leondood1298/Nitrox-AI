@@ -4,21 +4,12 @@ using NitroxClient.MonoBehaviours;
 namespace NitroxClient.GameLogic.FMOD;
 
 /// <summary>
-///     Lets the others hear the local player's pain sounds, which <see cref="PlayerDamageSounds.OnTakeDamage" /> plays
-///     through emitters on the local player only (<c>FMOD_StudioEventEmitter.StartEvent</c>, which Nitrox does not relay,
-///     and an FMODUnity emitter). They are sent as one-shots at the player's position, which every game can play
-///     without having those emitters.
+///     Sends the local player's pain sounds (<see cref="PlayerDamageSounds.OnTakeDamage" />) as one-shots at the player's position.
+///     The pain events are whitelisted with a radius but not as synced, so the generic emitter patches do not send them twice.
 /// </summary>
-/// <remarks>
-///     The pain events are listed in the sound whitelist with a radius but not as synced, so that the generic emitter
-///     patches leave them alone and they are not sent twice.
-/// </remarks>
 public sealed class PlayerPainSounds(FMODSystem fmodSystem, FMODWhitelist fmodWhitelist)
 {
     private readonly FMODWhitelist fmodWhitelist = fmodWhitelist;
-    /// <summary>
-    ///     The emitter <see cref="PlayerDamageSounds.OnTakeDamage" /> picks, in the same order as the game.
-    /// </summary>
     public enum Pain
     {
         NONE,
@@ -35,10 +26,7 @@ public sealed class PlayerPainSounds(FMODSystem fmodSystem, FMODWhitelist fmodWh
 
     private readonly FMODSystem fmodSystem = fmodSystem;
 
-    /// <summary>
-    ///     Mirrors the choice in <see cref="PlayerDamageSounds.OnTakeDamage" /> (read from the game's IL). Unity-free, so
-    ///     that it can be tested.
-    /// </summary>
+    // Mirrors the emitter choice in PlayerDamageSounds.OnTakeDamage, in the same order
     public static Pain Choose(float damage, int damageType, bool hasPlayer, bool playerUnderwater, bool carriesTank)
     {
         if (damage <= 0f || damageType == RADIATION_DAMAGE)
@@ -60,9 +48,6 @@ public sealed class PlayerPainSounds(FMODSystem fmodSystem, FMODWhitelist fmodWh
         return damage > HEAVY_DAMAGE ? Pain.WITHOUT_TANK : Pain.WITHOUT_TANK_LIGHT;
     }
 
-    /// <summary>
-    ///     Called right before the game plays the pain sound; sends the one it is about to start.
-    /// </summary>
     public void BeforePain(PlayerDamageSounds sounds, DamageInfo damageInfo)
     {
         Player player = Player.main;

@@ -3,9 +3,6 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     Runs whenever the PDA gets an unread marker it did not have.
-/// </summary>
 public sealed partial class NotificationManager_NotifyAdd_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((NotificationManager t) => t.NotifyAdd(default, default));

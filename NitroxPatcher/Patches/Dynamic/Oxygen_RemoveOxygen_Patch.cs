@@ -3,9 +3,6 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     Reports the oxygen left in a worn tank (see <see cref="OxygenTanks" />).
-/// </summary>
 public sealed partial class Oxygen_RemoveOxygen_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((Oxygen t) => t.RemoveOxygen(default(float)));

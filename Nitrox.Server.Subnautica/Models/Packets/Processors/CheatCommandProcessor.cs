@@ -3,10 +3,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-/// <summary>
-///     Logs the game's developer console commands. The game enforces who may use them (ConsoleCommandPolicy, admin); this
-///     only records a player below that rank who tried.
-/// </summary>
+// Only logs: the client enforces who may use the console (ConsoleCommandPolicy)
 internal sealed class CheatCommandProcessor(ILogger<CheatCommandProcessor> logger) : IAuthPacketProcessor<CheatCommand>
 {
     private const Perms CONSOLE_PERMS = Perms.ADMIN;

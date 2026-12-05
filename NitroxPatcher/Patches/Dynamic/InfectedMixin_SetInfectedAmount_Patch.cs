@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Every change of a creature's infection ends here (RemoveInfection, Heal, AlleviateSymptoms, the roll when a creature
-///     appears, the relapse, containment spread and cure). Only the creature's simulating player changes it and shares it.
+///     Every change of a creature's infection ends here; only its simulating client changes and shares it.
 /// </summary>
 public sealed partial class InfectedMixin_SetInfectedAmount_Patch : NitroxPatch, IDynamicPatch
 {

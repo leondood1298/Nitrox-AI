@@ -2,10 +2,7 @@ using Nitrox.Model.Constants;
 
 namespace Nitrox.Server.Subnautica.Models;
 
-/// <summary>
-///     The server cannot start for a reason the user can act on. The message is meant for the user as it is; the server
-///     stops with <see cref="ExitCode" /> and without a stack trace.
-/// </summary>
+// The message is meant for the user as it is; the server stops without a stack trace
 internal class StartupFailureException(string message, int exitCode) : Exception(message)
 {
     public const int WORLD_LOAD_FAILED = ServerExitCodes.WORLD_LOAD_FAILED;

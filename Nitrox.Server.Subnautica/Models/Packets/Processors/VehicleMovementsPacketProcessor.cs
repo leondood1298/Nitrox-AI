@@ -76,8 +76,7 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
                         continue;
                     }
 
-                    // No game sends driven movement for a vehicle it holds docked: this one left its bay without the server
-                    // hearing of it
+                    // Driven movement of a docked vehicle: it left its bay without us hearing of it
                     if (dockingTimes != null &&
                         VehicleDockingAuthority.HasLeftBay(worldEntity, movementData is DrivenVehicleMovementData, dockingTimes.SinceDocked(movementData.Id)))
                     {
@@ -89,10 +88,8 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
                     worldEntity.Transform.Position = movementData.Position;
                     worldEntity.Transform.Rotation = movementData.Rotation;
 
-                    // The sender owns this entity's simulation, so its movement is relayed either way. Only the player's own
-                    // server position depends on being the registered pilot: a client can report driven movement a moment
-                    // before its pilot-mode packet arrives (e.g. while sitting down in the Cyclops), and dropping those
-                    // entries froze the vehicle for everyone else.
+                    // Relayed either way: driven movement can arrive a moment before the pilot-mode packet (e.g. while
+                    // sitting down in the Cyclops). Only the player's own position depends on being the registered pilot.
                     if (movementData is DrivenVehicleMovementData && context.Sender.PlayerContext?.DrivingVehicle == movementData.Id)
                     {
                         // Cyclops' driving wheel is at a known position so we need to adapt the position of the player accordingly
@@ -103,8 +100,7 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
                         }
                         else
                         {
-                            // Not the vehicle's position, which is inside the hull: the player would come back there after
-                            // leaving or a server stop, without being seated
+                            // Not inside the hull, where the player would come back unseated after a rejoin
                             context.Sender.Position = VehiclePilotPosition.BesideVehicle(movementData.Position);
                             context.Sender.Rotation = movementData.Rotation;
                         }

@@ -10,34 +10,23 @@ using NitroxClient.Communication.Abstract;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Bounded, single-line client evidence for base-power source reconciliation and relay voice transitions.
-///     <p />
-///     Line shape (see <see cref="DiagnosticLineFormat" />):
-///     <c>[BPD1] n= ep= side=C sid= ev= out= base= source= power=current/max initial= wait= reason=</c>. <c>sid</c> is
-///     this client's own session id. <c>initial</c> and <c>wait</c> say whether the initial sync had completed and
-///     whether the loading screen was still up, because the source applies and voice transitions are only of
-///     interest while a player joins; that trace stops at a fixed number of lines and says so. Reports the server
-///     refused (<c>out=reject</c>) are recorded for the whole session instead, thinned out when they repeat
-///     (<c>rep=</c> counts the repeats).
+///     Bounded log lines for base power source applies and relay voice transitions while a player joins.
+///     Line shape: <c>[BPD1] n= ep= side=C sid= ev= out= base= source= power=current/max initial= wait= reason=</c>.
+///     Reports the server refused (<c>out=reject</c>) are recorded for the whole session, thinned out when they repeat.
 /// </summary>
 public sealed class BasePowerClientDiagnostics
 {
-    // How much is kept and written. Guesses, not measurements: enough lines to see every source and relay of a
-    // large base while a player joins, and a fixed bound on what a long session adds to the log and to memory.
+    // Enough to see every source and relay of a large base while a player joins
     internal const int SOURCE_HISTORY_CAPACITY = 48;
     internal const int AUDIO_HISTORY_CAPACITY = 16;
 
-    /// <summary>
-    ///     Both traces, and the one line with which each of them says that it stopped.
-    /// </summary>
+    // Plus the line with which each trace says it stopped
     internal const int HISTORY_CAPACITY = SOURCE_HISTORY_CAPACITY + AUDIO_HISTORY_CAPACITY + 2;
 
     private const int REPEAT_KEY_CAPACITY = 128;
     private const int PROBLEM_CAPACITY = 32;
 
-    /// <summary>
-    ///     The same length the server cuts its reasons off at (BasePowerDiagnostics), so the two logs compare.
-    /// </summary>
+    // Same as the server's BasePowerDiagnostics, so the two logs compare
     private const int REASON_LENGTH = 64;
 
     private readonly string epoch = DiagnosticLineFormat.NewEpoch();
@@ -57,20 +46,13 @@ public sealed class BasePowerClientDiagnostics
 
     internal string Epoch => epoch;
 
-    /// <summary>
-    ///     How often recording or writing a line failed. Such a failure is swallowed, because these calls sit in the
-    ///     middle of the game code they observe.
-    /// </summary>
+    // Failures are swallowed, because these calls sit in the middle of the game code they observe
     internal long OwnFailures => Interlocked.Read(ref ownFailures);
 
     public BasePowerClientDiagnostics() : this(static () => null, static () => DateTimeOffset.UtcNow)
     {
     }
 
-    /// <summary>
-    ///     Used by the client's service container, so every line can carry the session id the server knows this
-    ///     player by.
-    /// </summary>
     public BasePowerClientDiagnostics(IMultiplayerSession multiplayerSession) : this(() => multiplayerSession.Reservation?.SessionId,
         static () => DateTimeOffset.UtcNow)
     {
@@ -98,17 +80,12 @@ public sealed class BasePowerClientDiagnostics
     }
 
     /// <summary>
-    ///     Records that the server refused a level this client reported for a source it believes it simulates. A
-    ///     client reports once a second until it learns who simulates the source, so repeats are thinned out and the
-    ///     line is information, not a warning.
+    ///     A client reports once a second until it learns who simulates the source, so repeats are thinned out.
     /// </summary>
-    /// <param name="canonical">The state the server told this client to restore.</param>
     internal string? RecordSourceRejected(NitroxId sourceId, PowerSourceMetadata canonical, string? reason) =>
         RecordProblem("source_update", "reject", sourceId, canonical, reason, WithoutDigits(reason));
 
-    /// <summary>
-    ///     The newest rejected lines. Kept apart from the join trace, which stops at its capacity.
-    /// </summary>
+    // Kept apart from the join trace, which stops at its capacity
     internal IReadOnlyList<string> GetProblems()
     {
         lock (sync)
@@ -125,9 +102,7 @@ public sealed class BasePowerClientDiagnostics
         }
     }
 
-    /// <summary>
-    ///     Never throws: a failure in here must not abort the power event or the metadata apply that reported it.
-    /// </summary>
+    // Never throws: a failure here must not abort the power event or the metadata apply that reported it
     private string? Record(bool audio, string eventName, string outcome, NitroxId? baseId, NitroxId? sourceId,
         float power, float maxPower, bool initialSyncCompleted, bool waitScreenWaiting, string reason)
     {
@@ -194,7 +169,7 @@ public sealed class BasePowerClientDiagnostics
         }
         if (marker != null)
         {
-            // Its UTC stamp, next to the log's own local time, lines this log up with the server's and the other client's.
+            // Its UTC stamp lines this log up with the server's and the other clients'
             Write(marker);
         }
         Write(line);
@@ -242,9 +217,7 @@ public sealed class BasePowerClientDiagnostics
         }
     }
 
-    /// <summary>
-    ///     Rejection reasons quote the offending value. Repeats are recognised by the reason without its numbers.
-    /// </summary>
+    // Rejection reasons quote the offending value, so repeats are recognised without its numbers
     private static string WithoutDigits(string? reason)
     {
         if (string.IsNullOrEmpty(reason))
@@ -271,7 +244,7 @@ public sealed class BasePowerClientDiagnostics
         }
         catch (Exception)
         {
-            // The session is torn down while late packets are still being applied. The event is still worth a line.
+            // The session is torn down while late packets are still being applied
             return null;
         }
     }
@@ -288,9 +261,7 @@ public sealed class BasePowerClientDiagnostics
         }
     }
 
-    /// <summary>
-    ///     Writes a line without letting a failing log sink undo the bookkeeping already done for the event.
-    /// </summary>
+    // A failing log sink must not undo the bookkeeping already done for the event
     private void Write(string line)
     {
         try

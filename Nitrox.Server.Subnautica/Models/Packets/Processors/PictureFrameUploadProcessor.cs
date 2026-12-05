@@ -8,8 +8,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     Keeps the picture a player put into a frame and tells the players who can see the frame which picture it shows;
-///     they ask for the picture itself once they come close to it. A picture that does not fit is refused with the reason.
+///     Tells the players who can see the frame which picture it shows; they ask for the picture once they come close.
 /// </summary>
 internal sealed class PictureFrameUploadProcessor(PictureFrameStore store, EntityRegistry entityRegistry, PlayerManager playerManager, ILogger<PictureFrameUploadProcessor> logger)
     : IAuthPacketProcessor<PictureFrameUpload>

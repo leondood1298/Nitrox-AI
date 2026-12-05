@@ -16,9 +16,7 @@ using NSubstitute;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 /// <summary>
-///     A supply crate is a placeholder group whose item is a child entity of the crate. The item has to leave the crate
-///     on the server when it is taken, or the next player to load the crate, and everyone after a restart, would find
-///     it there again.
+///     A supply crate's item is a child entity of the crate; it has to leave the crate on the server when it is taken.
 /// </summary>
 [TestClass]
 public sealed class PickupItemPacketProcessorTest
@@ -67,7 +65,7 @@ public sealed class PickupItemPacketProcessorTest
         await processor.Process(scenario.Context(scenario.PlayerB), new PickupItem(ItemClaimScenario.InInventoryOf(item.Id, scenario.PlayerB)));
 
         scenario.EntityRegistry.GetEntityById(item.Id).Value.ParentId.Should().Be(scenario.PlayerA.GameObjectId);
-        // Bob's game is told where the item is and who got it; nobody hears of Bob's pickup
+        // Bob's client is told where the item is and who got it; nobody hears of Bob's pickup
         scenario.SentTo<SpawnEntities>(scenario.PlayerB).Single().Entities.Single().ParentId.Should().Be(scenario.PlayerA.GameObjectId);
         ItemClaimLost lost = scenario.SentTo<ItemClaimLost>(scenario.PlayerB).Single();
         lost.WinnerName.Should().Be("Alice");
@@ -99,7 +97,7 @@ public sealed class PickupItemPacketProcessorTest
     [TestMethod]
     public async Task TwoPlayersPickingOneMelonPlantAtTheSameMomentGetOneMelon()
     {
-        // Each game makes its own Melon from one plant; the games name the planted seed as the source
+        // Each client makes its own Melon from one plant; the clients name the planted seed as the source
         ItemClaimScenario scenario = new();
         PickupItemPacketProcessor processor = CreateProcessor(scenario);
         ItemSource melonPlant = new(new NitroxId(), "pick");
@@ -124,7 +122,7 @@ public sealed class PickupItemPacketProcessorTest
 
         await processor.Process(scenario.Context(scenario.PlayerB), new PickupItem(startingItem));
 
-        // Alice's game does not know Bob's body yet: it gets the item with Bob's announcement, which carries the body
+        // Alice's client does not know Bob's body yet: it gets the item with Bob's announcement, which carries the body
         scenario.SentToOthersOf<SpawnEntities>(scenario.PlayerB).Should().BeEmpty();
         scenario.EntityRegistry.GetEntityById(scenario.PlayerB.GameObjectId).Value.ChildEntities.Should().ContainSingle().Which.Should().BeSameAs(startingItem);
     }

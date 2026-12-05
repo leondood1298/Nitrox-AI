@@ -7,8 +7,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The game makes 5% of the peepers that appear outside the Safe Shallows heroes from birth with Random.value, so every
-///     player and every load would get its own hero peepers. The roll is fixed per peeper and only made by its simulating player.
+///     The game's born-hero roll (Random.value) is fixed per peeper and only made by its simulating client.
 /// </summary>
 public sealed partial class Peeper_InitializeOnce_Patch : NitroxPatch, IDynamicPatch
 {
@@ -16,10 +15,6 @@ public sealed partial class Peeper_InitializeOnce_Patch : NitroxPatch, IDynamicP
 
     /*
      * if (!string.Equals("safeShallows", ...) && Peeper_InitializeOnce_Patch.GetBornHeroRoll(this) < 0.05f)    <--- was Random.value
-     * {
-     *     timeRechargeEnzyme = 1f;
-     *     BecomeHero();
-     * }
      */
     public static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
     {

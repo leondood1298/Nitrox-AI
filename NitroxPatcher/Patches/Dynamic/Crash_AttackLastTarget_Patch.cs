@@ -4,9 +4,6 @@ using static Nitrox.Model.Subnautica.Packets.CreatureEffectPlayed;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A Crashfish darting out to attack is shown on the other games' copies (<see cref="CreatureEffects" />).
-/// </summary>
 public sealed partial class Crash_AttackLastTarget_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((Crash t) => t.AttackLastTarget());

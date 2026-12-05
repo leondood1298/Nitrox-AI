@@ -6,14 +6,11 @@ using System.Net;
 namespace NitroxClient.Communication;
 
 /// <summary>
-///     Which LAN servers still answer. A running server answers every search broadcast; one that has not answered for
-///     <see cref="EXPIRY" /> has stopped (or left the network) and leaves the list.
+///     Which LAN servers still answer. One that has not answered for <see cref="EXPIRY" /> leaves the list.
 /// </summary>
 public sealed class LanServerTracker
 {
-    /// <summary>
-    ///     Several missed broadcasts (one every 3 seconds), so one lost packet does not make a server blink out.
-    /// </summary>
+    // Several missed broadcasts, so one lost packet does not make a server blink out
     public static readonly TimeSpan EXPIRY = TimeSpan.FromSeconds(10);
 
     private readonly Dictionary<IPEndPoint, DateTime> lastAnswerByServer = [];
@@ -28,9 +25,6 @@ public sealed class LanServerTracker
         return isNew;
     }
 
-    /// <summary>
-    ///     Removes and returns the servers that stopped answering.
-    /// </summary>
     public List<IPEndPoint> TakeSilent(DateTime now)
     {
         List<IPEndPoint> silent = lastAnswerByServer.Where(pair => now - pair.Value > EXPIRY).Select(pair => pair.Key).ToList();
@@ -41,9 +35,7 @@ public sealed class LanServerTracker
         return silent;
     }
 
-    /// <summary>
-    ///     While nobody asked (the list was closed) silence means nothing: every known server gets a fresh chance to answer.
-    /// </summary>
+    // While the list was closed nobody asked, so every known server gets a fresh chance to answer
     public void RestartWaiting(DateTime now)
     {
         foreach (IPEndPoint server in lastAnswerByServer.Keys.ToList())

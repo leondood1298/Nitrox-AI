@@ -14,10 +14,7 @@ internal sealed class PvPAttackProcessor : IClientPacketProcessor<PvPAttack>
         return Task.CompletedTask;
     }
 
-    /// <summary>
-    ///     The kind of damage the weapon deals in the attacker's game. The game doubles heat on a player
-    ///     (DamageSystem.CalculateDamage), so a thermoblade taken as plain damage hurt half as much as it should.
-    /// </summary>
+    // The game doubles heat damage on a player (DamageSystem.CalculateDamage)
     internal static DamageType GetDamageType(PvPAttack.AttackType attackType) => attackType switch
     {
         PvPAttack.AttackType.HeatbladeHit => DamageType.Heat,

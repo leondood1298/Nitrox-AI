@@ -5,8 +5,7 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A player who cannot be attacked (in a base, Cyclops or Lifepod) frightens no fish, whichever game they play: the
-///     game only checks its own player.
+///     A remote player who cannot be attacked (in a base, Cyclops or Lifepod) frightens no fish; the game only checks the local player.
 /// </summary>
 public sealed partial class Scareable_IsTargetValid_Patch : NitroxPatch, IDynamicPatch
 {

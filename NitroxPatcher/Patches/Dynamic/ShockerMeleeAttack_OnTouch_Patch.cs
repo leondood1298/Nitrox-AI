@@ -6,11 +6,8 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     An Ampeel's shock does not go through MeleeAttack.CanBite. Its simulating player's game decides it like any bite,
-///     on another player's body too (<see cref="CreatureAttacksOnPlayers.TryShockRemotePlayer" />); a copy on another game
-///     only shows the shocks it is sent (<see cref="CreatureBites" />). The shock names no dealer to LiveMixin.TakeDamage, so in
-///     the simulating player's game it is marked as an attack of this game: <see cref="CreatureHealthManager" /> then sends a shock
-///     on a vehicle, Cyclops or creature another game simulates to that game.
+///     An Ampeel's shock skips MeleeAttack.CanBite; the simulating client decides it like any bite, on remote players too.
+///     It calls LiveMixin.TakeDamage without a dealer, so it is marked as our attack for <see cref="CreatureHealthManager" />.
 /// </summary>
 public sealed partial class ShockerMeleeAttack_OnTouch_Patch : NitroxPatch, IDynamicPatch
 {
@@ -24,7 +21,7 @@ public sealed partial class ShockerMeleeAttack_OnTouch_Patch : NitroxPatch, IDyn
             return false;
         }
 
-        // A shocker nobody simulates shocks in every game: each keeps its own hits as before
+        // A shocker nobody simulates shocks on every client, each keeping its own hits
         Creature creature = __instance.creature;
         if (creature && creature.TryGetNitroxId(out NitroxId creatureId) && Resolve<SimulationOwnership>().HasAnyLockType(creatureId))
         {
@@ -36,7 +33,7 @@ public sealed partial class ShockerMeleeAttack_OnTouch_Patch : NitroxPatch, IDyn
 
     public static void Postfix(ShockerMeleeAttack __instance, bool __runOriginal, (float TimeLastShock, bool LocalAttack) __state)
     {
-        // The shock landed on this game: the others show it
+        // The shock landed: the other clients show it
         if (__runOriginal && __instance.timeLastElectricalDamage != __state.TimeLastShock)
         {
             Resolve<CreatureBites>().Bit(__instance);

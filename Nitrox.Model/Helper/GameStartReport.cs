@@ -7,10 +7,8 @@ using System.Linq;
 namespace Nitrox.Model.Helper;
 
 /// <summary>
-///     What the game writes once Nitrox has (or has not) loaded into it, so the launcher can tell the player when a game
-///     it started came up without Nitrox.
+///     Written by the game once Nitrox has (or has not) loaded, so the launcher can tell when a game came up without Nitrox.
 /// </summary>
-/// <param name="Problems">Patches that failed and similar, one sentence each.</param>
 public sealed record GameStartReport(DateTime WrittenUtc, bool Loaded, IReadOnlyList<string> Problems)
 {
     public const string FILE_NAME = "game-start-report.txt";
@@ -38,9 +36,7 @@ public sealed record GameStartReport(DateTime WrittenUtc, bool Loaded, IReadOnly
         return new GameStartReport(new DateTime(ticks, DateTimeKind.Utc), state == LOADED, lines.Skip(2).Select(line => line.Trim()).Where(line => line.Length > 0).ToList());
     }
 
-    /// <summary>
-    ///     Writes the report whole: a reader sees the old report or the new one, never half of one.
-    /// </summary>
+    // A reader sees the old report or the new one, never half of one.
     public void Write(string filePath)
     {
         string? folder = Path.GetDirectoryName(filePath);

@@ -4,10 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A click on a Scanner Room screen puts the player into the view of a camera. The player needs the camera's
-///     exclusive simulation lock for that, like for a vehicle they want to pilot (see
-///     <see cref="PilotingChair_OnHandClick_Patch" />): the click is held back until the server grants the lock, and
-///     then runs as the game wrote it.
+///     The click is held back until the server grants the camera's exclusive lock, as for piloting a vehicle.
 /// </summary>
 public sealed partial class MapRoomScreen_OnHandClick_Patch : NitroxPatch, IDynamicPatch
 {

@@ -99,11 +99,7 @@ public sealed class Steam : IGamePlatform
         return File.Exists(steamExecutable) ? Path.GetFullPath(steamExecutable) : null;
     }
 
-    /// <summary>
-    ///     True if Steam itself starts the game at <paramref name="gameRootPath" /> for the app id. Steam launches by app id,
-    ///     so a copied or second install would otherwise be ignored in favour of the one Steam knows.
-    /// </summary>
-    /// <param name="steamKnownGamePath">The install Steam has registered for the app, or null if Steam knows none.</param>
+    // Steam launches by app id, so it would start the install it knows rather than a copied or second one.
     public static bool IsSteamsOwnInstall(string gameRootPath, string? steamKnownGamePath)
     {
         if (string.IsNullOrWhiteSpace(steamKnownGamePath))
@@ -283,7 +279,6 @@ public sealed class Steam : IGamePlatform
             throw new Exception("Steam was not found on your machine.");
         }
         // Game will play inside Proton so it needs launcher path to be a Wine-supported path!
-        // A null launcher path is a single-player start: the patched game code then stays inert.
         string? launcherPathWithinGame = launcherPath;
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux) && !string.IsNullOrWhiteSpace(launcherPathWithinGame))
         {

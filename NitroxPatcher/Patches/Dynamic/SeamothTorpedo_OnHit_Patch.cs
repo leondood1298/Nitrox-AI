@@ -4,9 +4,8 @@ using UnityEngine;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A torpedo of this game struck something: the game explodes it twice (Bullet.Update calls OnHit, then OnEnergyDepleted once
-///     Deactivate has emptied its energy), so its explosion is broadcast as one that the other games repeat as well. With one
-///     explosion there and two here, a gas torpedo's damage depended on which game simulated the creature it hit.
+///     The game explodes a torpedo that struck something twice (OnHit, then OnEnergyDepleted), so it is broadcast as
+///     collided and the other clients explode their copy twice as well.
 /// </summary>
 public sealed partial class SeamothTorpedo_OnHit_Patch : NitroxPatch, IDynamicPatch
 {

@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     RegeneratePowerSource refills a Lifepod cell through PowerSource.SetPower. Only the player who simulates the cell
-///     refills it and tells the others its level (see <see cref="BasePowerSources.SetsPowerHere(PowerSource)" />).
+///     Only the client simulating a Lifepod cell refills it (RegeneratePowerSource) and broadcasts its level.
 /// </summary>
 public sealed partial class PowerSource_SetPower_Patch : NitroxPatch, IDynamicPatch
 {

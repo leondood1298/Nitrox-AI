@@ -39,10 +39,7 @@ public sealed class PlayerPreferencesInitialSyncProcessor : InitialSyncProcessor
         yield break;
     }
 
-    /// <summary>
-    ///     Whether <see cref="OnPingAdded" /> is subscribed to the game's static <see cref="PingManager.onAdd" />, which
-    ///     outlives the session.
-    /// </summary>
+    // PingManager.onAdd is static and outlives the session
     private static bool subscribed;
 
     private static IEnumerator UpdatePingInstancePreferences(InitialPlayerSync packet)
@@ -64,12 +61,9 @@ public sealed class PlayerPreferencesInitialSyncProcessor : InitialSyncProcessor
         subscribed = false;
     }
 
-    /// <summary>
-    ///     A ping is registered whenever it is enabled again, not only once: it gets the preference as it is now.
-    /// </summary>
+    // Called whenever a ping is enabled again, not only once; a delayed retry can come after the session ended
     private static void OnPingAdded(PingInstance instance)
     {
-        // A delayed retry can come after the session ended
         if (!subscribed || !instance)
         {
             return;

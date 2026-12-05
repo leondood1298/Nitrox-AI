@@ -49,9 +49,6 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
         AddStep(sync => RestoreDeathBeacons(sync.DeathMarkers));
     }
 
-    /// <summary>
-    ///     The beacons where this player died and has not been back since, kept over a rejoin.
-    /// </summary>
     private void RestoreDeathBeacons(List<NitroxVector3> deathMarkers)
     {
         foreach (NitroxVector3 marker in deathMarkers)
@@ -129,9 +126,7 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
     {
         if (statsData != null)
         {
-            // AddOxygen only tops up, and the fresh player's lungs are full, so the stored level is set rather than
-            // added. Equipment is not on yet, so this is the lungs; the stored level also counts a worn tank, whose own
-            // level comes back with the tank.
+            // AddOxygen only tops up and the fresh player's lungs are full, so the stored level is set rather than added
             Player.main.oxygenMgr.RemoveOxygen(Player.main.oxygenMgr.GetOxygenAvailable());
             Player.main.oxygenMgr.AddOxygen(statsData.Oxygen);
             // Spawning a player with 0 health makes them invincible so we'd rather set it to 1 HP
@@ -139,9 +134,7 @@ public sealed class PlayerInitialSyncProcessor : InitialSyncProcessor
             Survival survivalComponent = Player.main.GetComponent<Survival>();
             survivalComponent.food = statsData.Food;
             survivalComponent.water = statsData.Water;
-            // The infection is the world's (SharedInfection): the server sends the story's current amount, also to a
-            // player who was away for a stage or the cure. The hand is revealed as on loading a save, without the
-            // cinematic that the others saw when it happened.
+            // The infection is shared (SharedInfection); the hand is revealed as on loading a save, without the cinematic
             Player.main.infectedMixin.SetInfectedAmount(statsData.InfectionAmount);
             Player.main.infectionRevealed = SharedInfection.IsRevealed(goal => completedGoals.Contains(goal, StringComparer.OrdinalIgnoreCase));
             Log.Info($"Received the world's infection: {statsData.InfectionAmount}, revealed: {Player.main.infectionRevealed}");

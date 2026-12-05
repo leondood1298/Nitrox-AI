@@ -6,9 +6,7 @@ using UnityEngine;
 namespace NitroxClient.MonoBehaviours;
 
 /// <summary>
-///     Sounds of another player's body that its game plays only for its own player and does not send: the splash when it
-///     goes through the surface, made here from that player's movement, and the fading of the engine of a Seaglide it
-///     holds, which runs with its propeller.
+///     Sounds a remote player's client plays only locally and does not send: the surface splash and the held Seaglide's engine fade.
 /// </summary>
 public class RemotePlayerSounds : MonoBehaviour
 {

@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A Stalker that picks something up needs the item's lock first, and the item it holds must follow its mouth, see
-///     <see cref="StalkerShinyGrabs" />.
+///     A Stalker needs the item's lock before it picks it up, and the item it holds must follow its mouth.
 /// </summary>
 public sealed partial class CollectShiny_TryPickupShinyTarget_Patch : NitroxPatch, IDynamicPatch
 {

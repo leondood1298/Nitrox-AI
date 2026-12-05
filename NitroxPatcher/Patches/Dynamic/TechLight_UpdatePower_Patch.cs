@@ -7,9 +7,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A floodlight's power update runs on every client. Only the player simulating the floodlight draws base power for
-///     it (see <see cref="BasePowerConsumptionForwarder.ConsumeEnergy" />); everyone still switches the light with the
-///     base's power state.
+///     Only the client simulating a floodlight draws base power for it; every client still switches the light with the base's power.
 /// </summary>
 public sealed partial class TechLight_UpdatePower_Patch : NitroxPatch, IDynamicPatch
 {
@@ -31,7 +29,6 @@ public sealed partial class TechLight_UpdatePower_Patch : NitroxPatch, IDynamicP
 
     public static bool ConsumeEnergy(IPowerInterface powerInterface, float amount, out float amountConsumed, TechLight techLight)
     {
-        // The floodlight's Nitrox id is on its Constructable, which the game has already checked at this point
         return Resolve<BasePowerConsumptionForwarder>().ConsumeEnergy(techLight.constructable, powerInterface, amount, out amountConsumed);
     }
 }

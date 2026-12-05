@@ -92,12 +92,10 @@ namespace Nitrox.Model.DataStructures.Unity
         [TestMethod]
         public void CameraLoadedUnderItsRoomKeepsAFinitePlaceWhenItIsMovedAfterLeavingItsDock()
         {
-            // As a world is saved and loaded: a base, a Scanner Room whose transform is empty, and a docked
-            // camera whose transform holds a place in the world. The loader links every child to its parent's transform.
+            // As loaded from a save: the room's transform is empty, the docked camera's holds a place in the world
             (NitroxTransform _, NitroxTransform _, NitroxTransform camera) = LoadedScannerRoomHierarchy();
             NitroxVector3 reported = new(-215f, -65f, 127f);
 
-            // The camera leaves its dock (only the entity tree changes) and its simulating player reports where it is.
             camera.Position = reported;
             camera.Rotation = NitroxQuaternion.Identity;
 
@@ -141,9 +139,6 @@ namespace Nitrox.Model.DataStructures.Unity
             new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, new NitroxVector3(1, float.PositiveInfinity, 1)).IsFinite().Should().BeFalse();
         }
 
-        /// <summary>
-        ///     A base, its Scanner Room and the room's second camera as a saved world holds them.
-        /// </summary>
         private static (NitroxTransform Base, NitroxTransform Room, NitroxTransform Camera) LoadedScannerRoomHierarchy()
         {
             NitroxTransform baseTransform = new(new NitroxVector3(-152.28033f, -15.6695175f, 99.544716f), new NitroxQuaternion(0f, -0.8469493f, 0f, 0.53167367f), NitroxVector3.One);

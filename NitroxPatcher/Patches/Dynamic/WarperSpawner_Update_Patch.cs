@@ -3,9 +3,7 @@ using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     Only the game of the player nearest a Warper spawner makes its Warpers (<see cref="SharedCreatureSpawns" />).
-/// </summary>
+// Only the client of the player nearest a Warper spawner spawns its Warpers
 public sealed partial class WarperSpawner_Update_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((WarperSpawner t) => t.Update());

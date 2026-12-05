@@ -6,8 +6,7 @@ public sealed class EntityMetadataUpdateProcessorTest
     [TestMethod]
     public void UpdateForAnEntityThatHasNotSpawnedYetIsKept()
     {
-        // While joining, the bases spawn outside the spawn queue. An update dropped here would leave the entity with
-        // the older state from the join packet.
+        // While joining, bases spawn outside the spawn queue; a dropped update would leave the join packet's older state.
         Assert.IsTrue(EntityMetadataUpdateProcessor.MustKeepForSpawn(spawningEntities: false, rebuildingBases: false, objectExists: false, awaitingSpawnEnd: false));
     }
 

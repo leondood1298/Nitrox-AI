@@ -19,23 +19,9 @@ using Object = UnityEngine.Object;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     The time capsules: the one in the rocket's cockpit that the players fill together, and the ones of other players of
-///     the game that are found in the world.
-///     <para>
-///     The game has a single PlayerTimeCapsule, a scene object outside the rocket. It is given the id of the rocket's
-///     <see cref="PlayerTimeCapsuleEntity" />, which makes its container a container like a locker's and its text the
-///     entity's metadata. Its picture stays with the player who chose it: it is a screenshot on that player's computer,
-///     one for all rockets.
-///     </para>
-///     <para>
-///     With several rockets the capsule shows one rocket's capsule at a time: the first one it is given, and from then on
-///     the one of the rocket from whose cockpit it is opened or which is launched (<see cref="Show" />). Every rocket knows
-///     its capsule entity through <see cref="RocketTimeCapsule" />.
-///     </para>
-///     <para>
-///     Whether a capsule lies at a spot in the world and what it holds is what the online service answers the first game
-///     that asks (<see cref="TimeCapsuleMetadata" />); the other games show that answer instead of asking.
-///     </para>
+///     The rocket's time capsule the players fill together, and the ones found in the world. The game's single
+///     PlayerTimeCapsule takes the id of the shown rocket's <see cref="PlayerTimeCapsuleEntity" /> (<see cref="Show" />).
+///     A found capsule shows the online service's first answer (<see cref="TimeCapsuleMetadata" />).
 /// </summary>
 public class TimeCapsules
 {
@@ -44,9 +30,7 @@ public class TimeCapsules
     private readonly EntityMetadataManager entityMetadataManager;
     private readonly ItemSources itemSources;
 
-    /// <summary>
-    ///     The capsule of the rocket being launched, to be submitted once its content has arrived.
-    /// </summary>
+    // To be submitted once its content has arrived
     private NitroxId? submitWhenShown;
 
     public TimeCapsules(IPacketSender packetSender, Entities entities, EntityMetadataManager entityMetadataManager, ItemSources itemSources)
@@ -57,10 +41,7 @@ public class TimeCapsules
         this.itemSources = itemSources;
     }
 
-    /// <summary>
-    ///     Makes the time capsule of a rocket that this player builds. Nobody sends this player a spawn of it, so the
-    ///     game's capsule takes its id here.
-    /// </summary>
+    // Nobody sends us a spawn of our own rocket's capsule, so the game's capsule takes its id here
     public static PlayerTimeCapsuleEntity CreateRocketCapsule(GameObject rocketObject, NitroxId rocketId)
     {
         PlayerTimeCapsuleEntity capsuleEntity = new(new NitroxId(), rocketId, null);
@@ -69,9 +50,6 @@ public class TimeCapsules
         return capsuleEntity;
     }
 
-    /// <summary>
-    ///     Tells a rocket which capsule entity is its own, also when the game's capsule shows another rocket's.
-    /// </summary>
     public static void RegisterRocketCapsule(PlayerTimeCapsuleEntity capsuleEntity)
     {
         if (!NitroxEntity.TryGetObjectFrom(capsuleEntity.ParentId, out GameObject rocketObject))
@@ -85,19 +63,13 @@ public class TimeCapsules
         rocketCapsule.HasItems = capsuleEntity.ChildEntities.Count > 0;
     }
 
-    /// <summary>
-    ///     Whether the game's capsule has to be given to another rocket's capsule to show it. With a single rocket it
-    ///     always shows that rocket's.
-    /// </summary>
     internal static bool MustSwap(NitroxId? shownId, NitroxId capsuleId)
     {
         return !capsuleId.Equals(shownId);
     }
 
     /// <summary>
-    ///     The game's time capsule shows <paramref name="rocketCapsule" />'s capsule from now on. When it showed another
-    ///     rocket's, that one is put away in this game only and the server is asked for the content
-    ///     (<see cref="ShowContent" />).
+    ///     When the game's capsule showed another rocket's, that one is put away and the server is asked for the content.
     /// </summary>
     /// <returns>True when the capsule showed this rocket's capsule already.</returns>
     public bool Show(RocketTimeCapsule rocketCapsule)
@@ -120,9 +92,6 @@ public class TimeCapsules
         return false;
     }
 
-    /// <summary>
-    ///     To be called when the capsule is opened from a rocket's cockpit.
-    /// </summary>
     public void ShowCapsuleOfRocket(Component cockpitPart)
     {
         RocketTimeCapsule rocketCapsule = cockpitPart.GetComponentInParent<RocketTimeCapsule>();
@@ -133,8 +102,7 @@ public class TimeCapsules
     }
 
     /// <summary>
-    ///     Submits the capsule of the rocket being launched, which the game does at the launch. When the game's capsule
-    ///     showed another rocket's, the submit waits for the launching rocket's content.
+    ///     When the game's capsule showed another rocket's, the submit waits for the launching rocket's content.
     /// </summary>
     public void SubmitCapsuleOfRocket(GameObject rocketObject)
     {
@@ -147,9 +115,6 @@ public class TimeCapsules
         submitWhenShown = rocketCapsule.CapsuleId;
     }
 
-    /// <summary>
-    ///     Shows the text and items the server sent for the capsule this game shows now.
-    /// </summary>
     public void ShowContent(PlayerTimeCapsuleContent content)
     {
         PlayerTimeCapsule capsule = PlayerTimeCapsule.main;
@@ -159,14 +124,13 @@ public class TimeCapsules
             return;
         }
 
-        // The server's answer is newer than any update for this capsule that arrived while it was put away
         Optional<IEntityMetadataProcessor> textProcessor = entityMetadataManager.FromMetaData(content.Metadata);
         if (textProcessor.HasValue)
         {
             textProcessor.Value.ProcessMetadata(capsule.gameObject, content.Metadata);
         }
 
-        // An item can still be in this game where it was before it went into the capsule, e.g. in another player's inventory
+        // An item may still be where it was before it went into the capsule, e.g. in a remote player's inventory
         entities.CleanupExistingEntities(content.Items);
         CoroutineHost.StartCoroutine(ShowItems(content.CapsuleId, content.Items));
     }
@@ -189,10 +153,7 @@ public class TimeCapsules
         }
     }
 
-    /// <summary>
-    ///     Removes what the game's capsule shows of another rocket's capsule, in this game only: on the server the items
-    ///     stay that capsule's children and its text its metadata, and they come back when it is shown again.
-    /// </summary>
+    // Locally only: on the server the items and text stay that capsule's
     private void PutAway(PlayerTimeCapsule capsule, NitroxId? shownId)
     {
         if (shownId != null)
@@ -221,10 +182,6 @@ public class TimeCapsules
         capsule.title = "";
     }
 
-    /// <summary>
-    ///     The time capsule preflight check of a rocket whose capsule is put away in this game: what the game's capsule
-    ///     would say if it showed that rocket's. The picture is this player's own for every rocket.
-    /// </summary>
     /// <returns>False when the game's own check applies: a single rocket, or the rocket whose capsule is shown.</returns>
     public bool TryGetPutAwayPreflight(RocketPreflightCheckManager preflightCheckManager, out bool complete)
     {
@@ -245,17 +202,12 @@ public class TimeCapsules
         return true;
     }
 
-    /// <summary>
-    ///     As <see cref="PlayerTimeCapsule.IsValid" />.
-    /// </summary>
+    // As PlayerTimeCapsule.IsValid
     internal static bool IsReady(bool hasText, bool hasImage, bool hasItems)
     {
         return hasText && hasImage && hasItems;
     }
 
-    /// <summary>
-    ///     Gives the game's time capsule the id of a rocket's capsule entity.
-    /// </summary>
     /// <returns>The capsule's object, or null when there is none or it is another rocket's already.</returns>
     public static GameObject? TakeCapsule(NitroxId capsuleId)
     {
@@ -277,40 +229,31 @@ public class TimeCapsules
         return capsule.gameObject;
     }
 
-    /// <summary>
-    ///     The game has one time capsule for all rockets: a spawn gives it the first rocket capsule only; another rocket's
-    ///     is shown when it is opened (<see cref="Show" />).
-    /// </summary>
     internal static bool CanTakeCapsule(NitroxId? boundId, NitroxId capsuleId)
     {
         return boundId == null || boundId.Equals(capsuleId);
     }
 
-    /// <summary>
-    ///     To be called before the game stores the text typed into the time capsule tab.
-    /// </summary>
     public void BroadcastText(string text)
     {
         PlayerTimeCapsule capsule = PlayerTimeCapsule.main;
-        // Opening the tab writes the stored text into its field again, which is no news to the others
+        // Opening the tab writes the stored text into its field again
         if (!capsule || capsule.text == text || !capsule.TryGetNitroxId(out NitroxId? capsuleId))
         {
             return;
         }
 
-        // Stored a moment before the game stores it, so that the extractor reads the new text
+        // Stored before the game stores it, so that the extractor reads the new text
         capsule.text = text;
-        // Every key press changes the text
         entities.EntityMetadataChangedThrottled(capsule, capsuleId);
     }
 
     /// <summary>
-    ///     To be called instead of <see cref="TimeCapsule.Spawn" /> when the online service, asked by this game, placed a
-    ///     capsule at a spot. The answer is offered to the server, which keeps the first one for everybody.
+    ///     Called instead of <see cref="TimeCapsule.Spawn" />. The answer is offered to the server, which keeps the first one for every client.
     /// </summary>
     public void OnServiceSpawned(TimeCapsule capsule, string instanceId, string contentId)
     {
-        // Another game's answer arrived first and is shown already
+        // Another client's answer arrived first
         if (capsule.spawned)
         {
             return;
@@ -323,16 +266,10 @@ public class TimeCapsules
         }
     }
 
-    /// <summary>
-    ///     To be called instead of <see cref="TimeCapsule.DoNotSpawn" /> when this game's online service placed no capsule at
-    ///     a spot.
-    /// </summary>
-    /// <param name="serviceAnswered">
-    ///     False when the service could not be reached: that tells nothing about the spot, so nothing is offered.
-    /// </param>
+    /// <param name="serviceAnswered">False when the service could not be reached: nothing is offered then.</param>
     public void OnServiceDidNotSpawn(TimeCapsule capsule, bool serviceAnswered)
     {
-        // Another game's answer arrived first and is shown already
+        // Another client's answer arrived first
         if (capsule.spawned)
         {
             return;
@@ -345,9 +282,6 @@ public class TimeCapsules
         capsule.DoNotSpawn();
     }
 
-    /// <summary>
-    ///     Shows the answer that is kept for a capsule in the world, instead of what this game's online service answers.
-    /// </summary>
     public static void ApplyKeptAnswer(TimeCapsule capsule, TimeCapsuleMetadata metadata)
     {
         // The game asks the service from TimeCapsule.Start(); a capsule with a kept answer needs no asking
@@ -363,7 +297,6 @@ public class TimeCapsules
             return;
         }
 
-        // With the items: they are given to the player who opens the capsule (TimeCapsule.Collect)
         TimeCapsuleContentProvider.Set(metadata.ContentId, new TimeCapsuleContent
         {
             title = metadata.Title,
@@ -398,10 +331,6 @@ public class TimeCapsules
         };
     }
 
-    /// <summary>
-    ///     To be called before a found time capsule adds its encyclopedia entry. The game gives its items to the player
-    ///     who collects it, and the capsule entity is destroyed when it is opened (TimeCapsule_Open_Patch).
-    /// </summary>
     public void BroadcastCollected(TimeCapsule timeCapsule)
     {
         string contentId = timeCapsule.id;
@@ -417,15 +346,11 @@ public class TimeCapsules
             itemSources.ExpectAny(ItemSourceUse.PICKUP, capsuleId, "capsule", items.Count);
         }
 
-        // Only this player's game fetched the content, from the online service
+        // Only this client fetched the content, from the online service
         TimeCapsuleContentProvider.GetData(contentId, out string title, out string text, out string imageUrl);
         packetSender.Send(new TimeCapsuleCollected(new CollectedTimeCapsule(contentId, title, text, imageUrl)));
     }
 
-    /// <summary>
-    ///     Adds the encyclopedia entry of a time capsule another player collected, with the content that player's game
-    ///     fetched.
-    /// </summary>
     public void AddCollected(CollectedTimeCapsule collected, bool verbose)
     {
         if (string.IsNullOrEmpty(collected.Id))
@@ -433,7 +358,7 @@ public class TimeCapsules
             return;
         }
 
-        // Content this game fetched itself is kept: it also lists the items
+        // Content we fetched ourselves is kept: it also lists the items
         if (!TimeCapsuleContentProvider.GetData(collected.Id, out _, out _, out _))
         {
             TimeCapsuleContentProvider.Set(collected.Id, new TimeCapsuleContent
@@ -446,18 +371,13 @@ public class TimeCapsules
             });
         }
 
-        // The entry is made from the content, which only this packet and the initial sync bring; the capsule's id is no
-        // entry key of the game's
+        // The entry is made from the content, which only this packet and the initial sync bring
         using (PacketSuppressor<PDAEncyclopediaEntryAdd>.Suppress())
         {
             PDAEncyclopedia.AddTimeCapsule(collected.Id, verbose);
         }
     }
 
-    /// <summary>
-    ///     For a joining player: the content and the encyclopedia entries of the collected time capsules, which the game
-    ///     would read from its own save.
-    /// </summary>
     public void RestoreCollected(IEnumerable<CollectedTimeCapsule> collectedCapsules)
     {
         foreach (CollectedTimeCapsule collected in collectedCapsules)

@@ -20,9 +20,6 @@ internal sealed class BuildingManager
     private readonly ScannerRoomManager scannerRoomManager;
     private readonly ILogger<BuildingManager> logger;
 
-    /// <summary>
-    ///     The ghost each base's last finish turned into a piece, and the operation it made.
-    /// </summary>
     private readonly Dictionary<NitroxId, FinishedGhost> lastFinishByBase = [];
 
     private sealed record FinishedGhost(NitroxId GhostId, int OperationId);
@@ -116,9 +113,8 @@ internal sealed class BuildingManager
             return false;
         }
 
-        // A built piece of a base keeps the id of the ghost it came from. A player whose deconstruction of that piece was
-        // refused (late operation) still has a ghost with this id and goes on unbuilding it; the server's piece is not a
-        // ghost and must not be removed by it, nor would the other players' games remove it.
+        // A built piece keeps its ghost's id. A player whose deconstruction was refused still unbuilds a ghost with this id;
+        // that must not remove the server's piece.
         if (IsBuiltBasePart(entity))
         {
             logger.ZLogWarning($"Ignoring a constructed amount from [{player.Name}] for {entity.GetType().Name} {entity.Id}, which is no ghost on the server");
@@ -164,9 +160,7 @@ internal sealed class BuildingManager
         return true;
     }
 
-    /// <summary>
-    ///     Whether the entity is a finished part of a base (or the base itself), which only the ordered building packets change.
-    /// </summary>
+    // A finished base part (or the base itself), which only the ordered building packets change
     internal static bool IsBuiltBasePart(Entity entity) => entity is BuildEntity or InteriorPieceEntity or MapRoomEntity or MoonpoolEntity;
 
     public bool CreateBase(PlaceBase placeBase)
@@ -188,9 +182,8 @@ internal sealed class BuildingManager
             scannerRoomManager.RoomBuilt(mapRoom);
         }
         worldEntityManager.AddOrUpdateGlobalRootEntity(placeBase.BuildEntity);
-        // A Scanner Room can be the first piece of a base. It then arrives nested in the base instead of as the built
-        // piece of an update, and has to be tracked the same way: simulation ownership is only handed out, at build
-        // time and to joining players, for tracked global root entities.
+        // A Scanner Room built as the first piece arrives nested in the base. It must still be tracked as a global root
+        // entity, as only those get simulation ownership handed out.
         foreach (MapRoomEntity mapRoom in placeBase.BuildEntity.ChildEntities.OfType<MapRoomEntity>())
         {
             worldEntityManager.AddOrUpdateGlobalRootEntity(mapRoom, false);
@@ -204,7 +197,7 @@ internal sealed class BuildingManager
         {
             if (IsSameFinishAsLast(updateBase))
             {
-                // Two players finished this ghost at the same moment and made the same piece: the later one has it already
+                // Two players finished this ghost at once; the later one has the piece already
                 logger.ZLogInformation($"[{player.Name}] also finished ghost {updateBase.FormerGhostId} of base {updateBase.BaseId}, which is built already");
                 operationId = -1;
                 return false;
@@ -295,8 +288,7 @@ internal sealed class BuildingManager
             {
                 continue;
             }
-            // The merged one gave its fish to the other above. Another missing from the builder's list may only be
-            // missing from the builder's game (one that failed to spawn it): it is not removed with what lives in it.
+            // The merged one gave its fish away above. Another may only be missing on the builder's client: keep it with what lives in it.
             if (removedChildId != transferFromId && !IsEmptyWaterPark(removedWaterPark))
             {
                 logger.ZLogWarning($"[{player.Name}] did not list water park {removedChildId} of base {updateBase.BaseId}, which still holds {removedWaterPark.ChildEntities.Count} entities; keeping it");
@@ -314,10 +306,8 @@ internal sealed class BuildingManager
     }
 
     /// <summary>
-    ///     Whether an update for a ghost that is gone is a second player's finish of the ghost the base's last operation
-    ///     finished, which left that player's game exactly as the server has the base: same operation, same base shape, and
-    ///     a piece both games make alike (none, or an interior piece keeping the ghost's id). A Scanner Room (whose cameras
-    ///     each game makes) and a moonpool or water park (whose ids and contents move) are left to the resync.
+    ///     Whether an update for a gone ghost is a second player's finish of the base's last operation, leaving their client as the server has it.
+    ///     A Scanner Room, moonpool or water park is left to the resync.
     /// </summary>
     internal bool IsSameFinishAsLast(UpdateBase updateBase)
     {
@@ -382,7 +372,7 @@ internal sealed class BuildingManager
             logger.ZLogError($"Trying to replace a non-registered build (BaseId: {baseDeconstructed.FormerBaseId})");
             return false;
         }
-        // The player removed what was, for them, the last piece. Another player may have finished a piece on it meanwhile.
+        // Another player may have finished a piece on it meanwhile
         int deltaOperations = buildEntity.OperationId + 1 - baseDeconstructed.OperationId;
         if (deltaOperations != 0 && options.Value.SafeBuilding)
         {
@@ -435,10 +425,7 @@ internal sealed class BuildingManager
         return true;
     }
 
-    /// <summary>
-    ///     What a module holds (a reactor's rods or organic matter) stays in it while it is partly deconstructed, as in the
-    ///     game. The server keeps it as children of the ghost until the piece is finished again or fully removed.
-    /// </summary>
+    // As in the game, a module keeps its contents (reactor rods, organic matter) while partly deconstructed
     private static void KeepModuleContents(Entity? removedEntity, GhostEntity ghostEntity)
     {
         if (removedEntity is not InteriorPieceEntity { IsWaterPark: false } piece)
@@ -456,10 +443,7 @@ internal sealed class BuildingManager
 
     private static bool IsModuleContent(Entity entity) => entity is InventoryItemEntity or InstalledModuleEntity;
 
-    /// <summary>
-    ///     A module finished from a ghost gets back what the ghost kept for it. The server's copy is used: a player who
-    ///     joined while it was a ghost had it from the server as well.
-    /// </summary>
+    // The server's copy is used: a player who joined while it was a ghost got it from the server as well
     private static void GiveBackModuleContents(GhostEntity ghost, Entity? builtPiece)
     {
         if (builtPiece is not InteriorPieceEntity piece || piece.Id != ghost.Id)
@@ -554,7 +538,7 @@ internal sealed class BuildingManager
         return true;
     }
 
-    /// <param name="baseId">The base the refused operation was on: the player's game resyncs it at once.</param>
+    /// <param name="baseId">The base of the refused operation, which the client resyncs at once.</param>
     private void NotifyPlayerDesync(Player player, NitroxId? baseId)
     {
         Dictionary<NitroxId, int> operations = GetEntitiesOperations(worldEntityManager.GetGlobalRootEntities(true));

@@ -4,10 +4,7 @@ using BinaryPack.Attributes;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     The air in an air bladder (AirBladder.oxygen): full once it was filled above water, emptied while it lifts its
-///     player. The other players see the bladder as full as it is.
-/// </summary>
+// AirBladder.oxygen
 [Serializable]
 [DataContract]
 public class AirBladderMetadata : EntityMetadata

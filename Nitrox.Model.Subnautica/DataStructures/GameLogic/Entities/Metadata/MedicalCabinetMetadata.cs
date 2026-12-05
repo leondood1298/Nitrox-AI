@@ -4,10 +4,6 @@ using BinaryPack.Attributes;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-/// <summary>
-///     A medical cabinet's door, its medkit and when the next medkit appears, in the game time of
-///     <c>DayNightCycle.timePassed</c>.
-/// </summary>
 [Serializable]
 [DataContract]
 public class MedicalCabinetMetadata : EntityMetadata
@@ -18,6 +14,7 @@ public class MedicalCabinetMetadata : EntityMetadata
     [DataMember(Order = 2)]
     public bool HasMedKit { get; }
 
+    // In DayNightCycle.timePassed
     [DataMember(Order = 3)]
     public float TimeSpawnMedKit { get; }
 

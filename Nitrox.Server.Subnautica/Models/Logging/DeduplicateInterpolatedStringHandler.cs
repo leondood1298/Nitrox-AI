@@ -13,7 +13,6 @@ internal ref struct DeduplicateInterpolatedStringHandler
     private static readonly HashTree dedupRoot = new();
     private static readonly Lock dedupRootLocker = new();
 
-    /// <summary>How many distinct messages are remembered before all are forgotten.</summary>
     internal const int MAX_REMEMBERED = 10_000;
 
     private static int rememberedCount;
@@ -34,8 +33,6 @@ internal ref struct DeduplicateInterpolatedStringHandler
     {
         if (!InnerHandler.IsLoggerEnabled)
         {
-            // A handler for a disabled logger never rented any state, so there is nothing to give back; asking for
-            // it throws.
             return false;
         }
         bool isUnique;
@@ -44,8 +41,7 @@ internal ref struct DeduplicateInterpolatedStringHandler
             isUnique = dedupRoot.TryAdd(dedupBranch);
             if (isUnique && ++rememberedCount > MAX_REMEMBERED)
             {
-                // A message naming an entity is new for every entity; remembered forever, they only ever added up.
-                // Forgetting them all lets a message repeat once in a long while, which a log can bear.
+                // A message naming an entity is new for every entity; forgetting them all bounds the memory
                 dedupRoot.Clear();
                 dedupRoot.TryAdd(dedupBranch);
                 rememberedCount = 1;

@@ -5,25 +5,14 @@ using Nitrox.Model.DataStructures.GameLogic;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Who may use the game's developer console in multiplayer, and which of its commands are refused because they change
-///     only this player's game and would split the shared world.
+///     Who may use the game's developer console, and which commands are refused because they change only this client.
+///     Enforced on the client only.
 /// </summary>
-/// <remarks>
-///     Enforced by this game only: the server checks the commands it is sent (time, game mode, Aurora, Sunbeam, fast
-///     hatch and grow), not what a modified game does with the console.
-/// </remarks>
 public static class ConsoleCommandPolicy
 {
-    /// <summary>
-    ///     The rank the console needs. The commands it sends to the server need admin too, so a lower rank would only get
-    ///     refusals.
-    /// </summary>
+    // The commands the console sends to the server need admin too
     public const Perms REQUIRED_PERMS = Perms.ADMIN;
 
-    /// <summary>
-    ///     Commands that change only this game: terrain, world objects, doors, story events, time, base damage and loot that
-    ///     no other player would see, or that would be undone by the server.
-    /// </summary>
     private static readonly HashSet<string> REFUSED = new(StringComparer.OrdinalIgnoreCase)
     {
         "autobuildbase",
@@ -57,14 +46,10 @@ public static class ConsoleCommandPolicy
         "unlockdoors"
     };
 
-    /// <summary>
-    ///     Whether the console may be opened: the server's "allow commands" switch holds only below <see cref="REQUIRED_PERMS" />.
-    /// </summary>
     public static bool IsConsoleAllowed(bool disabledByServer, Perms perms) => !disabledByServer || perms >= REQUIRED_PERMS;
 
     public static bool MaySubmit(Perms perms) => perms >= REQUIRED_PERMS;
 
-    /// <param name="line">The console line as typed, with its arguments.</param>
     public static bool IsRefused(string line) => REFUSED.Contains(GetCommandName(line));
 
     private static string GetCommandName(string line)

@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace Nitrox.Test.Client.GameLogic;
 
 /// <summary>
-///     Moderators had the console while its commands that reach the server needed admin; the server's console switch also
-///     locked admins out; and commands that change only one game (terrain, doors, story events) split the shared world.
+///     Commands that change only one client (terrain, doors, story events) would split the shared world.
 /// </summary>
 [TestClass]
 public sealed class ConsoleCommandPolicyTest

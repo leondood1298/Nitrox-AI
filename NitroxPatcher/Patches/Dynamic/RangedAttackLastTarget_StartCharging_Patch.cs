@@ -7,8 +7,7 @@ using Nitrox.Model.Subnautica.Packets;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// Broadcasts <see cref="RangedAttackLastTarget.StartCharging"/> from the simulating player. Copies only charge when told:
-/// they never perform the attack themselves (Creature_UpdateBehaviour_Patch).
+/// Broadcasts <see cref="RangedAttackLastTarget.StartCharging"/> from the simulating client; the others only charge when told.
 /// </summary>
 public sealed partial class RangedAttackLastTarget_StartCharging_Patch : NitroxPatch, IDynamicPatch
 {

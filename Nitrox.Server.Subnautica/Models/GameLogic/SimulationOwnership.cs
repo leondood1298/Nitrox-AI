@@ -37,9 +37,8 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
         }
 
         /// <summary>
-        ///     Acquires ordinary background simulation ownership without weakening an exclusive lock already
-        ///     held by the same player. Cell visibility and global-root assignment are refresh operations, not
-        ///     an explicit request to stop interactive control.
+        ///     Does not weaken an exclusive lock the same player already has: cell visibility and global-root assignment
+        ///     are refreshes, not a request to stop interactive control.
         /// </summary>
         public bool TryAcquirePreservingExistingExclusive(NitroxId id, Player player,
             SimulationLockType requestedLock, out PlayerLock acquiredLock)
@@ -88,9 +87,8 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
         }
 
         /// <summary>
-        ///     Gives background simulation of an entity to <paramref name="newHolder" />, but only if it is still held as
-        ///     it was seen: by <paramref name="expectedHolder" /> with a transient lock, or by nobody when that is null.
-        ///     Between seeing the lock and moving it, a player may have started to pilot or control the entity.
+        ///     Only if the lock is still as it was seen (transient, or none when <paramref name="expectedHolder" /> is null):
+        ///     meanwhile a player may have started to pilot or control the entity.
         /// </summary>
         public bool TryTransferTransient(NitroxId id, Player? expectedHolder, Player newHolder)
         {
@@ -220,9 +218,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
         }
 
         /// <summary>
-        ///     Runs an authority-sensitive transition while ownership cannot be revoked or
-        ///     reassigned. The callback must remain short; it may synchronously enqueue a packet
-        ///     but must not block waiting for external work.
+        ///     Runs while ownership cannot change. The callback may synchronously enqueue a packet but must not block.
         /// </summary>
         public TResult ExecuteForOwner<TResult>(Player player, IEnumerable<NitroxId> ids,
             Func<HashSet<NitroxId>, TResult> action)

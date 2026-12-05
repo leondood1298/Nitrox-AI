@@ -6,7 +6,6 @@ namespace Nitrox.Model.Helper;
 
 public enum GameBuildSupport
 {
-    /// <summary>The build number could not be read (a missing or unreadable version file, as on very old or unusual installs).</summary>
     UNKNOWN,
     OUTDATED,
     SUPPORTED,
@@ -14,9 +13,6 @@ public enum GameBuildSupport
     UNTESTED
 }
 
-/// <summary>
-///     Reads and judges the game's build number, which the game keeps in a small text file next to its data.
-/// </summary>
 public static class GameBuild
 {
     /// <param name="gameDataFolder">The game's data folder (Subnautica_Data, or Resources/Data on macOS).</param>

@@ -24,10 +24,7 @@ internal sealed class SubnauticaEntityBootstrapperManager(SubnauticaUweWorldEnti
         [TechType.GhostLeviathan.ToDto()] = new StayAtLeashPositionBootstrapper(),
     };
 
-    /// <summary>
-    ///     Creatures whose home is where they spawn: Creature.InitializeOnce takes the spawn position as their leash, which the
-    ///     game then saves. Not the Sea Treader, whose leash is a point of its path, nor the Reefback, bootstrapped by class.
-    /// </summary>
+    // Creature.InitializeOnce takes the spawn position as their leash. Not the Sea Treader, whose leash is a point of its path.
     private static readonly HashSet<NitroxTechType> creaturesLeashedWhereTheySpawn =
     [
         .. new[]

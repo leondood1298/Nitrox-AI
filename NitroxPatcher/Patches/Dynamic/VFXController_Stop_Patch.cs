@@ -7,10 +7,7 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     The broadcast of "Stop" cannot reach the sound of an effect (see <see cref="VFXStopBroadcast" />): at the Aurora's
-///     explosion and at its restore it logged three errors each time and left the fire's sound playing.
-/// </summary>
+// The broadcast of "Stop" cannot reach an effect's sound, which logged errors and kept playing
 public sealed partial class VFXController_Stop_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((VFXController t) => t.Stop(default(int)));

@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Beacon.OnProtoDeserialize shows the label from the beacon's saved data, which is not a rename (see
-///     <see cref="Beacons" />).
+///     Beacon.OnProtoDeserialize shows the label from the beacon's saved data, which is not a rename (see <see cref="Beacons" />).
 /// </summary>
 public sealed partial class Beacon_OnProtoDeserialize_Patch : NitroxPatch, IDynamicPatch
 {

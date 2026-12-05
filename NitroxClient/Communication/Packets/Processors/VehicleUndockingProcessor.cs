@@ -27,8 +27,7 @@ internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager
 
         if (Vehicles.IsRefusedDocking(packet.SessionId, multiplayerSession.Reservation.SessionId, packet.UndockingStart))
         {
-            // Another vehicle got the bay first. This game's docking may still be drawing the vehicle in (the refusal comes
-            // back quicker than the game's docking takes) or may have finished: either way it must end outside the bay.
+            // Another vehicle got the bay first; our docking, finished or not, must end outside the bay
             Log.Info($"[{nameof(VehicleUndockingProcessor)}] The server gave bay {packet.DockId} to another vehicle; {packet.VehicleId} leaves it");
             vehicles.EndRemoteDocking(vehicle);
             Vehicles.SendOutOfBay(vehicleDockingBay, vehicle);
@@ -58,10 +57,9 @@ internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager
 
     private void StartVehicleUndocking(VehicleUndocking packet, GameObject vehicleGo, Vehicle vehicle, VehicleDockingBay vehicleDockingBay)
     {
-        // A docking still played here is cancelled: the vehicle is leaving
         if (vehicles.EndRemoteDocking(vehicle) || vehicleDockingBay.GetDockedVehicle() != vehicle)
         {
-            // Not docked in this game (e.g. replayed after loading a snapshot that shows it free): nothing to open
+            // Not docked here (e.g. replayed after loading a snapshot that shows it free): nothing to open
             return;
         }
         vehicleDockingBay.subRoot.BroadcastMessage("OnLaunchBayOpening", SendMessageOptions.DontRequireReceiver);

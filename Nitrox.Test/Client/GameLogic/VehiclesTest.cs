@@ -3,8 +3,7 @@ using Nitrox.Model.Core;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     The server tells a player its docking was refused by an undocking end about that player's own session; every other
-///     undocking reaches only the other players.
+///     The server tells a player its docking was refused by an undocking end about that player's own session.
 /// </summary>
 [TestClass]
 public sealed class VehiclesTest

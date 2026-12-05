@@ -2,11 +2,7 @@ using Nitrox.Model.DataStructures;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
-/// <summary>
-///     What <see cref="ScannerRoomStateFingerprint.Create" /> read from a room: the digest, and next to it the values
-///     the diagnostics print, so that a digest that changed can be explained from the log alone.
-/// </summary>
-/// <param name="CanonicalState">The text the digest was made of.</param>
+// The digest and the values the diagnostics print, so a changed digest can be explained from the log alone
 internal readonly record struct ScannerRoomStateSnapshot(
     string Fingerprint,
     string CanonicalState,

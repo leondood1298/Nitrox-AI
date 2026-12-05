@@ -4,8 +4,7 @@ using NitroxClient.GameLogic;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     A Lava Larva drains the copy of the vehicle in the game simulating the larva. The drain is passed to the game that
-///     simulates the vehicle instead (see <see cref="LavaLarvae" />).
+///     A Lava Larva's drain is passed to the client simulating the vehicle (see <see cref="LavaLarvae" />).
 /// </summary>
 public sealed partial class LavaLarvaTarget_ConsumeEnergy_Patch : NitroxPatch, IDynamicPatch
 {

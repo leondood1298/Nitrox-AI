@@ -53,7 +53,7 @@ internal sealed class ChatMessageProcessor(PlayerManager remotePlayerManager, Lo
             }
             else
             {
-                // A player this game does not know (yet): the message is still shown rather than lost
+                // A player we do not know yet: the message is still shown rather than lost
                 Log.Warn($"Chat message from unknown session #{message.SessionId}");
                 playerName = $"#{message.SessionId}";
                 color = new NitroxColor(1f, 1f, 1f);

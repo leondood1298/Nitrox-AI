@@ -14,45 +14,23 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Which Scanner Room camera sits in which dock. On the server a docked camera is a child entity of its room, as a
-///     docked vehicle is a child of its moonpool. In the game a docked camera is an object of its own that the dock
-///     holds on to. This class keeps the two alike: it tells the server when the game docks or undocks a camera this
-///     client simulates, and docks or undocks the game's camera when the server says so.
+///     Which Scanner Room camera sits in which dock. On the server a docked camera is a child entity of its room; in the
+///     game it is an object of its own that the dock holds on to.
 /// </summary>
 public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwnership simulationOwnership, ScannerRoomClientDiagnostics diagnostics)
 {
-    /// <summary>
-    ///     One centimetre. A guess, not measured: far less than the docks of a room are apart, and assumed to be more
-    ///     than the position of one dock differs by between two clients.
-    /// </summary>
-    /// <summary>
-    ///     One centimetre. A guess, not measured: far less than the docks of a room are apart, and assumed to be more
-    ///     than the position of one dock differs by between two clients.
-    /// </summary>
+    // Far less than the docks of a room are apart, and assumed to be more than a dock's position differs by between clients
     private const float DOCK_POSITION_SORT_TOLERANCE = 0.01f;
 
-    /// <summary>
-    ///     The room and the docking index of every dock asked about so far. A dock never changes its room, and finding
-    ///     the room means walking the whole base, which the game would otherwise have this class do for every camera
-    ///     every frame.
-    /// </summary>
+    // Finding a dock's room walks the whole base, which would otherwise happen for every camera every frame
     private readonly ConditionalWeakTable<MapRoomCameraDocking, DockPlace> placesByDock = new();
 
-    /// <summary>
-    ///     The dock every camera this client undocked was in before. If the server refuses the undock, the camera goes
-    ///     back there.
-    /// </summary>
+    // If the server refuses an undock, the camera goes back there
     private readonly Dictionary<NitroxId, MapRoomCameraDocking> lastDockByCameraId = [];
 
-    /// <summary>
-    ///     Docks the server announced for cameras that had not spawned on this client yet. A camera spawns with the
-    ///     dock it had when its entity was sent, which can be older than this.
-    /// </summary>
+    // A camera spawns with the dock it had when its entity was sent, which can be older than these
     private readonly Dictionary<NitroxId, MapRoomCameraDocked> pendingDocks = [];
 
-    /// <summary>
-    ///     The room a dock belongs to and the dock's index in that room.
-    /// </summary>
     public bool TryGetPlace(MapRoomCameraDocking dockingPoint, out MapRoomFunctionality mapRoom, out int dockingIndex)
     {
         mapRoom = null;
@@ -72,15 +50,9 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         return mapRoom && dockingIndex >= 0;
     }
 
-    /// <summary>
-    ///     The index of the dock a camera sits in, or <see cref="MapRoomCameraMetadata.NOT_DOCKED" />.
-    /// </summary>
     public int GetDockingIndex(MapRoomCamera camera) => TryGetPlace(camera.dockingPoint, out _, out int dockingIndex) ? dockingIndex : MapRoomCameraMetadata.NOT_DOCKED;
 
-    /// <summary>
-    ///     The docks of a room, in the order of their docking index. The game has no such order, so they are sorted by
-    ///     where they are, which is the same on every client.
-    /// </summary>
+    // The game has no order of docks, so they are sorted by where they are, which is the same on every client
     public static List<MapRoomCameraDocking> GetDockingPoints(MapRoomFunctionality mapRoom)
     {
         List<MapRoomCameraDocking> dockingPoints = [];
@@ -107,9 +79,6 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         return dockingPoints;
     }
 
-    /// <summary>
-    ///     Called after the game put a camera into a dock.
-    /// </summary>
     public void CameraDocked(MapRoomCameraDocking dockingPoint, MapRoomCamera camera)
     {
         if (PacketSuppressor<MapRoomCameraDocked>.IsSuppressed || !camera || !camera.TryGetNitroxId(out NitroxId cameraId))
@@ -120,8 +89,7 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         {
             return;
         }
-        // The game docks every camera that drifts into a dock, on every client that sees it. Only the camera's
-        // simulating player says so; the others are told by the server.
+        // The game docks a camera that drifts into a dock on every client that sees it; only the simulating client reports it
         if (!simulationOwnership.HasAnyLockType(cameraId))
         {
             return;
@@ -131,9 +99,6 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         diagnostics.Record("dock_publish", "ok", cameraId, mapRoomId, slot: dockingIndex);
     }
 
-    /// <summary>
-    ///     Called after the game took a camera out of its dock.
-    /// </summary>
     public void CameraUndocked(MapRoomCameraDocking dockingPoint, MapRoomCamera camera)
     {
         if (PacketSuppressor<MapRoomCameraUndocked>.IsSuppressed || !camera || !camera.TryGetNitroxId(out NitroxId cameraId))
@@ -144,8 +109,7 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         {
             return;
         }
-        // A player who picks a camera up that somebody else simulates takes it out of its dock as well. The server
-        // does that itself when it is told of the pickup.
+        // Picking up a camera someone else simulates also undocks it; the server does that itself on the pickup
         if (!simulationOwnership.HasAnyLockType(cameraId))
         {
             return;
@@ -160,7 +124,6 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         if (!NitroxEntity.TryGetComponentFrom(packet.CameraId, out MapRoomCamera camera) ||
             !NitroxEntity.TryGetComponentFrom(packet.MapRoomId, out MapRoomFunctionality mapRoom))
         {
-            // Applied when the camera has spawned, see ApplyDockingIndex.
             pendingDocks[packet.CameraId] = packet;
             diagnostics.Record("dock_apply", "pending", packet.CameraId, packet.MapRoomId, slot: packet.DockingIndex, reason: "waiting_object");
             return;
@@ -180,10 +143,7 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         }
     }
 
-    /// <summary>
-    ///     Makes a camera sit in the dock the server has it in, or in none. Called when the camera spawns, and when the
-    ///     server sends the camera's state as the answer to a dock or undock it refused.
-    /// </summary>
+    // Called when the camera spawns, and when the server refused a dock or undock
     public void ApplyDockingIndex(MapRoomCamera camera, int dockingIndex)
     {
         if (camera.TryGetNitroxId(out NitroxId spawnedCameraId) && pendingDocks.TryGetValue(spawnedCameraId, out MapRoomCameraDocked pendingDock))
@@ -198,15 +158,14 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         }
         if (camera.pickupAble && camera.pickupAble.attached)
         {
-            // In an inventory. The answer to an undock can arrive after the pickup that followed it.
+            // In an inventory: the answer to an undock can arrive after the pickup that followed it
             return;
         }
         if (camera.dockingPoint && TryGetPlace(camera.dockingPoint, out _, out int currentIndex) && currentIndex == dockingIndex)
         {
             return;
         }
-        // A camera that spawns as a child of its room is put under the room's object by the spawner. A camera this
-        // client undocked and the server did not is put back where it was.
+        // The spawner puts a camera under its room's object; one we undocked and the server did not goes back where it was
         MapRoomFunctionality mapRoom = camera.transform.parent ? camera.transform.parent.GetComponent<MapRoomFunctionality>() : null;
         if (!mapRoom && camera.TryGetNitroxId(out NitroxId cameraId) && lastDockByCameraId.TryGetValue(cameraId, out MapRoomCameraDocking lastDock))
         {
@@ -218,11 +177,7 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         }
     }
 
-    /// <summary>
-    ///     Makes the two cameras a new Scanner Room comes with, as the game does in MapRoomCameraDocking.Start, which
-    ///     does not run in multiplayer. Only the player who builds the room does this; everybody else is sent the
-    ///     cameras by the server.
-    /// </summary>
+    // As MapRoomCameraDocking.Start, which does not run in multiplayer; only the client building the room does this
     public void CreateDefaultCameras(MapRoomFunctionality mapRoom)
     {
         foreach (MapRoomCameraDocking dockingPoint in GetDockingPoints(mapRoom))
@@ -241,9 +196,6 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         }
     }
 
-    /// <summary>
-    ///     The cameras in a room's docks as the child entities of the room.
-    /// </summary>
     public static List<GlobalRootEntity> GetCameraEntities(MapRoomFunctionality mapRoom, NitroxId mapRoomId)
     {
         List<GlobalRootEntity> cameras = [];
@@ -255,36 +207,23 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
             {
                 continue;
             }
-            // Light, battery, health and number are the server's to keep. It only takes the dock from here. The entity
-            // is otherwise the one a camera gets that a player drops into the world (Items.Dropped).
+            // The server keeps light, battery, health and number; it only takes the dock from here
             cameras.Add(new GlobalRootEntity(camera.transform.ToWorldDto(), (int)LargeWorldEntity.CellLevel.Global, prefabIdentifier.ClassId, true, cameraId,
                 TechType.MapRoomCamera.ToDto(), new MapRoomCameraMetadata(dockingIndex: dockingIndex), mapRoomId, []));
         }
         return cameras;
     }
 
-    /// <summary>
-    ///     The cameras among the children of a room's entity, for spawning them.
-    /// </summary>
     public static List<Entity> GetCameraEntities(MapRoomEntity mapRoom) =>
         mapRoom.ChildEntities.FindAll(child => child is GlobalRootEntity && TechType.MapRoomCamera.ToDto().Equals(child.TechType));
 
-    /// <summary>
-    ///     Whether the game may put a camera that drifted into a free dock into that dock. It tries on every client
-    ///     whose game sees the camera get there. Only the camera's simulating player lets it and tells the server;
-    ///     everybody else is told by the server.
-    /// </summary>
     public bool MayDockByItself(Collider other)
     {
         MapRoomCamera camera = other ? other.GetComponent<MapRoomCamera>() : null;
         return !camera || !camera.TryGetNitroxId(out NitroxId cameraId) || simulationOwnership.HasAnyLockType(cameraId);
     }
 
-    /// <summary>
-    ///     Makes a camera that sits in a dock immovable again. While another player controls a camera it is moved by
-    ///     their reports, which takes a rigidbody that physics can move; a camera that ends up in a dock after that
-    ///     would be pushed around by whatever touches it.
-    /// </summary>
+    // A camera a remote player controlled has a non-kinematic rigidbody; in a dock it would be pushed around
     public static void SettleInDock(GameObject cameraObject)
     {
         if (cameraObject && cameraObject.TryGetComponent(out MapRoomCamera camera) && camera.dockingPoint && camera.rigidBody)
@@ -314,7 +253,7 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
             }
             if (dockingPoint.camera)
             {
-                // The server has this dock for the camera that is to go in. Whatever the game left there has to make room.
+                // The server has this dock for the camera that is to go in
                 dockingPoint.UndockCamera();
             }
             // In the game a camera is never a child of its dock or its room, and lives on when either is destroyed.
@@ -361,10 +300,7 @@ public sealed class MapRoomCameraDocks(IPacketSender packetSender, SimulationOwn
         return dockingPoint.GetComponentInParent<MapRoomFunctionality>();
     }
 
-    /// <summary>
-    ///     Orders two docks by where they are: by x, then y, then z. Positions that differ by less than the tolerance
-    ///     count as the same, so that clients whose floats differ in the last digits agree on the order.
-    /// </summary>
+    // Within the tolerance positions count as the same, so clients whose floats differ slightly agree on the order
     internal static int CompareWorldPosition(Vector3 a, Vector3 b)
     {
         if (Mathf.Abs(a.x - b.x) > DOCK_POSITION_SORT_TOLERANCE)

@@ -38,8 +38,7 @@ public class WaterParkCreatureMetadataProcessor : EntityMetadataProcessor<WaterP
         }
         else if (gameObject.TryGetComponent(out Creature creature))
         {
-            // A creature released from a containment has the size the game gives it when it leaves one
-            // (WaterParkCreature.OnRemoveFromWP), not its size inside
+            // The size the game gives a creature leaving containment (WaterParkCreature.OnRemoveFromWP)
             creature.SetScale(waterParkCreature.data.outsideSize);
         }
 

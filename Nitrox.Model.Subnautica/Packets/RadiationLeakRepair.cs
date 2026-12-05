@@ -4,11 +4,7 @@ using Nitrox.Model.Packets;
 
 namespace Nitrox.Model.Subnautica.Packets;
 
-/// <summary>
-///     A weld on one of the Aurora's radiation leaks. Several players can weld the same leak at once: each game sends
-///     the health its weld added, the server adds the welds up, and passes each one on to the others, who add it to
-///     their own copy.
-/// </summary>
+// A weld on an Aurora radiation leak; the server adds up the welds of several players
 [Serializable]
 public class RadiationLeakRepair : Packet
 {
@@ -16,9 +12,7 @@ public class RadiationLeakRepair : Packet
 
     public float Amount { get; }
 
-    /// <summary>
-    ///     The leak's full health (LiveMixin.maxHealth, a prefab value the server does not have).
-    /// </summary>
+    // LiveMixin.maxHealth, a prefab value the server does not have
     public float MaxHealth { get; }
 
     public RadiationLeakRepair(NitroxId id, float amount, float maxHealth)

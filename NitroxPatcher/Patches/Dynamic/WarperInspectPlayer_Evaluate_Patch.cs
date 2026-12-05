@@ -4,11 +4,7 @@ using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
-/// <summary>
-///     A Warper comes to inspect the nearest player it can inspect, not only its simulating player
-///     (<see cref="CreaturePlayers" />, <see cref="WarperInspectPlayer_StartPerform_Patch" />,
-///     <see cref="WarperInspectPlayer_Perform_Patch" />).
-/// </summary>
+// A Warper inspects the nearest player it can, not only the simulating client's player
 public sealed partial class WarperInspectPlayer_Evaluate_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((WarperInspectPlayer t) => t.Evaluate(default, default));
@@ -19,7 +15,7 @@ public sealed partial class WarperInspectPlayer_Evaluate_Patch : NitroxPatch, ID
         return false;
     }
 
-    /// <returns>The nearest player the Warper can inspect (in reach, seen, not too infected), or null.</returns>
+    // In reach, seen and not too infected
     public static GameObject? InspectedPlayer(WarperInspectPlayer inspect)
     {
         return CreaturePlayers.NearestAttackable(Resolve<PlayerManager>(), inspect.transform.position, inspect.maxDistance, inspect.GetCanInspect);

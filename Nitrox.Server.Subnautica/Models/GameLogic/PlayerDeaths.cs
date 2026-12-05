@@ -5,18 +5,10 @@ using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 /// <summary>
-///     What a player's death changes on the server.
+///     A player who dies in hardcore (their own game mode) is out of this world for good and what they carried is gone.
 /// </summary>
-/// <remarks>
-///     Hardcore is the player's own game mode, not only the server's: the <c>gamemode</c> command sets it per player,
-///     <c>changeservergamemode</c> sets it for every player, and the player's game shows the hardcore game-over screen
-///     by that same mode. A player who dies in hardcore is out of this world for good and what they carried is gone.
-/// </remarks>
 internal sealed class PlayerDeaths(WorldEntityManager worldEntityManager, PlayerHandAndSeatStates handAndSeatStates, IOptions<SubnauticaServerOptions> options, ILogger<PlayerDeaths> logger)
 {
-    /// <summary>
-    ///     How far from a death marker the player's game may report reaching it.
-    /// </summary>
     private const float MARKER_MATCH_DISTANCE = 5f;
 
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
@@ -48,9 +40,6 @@ internal sealed class PlayerDeaths(WorldEntityManager worldEntityManager, Player
         return true;
     }
 
-    /// <summary>
-    ///     The player came back to where they died; the beacon there is gone.
-    /// </summary>
     public static void ForgetMarker(Player player, NitroxVector3 reachedPosition)
     {
         NitroxVector3? closest = null;
@@ -70,10 +59,7 @@ internal sealed class PlayerDeaths(WorldEntityManager worldEntityManager, Player
         }
     }
 
-    /// <summary>
-    ///     The player's body and everything in it (inventory, equipment, quick slots) leave the world, so that nothing
-    ///     the dead player carried stays in the save where nobody could ever reach it.
-    /// </summary>
+    // So nothing the dead player carried stays in the save where nobody could ever reach it
     private void RemoveFromWorld(Player player)
     {
         if (!worldEntityManager.TryDestroyEntity(player.GameObjectId, out _))

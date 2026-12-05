@@ -34,7 +34,7 @@ internal sealed class ScheduleProcessor : IClientPacketProcessor<Schedule>
 
     private bool ShouldSchedule(ScheduledGoal goal)
     {
-        // The sender's game picked this Sunbeam line from its player's position, this game schedules its own pick
+        // The sender picked this Sunbeam line from its player's position; we schedule our own pick
         return goal.timeExecute >= DayNightCycle.main.timePassedAsDouble && !IsAlreadyKnown(goal) && !StoryManager.IsSunbeamDestroyEventPickedByPosition(goal.goalKey);
     }
 

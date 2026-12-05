@@ -1,9 +1,5 @@
 namespace NitroxClient.GameLogic;
 
-/// <summary>
-///     A flare whose object is destroyed is gone for everyone only when it burnt out; a dropped flare whose cell unloads
-///     stays in the world.
-/// </summary>
 [TestClass]
 public sealed class FlareBurnoutTest
 {

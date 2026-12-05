@@ -6,9 +6,7 @@ namespace Nitrox.Test.Client.GameLogic.PlayerLogic;
 [TestClass]
 public sealed class RemoteBodyPlacementTest
 {
-    /// <summary>
-    ///     A quarter turn to the right about the vertical axis; Quaternion.Euler is native to Unity and cannot run here.
-    /// </summary>
+    // Quaternion.Euler is native to Unity and cannot run here
     private static readonly Quaternion facingEast = new(0, 0.70710678f, 0, 0.70710678f);
 
     [TestMethod]

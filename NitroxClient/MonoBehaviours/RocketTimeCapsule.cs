@@ -3,11 +3,7 @@ using UnityEngine;
 
 namespace NitroxClient.MonoBehaviours;
 
-/// <summary>
-///     Put on a rocket: the id of its time capsule entity, which the game's single time capsule takes when the capsule is
-///     opened from this rocket's cockpit (see <see cref="NitroxClient.GameLogic.TimeCapsules" />), and what the capsule
-///     held the last time this game knew, for the rocket's preflight check while another rocket's capsule is shown.
-/// </summary>
+// The game's single time capsule takes this rocket's capsule id when opened from its cockpit (see TimeCapsules)
 public class RocketTimeCapsule : MonoBehaviour
 {
     public NitroxId CapsuleId { get; set; }

@@ -6,22 +6,14 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
 /// <summary>
-///     Copies of entity hierarchies, to read or send while packet processors keep changing the live ones.
+///     Deep copies of entity hierarchies, to read or send while packet processors keep changing the live ones.
+///     The serializer reads a list's count and then its items unchecked, so a copy is checked for missing children and made again if torn.
 /// </summary>
-/// <remarks>
-///     The first sync was serialized from the live entities. The serializer reads a list's count and then its items
-///     without any check, so an item moved out of a locker meanwhile could reach the joining game as a missing (null)
-///     child, which stopped the spawning of everything after it in that base. A copy is made the same way and checked;
-///     a torn one is made again.
-/// </remarks>
 internal static class EntityCopies
 {
     private const int ATTEMPTS = 3;
 
-    /// <summary>
-    ///     A deep copy of <paramref name="entities" /> and everything below them.
-    /// </summary>
-    /// <param name="torn">True if every attempt read a hierarchy that was being changed; the last copy, its missing children left out, is returned.</param>
+    /// <param name="torn">True if every attempt was torn; the last copy is returned with its missing children left out.</param>
     public static List<T> Copy<T>(IReadOnlyList<T> entities, out bool torn) where T : Entity
     {
         List<Entity>? copy = null;
@@ -39,7 +31,7 @@ internal static class EntityCopies
             }
             catch (Exception) when (attempt < ATTEMPTS)
             {
-                // A collection resized under the serializer; the next attempt normally reads it whole
+                // A collection resized under the serializer
             }
         }
 
