@@ -13,6 +13,6 @@ public class SeamothMetadataExtractor : EntityMetadataExtractor<SeaMoth, Seamoth
         SubName subName = seamoth.subName;
 
         return new(lightsOn, liveMixin.health, seamoth.precursorOutOfWater, SubNameInputMetadataExtractor.GetName(subName), SubNameInputMetadataExtractor.GetColors(subName),
-                   VehicleNameVersion.Of(seamoth.gameObject));
+                   VehicleNameVersion.Of(seamoth.gameObject), (int)liveMixin.damageInfo.type);
     }
 }

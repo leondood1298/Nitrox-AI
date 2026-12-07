@@ -23,7 +23,7 @@ public class ExosuitMetadataProcessor : VehicleMetadataProcessor<ExosuitMetadata
 
         using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
         {
-            SetHealth(gameObject, metadata.Health);
+            SetHealth(gameObject, metadata);
             SetInPrecursor(exosuit, metadata.InPrecursor);
             SetNameAndColors(subName, metadata);
         }

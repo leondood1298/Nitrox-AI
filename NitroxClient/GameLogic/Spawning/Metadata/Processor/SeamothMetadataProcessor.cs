@@ -26,7 +26,7 @@ public class SeamothMetadataProcessor : VehicleMetadataProcessor<SeamothMetadata
         using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
         {
             SetLights(seamoth, metadata.LightsOn);
-            SetHealth(seamoth.gameObject, metadata.Health);
+            SetHealth(seamoth.gameObject, metadata);
             SetInPrecursor(seamoth, metadata.InPrecursor);
             SetNameAndColors(subName, metadata);
         }

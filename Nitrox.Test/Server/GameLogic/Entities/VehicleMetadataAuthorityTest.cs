@@ -9,11 +9,14 @@ public sealed class VehicleMetadataAuthorityTest
     private static readonly NitroxVector3[] defaultColors = [new(1, 1, 1)];
     private static readonly NitroxVector3[] redColors = [new(1, 0, 0)];
 
+    // The game's DamageType.Heat
+    private const int HEAT = 1;
+
     [TestMethod]
     public void RenameByAnotherPlayerKeepsTheSimulatedHealth()
     {
         // The bay repaired the Seamoth to 300 in the simulating player's game; the renaming player still has 150
-        SeamothMetadata stored = new(true, 300f, false, "Seamoth", defaultColors, 2);
+        SeamothMetadata stored = new(true, 300f, false, "Seamoth", defaultColors, 2) { LastHitType = HEAT };
         SeamothMetadata rename = new(false, 150f, true, "Moth", redColors, 3);
 
         SeamothMetadata accepted = (SeamothMetadata)VehicleMetadataAuthority.Merge(stored, rename, false);
@@ -24,6 +27,7 @@ public sealed class VehicleMetadataAuthorityTest
         Assert.AreEqual(300f, accepted.Health);
         Assert.IsFalse(accepted.InPrecursor);
         Assert.IsTrue(accepted.LightsOn);
+        Assert.AreEqual(HEAT, accepted.LastHitType);
     }
 
     [TestMethod]
@@ -31,12 +35,13 @@ public sealed class VehicleMetadataAuthorityTest
     {
         // The simulating player was hit before another player's rename reached it
         ExosuitMetadata stored = new(600f, false, "Crab", redColors, 3);
-        ExosuitMetadata damageReport = new(540f, false, "Prawn", defaultColors, 2);
+        ExosuitMetadata damageReport = new(540f, false, "Prawn", defaultColors, 2) { LastHitType = HEAT };
 
         VehicleMetadata accepted = VehicleMetadataAuthority.Merge(stored, damageReport, true);
 
         Assert.IsInstanceOfType<ExosuitMetadata>(accepted);
         Assert.AreEqual(540f, accepted.Health);
+        Assert.AreEqual(HEAT, accepted.LastHitType);
         Assert.AreEqual("Crab", accepted.Name);
         Assert.AreSame(redColors, accepted.Colors);
         Assert.AreEqual(3, accepted.NameVersion);
