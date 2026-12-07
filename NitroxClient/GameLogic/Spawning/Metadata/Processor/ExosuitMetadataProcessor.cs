@@ -8,8 +8,6 @@ namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
 public class ExosuitMetadataProcessor : VehicleMetadataProcessor<ExosuitMetadata>
 {
-    public ExosuitMetadataProcessor(LiveMixinManager liveMixinManager) : base(liveMixinManager) { }
-
     public override void ProcessMetadata(GameObject gameObject, ExosuitMetadata metadata)
     {
         if (!gameObject.TryGetComponent(out Exosuit exosuit))

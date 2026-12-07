@@ -6,17 +6,11 @@ namespace NitroxClient.GameLogic.Spawning.Metadata.Processor.Abstract;
 
 public abstract class VehicleMetadataProcessor<T> : EntityMetadataProcessor<T> where T : VehicleMetadata
 {
-    private readonly LiveMixinManager liveMixinManager;
-
-    public VehicleMetadataProcessor(LiveMixinManager liveMixinManager)
-    {
-        this.liveMixinManager = liveMixinManager;
-    }
-
     protected void SetHealth(GameObject gameObject, float health)
     {
         LiveMixin liveMixin = gameObject.RequireComponentInChildren<LiveMixin>(true);
-        liveMixinManager.SyncRemoteHealth(liveMixin, health);
+        // The session's instance, the one the LiveMixin patches read: this processor outlives the session
+        Resolve<LiveMixinManager>().SyncRemoteHealth(liveMixin, health);
     }
 
     protected void SetInPrecursor(Vehicle vehicle, bool inPrecursor)

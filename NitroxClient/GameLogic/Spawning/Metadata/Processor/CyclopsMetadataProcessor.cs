@@ -9,13 +9,11 @@ namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
 public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
 {
-    private readonly LiveMixinManager liveMixinManager;
     private readonly IPacketSender packetSender;
 
-    public CyclopsMetadataProcessor(IPacketSender packetSender, LiveMixinManager liveMixinManager)
+    public CyclopsMetadataProcessor(IPacketSender packetSender)
     {
         this.packetSender = packetSender;
-        this.liveMixinManager = liveMixinManager;
     }
 
     public override void ProcessMetadata(GameObject cyclops, CyclopsMetadata metadata)
@@ -189,7 +187,8 @@ public class CyclopsMetadataProcessor : EntityMetadataProcessor<CyclopsMetadata>
             return;
         }
 
-        liveMixinManager.SyncRemoteHealth(liveMixin, health);
+        // The session's instance, the one the LiveMixin patches read: this processor outlives the session
+        Resolve<LiveMixinManager>().SyncRemoteHealth(liveMixin, health);
         subRoot.oldHPPercent = liveMixin.GetHealthFraction();
     }
 

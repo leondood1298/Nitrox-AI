@@ -9,9 +9,6 @@ namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
 public class SeamothMetadataProcessor : VehicleMetadataProcessor<SeamothMetadata>
 {
-    public SeamothMetadataProcessor(LiveMixinManager liveMixinManager) : base(liveMixinManager)
-    { }
-
     public override void ProcessMetadata(GameObject gameObject, SeamothMetadata metadata)
     {
         if (!gameObject.TryGetComponent(out SeaMoth seamoth))
