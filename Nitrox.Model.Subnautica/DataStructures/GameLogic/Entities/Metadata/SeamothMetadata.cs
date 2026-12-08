@@ -18,7 +18,8 @@ public class SeamothMetadata : VehicleMetadata
         // Constructor for serialization. Has to be "protected" for json serialization.
     }
 
-    public SeamothMetadata(bool lightsOn, float health, bool inPrecursor, string name, NitroxVector3[] colors, int nameVersion) : base(health, inPrecursor, name, colors, nameVersion)
+    public SeamothMetadata(bool lightsOn, float health, bool inPrecursor, string name, NitroxVector3[] colors, int nameVersion, int lastHitType = 0)
+        : base(health, inPrecursor, name, colors, nameVersion, lastHitType)
     {
         LightsOn = lightsOn;
     }

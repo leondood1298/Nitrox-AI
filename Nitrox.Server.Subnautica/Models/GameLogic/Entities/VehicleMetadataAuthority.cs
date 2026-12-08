@@ -27,8 +27,8 @@ internal static class VehicleMetadataAuthority
 
         return requested switch
         {
-            SeamothMetadata => new SeamothMetadata(((SeamothMetadata)stateSource).LightsOn, stateSource.Health, stateSource.InPrecursor, nameSource.Name, nameSource.Colors, nameSource.NameVersion),
-            ExosuitMetadata => new ExosuitMetadata(stateSource.Health, stateSource.InPrecursor, nameSource.Name, nameSource.Colors, nameSource.NameVersion),
+            SeamothMetadata => new SeamothMetadata(((SeamothMetadata)stateSource).LightsOn, stateSource.Health, stateSource.InPrecursor, nameSource.Name, nameSource.Colors, nameSource.NameVersion, stateSource.LastHitType),
+            ExosuitMetadata => new ExosuitMetadata(stateSource.Health, stateSource.InPrecursor, nameSource.Name, nameSource.Colors, nameSource.NameVersion, stateSource.LastHitType),
             _ => requested
         };
     }

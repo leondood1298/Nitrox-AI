@@ -12,6 +12,6 @@ public class ExosuitMetadataExtractor : EntityMetadataExtractor<Exosuit, Exosuit
         SubName subName = exosuit.subName;
 
         return new(liveMixin.health, exosuit.precursorOutOfWater, SubNameInputMetadataExtractor.GetName(subName), SubNameInputMetadataExtractor.GetColors(subName),
-                   VehicleNameVersion.Of(exosuit.gameObject));
+                   VehicleNameVersion.Of(exosuit.gameObject), (int)liveMixin.damageInfo.type);
     }
 }

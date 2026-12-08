@@ -9,9 +9,6 @@ namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
 public class SeamothMetadataProcessor : VehicleMetadataProcessor<SeamothMetadata>
 {
-    public SeamothMetadataProcessor(LiveMixinManager liveMixinManager) : base(liveMixinManager)
-    { }
-
     public override void ProcessMetadata(GameObject gameObject, SeamothMetadata metadata)
     {
         if (!gameObject.TryGetComponent(out SeaMoth seamoth))
@@ -29,7 +26,7 @@ public class SeamothMetadataProcessor : VehicleMetadataProcessor<SeamothMetadata
         using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
         {
             SetLights(seamoth, metadata.LightsOn);
-            SetHealth(seamoth.gameObject, metadata.Health);
+            SetHealth(seamoth.gameObject, metadata);
             SetInPrecursor(seamoth, metadata.InPrecursor);
             SetNameAndColors(subName, metadata);
         }

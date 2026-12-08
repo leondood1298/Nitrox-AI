@@ -8,8 +8,6 @@ namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
 public class ExosuitMetadataProcessor : VehicleMetadataProcessor<ExosuitMetadata>
 {
-    public ExosuitMetadataProcessor(LiveMixinManager liveMixinManager) : base(liveMixinManager) { }
-
     public override void ProcessMetadata(GameObject gameObject, ExosuitMetadata metadata)
     {
         if (!gameObject.TryGetComponent(out Exosuit exosuit))
@@ -25,7 +23,7 @@ public class ExosuitMetadataProcessor : VehicleMetadataProcessor<ExosuitMetadata
 
         using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
         {
-            SetHealth(gameObject, metadata.Health);
+            SetHealth(gameObject, metadata);
             SetInPrecursor(exosuit, metadata.InPrecursor);
             SetNameAndColors(subName, metadata);
         }
