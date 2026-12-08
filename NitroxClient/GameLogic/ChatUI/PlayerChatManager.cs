@@ -113,6 +113,14 @@ public sealed class PlayerChatManager
         }
     }
 
+    public void DeselectChatImmediately()
+    {
+        if (PlayerChat.IsReady)
+        {
+            playerChat.Deselect();
+        }
+    }
+
     public void AddMessage(string playerName, string message, Color color, bool isServer = false)
     {
         CoroutineHost.StartCoroutine(AddMessageAsync(playerName, message, color));
