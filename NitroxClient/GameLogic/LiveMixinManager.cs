@@ -10,6 +10,9 @@ namespace NitroxClient.GameLogic;
 
 public class LiveMixinManager
 {
+    // The radius DamageOnPickup.OnKill passes to DamageSystem.RadiusDamage
+    private const float KILL_DAMAGE_RADIUS = 5f;
+
     private readonly SimulationOwnership simulationOwnership;
     private static readonly HashSet<string> broadcastDeathClassIdWhitelist = new()
     {
@@ -120,6 +123,42 @@ public class LiveMixinManager
         finally
         {
             IsReplayingRemoteKill = false;
+        }
+    }
+
+    /// <summary>
+    ///     Shows a death which <see cref="LiveMixin.Kill"/> ran on another client, for an object that is then removed here.
+    /// </summary>
+    public void ShowRemoteDeath(LiveMixin liveMixin)
+    {
+        // Already died here too, e.g. cut by both players at once
+        if (!liveMixin.IsAlive())
+        {
+            return;
+        }
+
+        Vector3 position = liveMixin.transform.position;
+        if (liveMixin.deathEffect)
+        {
+            UWE.Utils.InstantiateWrap(liveMixin.deathEffect, position, Quaternion.identity);
+        }
+
+        // DamageOnPickup.OnKill (an Acid Mushroom's acid) only reaches the local player of the client where the object died
+        Player localPlayer = Player.main;
+        if (!liveMixin.TryGetComponent(out DamageOnPickup damageOnPickup) || !damageOnPickup.damageOnKill || !localPlayer)
+        {
+            return;
+        }
+        // A base, a sub or a vehicle shields the player
+        if (!localPlayer.liveMixin || !localPlayer.CanBeAttacked() || localPlayer.GetVehicle())
+        {
+            return;
+        }
+        float distance = Vector3.Distance(position, localPlayer.transform.position);
+        float damage = damageOnPickup.damageAmount * Mathf.Max(0f, (KILL_DAMAGE_RADIUS - distance) / KILL_DAMAGE_RADIUS);
+        if (damage > 0f)
+        {
+            localPlayer.liveMixin.TakeDamage(damage, default, damageOnPickup.damageType);
         }
     }
 

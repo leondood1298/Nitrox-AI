@@ -9,8 +9,14 @@ public class EntityDestroyed : Packet
 {
     public NitroxId Id { get; }
 
-    public EntityDestroyed(NitroxId id)
+    /// <summary>
+    ///     True when the entity died (LiveMixin.Kill): the receiving clients show its death before they remove it.
+    /// </summary>
+    public bool Killed { get; }
+
+    public EntityDestroyed(NitroxId id, bool killed = false)
     {
         Id = id;
+        Killed = killed;
     }
 }

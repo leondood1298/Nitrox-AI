@@ -47,7 +47,7 @@ public sealed partial class LiveMixin_Kill_Patch : NitroxPatch, IDynamicPatch
         // (because the destruction is managed by another script)
         if (__instance.destroyOnDeath || Resolve<LiveMixinManager>().ShouldBroadcastDeath(__instance) || LiveMixinManager.IsHarvestedToDeath(__instance))
         {
-            Resolve<IPacketSender>().Send(new EntityDestroyed(objectId));
+            Resolve<IPacketSender>().Send(new EntityDestroyed(objectId, true));
         }
     }
 }

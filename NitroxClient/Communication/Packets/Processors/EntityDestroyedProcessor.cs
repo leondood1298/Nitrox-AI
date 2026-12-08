@@ -7,7 +7,8 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwnership simulationOwnership, BasePowerSources basePowerSources, MapRoomCameraStates mapRoomCameraStates)
+public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwnership simulationOwnership, BasePowerSources basePowerSources, MapRoomCameraStates mapRoomCameraStates,
+                                             LiveMixinManager liveMixinManager)
     : IClientPacketProcessor<EntityDestroyed>
 {
     public const DamageType DAMAGE_TYPE_RUN_ORIGINAL = (DamageType)100;
@@ -16,6 +17,7 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
     private readonly BasePowerSources basePowerSources = basePowerSources;
     private readonly MapRoomCameraStates mapRoomCameraStates = mapRoomCameraStates;
+    private readonly LiveMixinManager liveMixinManager = liveMixinManager;
 
     public Task Process(ClientProcessorContext context, EntityDestroyed packet)
     {
@@ -32,6 +34,12 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
         {
             Log.Warn($"[{nameof(EntityDestroyedProcessor)}] Could not find entity with id: {packet.Id} to destroy.");
             return Task.CompletedTask;
+        }
+
+        // Before the suppressor: a local player who dies of it reports that as usual. A camera shows its own death below.
+        if (packet.Killed && !gameObject.GetComponent<MapRoomCamera>() && gameObject.TryGetComponent(out LiveMixin liveMixin))
+        {
+            liveMixinManager.ShowRemoteDeath(liveMixin);
         }
 
         using (PacketSuppressor<EntityDestroyed>.Suppress())
