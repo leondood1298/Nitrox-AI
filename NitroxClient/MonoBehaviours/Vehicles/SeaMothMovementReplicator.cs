@@ -125,6 +125,11 @@ public class SeamothMovementReplicator : VehicleMovementReplicator
     public override void Exit()
     {
         seaMoth.bubbles.Stop();
+        // SeaMoth.OnPilotModeBegin plays the stopped event again for the local player, which would keep the volume faded in Enter
+        if (enterSeamoth)
+        {
+            enterSeamoth.ReleaseEvent();
+        }
 
         drivingPlayer = null;
         throttleApplied = false;
