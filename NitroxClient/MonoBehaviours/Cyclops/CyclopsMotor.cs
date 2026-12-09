@@ -22,7 +22,7 @@ public partial class CyclopsMotor : GroundMotor
     public GroundMotor ActualMotor { get; private set; }
 
     public Vector3 Up => virtualAxis.up;
-    public float DeltaTime => Time.fixedDeltaTime;
+    public float DeltaTime => Time.deltaTime;
 
     public new void Awake()
     {
@@ -98,6 +98,11 @@ public partial class CyclopsMotor : GroundMotor
 
         // movement.velocity gives velocity info for the animations and footsteps
         movement.velocity = Move(horizontalVelocity);
+        // NitroxCyclops.Update runs before PlayerController.Update, so without this the step would be drawn a frame late
+        if (Pawn.MaintainPredicate())
+        {
+            Pawn.MaintainPosition();
+        }
         return movement.velocity;
     }
 
@@ -126,7 +131,8 @@ public partial class CyclopsMotor : GroundMotor
 
         if (isEnabled)
         {
-            rb.isKinematic = false;
+            // Kinematic as for the game's own walking: PlayerController.Update then runs the motor every rendered frame, not only on physics steps
+            rb.isKinematic = true;
             Player.wantInterpolate = false;
             rb.detectCollisions = false;
             worldForces.lockInterpolation = true;
