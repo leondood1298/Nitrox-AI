@@ -34,7 +34,7 @@ public sealed class EscapePodManagerTest
         // The start positions come from the game's files, which a pod with a free place does not need.
         manager = new EscapePodManager(new RandomFactory(options), entityRegistry, null, options, Substitute.For<IPacketSender>());
         // As loaded from a save made before the cells were synchronized
-        knownPod = new EscapePodEntity(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(true, true));
+        knownPod = new EscapePodEntity(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(true, true, false, false));
         knownPod.Players.Add(new PeerId(1));
         entityRegistry.AddOrUpdate(knownPod);
         await manager.AddKnownPodsAsync([knownPod]);
@@ -44,7 +44,7 @@ public sealed class EscapePodManagerTest
     public void ANewPodGetsAnEntityForEachOfItsPowerCells()
     {
         // What CreateNewEscapePodAsync, which needs the game's files for the start position, gives every new pod.
-        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(false, false));
+        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(false, false, false, false));
 
         EscapePodManager.AddMissingPowerCells(pod);
 
