@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.Networking;
 using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.AppEvents.Core;
@@ -149,6 +150,7 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
             if (!onlineMode)
             {
                 // until we get online even once, we'll retry the ntp sync sequence every NTP_RETRY_INTERVAL
+                logger.ZLogWarning($"Could not reach any time server, retrying every {NTP_RETRY_INTERVAL_SECONDS}s without logging each failure");
                 StartNtpTimer();
             }
         }, loggerFactory.CreateLogger<NtpSyncer>());
@@ -197,8 +199,9 @@ internal sealed class TimeService(IPacketSender packetSender, NtpSyncer ntpSynce
                 if (onlineMode)
                 {
                     retryTimer.Close();
+                    logger.ZLogInformation($"Reached a time server, time sync is online");
                 }
-            }, loggerFactory.CreateLogger<NtpSyncer>());
+            }, NullLogger<NtpSyncer>.Instance);
             ntpSyncer.RequestNtpService();
         };
         retryTimer.Start();
