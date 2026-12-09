@@ -1,6 +1,8 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using Nitrox.Model.GameLogic.PlayerAnimation;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.Communication.Packets.Processors.Core;
@@ -67,6 +69,9 @@ internal sealed class InitialPlayerSyncProcessor(IEnumerable<IInitialSyncProcess
         Player.main.liveMixin.invincible = false;
         Player.main.UnfreezeStats();
 
+        // The server announces us to the other clients with the underwater state it holds, so it gets ours first
+        AnimChangeState underwaterState = Player.main.IsUnderwaterForSwimming() ? AnimChangeState.ON : AnimChangeState.OFF;
+        context.Send(new AnimationChangeEvent(session.Reservation.SessionId, new(AnimChangeType.UNDERWATER, underwaterState)));
         context.Send(new PlayerSyncFinished());
     }
 
