@@ -6,5 +6,7 @@ internal static class EscapePodMetadataAuthority
 {
     public static EscapePodMetadata Merge(EscapePodMetadata? current, EscapePodMetadata requested) =>
         new(current?.PodRepaired == true || requested.PodRepaired,
-            current?.RadioRepaired == true || requested.RadioRepaired);
+            current?.RadioRepaired == true || requested.RadioRepaired,
+            current?.BottomHatchUsed == true || requested.BottomHatchUsed,
+            current?.TopHatchUsed == true || requested.TopHatchUsed);
 }

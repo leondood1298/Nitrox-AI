@@ -54,7 +54,7 @@ public sealed class ServerJsonSerializerTest
     public void JsonRoundTripPreservesTheLifepodsPowerCellsInsideThePod()
     {
         // The pod is saved as a global root entity with its cells as children.
-        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(true, false));
+        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(true, false, false, false));
         EscapePodPowerCellEntity cell = new(new NitroxId(), 2, pod.Id) { Metadata = new PowerSourceMetadata(14.5f, 0f, BasePowerSourceType.ESCAPE_POD) };
         pod.ChildEntities.Add(cell);
 

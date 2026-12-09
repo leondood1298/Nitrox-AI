@@ -482,7 +482,7 @@ public sealed class EntityMetadataUpdateProcessorTest
     {
         // With something else in its one metadata slot, the pod and its radio would come back broken for the next
         // player who joins and after a restart.
-        EscapePodMetadata repaired = new(true, true);
+        EscapePodMetadata repaired = new(true, true, false, false);
         EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), repaired);
         entityRegistry.AddEntity(pod);
 
@@ -501,10 +501,10 @@ public sealed class EntityMetadataUpdateProcessorTest
     [TestMethod]
     public async Task APodsRepairStateIsMergedAndSentToTheOthers()
     {
-        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(true, false));
+        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(true, false, false, false));
         entityRegistry.AddEntity(pod);
 
-        await Send(otherPlayer, pod, new EscapePodMetadata(false, true));
+        await Send(otherPlayer, pod, new EscapePodMetadata(false, true, false, false));
 
         EscapePodMetadata stored = (EscapePodMetadata)pod.Metadata;
         Assert.IsTrue(stored.PodRepaired, "A repair is never undone.");
@@ -537,7 +537,7 @@ public sealed class EntityMetadataUpdateProcessorTest
     public async Task CabinetStateFromAnyPlayerIsStoredForThePodsCabinetAndABuiltOne()
     {
         // The Lifepod's cabinet is a child of the pod; one built in a base is a module of it.
-        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(false, false));
+        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(false, false, false, false));
         PrefabChildEntity podCabinet = new(new NitroxId(), "c0175cf7-0b6a-4a1d-938f-dad0dbb6fa06", new NitroxTechType("MedicalCabinet"), 0, null, pod.Id);
         pod.ChildEntities.Add(podCabinet);
         entityRegistry.AddOrUpdate(pod);
