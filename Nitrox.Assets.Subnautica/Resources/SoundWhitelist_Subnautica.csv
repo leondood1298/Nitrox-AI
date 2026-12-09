@@ -862,7 +862,7 @@ event:/sub/rocket/outside_bottom_loop;false;false;0
 event:/sub/rocket/rocket;false;false;0
 event:/sub/rocket/rocket_door_open;true;true;10
 event:/sub/rocket/rocket_door_open_inside;true;true;10
-event:/sub/rocket/rocket_finished;false;false;0
+event:/sub/rocket/rocket_finished;false;false;20
 event:/sub/rocket/rocket_interior_loop;false;false;0
 event:/sub/rocket/stage_build;false;false;20
 event:/sub/rocket/start;false;false;0
