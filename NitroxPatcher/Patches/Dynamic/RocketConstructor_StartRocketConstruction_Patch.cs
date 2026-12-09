@@ -37,6 +37,9 @@ public sealed partial class RocketConstructor_StartRocketConstruction_Patch : Ni
 
     private static void Callback(Rocket rocket)
     {
+        // The stage sound's event is reused and keeps the volume it was faded to for a remote player's build
+        rocket.rocketAdvanceStageSFX.GetEventInstance().setVolume(1f);
+
         if (rocket.TryGetIdOrWarn(out NitroxId rocketId))
         {
             Resolve<Entities>().EntityMetadataChanged(rocket, rocketId);
