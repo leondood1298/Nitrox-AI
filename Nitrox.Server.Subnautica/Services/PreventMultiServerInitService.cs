@@ -3,7 +3,6 @@ namespace Nitrox.Server.Subnautica.Services;
 /// <summary>
 ///     Waits for other Nitrox servers to finish starting, if any.
 /// </summary>
-/// <remarks>A server that fails to start releases its hold when the host is disposed.</remarks>
 internal sealed class PreventMultiServerInitService(ILogger<PreventMultiServerInitService> logger) : IHostedLifecycleService, IDisposable
 {
     private readonly SemaphoreSlim callerGate = new(1);
@@ -34,10 +33,10 @@ internal sealed class PreventMultiServerInitService(ILogger<PreventMultiServerIn
 
     public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    public void Dispose()
-    {
-        ReleaseMutex();
-    }
+    /// <summary>
+    ///     A server that fails while starting never gets <see cref="StartedAsync" /> or <see cref="StopAsync" />, only disposed.
+    /// </summary>
+    public void Dispose() => ReleaseMutex();
 
     private async Task HoldMutexAsync(CancellationToken ct = default)
     {
@@ -76,6 +75,7 @@ internal sealed class PreventMultiServerInitService(ILogger<PreventMultiServerIn
             }
         })
         {
+            // Must not keep the process alive while waiting to release the mutex
             IsBackground = true
         };
         await mutexReleaseGate.WaitAsync(-1, ct);
