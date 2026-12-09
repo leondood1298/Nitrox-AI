@@ -16,6 +16,12 @@ public sealed partial class Player_ExitPilotingMode_Patch : NitroxPatch, IDynami
         {
             __instance.transform.parent = __instance.currentSub.transform;
             cyclopsMotor.ToggleCyclopsMotor(true);
+            // PilotingChair.ReleaseBy started the release cinematic, which holds the player until PlayerCinematicController.EndCinematicMode
+            // enables the controller again. An enabled motor would walk the pawn with the input meanwhile.
+            if (__instance.cinematicModeActive)
+            {
+                __instance.playerController.SetEnabled(false);
+            }
         }
     }
 }
