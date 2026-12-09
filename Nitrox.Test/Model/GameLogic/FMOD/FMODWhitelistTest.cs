@@ -57,6 +57,8 @@ public sealed class FMODWhitelistTest
     [DataRow("event:/sub/base/seamoth_dock")]
     [DataRow("event:/sub/exo/dock_exo_moonpool")]
     [DataRow("event:/sub/seamoth/dock")]
+    [DataRow("event:/sub/rocket/stage_build")]
+    [DataRow("event:/sub/rocket/rocket_finished")]
     // BuilderTool.LateUpdate plays it on the copy of the builder in another player's hand (RemotePlayerToolLook feeds
     // it what is being built), and stops it with the beams
     [DataRow("event:/tools/builder/loop")]
