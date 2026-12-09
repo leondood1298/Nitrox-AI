@@ -24,8 +24,8 @@ public sealed class EscapePodRepairStateTest
     public void TheLatestStateTheServerSentIsKept()
     {
         // A player still in the intro gets the pod in its spawn packet and every repair as an update afterwards.
-        state.Remember(podId, new EscapePodMetadata(false, false, false, false));
-        EscapePodMetadata repaired = new(true, true, false, false);
+        state.Remember(podId, new EscapePodMetadata(false, false));
+        EscapePodMetadata repaired = new(true, true);
         state.Remember(podId, repaired);
 
         Assert.IsTrue(state.TryGetLatest(podId, out EscapePodMetadata latest));
@@ -35,7 +35,7 @@ public sealed class EscapePodRepairStateTest
     [TestMethod]
     public void AStateIsKeptForThePodItWasSentFor()
     {
-        state.Remember(new NitroxId(), new EscapePodMetadata(true, true, false, false));
+        state.Remember(new NitroxId(), new EscapePodMetadata(true, true));
 
         Assert.IsFalse(state.TryGetLatest(podId, out _));
     }
