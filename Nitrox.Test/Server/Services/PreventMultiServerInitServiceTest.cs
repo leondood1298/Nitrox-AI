@@ -1,59 +1,59 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
-using Nitrox.Server.Subnautica.Services;
 
-namespace Nitrox.Test.Server.Services;
+namespace Nitrox.Server.Subnautica.Services;
 
 [TestClass]
-public sealed class PreventMultiServerInitServiceTest
+public class PreventMultiServerInitServiceTest
 {
-    // A server that fails to start (a world it refuses, a port in use) is never told that it started or stopped
     [TestMethod]
-    public async Task HoldEndsWhenTheServerFailedToStart()
+    public async Task Dispose_AfterFailedStart_ReleasesMutex()
     {
         PreventMultiServerInitService service = new(NullLogger<PreventMultiServerInitService>.Instance);
         await service.StartingAsync(CancellationToken.None);
-        CanTakeHold().Should().BeFalse("this server is starting");
+        CanAcquireMutex().Should().BeFalse();
 
         service.Dispose();
 
-        CanTakeHold().Should().BeTrue();
+        CanAcquireMutex().Should().BeTrue();
     }
 
     [TestMethod]
-    public async Task HoldEndsWhenTheServerHasStarted()
+    public async Task StartedAsync_ReleasesMutex()
     {
         PreventMultiServerInitService service = new(NullLogger<PreventMultiServerInitService>.Instance);
         await service.StartingAsync(CancellationToken.None);
 
         await service.StartedAsync(CancellationToken.None);
 
-        CanTakeHold().Should().BeTrue();
+        CanAcquireMutex().Should().BeTrue();
+        service.Dispose();
     }
 
-    // A mutex belongs to the thread that took it, so it is taken and given back on a thread of its own
-    private static bool CanTakeHold()
+    // A mutex is owned by a thread, so it is tried on a thread of its own
+    private static bool CanAcquireMutex()
     {
-        bool taken = false;
+        bool acquired = false;
         Thread thread = new(() =>
         {
             using Mutex mutex = new(false, typeof(PreventMultiServerInitService).Assembly.FullName);
             try
             {
-                taken = mutex.WaitOne(TimeSpan.FromSeconds(2));
+                acquired = mutex.WaitOne(TimeSpan.FromSeconds(2));
             }
             catch (AbandonedMutexException)
             {
-                taken = true;
+                acquired = true;
             }
-            if (taken)
+            if (acquired)
             {
                 mutex.ReleaseMutex();
             }
         });
         thread.Start();
         thread.Join();
-        return taken;
+        return acquired;
     }
 }
