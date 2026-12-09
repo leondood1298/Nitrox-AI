@@ -47,6 +47,18 @@ public sealed class MovementReplicatorTest
         Assert.AreEqual(0.5f, t, 0.0001f);
     }
 
-    private static MovementReplicator.Snapshot Snapshot(float y, float time) =>
+    [TestMethod]
+    public void CopyMovesEveryFrameInAWorldPlayedForHundredsOfHours()
+    {
+        // 300 hours of active time: a float only resolves 0.125 s there
+        const double worldTime = 1_080_000d;
+        ExpandableRingBuffer<MovementReplicator.Snapshot> buffer = [Snapshot(-10f, worldTime), Snapshot(-20f, worldTime + 0.1)];
+
+        MovementReplicator.Step(buffer, worldTime + 0.01, out _, out _, out float t);
+
+        Assert.AreEqual(0.1f, t, 0.0001f);
+    }
+
+    private static MovementReplicator.Snapshot Snapshot(float y, double time) =>
         new(new SimpleMovementData(vehicleId, new NitroxVector3(0f, y, 0f), NitroxQuaternion.Identity), time);
 }

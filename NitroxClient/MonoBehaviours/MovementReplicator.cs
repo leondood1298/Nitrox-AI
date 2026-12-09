@@ -23,7 +23,7 @@ public abstract class MovementReplicator : MonoBehaviour
     /// </summary>
     public float MaxAllowedLatency;
 
-    private float latestLatencyBumpTime;
+    private double latestLatencyBumpTime;
     private float maxLatencyDetectedRecently;
 
     /// <summary>
@@ -40,8 +40,9 @@ public abstract class MovementReplicator : MonoBehaviour
 
     /// <summary>
     /// Used time must be based on real time to avoid effects from time changes/speed.
+    /// A double, as the world's active time grows too large for a float to resolve a frame.
     /// </summary>
-    private float RealTime => (float)timeManager.RealTimeElapsed;
+    private double RealTime => timeManager.RealTimeElapsed;
 
     public void Awake()
     {
@@ -59,16 +60,16 @@ public abstract class MovementReplicator : MonoBehaviour
         }
     }
 
-    public void AddSnapshot(MovementData movementData, float snapshotRealTime)
+    public void AddSnapshot(MovementData movementData, double snapshotRealTime)
     {
         latestReceived = movementData;
-        float realTime = RealTime;
-        float latency = realTime - snapshotRealTime;
+        double realTime = RealTime;
+        float latency = (float)(realTime - snapshotRealTime);
 
 
         RecalculateMaxAllowedLatency(latency, realTime);
 
-        float occurrenceTime = snapshotRealTime + INTERPOLATION_TIME + MaxAllowedLatency;
+        double occurrenceTime = snapshotRealTime + INTERPOLATION_TIME + MaxAllowedLatency;
 
         // Cleaning any previous value change that would occur later than the newly received snapshot
         while (!buffer.IsEmpty())
@@ -86,7 +87,7 @@ public abstract class MovementReplicator : MonoBehaviour
         buffer.Add(new Snapshot(movementData, occurrenceTime));
     }
 
-    private void RecalculateMaxAllowedLatency(float latency, float realTime)
+    private void RecalculateMaxAllowedLatency(float latency, double realTime)
     {
         if (latency > MaxAllowedLatency)
         {
@@ -186,7 +187,7 @@ public abstract class MovementReplicator : MonoBehaviour
     /// <summary>
     ///     The copy always ends exactly at the last place received, also when no newer snapshot follows or the last one expires unused.
     /// </summary>
-    internal static StepResult Step(ExpandableRingBuffer<Snapshot> buffer, float realTime, out Snapshot from, out Snapshot to, out float t)
+    internal static StepResult Step(ExpandableRingBuffer<Snapshot> buffer, double realTime, out Snapshot from, out Snapshot to, out float t)
     {
         from = default;
         to = default;
@@ -235,7 +236,7 @@ public abstract class MovementReplicator : MonoBehaviour
 
         from = buffer.First;
         to = buffer[1];
-        t = (realTime - from.Time) / (to.Time - from.Time);
+        t = (float)((realTime - from.Time) / (to.Time - from.Time));
         return StepResult.INTERPOLATE;
     }
 
@@ -247,11 +248,11 @@ public abstract class MovementReplicator : MonoBehaviour
         transform.rotation = rotation;
     }
 
-    public record struct Snapshot(MovementData Data, float Time)
+    public record struct Snapshot(MovementData Data, double Time)
     {
-        public bool IsSnapshotNewer(float comparedTime) => comparedTime < Time;
+        public bool IsSnapshotNewer(double comparedTime) => comparedTime < Time;
 
-        public bool IsExpired(float comparedTime) => comparedTime > Time + SNAPSHOT_EXPIRATION_TIME;
+        public bool IsExpired(double comparedTime) => comparedTime > Time + SNAPSHOT_EXPIRATION_TIME;
     }
 
     public static MovementReplicator AddReplicatorToObject(GameObject gameObject)
