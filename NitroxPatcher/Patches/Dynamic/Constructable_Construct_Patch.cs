@@ -166,6 +166,10 @@ public sealed partial class Constructable_Construct_Patch : NitroxPatch, IDynami
                 {
                     builtPiece = InteriorPieceEntitySpawner.From(builtModule, Resolve<EntityMetadataManager>());
                 }
+                else if (moduleObject.GetComponent<BulkheadDoor>())
+                {
+                    builtPiece = parentBase.gameObject.EnsureComponent<BulkheadDoorManager>().LatestRegisteredDoor;
+                }
                 else if (moduleObject.GetComponent<VehicleDockingBay>())
                 {
                     builtPiece = moonpoolManager.LatestRegisteredMoonpool;
@@ -211,12 +215,15 @@ public sealed partial class Constructable_Construct_Patch : NitroxPatch, IDynami
         // Same for MapRooms
         Dictionary<NitroxId, NitroxInt3> updatedMapRooms = childEntities.OfType<MapRoomEntity>()
             .ToDictionary(entity => entity.Id, entity => entity.Cell);
+        // And bulkhead doors
+        Dictionary<NitroxId, NitroxBaseFace> updatedBulkheadDoors = childEntities.OfType<BulkheadDoorEntity>()
+            .ToDictionary(entity => entity.Id, entity => entity.Face);
 
         BuildingHandler.Main.EnsureTracker(baseId).LocalOperations++;
         int operationId = BuildingHandler.Main.GetCurrentOperationIdOrDefault(baseId);
         BuildingHandler.Main.NoteFinishedHere(baseId, pieceId, operationId);
 
-        UpdateBase updateBase = new(baseId, pieceId, BuildEntitySpawner.GetBaseData(@base), builtPieceEntity, updatedChildren, moonpoolManager.GetMoonpoolsUpdate(), updatedMapRooms, childrenTransfer, operationId);
+        UpdateBase updateBase = new(baseId, pieceId, BuildEntitySpawner.GetBaseData(@base), builtPieceEntity, updatedChildren, moonpoolManager.GetMoonpoolsUpdate(), updatedMapRooms, updatedBulkheadDoors, childrenTransfer, operationId);
 
         // TODO: (for server-side) Find a way to optimize this (maybe by copying BaseGhost.Finish() => Base.CopyFrom)
         Resolve<IPacketSender>().Send(updateBase);

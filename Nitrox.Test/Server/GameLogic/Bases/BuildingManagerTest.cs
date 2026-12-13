@@ -218,7 +218,7 @@ public sealed class BuildingManagerTest
 
     private static UpdateBase Update(NitroxId ghostId, (NitroxId, NitroxId) transfer, int operationId, Entity? builtPiece = null, BaseData? baseData = null) =>
         new(BuildingScenarioFixture.BaseId, ghostId, baseData ?? new BaseData(), builtPiece, new Dictionary<NitroxId, NitroxBaseFace>(), new Dictionary<NitroxId, NitroxInt3>(),
-            new Dictionary<NitroxId, NitroxInt3>(), transfer, operationId);
+            new Dictionary<NitroxId, NitroxInt3>(), new Dictionary<NitroxId, NitroxBaseFace>(), transfer, operationId);
 
     /// <summary>
     ///     A deconstructed bulkhead gives its ghost its door's id, so the server keeps no door for a face without a bulkhead.
