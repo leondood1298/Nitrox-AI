@@ -205,15 +205,12 @@ internal sealed class BuildingResyncProcessor(Entities entities, EntityMetadataM
         // SetupBase doesn't apply the base's own metadata (its flood state), unlike the regular entity spawn path.
         entityMetadataManager.ApplyMetadata(@base.gameObject, buildEntity.Metadata);
         yield return MoonpoolManager.RestoreMoonpools(buildEntity.ChildEntities.OfType<MoonpoolEntity>(), @base);
-        if (@base)
-        {
-            BulkheadDoorManager.RestoreDoors(buildEntity.ChildEntities.OfType<BulkheadDoorEntity>(), @base);
-        }
         if (!@base)
         {
             Log.Warn($"[Base RESYNC] Base {buildEntity.Id} was destroyed before player restoration");
             yield break;
         }
+        BulkheadDoorManager.RestoreDoors(buildEntity.ChildEntities.OfType<BulkheadDoorEntity>(), @base);
         yield return entities.SpawnBatchAsync(buildEntity.ChildEntities.OfType<PlayerEntity>().ToList<Entity>(), false, false);
 
         foreach (Entity childEntity in buildEntity.ChildEntities)

@@ -339,7 +339,7 @@ public sealed class ScannerRoomManagerLifecycleTest
         return new UpdateBase(baseId, formerGhostId, null, builtRoom,
                               new Dictionary<NitroxId, NitroxBaseFace>(),
                               new Dictionary<NitroxId, NitroxInt3>(),
-                              updatedMapRooms, childrenTransfer, 1);
+                              updatedMapRooms, new Dictionary<NitroxId, NitroxBaseFace>(), childrenTransfer, 1);
     }
 
     /// <summary>

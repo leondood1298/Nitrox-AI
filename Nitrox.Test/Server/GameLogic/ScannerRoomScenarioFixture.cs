@@ -273,7 +273,7 @@ internal sealed class ScannerRoomScenarioFixture
         WorldEntityManager.AddOrUpdateGlobalRootEntity(ghost);
 
         return await UpdateBaseAsync(builder, new UpdateBase(room.ParentId, room.Id, null, room, new Dictionary<NitroxId, NitroxBaseFace>(), new Dictionary<NitroxId, NitroxInt3>(),
-            new Dictionary<NitroxId, NitroxInt3> { [room.Id] = room.Cell }, default, 1));
+            new Dictionary<NitroxId, NitroxInt3> { [room.Id] = room.Cell }, new Dictionary<NitroxId, NitroxBaseFace>(), default, 1));
     }
 
     internal Task<IReadOnlyList<Packet>> DestroyAsync(ServerPlayer player, NitroxId entityId) =>
