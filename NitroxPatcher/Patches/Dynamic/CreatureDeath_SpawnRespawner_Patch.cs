@@ -2,11 +2,11 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
-using NitroxClient.GameLogic;
-using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using NitroxClient.GameLogic;
+using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxPatcher.Patches.Dynamic;
@@ -52,7 +52,8 @@ public sealed partial class CreatureDeath_SpawnRespawner_Patch : NitroxPatch, ID
             respawn.transform.parent.TryGetNitroxId(out parentId);
         }
 
-        CreatureRespawnEntity creatureSpawner = new(respawn.transform.ToWorldDto(), cellLevel, classId, false, respawnId, NitroxTechType.None, null, parentId, [],
+        // Set spawnedByServer to true so that this is not detected as a movable simulated entity
+        CreatureRespawnEntity creatureSpawner = new(respawn.transform.ToWorldDto(), cellLevel, classId, true, respawnId, NitroxTechType.None, null, parentId, [],
                                                     respawn.spawnTime, respawn.techType.ToDto(), respawn.addComponents);
 
         // Nobody simulates a respawner: the client that loads its cell once it is due takes its lock (CreatureRespawnEntitySpawner)

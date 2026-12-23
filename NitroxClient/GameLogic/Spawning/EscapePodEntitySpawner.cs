@@ -33,7 +33,7 @@ public class EscapePodEntitySpawner : SyncEntitySpawner<EscapePodEntity>
 
     protected override IEnumerator SpawnAsync(EscapePodEntity entity, TaskResult<Optional<GameObject>> result)
     {
-        // The game's own Lifepod is the one used, and the entities can come before its scene has woken it
+        // The initial sync can arrive before the EscapePod scene has initialized EscapePod.main.
         float giveUpAt = Time.realtimeSinceStartup + ESCAPE_POD_WAIT_SECONDS;
         yield return new WaitUntil(() => EscapePod.main || Time.realtimeSinceStartup > giveUpAt);
         if (!EscapePod.main)
@@ -46,22 +46,22 @@ public class EscapePodEntitySpawner : SyncEntitySpawner<EscapePodEntity>
 
     protected override bool SpawnSync(EscapePodEntity entity, TaskResult<Optional<GameObject>> result)
     {
-        if (!EscapePod.main)
+        if (EscapePod.main == null)
         {
             return false;
         }
 
-        // Left set by a failed spawn, the flag would keep every later Lifepod from becoming EscapePod.main
-        bool wasSuppressed = SuppressEscapePodAwakeMethod;
+        bool previousSuppressAwakeMethod = SuppressEscapePodAwakeMethod;
         SuppressEscapePodAwakeMethod = true;
         try
         {
-            result.Set(Optional.Of(CreateNewEscapePod(entity)));
+            GameObject escapePod = CreateNewEscapePod(entity);
+            result.Set(Optional.Of(escapePod));
             return true;
         }
         finally
         {
-            SuppressEscapePodAwakeMethod = wasSuppressed;
+            SuppressEscapePodAwakeMethod = previousSuppressAwakeMethod;
         }
     }
 

@@ -75,6 +75,8 @@ public sealed class SimulationOwnershipTest
     {
         simulationOwnership.TreatInitialSimulatedEntity(Simulated(otherSession));
         simulationOwnership.InitialListApplied();
+        // The spawn queue is done
+        simulationOwnership.ClearNewerSimulations();
 
         simulationOwnership.TreatSimulatedEntity(Simulated(localSession));
         Assert.IsTrue(simulationOwnership.HasAnyLockType(sourceId));
@@ -183,6 +185,32 @@ public sealed class SimulationOwnershipTest
         Assert.IsFalse(ownership.IsAwaitingSpawn(sourceId));
         packetSender.Received(1).Send(Arg.Is<SimulationOwnershipRelease>(release => release.Id == sourceId));
         packetSender.DidNotReceive().Send(Arg.Is<SimulationOwnershipRelease>(release => release.Id == spawnedId));
+    }
+
+    [TestMethod]
+    public void AGrantForAnEntityStillToSpawnReplacesTheOlderOne()
+    {
+        simulationOwnership.TreatSimulatedEntity(Simulated(otherSession));
+
+        simulationOwnership.TreatSimulatedEntity(Simulated(localSession));
+
+        Assert.IsTrue(simulationOwnership.IsAwaitingSpawn(sourceId));
+        Assert.IsFalse(simulationOwnership.HasAnyLockType(sourceId), "Taken once its object exists.");
+    }
+
+    [TestMethod]
+    public void AnotherPlayersEntityThatIsNotSpawnedHereIsNotReportedMissing()
+    {
+        IMultiplayerSession multiplayerSession = Substitute.For<IMultiplayerSession>();
+        multiplayerSession.Reservation.Returns(new MultiplayerSessionReservation(localSession));
+        IPacketSender packetSender = Substitute.For<IPacketSender>();
+        SimulationOwnership ownership = new(multiplayerSession, packetSender);
+
+        ownership.RegisterNewerSimulation(sourceId, Simulated(otherSession));
+
+        Assert.IsFalse(ownership.IsAwaitingSpawn(sourceId));
+        ownership.ClearNewerSimulations();
+        packetSender.DidNotReceive().Send(Arg.Any<SimulationOwnershipRelease>());
     }
 
     [TestMethod]

@@ -34,13 +34,11 @@ public sealed class EntitySpawnedByClientProcessorTest
     }
 
     [TestMethod]
-    public async Task TheSpawningPlayerIsToldItSimulatesWhatItMade()
+    public async Task EverybodyIsToldThatTheSpawningPlayerSimulatesWhatItMade()
     {
         await fixture.SpawnByClientAsync(fixture.PlayerA, crashFish);
 
-        List<SimulationOwnershipChange> toSpawner = fixture.SentTo<SimulationOwnershipChange>(fixture.PlayerA);
-        Assert.AreEqual(1, toSpawner.Count);
-        SimulatedEntity simulated = toSpawner[0].Entities.Single();
+        SimulatedEntity simulated = fixture.SentToAll<SimulationOwnershipChange>().Single().Entities.Single();
         Assert.AreEqual(crashFish.Id, simulated.Id);
         Assert.AreEqual(fixture.PlayerA.SessionId, simulated.SessionId);
         Assert.IsTrue(simulated.ChangesPosition);
@@ -61,11 +59,10 @@ public sealed class EntitySpawnedByClientProcessorTest
     }
 
     [TestMethod]
-    public async Task TheOthersAreStillToldWhoSimulatesIt()
+    public async Task OnlyTheOthersAreSentTheEntity()
     {
         await fixture.SpawnByClientAsync(fixture.PlayerA, crashFish);
 
-        Assert.AreEqual(1, fixture.SentToOthers<SimulationOwnershipChange>().Count);
         Assert.AreEqual(1, fixture.SentTo<SpawnEntities>(fixture.PlayerB).Count);
         Assert.AreEqual(0, fixture.SentTo<SpawnEntities>(fixture.PlayerA).Count);
     }

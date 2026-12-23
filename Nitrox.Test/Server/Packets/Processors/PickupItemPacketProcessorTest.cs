@@ -113,7 +113,7 @@ public sealed class PickupItemPacketProcessorTest
     }
 
     [TestMethod]
-    public async Task ANewPlayersStartingItemsReachTheOthersWithThePlayerNotBefore()
+    public async Task AnItemALoadingPlayerPicksUpReachesTheOthersWithThePlayerNotBefore()
     {
         ItemClaimScenario scenario = new();
         PickupItemPacketProcessor processor = CreateProcessor(scenario);
