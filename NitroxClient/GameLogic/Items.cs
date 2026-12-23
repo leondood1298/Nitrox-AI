@@ -152,32 +152,6 @@ public class Items
             // therefore, the packet will be redirected to everyone
             droppedItem = new GlobalRootEntity(gameObject.transform.ToLocalDto(), level, classId, true, id, techType.Value.ToDto(), metadata.OrNull(), parentId, childrenEntities);
         }
-        else if (gameObject.TryGetComponent(out OxygenPipe oxygenPipe))
-        {
-            // We can't spawn an OxygenPipe without its parent and root
-            // Dropped patch is called in OxygenPipe.PlaceInWorld which is why OxygenPipe.ghostModel is valid
-            IPipeConnection parentConnection = OxygenPipe.ghostModel.GetParent();
-            if (parentConnection == null || !parentConnection.GetGameObject() ||
-                !parentConnection.GetGameObject().TryGetNitroxId(out NitroxId parentPipeId))
-            {
-                Log.Error($"Couldn't find a valid reference to the OxygenPipe's parent pipe");
-                return;
-            }
-            IPipeConnection rootConnection = parentConnection.GetRoot();
-            if (rootConnection == null || !rootConnection.GetGameObject() ||
-                !rootConnection.GetGameObject().TryGetNitroxId(out NitroxId rootPipeId))
-            {
-                Log.Error($"Couldn't find a valid reference to the OxygenPipe's root pipe");
-                return;
-            }
-
-            // Updating the local pipe's references to replace the UniqueIdentifier's id by their NitroxEntity's id
-            oxygenPipe.rootPipeUID = rootPipeId.ToString();
-            oxygenPipe.parentPipeUID = parentPipeId.ToString();
-
-            droppedItem = new OxygenPipeEntity(gameObject.transform.ToWorldDto(), level, classId, true, id, techType.Value.ToDto(), metadata.OrNull(), null,
-                                              childrenEntities, parentPipeId, rootPipeId, parentConnection.GetAttachPoint().ToDto());
-        }
         else
         {
             // Generic case
@@ -195,6 +169,56 @@ public class Items
         if (gameObject.TryGetComponent(out Smell smell) && Player.mainObject && smell.owner == Player.mainObject && Player.mainObject.TryGetNitroxId(out NitroxId playerId))
         {
             packetSender.Send(new DroppedItemSmell(id, playerId, smell.strength, smell.falloff));
+        }
+    }
+
+    /// <summary>
+    /// Handles an <see cref="OxygenPipe"/> connected to a pipe network via <c>OxygenPipe.PlaceInWorld</c>.
+    /// Normal drops from inventory go through <see cref="Dropped"/> as a generic <see cref="WorldEntity"/>.
+    /// </summary>
+    public void OxygenPipePlaced(OxygenPipe oxygenPipe)
+    {
+        GameObject gameObject = oxygenPipe.gameObject;
+
+        IPipeConnection parentConnection = oxygenPipe.GetParent();
+        if (parentConnection == null || !parentConnection.GetGameObject() ||
+            !parentConnection.GetGameObject().TryGetNitroxId(out NitroxId parentPipeId))
+        {
+            Log.Error($"Couldn't find a valid reference to the OxygenPipe's parent pipe");
+            return;
+        }
+        IPipeConnection rootConnection = oxygenPipe.GetRoot();
+        if (rootConnection == null || !rootConnection.GetGameObject() ||
+            !rootConnection.GetGameObject().TryGetNitroxId(out NitroxId rootPipeId))
+        {
+            Log.Error($"Couldn't find a valid reference to the OxygenPipe's root pipe");
+            return;
+        }
+
+        PrefabIdentifier prefabIdentifier = gameObject.GetComponent<PrefabIdentifier>();
+        if (!prefabIdentifier)
+        {
+            Log.Error($"[{nameof(Items)}] Cannot sync placed oxygen pipe '{gameObject.name}': missing PrefabIdentifier");
+            return;
+        }
+
+        NitroxId id = NitroxEntity.GetIdOrGenerateNew(gameObject);
+        Optional<EntityMetadata> metadata = entityMetadataManager.Extract(gameObject);
+        string classId = prefabIdentifier.ClassId;
+        int level = gameObject.TryGetComponent(out LargeWorldEntity largeWorldEntity) ? (int)largeWorldEntity.cellLevel : 0;
+        TechType techType = CraftData.GetTechType(gameObject);
+        List<Entity> childrenEntities = [.. GetPrefabChildren(gameObject, id, entityMetadataManager)];
+
+        // Updating the local pipe's references to replace the UniqueIdentifier's id by their NitroxEntity's id
+        oxygenPipe.rootPipeUID = rootPipeId.ToString();
+        oxygenPipe.parentPipeUID = parentPipeId.ToString();
+
+        OxygenPipeEntity pipeEntity = new(gameObject.transform.ToWorldDto(), level, classId, true, id, techType.ToDto(), metadata.OrNull(), null,
+                                          childrenEntities, parentPipeId, rootPipeId, parentConnection.GetAttachPoint().ToDto());
+
+        if (packetSender.Send(new EntitySpawnedByClient(pipeEntity, true, true)))
+        {
+            Log.Debug($"Placed oxygen pipe: {pipeEntity}");
         }
     }
 

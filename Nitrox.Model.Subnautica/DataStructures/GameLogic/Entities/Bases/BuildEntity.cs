@@ -27,7 +27,11 @@ public class BuildEntity : GlobalRootEntity
 
     public static BuildEntity MakeEmpty()
     {
-        return new BuildEntity();
+        return new BuildEntity
+        {
+            // Set to true to prevent movement simulation
+            SpawnedByServer = true
+        };
     }
 
     // Whether the game will treat this base as empty once its ghosts are restored; false for a malformed cell stream
@@ -45,7 +49,7 @@ public class BuildEntity : GlobalRootEntity
 
     /// <remarks>
     /// Used for deserialization.
-    /// <see cref="WorldEntity.SpawnedByServer"/> is set to true because this entity is meant to receive simulation locks
+    /// <see cref="WorldEntity.SpawnedByServer"/> is set to true to prevent movement simulation
     /// </remarks>
     public BuildEntity(BaseData baseData, NitroxTransform transform, int level, string classId, bool spawnedByServer, NitroxId id, NitroxTechType techType, EntityMetadata metadata, NitroxId parentId, List<Entity> childEntities) :
         base(transform, level, classId, true, id, techType, metadata, parentId, childEntities)

@@ -138,6 +138,7 @@ public partial class TimeManager
             AttemptNtpSync();
         }
 
+        // A time update can arrive while the game scene is still loading; DayNightCycle_Update_Patch applies the stored time once it exists
         if (!DayNightCycle.main || IsTimeDecidedByEnding)
         {
             return;

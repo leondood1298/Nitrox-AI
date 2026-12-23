@@ -1,6 +1,6 @@
 using System.Reflection;
-using NitroxClient.GameLogic;
 using Nitrox.Model.DataStructures;
+using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 

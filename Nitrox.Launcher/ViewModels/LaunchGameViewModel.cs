@@ -263,20 +263,30 @@ internal partial class LaunchGameViewModel(DialogService dialogService, ServerSe
         }
 
         string? launcherPath = loadNitrox ? NitroxUser.LauncherPath : null;
-        ProcessEx game = NitroxUser.GamePlatform switch
+        ProcessEx game;
+        try
         {
-            // TODO: Pass ILogger instead of "onWarning" Action<string>.
-            Steam => await Steam.StartGameAsync(gameExePath, launchArguments, gameInfo.SteamAppId, ShouldSkipSteam(gameInfo, launchArguments), keyValueStore.GetUseBigPictureMode(), launcherPath, message =>
+            game = NitroxUser.GamePlatform switch
             {
-                Log.Warn(message);
-                LauncherNotifier.Warning(message);
-            }),
-            EpicGames => await EpicGames.StartGameAsync(gameExePath, launchArguments, launcherPath),
-            HeroicGames => await HeroicGames.StartGameAsync(gameInfo.EgsNamespace, launchArguments, launcherPath),
-            MSStore => await MSStore.StartGameAsync(gameExePath, launchArguments, launcherPath),
-            Discord => await Discord.StartGameAsync(gameExePath, launchArguments, launcherPath),
-            _ => await Standalone.StartGameAsync(gameExePath, launchArguments, launcherPath),
-        };
+                // TODO: Pass ILogger instead of "onWarning" Action<string>.
+                Steam => await Steam.StartGameAsync(gameExePath, launchArguments, gameInfo.SteamAppId, ShouldSkipSteam(gameInfo, launchArguments), keyValueStore.GetUseBigPictureMode(), launcherPath, message =>
+                {
+                    Log.Warn(message);
+                    LauncherNotifier.Warning(message);
+                }),
+                EpicGames => await EpicGames.StartGameAsync(gameExePath, launchArguments, launcherPath),
+                HeroicGames => await HeroicGames.StartGameAsync(gameInfo.EgsNamespace, launchArguments, launcherPath),
+                MSStore => await MSStore.StartGameAsync(gameExePath, launchArguments, launcherPath),
+                Discord => await Discord.StartGameAsync(gameExePath, launchArguments, launcherPath),
+                _ => await Standalone.StartGameAsync(gameExePath, launchArguments, launcherPath),
+            };
+        }
+        // MacOS errno 86 correspond to POSIX's EBADARCH, indicating the executable's CPU architecture is unsupported and requires Rosetta
+        // https://support.apple.com/en-us/102527
+        catch (Win32Exception ex) when (ex.NativeErrorCode == 86 && RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
+        {
+            throw new PlatformNotSupportedException("Rosetta 2 is required to run Subnautica on Apple Silicon Macs. Install it by running 'softwareupdate --install-rosetta --agree-to-license' in a terminal, then try again.", ex);
+        }
 
         if (game is null)
         {

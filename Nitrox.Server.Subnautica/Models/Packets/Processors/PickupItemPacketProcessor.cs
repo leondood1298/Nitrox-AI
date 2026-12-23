@@ -57,7 +57,7 @@ internal sealed class PickupItemPacketProcessor(EntityRegistry entityRegistry, W
     }
 
     /// <summary>
-    ///     A new player's starting items arrive before the others know the player; they get them with the player's body.
+    ///     The others do not know a player who is still loading; what that player carries reaches them with the player's body.
     /// </summary>
     internal static bool OthersAreTold(Entity item, NitroxId senderBodyId, bool senderHasFinishedLoading) => senderHasFinishedLoading || !Equals(item.ParentId, senderBodyId);
 
