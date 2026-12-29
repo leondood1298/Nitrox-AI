@@ -99,6 +99,9 @@ public class RemotePlayer : INitroxPlayer
     private Vector3 lastWorldPosition;
     private Quaternion lastWorldRotation = Quaternion.identity;
 
+    private float lastMovementTime;
+    private float correctionTime;
+
     public CyclopsPawn Pawn { get; set; }
 
     public RemotePlayer(PlayerContext playerContext, PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist)
@@ -283,12 +286,15 @@ public class RemotePlayer : INitroxPlayer
         // Positions come in world space, inside a base too (PlayerMovementBroadcaster)
         Vector3 worldPosition = position;
 
+        correctionTime = MovementHelper.GetCorrectionTime(correctionTime, Time.time - lastMovementTime, Time.fixedDeltaTime);
+        lastMovementTime = Time.time;
+
         float teleportThreshold = MovementHelper.GetTeleportThreshold(velocity.magnitude);
         MovementHelper.TeleportIfTooFar(Body.transform, RigidBody, worldPosition, bodyRotation, teleportThreshold);
 
         AnimationController.AimingRotation = aimingRotation;
         AnimationController.UpdatePlayerAnimations = true;
-        AnimationController.Velocity = MovementHelper.GetCorrectedVelocity(worldPosition, velocity, Body.transform.position, Time.fixedDeltaTime);
+        AnimationController.Velocity = MovementHelper.GetCorrectedVelocity(worldPosition, velocity, Body.transform.position, correctionTime);
 
         // A stopped player sends no further packet (PlayerMovementThrottle), so the body is put in place instead of drifting
         if (PlayerMovementThrottle.IsStop(velocity.magnitude))
@@ -301,7 +307,7 @@ public class RemotePlayer : INitroxPlayer
         }
 
         RigidBody.velocity = AnimationController.Velocity;
-        RigidBody.angularVelocity = MovementHelper.GetCorrectedAngularVelocity(bodyRotation, Vector3.zero, Body.transform.rotation, Time.fixedDeltaTime);
+        RigidBody.angularVelocity = MovementHelper.GetCorrectedAngularVelocity(bodyRotation, Vector3.zero, Body.transform.rotation, correctionTime);
     }
 
     public void UpdatePositionInCyclops(Vector3 localPosition, Quaternion localRotation, Quaternion localAimingRotation)
