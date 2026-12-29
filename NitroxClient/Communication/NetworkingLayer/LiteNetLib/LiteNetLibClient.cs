@@ -6,7 +6,6 @@ using System.Threading.Tasks;
 using LiteNetLib;
 using LiteNetLib.Layers;
 using LiteNetLib.Utils;
-using Nitrox.Model.Core;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.Debuggers;
 using NitroxClient.MonoBehaviours;
@@ -57,7 +56,6 @@ public class LiteNetLibClient : IClient
         };
 
 
-        // The same framing in Debug and Release builds: a checksum on one side only drops every packet in silence
         client = new NetManager(listener, new Crc32cLayer())
         {
             UpdateTime = 15,

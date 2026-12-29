@@ -2,6 +2,7 @@
 using System.ComponentModel;
 using System.Linq;
 using System.Text;
+using Nitrox.Model.Configuration.Validators;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Server.Subnautica.Models.Commands.Core;
 
@@ -29,9 +30,9 @@ internal sealed class HelpCommand(Func<CommandRegistryService> registryProvider)
         foreach (CommandHandlerEntry handler in registry
                                                 .Handlers
                                                 .OrderBy(h => h.Owner is HelpCommand ? 0 : 1)
-                                                .ThenBy(h => h.Name)
-                                                .ThenBy(h => string.Join("", h.ParameterTypes.Select(p => p.Name)))
-                                                .ThenBy(h => h.ParameterTypes.Length))
+                                                .ThenBy(h => h.Name, StringComparer.InvariantCulture)
+                                                .ThenBy(h => string.Join("", h.Parameters.Select(p => p.Type).Select(p => p.Name)), StringComparer.InvariantCulture)
+                                                .ThenBy(h => h.Parameters.Length))
         {
             if (!registry.IsValidHandlerForContext(handler, context))
             {
@@ -43,7 +44,7 @@ internal sealed class HelpCommand(Func<CommandRegistryService> registryProvider)
     }
 
     [Description("Shows the help page of the given command")]
-    public async Task Execute(ICommandContext context, string commandName)
+    public async Task Execute(ICommandContext context, [SingleLine] string commandName)
     {
         if (!await TryShowHelpForCommandAsync(context, commandName))
         {
@@ -77,7 +78,7 @@ internal sealed class HelpCommand(Func<CommandRegistryService> registryProvider)
         }
         sb.AppendLine();
         bool first = true;
-        foreach (CommandHandlerEntry handler in handlers.OrderBy(h => string.Join("", h.ParameterTypes.Select(p => p.Name))).ThenBy(h => h.Parameters.Length))
+        foreach (CommandHandlerEntry handler in handlers.OrderBy(h => string.Join("", h.Parameters.Select(p => p.Type).Select(p => p.Name)), StringComparer.InvariantCulture).ThenBy(h => h.Parameters.Length))
         {
             if (!first)
             {
