@@ -4,6 +4,8 @@ namespace NitroxClient.GameLogic
 {
     public static class MovementHelper
     {
+        public const float MAX_CORRECTION_TIME = 0.2f;
+
         public static void MoveRotateGameObject(GameObject go, Vector3 position, Quaternion rotation, float time)
         {
             MoveGameObject(go, position, time);
@@ -70,6 +72,16 @@ namespace NitroxClient.GameLogic
             return (.9f * Mathf.Deg2Rad * angle / correctionTime) * axis + angularVelocty;
         }
 
+        /// <summary>
+        ///     The time a correcting velocity will act: until the next packet, which is several physics steps when either game runs slowly.
+        ///     A correction meant for a single step would then overshoot further with every packet.
+        /// </summary>
+        public static float GetCorrectionTime(float previousCorrectionTime, float timeSinceLastPacket, float fixedDeltaTime)
+        {
+            // Shrinks slowly, as packets also come in bursts followed by a gap
+            return Mathf.Clamp(Mathf.Max(timeSinceLastPacket, previousCorrectionTime * 0.9f), fixedDeltaTime, MAX_CORRECTION_TIME);
+        }
+
         public static bool TeleportIfTooFar(Transform transform, Rigidbody rigidbody, Vector3 targetPosition, Quaternion targetRotation, float teleportThreshold)
         {
             if ((transform.position - targetPosition).sqrMagnitude <= teleportThreshold * teleportThreshold)
@@ -77,17 +89,12 @@ namespace NitroxClient.GameLogic
                 return false;
             }
 
+            // Moving only the rigidbody leaves the transform behind until the next physics step, and callers correct from the transform
+            transform.SetPositionAndRotation(targetPosition, targetRotation);
             if (rigidbody)
             {
-                rigidbody.position = targetPosition;
-                rigidbody.rotation = targetRotation;
                 rigidbody.velocity = Vector3.zero;
                 rigidbody.angularVelocity = Vector3.zero;
-            }
-            else
-            {
-                transform.position = targetPosition;
-                transform.rotation = targetRotation;
             }
             return true;
         }

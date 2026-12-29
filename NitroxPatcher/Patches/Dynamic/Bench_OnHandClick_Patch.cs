@@ -46,8 +46,17 @@ public sealed partial class Bench_OnHandClick_Patch : NitroxPatch, IDynamicPatch
         {
             skipPrefix = true;
             bench.OnHandClick(context.GuiHand);
-            Resolve<LocalPlayer>().BroadcastBenchChanged(id, BenchChanged.BenchChangeState.SITTING_DOWN);
             skipPrefix = false;
+
+            // The game refuses the click when there is no space to sit; isSitting covers VR, which skips the cinematic
+            if (bench.cinematicController.cinematicModeActive || bench.isSitting)
+            {
+                Resolve<LocalPlayer>().BroadcastBenchChanged(id, BenchChanged.BenchChangeState.SITTING_DOWN);
+            }
+            else
+            {
+                Resolve<SimulationOwnership>().RequestSimulationLock(id, SimulationLockType.TRANSIENT);
+            }
         }
         else
         {
