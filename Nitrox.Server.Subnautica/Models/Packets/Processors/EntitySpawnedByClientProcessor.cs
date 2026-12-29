@@ -68,13 +68,7 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
                 }
                 simulatedEntities = [.. entitySimulation.AssignEntityToPlayer(worldEntity, context.Sender, true)];
                 SimulationOwnershipChange ownershipChangePacket = new(simulatedEntities);
-                await context.SendToOthersAsync(ownershipChangePacket);
-                // Otherwise a creature the sender made (a crashfish, a hatched baby) would neither act nor send its position
-                List<SimulatedEntity> sendersEntities = simulatedEntities.Where(simulated => simulated.SessionId == context.Sender.SessionId).ToList();
-                if (sendersEntities.Count > 0)
-                {
-                    await context.ReplyAsync(new SimulationOwnershipChange(sendersEntities));
-                }
+                await context.SendToAllAsync(ownershipChangePacket);
             }
         }
 

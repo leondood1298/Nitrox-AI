@@ -1,36 +1,30 @@
 using System.Collections.Generic;
 using System.Linq;
 using Nitrox.Model.Core;
-using NitroxClient.GameLogic.HUD;
-using NitroxClient.GameLogic.PlayerLogic.PlayerModel;
-using NitroxClient.MonoBehaviours.Discord;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.GameLogic.FMOD;
 using Nitrox.Model.Helper;
 using Nitrox.Model.Subnautica.MultiplayerSession;
+using NitroxClient.GameLogic.HUD;
+using NitroxClient.GameLogic.PlayerLogic.PlayerModel;
+using NitroxClient.MonoBehaviours.Discord;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
-public class PlayerManager
+public class PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist)
 {
-    private readonly PlayerModelManager playerModelManager;
-    private readonly PlayerVitalsManager playerVitalsManager;
-    private readonly FMODWhitelist fmodWhitelist;
-    private readonly Dictionary<SessionId, RemotePlayer> sessionsById = new();
+    private readonly PlayerModelManager playerModelManager = playerModelManager;
+    private readonly PlayerVitalsManager playerVitalsManager = playerVitalsManager;
+    private readonly FMODWhitelist fmodWhitelist = fmodWhitelist;
+    private readonly Dictionary<SessionId, RemotePlayer> sessionsById = [];
+    public readonly Dictionary<SessionId, PendingJoin> PendingJoins = [];
 
     public OnCreateDelegate OnCreate;
     public OnRemoveDelegate OnRemove;
 
     // Once the body exists and carries the player's id, some time after OnCreate.
     public OnBodyCreatedDelegate OnBodyCreated;
-
-    public PlayerManager(PlayerModelManager playerModelManager, PlayerVitalsManager playerVitalsManager, FMODWhitelist fmodWhitelist)
-    {
-        this.playerModelManager = playerModelManager;
-        this.playerVitalsManager = playerVitalsManager;
-        this.fmodWhitelist = fmodWhitelist;
-    }
 
     public Optional<RemotePlayer> Find(SessionId sessionId)
     {
@@ -92,32 +86,47 @@ public class PlayerManager
         OnBodyCreated?.Invoke(remotePlayer);
     }
 
-    private readonly HashSet<SessionId> departedSessions = [];
-
-    public void Announced(SessionId sessionId) => departedSessions.Remove(sessionId);
-
-    public void Departed(SessionId sessionId) => departedSessions.Add(sessionId);
-
-    // A join still being acted on must not create a player who left since: they would stay as a frozen body.
-    public bool HasDeparted(SessionId sessionId) => departedSessions.Contains(sessionId);
-
     public void RemovePlayer(SessionId sessionId)
     {
-        if (sessionsById.TryGetValue(sessionId, out RemotePlayer player))
+        playerVitalsManager.RemoveForPlayer(sessionId);
+        if (TryFind(sessionId, out RemotePlayer remotePlayer))
         {
+            // The player is removed even if leaving what they were in fails
+            try
+            {
+                remotePlayer.PlayerDisconnectEvent.Trigger(remotePlayer);
+            }
+            catch (System.Exception ex)
+            {
+                Log.Error(ex, $"Error while {remotePlayer.PlayerName} was leaving what they were in");
+            }
             // Forgotten first, so a body that cannot be cleaned up leaves no ghost for a reconnect to double
             sessionsById.Remove(sessionId);
             try
             {
-                player.Destroy();
+                remotePlayer.Destroy();
             }
             catch (System.Exception ex)
             {
-                Log.Error(ex, $"Could not clean up the body of {player.PlayerName}");
+                Log.Error(ex, $"Could not clean up the body of {remotePlayer.PlayerName}");
             }
-            OnRemove(sessionId, player);
+            OnRemove(sessionId, remotePlayer);
+
             DiscordClient.UpdatePartySize(GetTotalPlayerCount());
+            Log.Info($"{remotePlayer.PlayerName} disconnected");
+            Log.InGame(Language.main.Get("Nitrox_PlayerDisconnected").Replace("{PLAYER}", remotePlayer.PlayerName));
         }
+    }
+
+    public void SchedulePlayerRemoval(SessionId sessionId)
+    {
+        if (PendingJoins.TryGetValue(sessionId, out PendingJoin pendingJoin))
+        {
+            pendingJoin.RemovalScheduled = true;
+            return;
+        }
+
+        RemovePlayer(sessionId);
     }
 
     public Transform? FindNearestHandHolding<T>(Vector3 position) where T : PlayerTool
@@ -147,4 +156,8 @@ public class PlayerManager
     public delegate void OnCreateDelegate(SessionId sessionId, RemotePlayer remotePlayer);
     public delegate void OnRemoveDelegate(SessionId sessionId, RemotePlayer remotePlayer);
     public delegate void OnBodyCreatedDelegate(RemotePlayer remotePlayer);
+    public class PendingJoin
+    {
+        public bool RemovalScheduled;
+    }
 }

@@ -10,26 +10,15 @@ namespace Nitrox.Test.Client.GameLogic;
 public sealed class PlayerManagerTest
 {
     [TestMethod]
-    public void APlayerWhoLeftAfterTheAnnouncementIsNotCreated()
+    public void APlayerWhoLeavesDuringTheirJoinIsLeftToTheJoinToRemove()
     {
         PlayerManager playerManager = new(null!, null!, null!);
         SessionId bob = 4;
+        PlayerManager.PendingJoin join = new();
+        playerManager.PendingJoins[bob] = join;
 
-        playerManager.Announced(bob);
-        playerManager.Departed(bob);
+        playerManager.SchedulePlayerRemoval(bob);
 
-        playerManager.HasDeparted(bob).Should().BeTrue();
-    }
-
-    [TestMethod]
-    public void ANewAnnouncementAfterLeavingCounts()
-    {
-        PlayerManager playerManager = new(null!, null!, null!);
-        SessionId bob = 4;
-        playerManager.Departed(bob);
-
-        playerManager.Announced(bob);
-
-        playerManager.HasDeparted(bob).Should().BeFalse();
+        join.RemovalScheduled.Should().BeTrue();
     }
 }

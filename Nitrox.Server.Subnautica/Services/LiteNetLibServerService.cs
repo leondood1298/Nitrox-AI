@@ -51,7 +51,6 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         this.logger = logger;
         packetReadGate = new PacketReadGate(packetRegistryService, options);
         listener = new EventBasedNetListener();
-        // The same framing in Debug and Release builds: a checksum on one side only drops every packet in silence
         server = new NetManager(listener, new Crc32cLayer())
         {
             UseNativeSockets = true,

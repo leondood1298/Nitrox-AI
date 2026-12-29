@@ -258,7 +258,7 @@ public sealed class ScannerRoomManagerLifecycleTest
 
         Assert.IsTrue(scenario.Ownership.TryGetLock(fabricatorId, out SimulationOwnershipData.PlayerLock heldLock));
         Assert.AreEqual((scenario.PlayerB, SimulationLockType.EXCLUSIVE), (heldLock.Player, heldLock.LockType));
-        SimulatedEntity announced = scenario.SentToOthers<SimulationOwnershipChange>().Last().Entities.Single();
+        SimulatedEntity announced = scenario.SentToAll<SimulationOwnershipChange>().Last().Entities.Single();
         Assert.AreEqual((fabricatorId, scenario.PlayerB.SessionId, SimulationLockType.EXCLUSIVE), (announced.Id, announced.SessionId, announced.LockType));
     }
 

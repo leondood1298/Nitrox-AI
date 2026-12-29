@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -70,7 +71,7 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
         }
         foreach (CommandHandlerEntry candidate in handlers)
         {
-            if (GetRestOfLineArguments(candidate.ParameterTypes, tokens, commandArgs) is { } restOfLine)
+            if (GetRestOfLineArguments(candidate.Parameters.Select(p => p.Type).ToArray(), tokens, commandArgs) is { } restOfLine)
             {
                 candidates.Add((candidate, restOfLine));
             }
@@ -91,7 +92,7 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
             bool allParsed = true;
             for (int i = 0; i < args.Count; i++)
             {
-                if (registry.TryParseToType(args[i], candidate.ParameterTypes[i]) is not { } value)
+                if (registry.TryParseToType(args[i], candidate.Parameters[i].Type) is not { } value)
                 {
                     allParsed = false;
                     break;
@@ -191,7 +192,7 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
             List<(CommandHandlerEntry handler, ConvertResult[][] conversions)> failedHandlers = [];
             foreach ((CommandHandlerEntry handler, List<string> args) in looselyCompatibleHandlers)
             {
-                ConvertResult[][] values = await TryConvertStringParamsToObjectParams(registry, args, handler.ParameterTypes);
+                ConvertResult[][] values = await TryConvertStringParamsToObjectParams(registry, args, handler.Parameters.Select(p => p.Type).ToArray());
                 if (values.Any(v => !v.LastOrDefault().Success))
                 {
                     failedHandlers.Add((handler, values));
@@ -286,7 +287,7 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
         }
         catch (Exception ex)
         {
-            logger.ZLogError(ex, $"Error occurred while executing command {inputText:@Command}");
+            logger.ZLogError(ex, $"Error occurred while executing command '{inputText:@Command}'");
         }
 
         static async Task RunHandlerWithExceptionLoggingAsync(ILogger logger, CommandHandlerEntry handler, object[] args, string inputText)
@@ -294,6 +295,10 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
             try
             {
                 await handler.InvokeAsync(args);
+            }
+            catch (ValidationException ex) when (args is [ICommandContext context , ..])
+            {
+                await context.ReplyAsync(ex.Message);
             }
             catch (Exception ex)
             {

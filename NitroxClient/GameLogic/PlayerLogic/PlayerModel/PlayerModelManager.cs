@@ -12,13 +12,27 @@ using Object = UnityEngine.Object;
 
 namespace NitroxClient.GameLogic.PlayerLogic.PlayerModel;
 
-public class PlayerModelManager
+public class PlayerModelManager(IEnumerable<IColorSwapManager> colorSwapManagers)
 {
-    private readonly IEnumerable<IColorSwapManager> colorSwapManagers;
+    private readonly IEnumerable<IColorSwapManager> colorSwapManagers = colorSwapManagers;
+    private GameObject remotePlayerSignalPrefab;
 
-    public PlayerModelManager(IEnumerable<IColorSwapManager> colorSwapManagers)
+    public IEnumerator PrepareSignalPrefab()
     {
-        this.colorSwapManagers = colorSwapManagers;
+        CoroutineTask<GameObject> signalHandle = AddressablesUtility.InstantiateAsync("WorldEntities/Environment/Generated/Signal.prefab", Multiplayer.Main.transform, awake: false);
+        yield return signalHandle;
+
+        GameObject go = signalHandle.GetResult();
+        go.name = "RemotePlayerSignalPrototype";
+        go.transform.localScale = new Vector3(.5f, .5f, .5f);
+        go.transform.localPosition = new Vector3(0, 0.8f, 0);
+        go.SetActive(false);
+
+        // SignalPing is not required for player as we don't need to display text or anchor to a specific world position
+        // we also take a dependency on the lack of signalping later to differentiate remote player pings from others.
+        Object.DestroyImmediate(go.GetComponent<SignalPing>());
+
+        remotePlayerSignalPrefab = go;
     }
 
     // Each holds a pixel buffer and takes main-thread time, so a join with several bodies does not do them all in one frame
@@ -33,53 +47,9 @@ public class PlayerModelManager
         Multiplayer.Main.StartCoroutine(ApplyPlayerColor(player));
     }
 
-    // One inactive copy of the signal prefab, cloned for every remote player
-    private GameObject signalPrototype;
-
-    private bool loadingSignalPrototype;
-
-    private IEnumerator EnsureSignalPrototype()
+    public void AttachPing(INitroxPlayer player)
     {
-        while (loadingSignalPrototype)
-        {
-            yield return null;
-        }
-        if (signalPrototype)
-        {
-            yield break;
-        }
-
-        loadingSignalPrototype = true;
-        try
-        {
-            CoroutineTask<GameObject> signalHandle = AddressablesUtility.InstantiateAsync("WorldEntities/Environment/Generated/Signal.prefab", Multiplayer.Main.transform, awake: false);
-            yield return signalHandle;
-
-            GameObject go = signalHandle.GetResult();
-            go.name = "RemotePlayerSignalPrototype";
-            go.transform.localScale = new Vector3(.5f, .5f, .5f);
-            go.transform.localPosition = new Vector3(0, 0.8f, 0);
-            go.SetActive(false);
-            // SignalPing is not required for player as we don't need to display text or anchor to a specific world position.
-            // The ping preferences also tell a player's signal by its lack of SignalPing.
-            Object.DestroyImmediate(go.GetComponent<SignalPing>());
-            signalPrototype = go;
-        }
-        finally
-        {
-            loadingSignalPrototype = false;
-        }
-    }
-
-    public IEnumerator AttachPing(INitroxPlayer player)
-    {
-        yield return EnsureSignalPrototype();
-        if (!signalPrototype || !player.PlayerModel)
-        {
-            yield break;
-        }
-
-        GameObject signalBase = Object.Instantiate(signalPrototype, player.PlayerModel.transform, false);
+        GameObject signalBase = Object.Instantiate(remotePlayerSignalPrefab, player.PlayerModel.transform, false);
         signalBase.name = $"signal_{player.PlayerName}";
         signalBase.SetActive(true);
 

@@ -1,11 +1,12 @@
 using System.Collections;
 using System.Collections.Generic;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.Helper;
+using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic.Simulation;
 using NitroxClient.MonoBehaviours;
-using Nitrox.Model.DataStructures;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
-using Nitrox.Model.Subnautica.Packets;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
@@ -149,6 +150,9 @@ public class MobileVehicleBay
 
         VehicleEntity vehicleEntity = Vehicles.BuildVehicleEntity(constructedObject, constructedObjectId, techType, constructorId);
 
-        packetSender.Send(new EntitySpawnedByClient(vehicleEntity));
+        bool changesPosition = SimulationWhitelist.ShouldSimulateEntityMovement(vehicleEntity);
+        simulationOwnership.TakeOwnership(constructedObjectId, SimulationLockType.TRANSIENT, changesPosition);
+        // Not through Entities, whose vehicle spawner needs this class
+        packetSender.Send(new EntitySpawnedByClient(vehicleEntity, false, true));
     }
 }

@@ -16,7 +16,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 internal class EscapePodManager(RandomFactory randomFactory, EntityRegistry entityRegistry, RandomStartResource randomStartResource, IOptions<SubnauticaServerOptions> options, IPacketSender packetSender)
 {
-    private const int PLAYERS_PER_ESCAPEPOD = 50;
+    private const int PLAYERS_PER_ESCAPEPOD = 100;
 
     // The vanilla Lifepod's RegeneratePowerSource components
     internal const int POWER_CELLS_PER_ESCAPEPOD = 3;
@@ -36,11 +36,11 @@ internal class EscapePodManager(RandomFactory randomFactory, EntityRegistry enti
             return (podEntity.Id, null);
         }
 
-        // Only a pod made here is new to the players already in the game
         EscapePodEntity? newlyCreatedPod = null;
         if (!HasEmptySlot(podForNextPlayer))
         {
-            podForNextPlayer = newlyCreatedPod = await CreateNewEscapePodAsync();
+            podForNextPlayer = await CreateNewEscapePodAsync();
+            newlyCreatedPod = podForNextPlayer;
         }
 
         podForNextPlayer.Players.Add(playerId);

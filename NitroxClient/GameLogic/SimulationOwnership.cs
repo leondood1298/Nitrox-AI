@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
@@ -9,10 +10,10 @@ using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
-public class SimulationOwnership
+public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacketSender packetSender)
 {
-    private readonly IMultiplayerSession multiplayerSession;
-    private readonly IPacketSender packetSender;
+    private readonly IMultiplayerSession multiplayerSession = multiplayerSession;
+    private readonly IPacketSender packetSender = packetSender;
     private readonly Dictionary<NitroxId, SimulationLockType> simulatedIdsByLockType = [];
     private readonly Dictionary<NitroxId, LockRequestBase> lockRequestsById = [];
 
@@ -48,11 +49,6 @@ public class SimulationOwnership
 
     public bool IsCarriedByCreature(NitroxId id) => carriedByCreatureIds.Contains(id);
 
-    public SimulationOwnership(IMultiplayerSession multiplayerSession, IPacketSender packetSender)
-    {
-        this.multiplayerSession = multiplayerSession;
-        this.packetSender = packetSender;
-    }
     public bool PlayerHasMinLockType(NitroxId id, SimulationLockType lockType)
     {
         if (id != null && simulatedIdsByLockType.TryGetValue(id, out SimulationLockType playerLock))
@@ -274,41 +270,56 @@ public class SimulationOwnership
             simulatedElsewhereIds.Remove(simulatedEntity.Id);
         }
 
-        if (TreatVehicleEntity(simulatedEntity.Id, isLocalPlayerNewOwner, simulatedEntity.LockType) ||
-            newerSimulationById.ContainsKey(simulatedEntity.Id))
-        {
-            return;
-        }
+        bool postponedTreatment = newerSimulationById.ContainsKey(simulatedEntity.Id);
 
         if (isLocalPlayerNewOwner)
         {
+            if (postponedTreatment)
+            {
+                // Replace with the newest grant but still need to wait for it to exist to apply ownership
+                newerSimulationById[simulatedEntity.Id] = simulatedEntity;
+                return;
+            }
             TakeOwnership(simulatedEntity.Id, simulatedEntity.LockType, simulatedEntity.ChangesPosition);
         }
-        else if (HasAnyLockType(simulatedEntity.Id))
+        else
         {
-            // The server has forcibly removed this lock from the client.  This is generally fine for
-            // transient locks because it is only broadcasting position.  However, exclusive locks may
-            // need additional cleanup (such as a person piloting a vehicle - they need to be kicked out)
-            // We can later add a forcibly removed callback but as of right now we have no use-cases for
-            // forcibly removing an exclusive lock.  Just log it if it happens....
-
-            if (HasExclusiveLock(simulatedEntity.Id))
+            if (!NitroxEntity.TryGetObjectFrom(simulatedEntity.Id, out GameObject gameObject) || postponedTreatment)
             {
-                if (IsCarriedByCreature(simulatedEntity.Id))
-                {
-                    // Expected: the creature lets go of it (StalkerShinyGrabs.LockLost, StalkerCameraGrabs.LockLost)
-                    Log.Info($"The server gave the exclusive lock on {simulatedEntity.Id}, held for a creature of this game that carries it, to {simulatedEntity.SessionId}; the creature drops it");
-                }
-                else
-                {
-                    Log.Warn($"The server has forcibly revoked an exclusive lock - this may cause undefined behaviour.  GUID: {simulatedEntity.Id}");
-                }
+                // Replace with the newest grant in case the entity is still waiting to be spawned
+                newerSimulationById[simulatedEntity.Id] = simulatedEntity;
             }
 
-            StopSimulatingEntity(simulatedEntity.Id);
-            if (EntityPositionBroadcaster.Instance)
+            if (TreatVehicleEntity(simulatedEntity.Id, gameObject, false, simulatedEntity.LockType))
             {
-                EntityPositionBroadcaster.Instance.StopWatchingEntity(simulatedEntity.Id);
+                return;
+            }
+
+            if (HasAnyLockType(simulatedEntity.Id))
+            {
+                // The server has forcibly removed this lock from the client.  This is generally fine for
+                // transient locks because it is only broadcasting position.  However, exclusive locks may
+                // need additional cleanup (such as a person piloting a vehicle - they need to be kicked out)
+                // We can later add a forcibly removed callback but as of right now we have no use-cases for
+                // forcibly removing an exclusive lock.  Just log it if it happens....
+                if (HasExclusiveLock(simulatedEntity.Id))
+                {
+                    if (IsCarriedByCreature(simulatedEntity.Id))
+                    {
+                        // Expected: the creature lets go of it (StalkerShinyGrabs.LockLost, StalkerCameraGrabs.LockLost)
+                        Log.Info($"The server gave the exclusive lock on {simulatedEntity.Id}, held for a creature of this game that carries it, to {simulatedEntity.SessionId}; the creature drops it");
+                    }
+                    else
+                    {
+                        Log.Warn($"The server has forcibly revoked an exclusive lock on {simulatedEntity.Id}, this may cause undefined behaviour.");
+                    }
+                }
+
+                StopSimulatingEntity(simulatedEntity.Id);
+                if (EntityPositionBroadcaster.Instance)
+                {
+                    EntityPositionBroadcaster.Instance.StopWatchingEntity(simulatedEntity.Id);
+                }
             }
         }
 
@@ -325,6 +336,11 @@ public class SimulationOwnership
     /// </summary>
     public void TakeOwnership(NitroxId entityId, SimulationLockType lockType, bool changesPosition)
     {
+        if (TreatVehicleEntity(entityId, true, lockType))
+        {
+            return;
+        }
+
         if (changesPosition)
         {
             EntityPositionBroadcaster.Instance.WatchEntity(entityId);
@@ -366,11 +382,16 @@ public class SimulationOwnership
 
     public bool TreatVehicleEntity(NitroxId entityId, bool isLocalPlayerNewOwner, SimulationLockType simulationLockType)
     {
-        if (!NitroxEntity.TryGetObjectFrom(entityId, out GameObject gameObject) || !IsVehicle(gameObject))
+        return NitroxEntity.TryGetObjectFrom(entityId, out GameObject gameObject) && TreatVehicleEntity(entityId, gameObject, isLocalPlayerNewOwner, simulationLockType);
+    }
+
+    public bool TreatVehicleEntity(NitroxId entityId, GameObject gameObject, bool isLocalPlayerNewOwner, SimulationLockType simulationLockType)
+    {
+        if (!gameObject || !IsVehicle(gameObject))
         {
             return false;
         }
-        
+
         MovementReplicator movementReplicator = gameObject.GetComponent<MovementReplicator>();
         if (isLocalPlayerNewOwner)
         {
@@ -438,17 +459,29 @@ public class SimulationOwnership
         }
     }
 
-    public bool IsAwaitingSpawn(NitroxId id) => newerSimulationById.ContainsKey(id);
+    // Other players' entities without an object here are kept there too
+    public bool IsAwaitingSpawn(NitroxId id) => newerSimulationById.TryGetValue(id, out SimulatedEntity pending) && IsGivenToLocalPlayer(pending);
+
+    private bool IsGivenToLocalPlayer(SimulatedEntity pending) => HasSession && IsLocalPlayer(pending.SessionId);
 
     /// <summary>
-    ///     Called when the spawn queue is done. What is left was given to the local player but never spawned here.
+    ///     Called when the spawn queue is done. What is left was given to the local player but never spawned here, or was
+    ///     made outside the queue (a bench's seat).
     /// </summary>
     public void ClearNewerSimulations()
     {
-        foreach (NitroxId id in newerSimulationById.Keys)
-        {
-            ReportMissing(id, "spawn");
-        }
+        List<SimulatedEntity> left = [.. newerSimulationById.Values.Where(IsGivenToLocalPlayer)];
         newerSimulationById.Clear();
+        foreach (SimulatedEntity pending in left)
+        {
+            if (NitroxEntity.TryGetObjectFrom(pending.Id, out _))
+            {
+                TreatSimulatedEntity(pending);
+            }
+            else
+            {
+                ReportMissing(pending.Id, "spawn");
+            }
+        }
     }
 }

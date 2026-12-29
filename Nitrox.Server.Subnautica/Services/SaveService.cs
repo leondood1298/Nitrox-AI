@@ -27,6 +27,7 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
         switch (action.Type)
         {
             case ServiceActionType.SAVE:
+                long start = Stopwatch.GetTimestamp();
                 string savePath = startOptions.Value.GetServerSavePath();
                 WorldService worldService = worldServiceProvider();
                 if (!await worldService.SaveAsync(savePath, stoppingToken))
@@ -40,7 +41,13 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
                     return;
                 }
                 ExecutePostSaveCommand();
-                BackUp(savePath);
+                logger.ZLogInformation($"Saving took {Stopwatch.GetElapsedTime(start).TotalSeconds:F3} seconds");
+
+                start = Stopwatch.GetTimestamp();
+                if (BackUp(savePath))
+                {
+                    logger.ZLogInformation($"Save backup took {Stopwatch.GetElapsedTime(start).TotalSeconds:F3} seconds");
+                }
                 break;
         }
     }
@@ -116,12 +123,12 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
     /// <summary>
     ///     Without the settings, which hold the passwords. The save queue holds the next save back until this is done.
     /// </summary>
-    private void BackUp(string saveDir)
+    private bool BackUp(string saveDir)
     {
         if (options.Value.MaxBackups < 1)
         {
             logger.ZLogInformation($"No backup was made (\"{nameof(options.Value.MaxBackups)}\" is equal to 0)");
-            return;
+            return false;
         }
 
         try
@@ -130,16 +137,18 @@ internal sealed class SaveService(Func<WorldService> worldServiceProvider, ISave
             if (!WorldBackups.IsBackupDue(saveDir, now, TimeSpan.FromMinutes(options.Value.BackupIntervalMinutes)))
             {
                 logger.ZLogTrace($"No backup yet: the last one is less than {options.Value.BackupIntervalMinutes} minutes old");
-                return;
+                return false;
             }
             WorldBackups.Create(saveDir, now);
             IReadOnlyList<string> removed = WorldBackups.Prune(saveDir, options.Value.MaxBackups, now);
             logger.ZLogInformation($"World backed up{(removed.Count > 0 ? $", {removed.Count} older backup(s) thinned out" : "")}");
+            return true;
         }
         catch (Exception ex)
         {
             logger.ZLogError(ex, $"Error while backing up world");
         }
+        return false;
     }
 
     async Task IEvent<IHibernate.SleepArgs>.OnEventAsync(IHibernate.SleepArgs args) => await QueueSaveAsync(CancellationToken.None);

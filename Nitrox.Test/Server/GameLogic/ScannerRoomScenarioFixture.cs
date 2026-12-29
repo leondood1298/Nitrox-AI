@@ -88,7 +88,7 @@ internal sealed class ScannerRoomScenarioFixture
             WorldEntityManager.AddOrUpdateGlobalRootEntity(camera);
         }
         EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, PlayerManager, Manager, NullLogger<EntitySimulation>.Instance);
-        ownershipRequestProcessor = new(Ownership, EntitySimulation, EntityRegistry, Manager);
+        ownershipRequestProcessor = new(EntitySimulation, EntityRegistry, Ownership, Manager);
         BuildingManager buildingManager = new(PacketSender, EntityRegistry, WorldEntityManager,
             Options.Create(new SubnauticaServerOptions()), Manager, NullLogger<BuildingManager>.Instance);
         placeBaseProcessor = new(buildingManager, EntitySimulation, Manager);

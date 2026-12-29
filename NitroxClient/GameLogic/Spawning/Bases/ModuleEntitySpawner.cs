@@ -45,7 +45,7 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
         }
         GameObject moduleObject = result.Get().Value;
         entityMetadataManager.ApplyMetadata(moduleObject, entity.Metadata, spawnContinues: true);
-        
+
         Optional<ItemsContainer> opContainer = InventoryContainerHelper.TryGetContainerByOwner(moduleObject);
         if (opContainer.HasValue)
         {
@@ -57,7 +57,7 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
         {
             yield return entities.SpawnBatchAsync(entity.ChildEntities.OfType<InstalledModuleEntity>().ToList<Entity>(), true);
         }
-        
+
         // A solar panel or thermal plant without stored state was just built and starts empty; filled here, that level would become real if we simulate it.
         if (entity.Metadata is not PowerSourceMetadata && moduleObject.TryGetComponent(out PowerSource powerSource) &&
             BasePowerSources.GetSourceType(powerSource) == BasePowerSourceType.UNKNOWN)
@@ -97,7 +97,10 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
             nitroxCyclops.Virtual.ReplicateConstructable(moduleObject.GetComponent<Constructable>());
         }
 
-        yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, moduleEntity.Id);
+        if (moduleEntity.ConstructedAmount >= 1f)
+        {
+            yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, moduleEntity.Id);
+        }
     }
 
     public static void ApplyModuleData(ModuleEntity moduleEntity, GameObject moduleObject, TaskResult<Optional<GameObject>> result = null)
@@ -117,7 +120,7 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
         // We need to force this state first because when we spawn constructables, they are constructed by default
         // some MonoBehaviours like TechLight need this intermediary step
         constructable.NotifyConstructedChanged(false);
-        
+
         // constructable._constructed must be the opposite value so SetState is effective
         bool constructed = moduleEntity.ConstructedAmount >= 1f;
         constructable._constructed = !constructed;
