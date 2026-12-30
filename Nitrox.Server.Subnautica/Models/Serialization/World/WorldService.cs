@@ -453,7 +453,7 @@ internal class WorldService : IHostedService
             // Scanner rooms (saves made before resources were synced don't have any)
             foreach (TrackedResource resource in pWorldData.WorldData.GameData.TrackedResources ?? [])
             {
-                resourceTrackerManager.TryAdd(resource);
+                resourceTrackerManager.AddOrUpdate(resource);
             }
             // Story progression
             storyManager.StoryGoalData = pWorldData.WorldData.GameData.StoryGoals;

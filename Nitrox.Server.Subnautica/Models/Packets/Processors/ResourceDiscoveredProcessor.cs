@@ -9,9 +9,7 @@ internal sealed class ResourceDiscoveredProcessor(ResourceTrackerManager resourc
 
     public async Task Process(AuthProcessorContext context, ResourceDiscovered packet)
     {
-        if (resourceTrackerManager.TryAdd(packet.Resource))
-        {
-            await context.SendToOthersAsync(packet);
-        }
+        resourceTrackerManager.AddOrUpdate(packet.Resource);
+        await context.SendToOthersAsync(packet);
     }
 }

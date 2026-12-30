@@ -9,13 +9,13 @@ namespace Nitrox.Test.Server.GameLogic;
 public class ResourceTrackerManagerTest
 {
     [TestMethod]
-    public void OnlyTheFirstReportOfAResourceIsNews()
+    public void KeepsTheLastPlaceOfAResource()
     {
         ResourceTrackerManager manager = new();
         TrackedResource quartz = new(new NitroxId(), new NitroxTechType("Quartz"), new NitroxVector3(1f, -2f, 3f));
 
-        manager.TryAdd(quartz).Should().BeTrue();
-        manager.TryAdd(new TrackedResource(quartz.Id, quartz.TechType, NitroxVector3.Zero)).Should().BeFalse();
+        manager.AddOrUpdate(new TrackedResource(quartz.Id, quartz.TechType, NitroxVector3.Zero));
+        manager.AddOrUpdate(quartz);
         manager.GetResources().Should().ContainSingle().Which.Should().BeSameAs(quartz);
 
         manager.Remove(quartz.Id).Should().BeTrue();

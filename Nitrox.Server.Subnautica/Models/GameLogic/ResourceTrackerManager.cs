@@ -20,11 +20,11 @@ internal sealed class ResourceTrackerManager
         }
     }
 
-    public bool TryAdd(TrackedResource resource)
+    public void AddOrUpdate(TrackedResource resource)
     {
         lock (resourcesLock)
         {
-            return resourcesById.TryAdd(resource.Id, resource);
+            resourcesById[resource.Id] = resource;
         }
     }
 
