@@ -9,7 +9,7 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, JoiningManager joiningManager, HibernateService hibernateService, BedOccupancy bedOccupancy, PlayerAnimationStates animationStates,
-    ScannerRoomManager scannerRoomManager, PlayerHandAndSeatStates handAndSeatStates, SoundLoops soundLoops, EntitySimulation entitySimulation)
+    PlayerHandAndSeatStates handAndSeatStates, SoundLoops soundLoops, EntitySimulation entitySimulation)
     : IAuthPacketProcessor<PlayerSyncFinished>
 {
     private readonly SessionManager sessionManager = sessionManager;
@@ -17,7 +17,6 @@ internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, Joinin
     private readonly HibernateService hibernateService = hibernateService;
     private readonly BedOccupancy bedOccupancy = bedOccupancy;
     private readonly PlayerAnimationStates animationStates = animationStates;
-    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly PlayerHandAndSeatStates handAndSeatStates = handAndSeatStates;
     private readonly SoundLoops soundLoops = soundLoops;
     private readonly EntitySimulation entitySimulation = entitySimulation;
@@ -55,7 +54,6 @@ internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, Joinin
         {
             await context.ReplyAsync(holdingOrSeated);
         }
-        await scannerRoomManager.SendControlGrantsAsync(context.Sender.SessionId);
         FMODActiveLoops activeLoops = soundLoops.GetActiveLoops();
         if (activeLoops.Loops.Count > 0)
         {

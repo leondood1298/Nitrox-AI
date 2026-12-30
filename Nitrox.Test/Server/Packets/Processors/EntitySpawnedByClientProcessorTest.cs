@@ -18,13 +18,13 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 [TestClass]
 public sealed class EntitySpawnedByClientProcessorTest
 {
-    private ScannerRoomScenarioFixture fixture;
+    private ServerScenarioFixture fixture;
     private WorldEntity crashFish;
 
     [TestInitialize]
     public void Init()
     {
-        fixture = new ScannerRoomScenarioFixture(connectedPlayers: new ConnectedPlayers());
+        fixture = new ServerScenarioFixture(connectedPlayers: new ConnectedPlayers());
         crashFish = new WorldEntity(new NitroxVector3(10f, -20f, 30f), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Crash"), 0, "crash", false,
                                     new NitroxId(), null);
         foreach (Player player in new[] { fixture.PlayerA, fixture.PlayerB })
@@ -273,8 +273,7 @@ public sealed class EntitySpawnedByClientProcessorTest
     private static EntitySpawnedByClientProcessor CreateProcessor(ItemClaimScenario scenario, RepairedBaseLeaks? repairedBaseLeaks = null)
     {
         EntitySimulation entitySimulation = new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager,
-            scenario.ScannerRoomManager, NullLogger<EntitySimulation>.Instance);
-        return new EntitySpawnedByClientProcessor(scenario.Players.PlayerManager, scenario.EntityRegistry, scenario.WorldEntityManager, entitySimulation, scenario.ScannerRoomManager,
-            scenario.ItemClaims, repairedBaseLeaks ?? new RepairedBaseLeaks(), NullLogger<EntitySpawnedByClientProcessor>.Instance);
+            NullLogger<EntitySimulation>.Instance);
+        return new EntitySpawnedByClientProcessor(scenario.Players.PlayerManager, scenario.EntityRegistry, scenario.WorldEntityManager, entitySimulation, scenario.ItemClaims, repairedBaseLeaks ?? new RepairedBaseLeaks(), NullLogger<EntitySpawnedByClientProcessor>.Instance);
     }
 }

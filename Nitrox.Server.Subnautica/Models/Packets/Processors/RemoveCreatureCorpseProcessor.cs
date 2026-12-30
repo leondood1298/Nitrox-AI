@@ -9,22 +9,17 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class RemoveCreatureCorpseProcessor(IPacketSender packetSender, PlayerManager playerManager,
     EntitySimulation entitySimulation, WorldEntityManager worldEntityManager,
-    ScannerRoomManager scannerRoomManager, EntityRegistry entityRegistry, ILogger<RemoveCreatureCorpseProcessor> logger) : IAuthPacketProcessor<RemoveCreatureCorpse>
+    EntityRegistry entityRegistry, ILogger<RemoveCreatureCorpseProcessor> logger) : IAuthPacketProcessor<RemoveCreatureCorpse>
 {
     private readonly IPacketSender packetSender = packetSender;
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
-    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly ILogger<RemoveCreatureCorpseProcessor> logger = logger;
 
     public async Task Process(AuthProcessorContext context, RemoveCreatureCorpse packet)
     {
-        if (scannerRoomManager.IsScannerCamera(packet.CreatureId))
-        {
-            return;
-        }
         if (!packet.DeathPosition.IsFinite() || !IsFinite(packet.DeathRotation))
         {
             logger.ZLogWarning($"Ignoring the corpse of {packet.CreatureId} from {context.Sender.Name}: its place is not finite");

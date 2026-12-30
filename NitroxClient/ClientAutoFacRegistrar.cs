@@ -159,13 +159,7 @@ namespace NitroxClient
             containerBuilder.RegisterType<FireExtinguishers>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<RemoteHeldItems>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<FireExtinguisherHolders>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<MapRoomCameras>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<MapRoomCameraPreviews>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<MapRoomCameraStates>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<MapRoomCameraDocks>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<StalkerCameraGrabs>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<ScannerRoomClientDiagnostics>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<MapRoomScans>().InstancePerLifetimeScope();
             containerBuilder.Register(_ => FMODWhitelist.Load(GameInfo.Subnautica)).InstancePerLifetimeScope();
             containerBuilder.RegisterType<FMODSystem>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<PlayerPainSounds>().InstancePerLifetimeScope();

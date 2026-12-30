@@ -15,8 +15,7 @@ public class BatteryCharges
 
     public void Changed(Battery battery, float previousCharge)
     {
-        // Scanner Room camera batteries are synced by MapRoomCameraStates; their ids do not exist on the server
-        if (!ShouldReport(previousCharge, battery.charge, battery.capacity) || battery.GetComponentInParent<MapRoomCamera>() || !battery.TryGetIdOrWarn(out NitroxId id))
+        if (!ShouldReport(previousCharge, battery.charge, battery.capacity) || !battery.TryGetIdOrWarn(out NitroxId id))
         {
             return;
         }

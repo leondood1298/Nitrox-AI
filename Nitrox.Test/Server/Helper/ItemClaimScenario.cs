@@ -7,7 +7,6 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
-using Nitrox.Test.Server.GameLogic;
 using NSubstitute;
 using ServerPlayer = Nitrox.Server.Subnautica.Models.Player;
 
@@ -27,7 +26,6 @@ internal sealed class ItemClaimScenario
     public EntityRegistry EntityRegistry { get; } = new(NullLogger<EntityRegistry>.Instance);
     public SimulationOwnershipData Ownership { get; } = new();
     public WorldEntityManager WorldEntityManager { get; }
-    public ScannerRoomManager ScannerRoomManager { get; }
     public ItemClaims ItemClaims { get; }
     public EntitySimulation EntitySimulation { get; }
     public ServerPlayer PlayerA { get; }
@@ -46,11 +44,8 @@ internal sealed class ItemClaimScenario
                                                         player.GameObjectId, NitroxTechType.None, null, null, []));
         }
         WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, Players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
-        ScannerRoomManager = ScannerRoomScenarioFixture.CreateManager(EntityRegistry, Ownership, new ScannerRoomDiagnostics(NullLogger<ScannerRoomDiagnostics>.Instance),
-            PacketSender, Players.PlayerManager, WorldEntityManager);
         ItemClaims = new ItemClaims(EntityRegistry, Players.PlayerManager, () => now);
-        EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, Players.PlayerManager, ScannerRoomManager,
-            NullLogger<EntitySimulation>.Instance);
+        EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, Players.PlayerManager, NullLogger<EntitySimulation>.Instance);
         Locker = new WorldEntity(new NitroxVector3(5, -5, 5), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("SmallLocker"), 0, "locker", false, new NitroxId(), null);
         EntityRegistry.AddOrUpdate(Locker);
     }

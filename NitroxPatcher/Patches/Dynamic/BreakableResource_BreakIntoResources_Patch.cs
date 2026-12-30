@@ -22,9 +22,6 @@ public sealed partial class BreakableResource_BreakIntoResources_Patch : NitroxP
         // Two players who break the same outcrop at the same moment would both get its resources
         Resolve<ItemSources>().Breaking(__instance);
 
-        // The server does not echo EntityDestroyed to its sender, so the local Scanner Room result is removed here
-        Resolve<MapRoomScans>().RemoveResource(destroyedId, CraftData.GetTechType(__instance.gameObject), __instance.transform.position);
-
         // Case by case handling
 
         // Sea Treaders spawn resource chunks but we don't register them on server-side as they're auto destroyed after 60s

@@ -38,6 +38,8 @@ public sealed class GlobalRootInitialSyncProcessor : InitialSyncProcessor
         AddDependency<PlayerInitialSyncProcessor>();
         AddDependency<RemotePlayerInitialSyncProcessor>();
         AddDependency<StoryGoalInitialSyncProcessor>();
+        // Scanner rooms look up the resources when their scan is restored
+        AddDependency<ResourceTrackerInitialSyncProcessor>();
 
         AddStep(WorldSettledForBuildings);
         AddStep(SpawnEntities);

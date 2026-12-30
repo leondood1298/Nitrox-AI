@@ -11,7 +11,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegistry,
-    SimulationOwnershipData simulationOwnershipData, ScannerRoomManager scannerRoomManager,
+    SimulationOwnershipData simulationOwnershipData,
     ILogger<VehicleMovementsPacketProcessor> logger, EntitySimulation? entitySimulation = null, VehicleDockingTimes? dockingTimes = null)
     : IAuthPacketProcessor<VehicleMovements>
 {
@@ -23,7 +23,6 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
 
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
-    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly ILogger<VehicleMovementsPacketProcessor> logger = logger;
 
     public async Task Process(AuthProcessorContext context, VehicleMovements packet)
@@ -34,7 +33,7 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
             return;
         }
 
-        List<(MovementData Movement, WorldEntity Entity, bool RequiresCanonicalControl)> candidates = new(packet.Data.Count);
+        List<(MovementData Movement, WorldEntity Entity)> candidates = new(packet.Data.Count);
         foreach (MovementData movementData in packet.Data)
         {
             if (!IsFiniteMovement(movementData))
@@ -45,8 +44,7 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
 
             if (entityRegistry.TryGetEntityById(movementData.Id, out WorldEntity worldEntity) && worldEntity.Transform != null)
             {
-                // A camera in a dock only moves when a player flies it out, whoever simulates it otherwise.
-                candidates.Add((movementData, worldEntity, scannerRoomManager.IsDockedCamera(worldEntity)));
+                candidates.Add((movementData, worldEntity));
                 continue;
             }
 
@@ -54,25 +52,15 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
         }
 
         int unauthorizedCount = 0;
-        int nonExclusiveScannerCount = 0;
         Task sendTask = simulationOwnershipData.ExecuteForOwner(context.Sender,
             candidates.Select(candidate => candidate.Movement.Id), ownedIds =>
             {
                 List<MovementData> acceptedMovements = new(candidates.Count);
-                foreach ((MovementData movementData, WorldEntity worldEntity, bool requiresCanonicalControl) in candidates)
+                foreach ((MovementData movementData, WorldEntity worldEntity) in candidates)
                 {
                     if (!ownedIds.Contains(movementData.Id))
                     {
                         unauthorizedCount++;
-                        continue;
-                    }
-                    if (requiresCanonicalControl &&
-                        (!simulationOwnershipData.TryGetLock(movementData.Id, out SimulationOwnershipData.PlayerLock playerLock) ||
-                         playerLock.Player != context.Sender ||
-                         playerLock.LockType != SimulationLockType.EXCLUSIVE ||
-                         !IsController(movementData.Id, context.Sender)))
-                    {
-                        nonExclusiveScannerCount++;
                         continue;
                     }
 
@@ -119,7 +107,7 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
         if (entitySimulation != null)
         {
             await entitySimulation.HandOverIfPlayerMovedAsync(context.Sender);
-            foreach ((MovementData _, WorldEntity entity, bool _) in candidates)
+            foreach ((MovementData _, WorldEntity entity) in candidates)
             {
                 await entitySimulation.HandOverIfRootMovedAsync(entity);
             }
@@ -128,14 +116,7 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
         {
             logger.ZLogWarningOnce($"Player {context.Sender.Name} sent {unauthorizedCount} movement entr{(unauthorizedCount == 1 ? "y" : "ies")} without owning the simulation lock");
         }
-        if (nonExclusiveScannerCount > 0)
-        {
-            logger.ZLogWarningOnce($"Rejected {nonExclusiveScannerCount} Scanner Room camera movement entr{(nonExclusiveScannerCount == 1 ? "y" : "ies")} from {context.Sender.Name} without exclusive control");
-        }
     }
-
-    private bool IsController(NitroxId cameraId, Player player) =>
-        scannerRoomManager.TryGetController(cameraId, out SessionId controller) && controller == player.SessionId;
 
     internal static bool IsValidMovementCount(int count) => count is > 0 and <= MAX_MOVEMENTS_PER_PACKET;
 

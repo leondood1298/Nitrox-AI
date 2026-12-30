@@ -10,6 +10,7 @@ using Nitrox.Model.Server;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
@@ -24,6 +25,7 @@ internal class WorldService : IHostedService
 {
     private readonly EntityRegistry entityRegistry;
     private readonly EscapePodManager escapePodManager;
+    private readonly ResourceTrackerManager resourceTrackerManager;
     private readonly ILogger<WorldService> logger;
     private readonly IOptions<SubnauticaServerOptions> options;
     private readonly PdaManager pdaManager;
@@ -31,8 +33,6 @@ internal class WorldService : IHostedService
 
     private readonly TaskCompletionSource<bool> hasFinishedLoadingTcs = new();
     private readonly SaveService saveService;
-    private readonly ScannerRoomDiagnostics scannerRoomDiagnostics;
-    private readonly ScannerRoomManager scannerRoomManager;
     private readonly IProgressReporter progressReporter;
     private readonly IOptions<ServerStartOptions> startOptions;
     private readonly StoryManager storyManager;
@@ -62,9 +62,8 @@ internal class WorldService : IHostedService
         TimeService timeService,
         PdaManager pdaManager,
         EscapePodManager escapePodManager,
+        ResourceTrackerManager resourceTrackerManager,
         SaveService saveService,
-        ScannerRoomDiagnostics scannerRoomDiagnostics,
-        ScannerRoomManager scannerRoomManager,
         IProgressReporter progressReporter,
         IOptions<ServerStartOptions> startOptions,
         ActiveTeleporters activeTeleporters,
@@ -83,9 +82,8 @@ internal class WorldService : IHostedService
         this.timeService = timeService;
         this.pdaManager = pdaManager;
         this.escapePodManager = escapePodManager;
+        this.resourceTrackerManager = resourceTrackerManager;
         this.saveService = saveService;
-        this.scannerRoomDiagnostics = scannerRoomDiagnostics;
-        this.scannerRoomManager = scannerRoomManager;
         this.progressReporter = progressReporter;
         this.startOptions = startOptions;
         this.activeTeleporters = activeTeleporters;
@@ -107,32 +105,20 @@ internal class WorldService : IHostedService
             return false;
         }
 
-        // A copy of every room taken at one moment, so packet handling never waits for a save
-        List<GlobalRootEntity> globalRootEntities = scannerRoomManager.DetachRooms(worldEntityManager.GetPersistentGlobalRootEntities(),
-            out IReadOnlyList<ScannerRoomSnapshot> savedRooms);
         (List<NitroxInt3> spawnedBatches, List<Entity> entities) = worldEntityManager.SnapshotForSave();
         PersistedWorldData persistedWorld = new()
         {
             WorldData = new()
             {
                 ParsedBatchCells = spawnedBatches,
-                GameData = GameData.From(pdaManager, storyManager.StoryGoalData, storyScheduler, storyManager, timeService, activeTeleporters, collectedTimeCapsules)
+                GameData = GameData.From(pdaManager, storyManager.StoryGoalData, storyScheduler, storyManager, timeService, activeTeleporters, collectedTimeCapsules, resourceTrackerManager)
             },
             PlayerData = PlayerData.From(playerManager.GetAllPlayers()),
-            GlobalRootData = GlobalRootData.From(globalRootEntities),
+            GlobalRootData = GlobalRootData.From(worldEntityManager.GetPersistentGlobalRootEntities()),
             EntityData = EntityData.From(PersistedEntities.SelectForSave(entities))
         };
         // Once files are being written the save must finish, so the stopping token is not passed on
-        bool saved = Save(persistedWorld, saveDir);
-        if (saved)
-        {
-            foreach (ScannerRoomSnapshot savedRoom in savedRooms)
-            {
-                scannerRoomDiagnostics.RecordCapturedCheckpoint("save", savedRoom.Room, ScannerRoomStateFingerprint.Create(savedRoom.Room),
-                    ScannerRoomStateFingerprint.Validate(savedRoom.Room), "serialized_snapshot");
-            }
-        }
-        return saved;
+        return Save(persistedWorld, saveDir);
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -379,7 +365,7 @@ internal class WorldService : IHostedService
 
     /// <summary>
     ///     Puts an entity whose transform is not finite at its parent or the world's origin, as it would break the object on
-    ///     every client. Scanner Room cameras are left to <see cref="ScannerRoomManager.WorldLoaded" />.
+    ///     every client.
     /// </summary>
     internal static List<(WorldEntity Entity, string Place)> HealTransformsThatAreNotFinite(IEnumerable<GlobalRootEntity> entities)
     {
@@ -392,7 +378,7 @@ internal class WorldService : IHostedService
 
         void Heal(Entity entity, Entity? parent)
         {
-            if (entity is WorldEntity { Transform: { } transform } worldEntity && !transform.IsFinite() && !ScannerRoomManager.IsCamera(entity))
+            if (entity is WorldEntity { Transform: { } transform } worldEntity && !transform.IsFinite())
             {
                 bool moved = !transform.LocalPosition.IsFinite();
                 transform.LocalPosition = moved ? NitroxVector3.Zero : transform.LocalPosition;
@@ -446,8 +432,7 @@ internal class WorldService : IHostedService
                 logger.ZLogInformation($"{repairedCrashHomes} crash homes without their crashfish make a new one when next loaded.");
             }
             RepairPlanters();
-            // Before loaded entities become available to automatic simulation.
-            scannerRoomManager.WorldLoaded();
+            EnsureMapRoomsHaveTheirParts(entityRegistry);
             LavaLarvaAttachments.DetachFromMissingVehicles(entityRegistry);
             await escapePodManager.AddKnownPodsAsync(entityRegistry.GetEntities<EscapePodEntity>());
 
@@ -465,6 +450,11 @@ internal class WorldService : IHostedService
             worldEntityManager.LoadSpawnedBatches(pWorldData.WorldData.ParsedBatchCells ?? []);
             // Pda
             pdaManager.PdaState = pWorldData.WorldData.GameData.PDAState;
+            // Scanner rooms (saves made before resources were synced don't have any)
+            foreach (TrackedResource resource in pWorldData.WorldData.GameData.TrackedResources ?? [])
+            {
+                resourceTrackerManager.AddOrUpdate(resource);
+            }
             // Story progression
             storyManager.StoryGoalData = pWorldData.WorldData.GameData.StoryGoals;
             await storyScheduler.ScheduleStoriesIfNotInPast(pWorldData.WorldData.GameData.StoryGoals.ScheduledGoals);
@@ -497,6 +487,40 @@ internal class WorldService : IHostedService
         {
             logger.ZLogWarning($"Plant {removal.Plant.Id} ({removal.Plant.TechType}) in planter {removal.Plant.ParentId} was removed: it {removal.Reason}");
             entityRegistry.RemoveEntity(removal.Plant.Id);
+        }
+    }
+
+    /// <summary>
+    ///     Scanner rooms used to be saved without docks, with the docked cameras directly in the room, and cameras without a battery.
+    /// </summary>
+    internal static void EnsureMapRoomsHaveTheirParts(EntityRegistry entityRegistry)
+    {
+        int lastCameraNumber = entityRegistry.GetAllEntities().Select(entity => (entity.Metadata as MapRoomCameraMetadata)?.CameraNumber ?? 0).DefaultIfEmpty().Max();
+        foreach (MapRoomEntity mapRoom in entityRegistry.GetEntities<MapRoomEntity>())
+        {
+            if (mapRoom.ChildEntities.OfType<PathBasedChildEntity>().Any(part => part.Path.StartsWith("dockingPoint", StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            int dockedCameras = mapRoom.ChildEntities.OfType<GlobalRootEntity>().Count();
+            foreach (Entity oldPart in mapRoom.ChildEntities.Where(child => child is GlobalRootEntity or PathBasedChildEntity).ToList())
+            {
+                entityRegistry.RemoveEntity(oldPart.Id);
+            }
+            List<Entity> parts = MapRoomEntity.CreateDefaultChildren(mapRoom.Id, lastCameraNumber);
+            // The cameras which were not docked are still in the world or in an inventory
+            foreach (Entity emptyDock in parts.Skip(dockedCameras))
+            {
+                emptyDock.ChildEntities.Clear();
+            }
+            parts.ForEach(entityRegistry.AddOrUpdate);
+            lastCameraNumber += dockedCameras;
+        }
+
+        foreach (Entity camera in entityRegistry.GetAllEntities().Where(entity => entity.TechType?.Name == "MapRoomCamera" && !entity.ChildEntities.OfType<InstalledBatteryEntity>().Any()))
+        {
+            entityRegistry.AddOrUpdate(new InstalledBatteryEntity(0, new NitroxId(), new NitroxTechType("Battery"), null, camera.Id, []));
         }
     }
 
@@ -600,7 +624,8 @@ internal class WorldService : IHostedService
                 {
                     PDAState = new PdaStateData(),
                     StoryGoals = new StoryGoalData(),
-                    StoryTiming = new StoryTimingData()
+                    StoryTiming = new StoryTimingData(),
+                    TrackedResources = []
                 },
                 ParsedBatchCells = []
             },

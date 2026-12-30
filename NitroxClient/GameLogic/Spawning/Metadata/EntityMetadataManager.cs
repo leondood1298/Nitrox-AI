@@ -18,7 +18,7 @@ public class EntityMetadataManager
     /// As it takes some time spawning lots of entities, it can happen that we receive metadata updates for those which are still in the queue.
     /// Therefore we list the updates which happened while we didn't have the said objects loaded
     /// </summary>
-    // Kept per kind, as an entity can get more than one (a Scanner Room gets its own and its fabricator's)
+    // Kept per kind, as an entity can get more than one (a creature gets its own and its infection, leash or size)
     private readonly Dictionary<NitroxId, Dictionary<Type, EntityMetadata>> newerMetadataById = new();
 
     public EntityMetadataManager(IEnumerable<IEntityMetadataExtractor> extractors, IEnumerable<IEntityMetadataProcessor> processors)

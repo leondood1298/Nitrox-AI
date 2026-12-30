@@ -1,13 +1,16 @@
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class EntityReparentedProcessor(EntityRegistry entityRegistry, ItemClaims itemClaims, ILogger<EntityReparentedProcessor> logger) : IAuthPacketProcessor<EntityReparented>
+internal sealed class EntityReparentedProcessor(EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, ItemClaims itemClaims, ILogger<EntityReparentedProcessor> logger)
+    : IAuthPacketProcessor<EntityReparented>
 {
     private readonly EntityRegistry entityRegistry = entityRegistry;
+    private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly ItemClaims itemClaims = itemClaims;
     private readonly ILogger<EntityReparentedProcessor> logger = logger;
 
@@ -18,7 +21,7 @@ internal sealed class EntityReparentedProcessor(EntityRegistry entityRegistry, I
             logger.ZLogError($"Couldn't find entity for {packet.Id}");
             return;
         }
-        if (!entityRegistry.TryGetEntityById(packet.NewParentId, out Entity parentEntity))
+        if (packet.NewParentId != null && !entityRegistry.TryGetEntityById(packet.NewParentId, out Entity _))
         {
             logger.ZLogError($"Couldn't find parent entity for {packet.NewParentId}");
             return;
@@ -34,6 +37,10 @@ internal sealed class EntityReparentedProcessor(EntityRegistry entityRegistry, I
         }
 
         entityRegistry.ReparentEntity(packet.Id, packet.NewParentId);
+        if (packet.NewParentId == null && entity is WorldEntity worldEntity)
+        {
+            worldEntityManager.TrackEntityInTheWorld(worldEntity);
+        }
         await context.SendToOthersAsync(packet);
     }
 }

@@ -25,7 +25,7 @@ public sealed class BasePowerDiagnosticsTest
     [TestMethod]
     public async Task RejectedConsumptionDoesNotWriteAWarningPerPacket()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ModuleEntity source = AddSolarPanel(scenario);
         List<(LogLevel Level, string Message)> processorLog = [];
         List<(LogLevel Level, string Message)> diagnosticsLog = [];
@@ -50,7 +50,7 @@ public sealed class BasePowerDiagnosticsTest
     [TestMethod]
     public async Task RejectedUpdatesAreThinnedOutAndNameTheRealOwner()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ModuleEntity source = AddSolarPanel(scenario);
         source.Metadata = new PowerSourceMetadata(30f, 0f, BasePowerSourceType.SOLAR);
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.TRANSIENT));
@@ -58,7 +58,7 @@ public sealed class BasePowerDiagnosticsTest
         List<(LogLevel Level, string Message)> diagnosticsLog = [];
         BasePowerDiagnostics diagnostics = new(LogSubstitute.Capturing<BasePowerDiagnostics>(diagnosticsLog), scenario.Ownership);
         EntityMetadataUpdateProcessor processor = new(new PlayerManager(null!, null!, null!, NullLogger<PlayerManager>.Instance), scenario.EntityRegistry,
-            scenario.Ownership, scenario.Manager, CreateManager(scenario, diagnostics), scenario.WorldEntityManager, scenario.EntitySimulation, scenario.ItemClaims,
+            scenario.Ownership, CreateManager(scenario, diagnostics), scenario.WorldEntityManager, scenario.EntitySimulation, scenario.ItemClaims,
             LogSubstitute.Capturing<EntityMetadataUpdateProcessor>(processorLog));
 
         // Player B wrongly believes it simulates the source and reports its level once a second.
@@ -82,7 +82,7 @@ public sealed class BasePowerDiagnosticsTest
     [TestMethod]
     public async Task HandingASourceBackIsRecordedWithWhoHasItNow()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ModuleEntity source = AddSolarPanel(scenario);
         source.Metadata = new PowerSourceMetadata(60f, 0f, BasePowerSourceType.SOLAR);
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.TRANSIENT));
@@ -107,11 +107,11 @@ public sealed class BasePowerDiagnosticsTest
     [TestMethod]
     public void HandBackOfSomethingThatIsNoPowerSourceIsNotBasePower()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         List<(LogLevel Level, string Message)> log = [];
         BasePowerDiagnostics diagnostics = new(LogSubstitute.Capturing<BasePowerDiagnostics>(log), scenario.Ownership);
 
-        diagnostics.RecordHandBack(scenario.Room, scenario.PlayerA.SessionId, true, true);
+        diagnostics.RecordHandBack(new MapRoomEntity(new NitroxId(), new NitroxId(), new NitroxInt3(4, -2, 9)), scenario.PlayerA.SessionId, true, true);
         diagnostics.RecordHandBack(AddSolarPanel(scenario), scenario.PlayerA.SessionId, true, true);
 
         log.Should().BeEmpty("the hand-back request is the same for every entity; only power sources belong in this log");
@@ -210,7 +210,6 @@ public sealed class BasePowerDiagnosticsTest
             diagnostics.RecordAccepted(sourceId, owner, new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR));
             diagnostics.RecordRejected(sourceId, consumer, new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR), "sender does not own source simulation");
             diagnostics.RecordConsumption(sourceId, consumer, owner, 1f, ConsumptionRoute.FORWARD_TO_SIMULATOR, null, "");
-            diagnostics.RecordMark("step-1");
         };
 
         record.Should().NotThrow();
@@ -232,10 +231,10 @@ public sealed class BasePowerDiagnosticsTest
         diagnostics.DescribeOwner(new NitroxId()).Should().Be(BasePowerDiagnostics.NO_OWNER);
     }
 
-    private static BasePowerManager CreateManager(ScannerRoomScenarioFixture scenario, BasePowerDiagnostics diagnostics) =>
+    private static BasePowerManager CreateManager(ServerScenarioFixture scenario, BasePowerDiagnostics diagnostics) =>
         new(scenario.EntityRegistry, scenario.Ownership, diagnostics, NullLogger<BasePowerManager>.Instance);
 
-    private static ModuleEntity AddSolarPanel(ScannerRoomScenarioFixture scenario)
+    private static ModuleEntity AddSolarPanel(ServerScenarioFixture scenario)
     {
         ModuleEntity source = ModuleEntity.MakeEmpty();
         source.Id = new NitroxId();

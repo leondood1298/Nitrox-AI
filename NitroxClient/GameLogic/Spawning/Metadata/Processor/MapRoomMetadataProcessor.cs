@@ -1,3 +1,4 @@
+using Nitrox.Model.Subnautica.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using NitroxClient.GameLogic.Spawning.Metadata.Processor.Abstract;
 using UnityEngine;
@@ -8,11 +9,19 @@ public class MapRoomMetadataProcessor : EntityMetadataProcessor<MapRoomMetadata>
 {
     public override void ProcessMetadata(GameObject gameObject, MapRoomMetadata metadata)
     {
-        if (!gameObject.TryGetComponent(out MapRoomFunctionality mapRoom))
+        if (!gameObject.TryGetComponent(out MapRoomFunctionality mapRoomFunctionality))
         {
-            Log.Error($"Could not find MapRoomFunctionality on {gameObject.name}");
+            Log.Warn($"[{nameof(MapRoomMetadataProcessor)}] No MapRoomFunctionality component found on {gameObject.name}");
             return;
         }
-        Resolve<MapRoomScans>().ApplyMetadata(mapRoom, metadata);
+
+        // Depends on the room's upgrades, which may have been added just now
+        mapRoomFunctionality.UpdateScanRangeAndInterval();
+        mapRoomFunctionality.StartScanning(metadata.TypeToScan.ToUnity());
+        float elapsedTime = DayNightCycle.main.timePassedAsFloat - metadata.StartTime;
+        mapRoomFunctionality.numNodesScanned = Mathf.Max(0, Mathf.FloorToInt(elapsedTime / mapRoomFunctionality.scanInterval));
+
+        uGUI_MapRoomScanner scanner = mapRoomFunctionality.GetComponentInChildren<uGUI_MapRoomScanner>(true);
+        scanner.UpdateGUIState();
     }
 }

@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System.Linq;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Bases;
@@ -25,18 +25,17 @@ internal abstract class BuildingProcessor<T>(BuildingManager buildingManager, En
     }
 
     /// <summary>
-    ///     Attempts to acquire simulation ownership on <paramref name="entity" /> for <paramref name="player" />, and
-    ///     on the children that are simulated with it (the cameras that come with a Scanner Room).
+    ///     Attempts to acquire simulation ownership on <paramref name="entity" /> for <paramref name="player" />.
     ///     If the attempt is successful, it will be notified to all players.
     ///     Otherwise, nothing will happen.
     /// </summary>
     protected async Task TryClaimBuildPieceAsync(AuthProcessorContext context, Entity entity)
     {
         ArgumentNullException.ThrowIfNull(entitySimulation);
-        List<SimulatedEntity> simulatedEntities = [.. entitySimulation.TryAcquireEntity(context.Sender, entity, true)];
-        if (simulatedEntities.Count > 0)
+        SimulatedEntity? simulatedEntity = entitySimulation.TryAcquireEntity(context.Sender, entity, false).FirstOrDefault();
+        if (simulatedEntity != null)
         {
-            SimulationOwnershipChange ownershipChangePacket = new(simulatedEntities);
+            SimulationOwnershipChange ownershipChangePacket = new(simulatedEntity);
             await context.SendToAllAsync(ownershipChangePacket);
         }
     }

@@ -17,8 +17,10 @@ internal sealed class GameData
 
     public List<CollectedTimeCapsule> CollectedTimeCapsules { get; set; } = [];
 
+    public List<TrackedResource>? TrackedResources { get; set; }
+
     public static GameData From(PdaManager pdaManager, StoryGoalData storyGoals, StoryScheduler storyScheduler, StoryManager storyManager, TimeService timeService, ActiveTeleporters activeTeleporters,
-        CollectedTimeCapsules collectedTimeCapsules)
+        CollectedTimeCapsules collectedTimeCapsules, ResourceTrackerManager resourceTrackerManager)
     {
         return new GameData
         {
@@ -26,7 +28,8 @@ internal sealed class GameData
             StoryGoals = StoryGoalData.From(storyGoals, storyScheduler),
             StoryTiming = StoryTimingData.From(storyManager, timeService),
             ActiveTeleporters = activeTeleporters.GetAll(),
-            CollectedTimeCapsules = collectedTimeCapsules.GetAll()
+            CollectedTimeCapsules = collectedTimeCapsules.GetAll(),
+            TrackedResources = resourceTrackerManager.GetResources()
         };
     }
 }

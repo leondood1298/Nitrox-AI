@@ -23,15 +23,13 @@ public sealed class StalkerCameraGrabsTest
     private readonly FakeStalker stalker = new();
     private readonly IMultiplayerSession multiplayerSession = Substitute.For<IMultiplayerSession>();
     private readonly SimulationOwnership simulationOwnership;
-    private readonly MapRoomCameras cameras;
     private readonly StalkerCameraGrabs grabs;
 
     public StalkerCameraGrabsTest()
     {
         multiplayerSession.Reservation.Returns(new MultiplayerSessionReservation(localSession));
         simulationOwnership = new SimulationOwnership(multiplayerSession, packetSender);
-        cameras = new MapRoomCameras(packetSender, multiplayerSession, simulationOwnership, new ScannerRoomClientDiagnostics());
-        grabs = new StalkerCameraGrabs(simulationOwnership, cameras);
+        grabs = new StalkerCameraGrabs(simulationOwnership);
     }
 
     [TestMethod]
@@ -44,8 +42,31 @@ public sealed class StalkerCameraGrabsTest
         simulationOwnership.ReceivedSimulationLockResponse(cameraId, true, SimulationLockType.EXCLUSIVE);
 
         Assert.AreEqual(1, stalker.PickedUp);
-        Assert.IsTrue(grabs.MayPickUp(stalker, cameraId), "With the lock the game is not held back again.");
+        Assert.IsTrue(simulationOwnership.HasAnyLockType(cameraId));
+        Assert.IsFalse(simulationOwnership.HasExclusiveLock(cameraId), "Any player may still take control of the camera.");
+        CollectionAssert.AreEqual(new[] { SimulationLockType.EXCLUSIVE, SimulationLockType.TRANSIENT }, LockRequests());
+    }
+
+    [TestMethod]
+    public void StalkerAsksForTheLockOnceWhileItWaitsNextToTheCamera()
+    {
+        // The game tries to pick the camera up every frame while the Stalker is close to it
+        grabs.MayPickUp(stalker, cameraId);
+        grabs.MayPickUp(stalker, cameraId);
+
         Assert.AreEqual(1, LockRequests().Length);
+    }
+
+    [TestMethod]
+    public void StalkerLeavesTheLockOfACameraTheLocalPlayerControls()
+    {
+        simulationOwnership.SimulateEntity(cameraId, SimulationLockType.EXCLUSIVE);
+
+        Assert.IsTrue(grabs.MayPickUp(stalker, cameraId));
+        grabs.Dropped(cameraId);
+
+        Assert.IsTrue(simulationOwnership.HasExclusiveLock(cameraId));
+        Assert.AreEqual(0, LockRequests().Length);
     }
 
     [TestMethod]
@@ -57,7 +78,6 @@ public sealed class StalkerCameraGrabsTest
         simulationOwnership.ReceivedSimulationLockResponse(cameraId, false, SimulationLockType.EXCLUSIVE);
 
         Assert.AreEqual((0, 1), (stalker.PickedUp, stalker.Forgotten));
-        Assert.IsTrue(cameras.CanSelectForControl(cameraId), "A refusal says nothing about who controls the camera.");
     }
 
     [TestMethod]
@@ -73,15 +93,15 @@ public sealed class StalkerCameraGrabsTest
     }
 
     [TestMethod]
-    public void StalkerThatDropsTheCameraGivesTheLockBack()
+    public void StalkerThatDroppedTheCameraHasNothingToDropWhenAPlayerTakesItLater()
     {
         grabs.MayPickUp(stalker, cameraId);
         simulationOwnership.ReceivedSimulationLockResponse(cameraId, true, SimulationLockType.EXCLUSIVE);
 
         grabs.Dropped(cameraId);
-        grabs.Dropped(cameraId);
+        grabs.LockLost(cameraId);
 
-        CollectionAssert.AreEqual(new[] { SimulationLockType.EXCLUSIVE, SimulationLockType.TRANSIENT }, LockRequests(), "Once: the lock of a camera no Stalker of this client carries is not this class's to give back.");
+        Assert.AreEqual(0, stalker.Dropped);
     }
 
     [TestMethod]
@@ -89,21 +109,20 @@ public sealed class StalkerCameraGrabsTest
     {
         grabs.MayPickUp(stalker, cameraId);
         simulationOwnership.ReceivedSimulationLockResponse(cameraId, true, SimulationLockType.EXCLUSIVE);
-        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameras, grabs, null!, null!);
+        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, grabs, null!, null!);
 
         // The server gave the camera to a player who asked for it, and says so like for any entity.
         await processor.Process(null!, new SimulationOwnershipChange(cameraId, (SessionId)(ushort)2, SimulationLockType.EXCLUSIVE));
 
         Assert.AreEqual(1, stalker.Dropped);
         Assert.IsFalse(simulationOwnership.HasAnyLockType(cameraId));
-        Assert.AreEqual(1, LockRequests().Length, "There is no lock left to give back.");
     }
 
     [TestMethod]
     public async Task ChangeOfOwnershipOfSomethingNoStalkerCarriesIsNothingToAStalker()
     {
         simulationOwnership.SimulateEntity(cameraId, SimulationLockType.TRANSIENT);
-        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameras, grabs, null!, null!);
+        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, grabs, null!, null!);
 
         await processor.Process(null!, new SimulationOwnershipChange(cameraId, (SessionId)(ushort)2, SimulationLockType.EXCLUSIVE));
 
@@ -119,21 +138,7 @@ public sealed class StalkerCameraGrabsTest
         simulationOwnership.ReceivedSimulationLockResponse(cameraId, true, SimulationLockType.EXCLUSIVE);
 
         Assert.IsFalse(simulationOwnership.HasExclusiveLock(cameraId));
-        Assert.IsFalse(simulationOwnership.IsCarriedByCreature(cameraId));
         CollectionAssert.AreEqual(new[] { SimulationLockType.EXCLUSIVE, SimulationLockType.TRANSIENT }, LockRequests());
-    }
-
-    [TestMethod]
-    public void StalkerUnloadedAfterTheSessionEndedDropsTheCameraWithoutAskingTheServer()
-    {
-        grabs.MayPickUp(stalker, cameraId);
-        simulationOwnership.ReceivedSimulationLockResponse(cameraId, true, SimulationLockType.EXCLUSIVE);
-        // Quitting to the main menu: the session is cleared before the game unloads its creatures
-        multiplayerSession.Reservation.Returns((MultiplayerSessionReservation)null!);
-
-        grabs.Dropped(cameraId);
-
-        CollectionAssert.AreEqual(new[] { SimulationLockType.EXCLUSIVE }, LockRequests());
     }
 
     private SimulationLockType[] LockRequests() =>

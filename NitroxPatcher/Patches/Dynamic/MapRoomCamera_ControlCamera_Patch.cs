@@ -1,26 +1,21 @@
 using System.Reflection;
-using NitroxClient.GameLogic;
+using Nitrox.Model.DataStructures;
+using NitroxClient.MonoBehaviours;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Entering a camera's view takes its exclusive lock, which the screen patches asked for; everybody else is told who controls it.
+/// Broadcasts the position of the camera the local player controls. A docked one only moves once it leaves its dock (see <see cref="MapRoomCameraDocking_UndockCamera_Patch"/>).
 /// </summary>
 public sealed partial class MapRoomCamera_ControlCamera_Patch : NitroxPatch, IDynamicPatch
 {
-    private static readonly MethodInfo TARGET_METHOD = Reflect.Method((MapRoomCamera t) => t.ControlCamera(null));
+    private static readonly MethodInfo TARGET_METHOD = Reflect.Method((MapRoomCamera t) => t.ControlCamera(default));
 
-    public static bool Prefix(MapRoomCamera __instance, MapRoomScreen screen, out bool __state)
+    public static void Postfix(MapRoomCamera __instance)
     {
-        __state = Resolve<MapRoomCameras>().MayEnterView(__instance, screen);
-        return __state;
-    }
-
-    public static void Postfix(MapRoomCamera __instance, bool __state)
-    {
-        if (__state)
+        if (!__instance.dockingPoint && __instance.TryGetIdOrWarn(out NitroxId id))
         {
-            Resolve<MapRoomCameras>().ControlStarted(__instance);
+            EntityPositionBroadcaster.Instance.WatchEntity(id);
         }
     }
 }

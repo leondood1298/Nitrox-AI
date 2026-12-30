@@ -11,7 +11,7 @@ public sealed class SimulationOwnershipRequestProcessorTest
     public async Task LockRequestForSomethingThatIsNotAWorldEntityIsStillGranted()
     {
         // The fabricator in a Cyclops or lifepod is a child entity. Players take turns on it with an exclusive lock.
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         NitroxId fabricatorId = new("00000000-0000-0000-0000-000000000901");
 
         Assert.IsTrue((await scenario.RequestOwnershipAsync(scenario.PlayerA, fabricatorId, SimulationLockType.EXCLUSIVE)).LockAcquired);

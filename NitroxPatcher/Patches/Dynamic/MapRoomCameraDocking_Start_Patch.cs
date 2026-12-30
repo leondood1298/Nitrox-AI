@@ -3,8 +3,7 @@ using System.Reflection;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The game only gives the dock a new camera here. A room's cameras are entities the server sends, made once by the
-///     player who builds the room (<see cref="NitroxClient.GameLogic.MapRoomCameraDocks.CreateDefaultCameras" />).
+/// The game gives a dock a new camera every time it loads. Cameras are entities, so they are spawned by Nitrox instead.
 /// </summary>
 public sealed partial class MapRoomCameraDocking_Start_Patch : NitroxPatch, IDynamicPatch
 {

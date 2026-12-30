@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 
 namespace Nitrox.Model.Subnautica.Helper;
 
@@ -91,8 +90,6 @@ public static class SimulationWhitelist
     /// </summary>
     private static readonly HashSet<NitroxTechType> utilityWhitelist = [
         TechType.CrashHome.ToDto(),
-        // For its battery, health and dock recharge; only a player flying it moves it
-        TechType.MapRoomCamera.ToDto(),
     ];
 
     // For now there's an hypothesis that these Entities must be top-level (ParentId == null)
@@ -101,8 +98,6 @@ public static class SimulationWhitelist
         // Reefbacks host creatures as children. These creatures have their LargeWorldEntity disabled, which means they only dispawn when the parent Reefback dispawns.
         // Thus they're are so connected to it that we can assume taking ownership on a Reefback is equivalent to taking it on its children.
         typeof(ReefbackEntity),
-        // A Scanner Room hosts its docked cameras, which are recharged by whoever simulates them.
-        typeof(MapRoomEntity),
     ];
 
     // A due respawner's client asks for its lock itself (CreatureRespawnEntitySpawner); a background lock would refuse it

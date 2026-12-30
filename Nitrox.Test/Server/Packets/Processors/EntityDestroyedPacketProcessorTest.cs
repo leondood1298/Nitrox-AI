@@ -75,7 +75,7 @@ public sealed class EntityDestroyedPacketProcessorTest
         WorldEntity biter = new(new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Biter"), 0, "biter", true, new NitroxId(), null);
         scenario.EntityRegistry.AddOrUpdate(biter);
         RemoveCreatureCorpseProcessor corpseProcessor = new(scenario.PacketSender, scenario.Players.PlayerManager, CreateEntitySimulation(scenario), scenario.WorldEntityManager,
-                                                            scenario.ScannerRoomManager, scenario.EntityRegistry, NullLogger<RemoveCreatureCorpseProcessor>.Instance);
+                                                            scenario.EntityRegistry, NullLogger<RemoveCreatureCorpseProcessor>.Instance);
         await corpseProcessor.Process(scenario.Context(scenario.PlayerA), new RemoveCreatureCorpse(biter.Id, new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity));
 
         await processor.Process(scenario.Context(scenario.PlayerA), new EntityDestroyed(biter.Id));
@@ -86,14 +86,13 @@ public sealed class EntityDestroyedPacketProcessorTest
     }
 
     private static EntitySimulation CreateEntitySimulation(ItemClaimScenario scenario) =>
-        new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager, scenario.ScannerRoomManager,
-            NullLogger<EntitySimulation>.Instance);
+        new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager, NullLogger<EntitySimulation>.Instance);
 
     private static EntityDestroyedPacketProcessor CreateProcessor(ItemClaimScenario scenario)
     {
         EntitySimulation entitySimulation = new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager,
-            scenario.ScannerRoomManager, NullLogger<EntitySimulation>.Instance);
-        return new EntityDestroyedPacketProcessor(scenario.Players.PlayerManager, entitySimulation, scenario.WorldEntityManager, scenario.ScannerRoomManager, scenario.EntityRegistry,
+            NullLogger<EntitySimulation>.Instance);
+        return new EntityDestroyedPacketProcessor(scenario.Players.PlayerManager, entitySimulation, scenario.WorldEntityManager, scenario.EntityRegistry,
             scenario.ItemClaims, scenario.Ownership, NullLogger<EntityDestroyedPacketProcessor>.Instance);
     }
 

@@ -83,8 +83,7 @@ public class RemoveCreatureCorpseProcessorTest
     private static RemoveCreatureCorpseProcessor CreateProcessor(ItemClaimScenario scenario)
     {
         EntitySimulation entitySimulation = new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager,
-            scenario.ScannerRoomManager, NullLogger<EntitySimulation>.Instance);
-        return new RemoveCreatureCorpseProcessor(scenario.PacketSender, scenario.Players.PlayerManager, entitySimulation, scenario.WorldEntityManager, scenario.ScannerRoomManager,
-            scenario.EntityRegistry, NullLogger<RemoveCreatureCorpseProcessor>.Instance);
+            NullLogger<EntitySimulation>.Instance);
+        return new RemoveCreatureCorpseProcessor(scenario.PacketSender, scenario.Players.PlayerManager, entitySimulation, scenario.WorldEntityManager, scenario.EntityRegistry, NullLogger<RemoveCreatureCorpseProcessor>.Instance);
     }
 }

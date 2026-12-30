@@ -9,7 +9,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager, EntitySimulation entitySimulation,
-    WorldEntityManager worldEntityManager, ScannerRoomManager scannerRoomManager, EntityRegistry entityRegistry, ItemClaims itemClaims,
+    WorldEntityManager worldEntityManager, EntityRegistry entityRegistry, ItemClaims itemClaims,
     SimulationOwnershipData simulationOwnershipData, ILogger<EntityDestroyedPacketProcessor> logger)
     : IAuthPacketProcessor<EntityDestroyed>
 {
@@ -18,7 +18,6 @@ internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
-    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly ItemClaims itemClaims = itemClaims;
 
@@ -37,8 +36,6 @@ internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager
             logger.ZLogInformation($"[VDK1] {DescribeVehicleDestruction(destroyedVehicle, context.Sender.Name, simulationOwnershipData.GetPlayerForLock(destroyedVehicle.Id)?.Name)}");
         }
 
-        // First, so players hear that a camera lost its controller and dock before they hear that it is gone.
-        await scannerRoomManager.EntityRemovedAsync(context.Sender, packet.Id);
         entitySimulation.EntityDestroyed(packet.Id);
 
         if (worldEntityManager.TryDestroyEntity(packet.Id, out Entity? entity))

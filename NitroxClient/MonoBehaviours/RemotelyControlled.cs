@@ -191,6 +191,10 @@ public class RemotelyControlled : MonoBehaviour
         {
             return gameObject.AddComponent<RemotelyControlledPipeFloater>();
         }
+        if (gameObject.GetComponent<MapRoomCamera>())
+        {
+            return gameObject.AddComponent<RemotelyControlledMapRoomCamera>();
+        }
         return gameObject.AddComponent<RemotelyControlled>();
     }
 }

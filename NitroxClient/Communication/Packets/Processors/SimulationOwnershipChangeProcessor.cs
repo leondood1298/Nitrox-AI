@@ -8,7 +8,6 @@ namespace NitroxClient.Communication.Packets.Processors;
 
 internal sealed class SimulationOwnershipChangeProcessor(
     SimulationOwnership simulationOwnershipManager,
-    MapRoomCameras mapRoomCameras,
     StalkerCameraGrabs stalkerCameraGrabs,
     CreatureInfections creatureInfections,
     Entities entities,
@@ -17,7 +16,6 @@ internal sealed class SimulationOwnershipChangeProcessor(
     : IClientPacketProcessor<SimulationOwnershipChange>
 {
     private readonly SimulationOwnership simulationOwnershipManager = simulationOwnershipManager;
-    private readonly MapRoomCameras mapRoomCameras = mapRoomCameras;
     private readonly StalkerCameraGrabs stalkerCameraGrabs = stalkerCameraGrabs;
     private readonly CreatureInfections creatureInfections = creatureInfections;
     private readonly Entities entities = entities;
@@ -52,8 +50,7 @@ internal sealed class SimulationOwnershipChangeProcessor(
             }
             if (lockLost)
             {
-                // Without the lock the player leaves a Scanner Room camera's view, and a Stalker lets go of what it carries
-                mapRoomCameras.LockLost(simulatedEntity.Id);
+                // Without the lock a Stalker lets go of what it carries
                 stalkerCameraGrabs.LockLost(simulatedEntity.Id);
                 stalkerShinyGrabs?.LockLost(simulatedEntity.Id);
             }

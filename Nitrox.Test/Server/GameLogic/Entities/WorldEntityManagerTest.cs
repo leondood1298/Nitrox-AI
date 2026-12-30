@@ -118,7 +118,7 @@ public sealed class WorldEntityManagerTest
         room.Transform.SetParent(baseEntity.Transform, false);
         camera.Transform.SetParent(room.Transform, false);
         registry.AddEntitiesIgnoringDuplicate([baseEntity]);
-        // The undock changes only the entity tree, as ScannerRoomManager does.
+        // The undock changes only the entity tree.
         room.ChildEntities.Remove(camera);
         camera.ParentId = null;
 

@@ -1,7 +1,6 @@
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours.Cyclops;
-using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Packets;
 using Nitrox.Model.Subnautica.DataStructures;
@@ -15,15 +14,10 @@ public class PlayerMovementBroadcaster : MonoBehaviour
     private LocalPlayer localPlayer;
     private readonly PlayerMovementThrottle movementThrottle = new();
     private readonly PlayerMovementThrottle inCyclopsThrottle = new();
-    private ScannerRoomClientDiagnostics scannerRoomDiagnostics;
-    private bool scannerAnchorActive;
-    private MapRoomCamera scannerAnchorCamera;
-    private NitroxId? scannerAnchorCameraId;
 
     public void Awake()
     {
         localPlayer = this.Resolve<LocalPlayer>();
-        scannerRoomDiagnostics = this.Resolve<ScannerRoomClientDiagnostics>();
     }
 
     public void Update()
@@ -41,42 +35,34 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             return;
         }
 
-        MapRoomCamera scannerCamera = uGUI_CameraDrone.main ? uGUI_CameraDrone.main.GetCamera() : null;
-        bool scannerCameraActive = scannerCamera;
-        RecordScannerAnchorTransition(scannerCamera);
-        PlayerMovementBroadcastMode broadcastMode = GetBroadcastMode(MainCameraControl.main.isActiveAndEnabled,
-            uGUI_CameraCyclops.main.content.activeSelf, scannerCameraActive);
-        if (broadcastMode == PlayerMovementBroadcastMode.SUPPRESSED)
+        // Freecam does disable main camera control
+        // But it's also disabled when driving the cyclops through a cyclops camera (content.activeSelf is only true when controlling through a cyclops camera)
+        // and when controlling a scanner room camera
+        bool isControllingMapRoomCamera = uGUI_CameraDrone.main.GetCamera();
+        if (!MainCameraControl.main.isActiveAndEnabled &&
+            !uGUI_CameraCyclops.main.content.activeSelf && !isControllingMapRoomCamera)
         {
             return;
         }
 
-        if (broadcastMode != PlayerMovementBroadcastMode.SCANNER_CAMERA_ANCHOR && BroadcastPlayerInCyclopsMovement())
+        if (BroadcastPlayerInCyclopsMovement())
         {
             return;
         }
 
-        if (broadcastMode != PlayerMovementBroadcastMode.SCANNER_CAMERA_ANCHOR && Player.main.isPiloting)
+        // The game counts controlling a scanner room camera as piloting, but the player remains in front of the screen
+        if (Player.main.isPiloting && !isControllingMapRoomCamera)
         {
             return;
         }
 
-        BroadcastPlayerMovement(broadcastMode == PlayerMovementBroadcastMode.SCANNER_CAMERA_ANCHOR);
-    }
-
-    private void BroadcastPlayerMovement(bool pinAtScannerConsole)
-    {
         Vector3 currentPosition = Player.main.transform.position;
-        Vector3 playerVelocity = GetBroadcastVelocity(pinAtScannerConsole, Player.main.playerController.velocity);
+        Vector3 playerVelocity = Player.main.playerController.velocity;
 
-        // Scanner control moves SNCameraRoot to the drone, not the player. Keep the remote avatar
-        // at the physical console instead of publishing the drone's view rotation.
-        Quaternion bodyRotation = pinAtScannerConsole
-            ? Player.main.transform.rotation
-            : MainCameraControl.main.viewModel.transform.rotation;
-        Quaternion aimingRotation = pinAtScannerConsole
-            ? bodyRotation
-            : Player.main.camRoot.GetAimingTransform().rotation;
+        // IDEA: possibly only CameraRotation is of interest, because bodyrotation is extracted from that.
+        Quaternion bodyRotation = MainCameraControl.main.viewModel.transform.rotation;
+        // Aiming only turns the scanner room camera while controlling one
+        Quaternion aimingRotation = isControllingMapRoomCamera ? bodyRotation : Player.main.camRoot.GetAimingTransform().rotation;
 
         // World rotations, inside a base too: the server gives the body rotation back on joining as a world rotation
         if (!movementThrottle.ShouldSend(currentPosition.ToDto(), bodyRotation.ToDto(), aimingRotation.ToDto(), playerVelocity.magnitude, Time.unscaledTime))
@@ -88,67 +74,6 @@ public class PlayerMovementBroadcaster : MonoBehaviour
 
     // A kicked client stays in the world behind its message with no session
     internal static bool IsInSession(bool initialSyncCompleted, bool hasSessionId) => initialSyncCompleted && hasSessionId;
-
-    internal static PlayerMovementBroadcastMode GetBroadcastMode(bool mainCameraControlEnabled,
-        bool cyclopsCameraActive, bool scannerCameraActive)
-    {
-        if (scannerCameraActive)
-        {
-            return PlayerMovementBroadcastMode.SCANNER_CAMERA_ANCHOR;
-        }
-        return mainCameraControlEnabled || cyclopsCameraActive
-            ? PlayerMovementBroadcastMode.NORMAL
-            : PlayerMovementBroadcastMode.SUPPRESSED;
-    }
-
-    internal static Vector3 GetBroadcastVelocity(bool pinAtScannerConsole, Vector3 playerVelocity) =>
-        pinAtScannerConsole ? Vector3.zero : playerVelocity;
-
-    private void RecordScannerAnchorTransition(MapRoomCamera scannerCamera)
-    {
-        bool active = scannerCamera;
-        NitroxId? cameraId = active && scannerCamera.TryGetNitroxId(out NitroxId resolvedCameraId)
-            ? resolvedCameraId
-            : null;
-        ScannerAnchorTransition transition = GetScannerAnchorTransition(scannerAnchorActive, active,
-            scannerAnchorCamera != scannerCamera, !Equals(scannerAnchorCameraId, cameraId));
-        if (transition == ScannerAnchorTransition.NONE)
-        {
-            return;
-        }
-
-        NitroxId? diagnosticCameraId = transition == ScannerAnchorTransition.EXIT
-            ? scannerAnchorCameraId
-            : cameraId;
-        scannerAnchorActive = active;
-        scannerAnchorCamera = scannerCamera;
-        scannerAnchorCameraId = cameraId;
-        scannerRoomDiagnostics.Record("player_body_pin", "ok", diagnosticCameraId, reason: transition switch
-        {
-            ScannerAnchorTransition.ENTER => "enter_console",
-            ScannerAnchorTransition.SWITCH => "switch_console",
-            ScannerAnchorTransition.IDENTIFIED => "identify_console",
-            _ => "exit_console"
-        });
-    }
-
-    internal static ScannerAnchorTransition GetScannerAnchorTransition(bool wasActive, bool active,
-        bool cameraChanged, bool idChanged)
-    {
-        if (!wasActive)
-        {
-            return active ? ScannerAnchorTransition.ENTER : ScannerAnchorTransition.NONE;
-        }
-        if (!active)
-        {
-            return ScannerAnchorTransition.EXIT;
-        }
-        if (cameraChanged)
-        {
-            return ScannerAnchorTransition.SWITCH;
-        }
-        return idChanged ? ScannerAnchorTransition.IDENTIFIED : ScannerAnchorTransition.NONE;
-    }
 
     private bool BroadcastPlayerInCyclopsMovement()
     {

@@ -20,7 +20,7 @@ public sealed class VehicleSurroundingsReportProcessorTest
     [TestMethod]
     public async Task ReportIsKeptForSeamothsAndPrawnSuitsOnlyAndHandsThePrawnToTheSettledReporter()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ServerPlayer holder = scenario.PlayerA;
         ServerPlayer reporter = scenario.PlayerB;
         reporter.HasFinishedInitialSync = true;
@@ -44,7 +44,7 @@ public sealed class VehicleSurroundingsReportProcessorTest
     [TestMethod]
     public async Task ReportWithMoreVehiclesThanAnyWorldHasIsNotRead()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         VehicleEntity prawn = Vehicle("Exosuit");
         scenario.WorldEntityManager.AddOrUpdateGlobalRootEntity(prawn);
         List<NitroxId> ids = [prawn.Id, .. Enumerable.Range(0, VehicleSurroundingsReportProcessor.MAX_VEHICLES_PER_REPORT).Select(_ => new NitroxId())];
@@ -58,7 +58,7 @@ public sealed class VehicleSurroundingsReportProcessorTest
     [TestMethod]
     public void DestroyedVehicleIsForgotten()
     {
-        ScannerRoomScenarioFixture scenario = new(connectedPlayers: new ConnectedPlayers());
+        ServerScenarioFixture scenario = new(connectedPlayers: new ConnectedPlayers());
         VehicleEntity prawn = Vehicle("Exosuit");
         scenario.PlayerA.ReportedVehicleSurroundings.Set(prawn.Id, true);
 

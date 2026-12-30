@@ -18,6 +18,11 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 [TestClass]
 public sealed class VehicleMovementsPacketProcessorTest
 {
+    private static readonly NitroxId vehicleAId = new("00000000-0000-0000-0000-000000000201");
+    private static readonly NitroxId vehicleBId = new("00000000-0000-0000-0000-000000000202");
+    private static readonly NitroxId vehicleCId = new("00000000-0000-0000-0000-000000000203");
+    private static readonly NitroxId[] vehicleIds = [vehicleAId, vehicleBId, vehicleCId];
+
     [TestMethod]
     [DataRow(0, false)]
     [DataRow(1, true)]
@@ -44,7 +49,7 @@ public sealed class VehicleMovementsPacketProcessorTest
     [TestMethod]
     public void MovementValidationRejectsNonFiniteAndDegenerateTransforms()
     {
-        NitroxId id = ScannerRoomScenarioFixture.CameraAId;
+        NitroxId id = vehicleAId;
         Assert.IsTrue(VehicleMovementsPacketProcessor.IsFiniteMovement(
             new SimpleMovementData(id, new NitroxVector3(1f, 2f, 3f), NitroxQuaternion.Identity)));
         Assert.IsFalse(VehicleMovementsPacketProcessor.IsFiniteMovement(
@@ -57,17 +62,17 @@ public sealed class VehicleMovementsPacketProcessorTest
     }
 
     [TestMethod]
-    public async Task UnauthorizedCameraMovementCannotMutateOrRebroadcast()
+    public async Task UnauthorizedMovementCannotMutateOrRebroadcast()
     {
         MovementScenario test = new();
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(ScannerRoomScenarioFixture.CameraAId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
-        SimpleMovementData movement = CreateMovement(ScannerRoomScenarioFixture.CameraAId, 1f);
+        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleAId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
+        SimpleMovementData movement = CreateMovement(vehicleAId, 1f);
 
         await test.Processor.Process(
             test.Scenario.Context(test.Scenario.PlayerB),
             new VehicleMovements([movement], 10d));
 
-        AssertCanonicalTransform(test.Entity(ScannerRoomScenarioFixture.CameraAId), NitroxVector3.Zero, NitroxQuaternion.Identity);
+        AssertCanonicalTransform(test.Entity(vehicleAId), NitroxVector3.Zero, NitroxQuaternion.Identity);
         Assert.AreEqual(0, test.Forwarded().Count);
     }
 
@@ -75,12 +80,12 @@ public sealed class VehicleMovementsPacketProcessorTest
     public async Task MixedBatchForwardsOnlyOwnedEntriesInOriginalOrder()
     {
         MovementScenario test = new();
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(ScannerRoomScenarioFixture.CameraAId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(ScannerRoomScenarioFixture.CameraBId, test.Scenario.PlayerB, SimulationLockType.EXCLUSIVE));
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(ScannerRoomScenarioFixture.CameraCId, test.Scenario.PlayerA, SimulationLockType.TRANSIENT));
-        SimpleMovementData ownedA = CreateMovement(ScannerRoomScenarioFixture.CameraAId, 1f);
-        SimpleMovementData foreignB = CreateMovement(ScannerRoomScenarioFixture.CameraBId, 2f);
-        SimpleMovementData ownedC = CreateMovement(ScannerRoomScenarioFixture.CameraCId, 3f);
+        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleAId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
+        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleBId, test.Scenario.PlayerB, SimulationLockType.EXCLUSIVE));
+        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleCId, test.Scenario.PlayerA, SimulationLockType.TRANSIENT));
+        SimpleMovementData ownedA = CreateMovement(vehicleAId, 1f);
+        SimpleMovementData foreignB = CreateMovement(vehicleBId, 2f);
+        SimpleMovementData ownedC = CreateMovement(vehicleCId, 3f);
         VehicleMovements request = new([ownedA, foreignB, ownedC], 42.5d);
 
         await test.Processor.Process(test.Scenario.Context(test.Scenario.PlayerA), request);
@@ -88,81 +93,40 @@ public sealed class VehicleMovementsPacketProcessorTest
         VehicleMovements forwarded = test.Forwarded().Single();
         Assert.AreEqual(42.5d, forwarded.RealTime);
         CollectionAssert.AreEqual(
-            new[] { ScannerRoomScenarioFixture.CameraAId, ScannerRoomScenarioFixture.CameraCId },
+            new[] { vehicleAId, vehicleCId },
             forwarded.Data.Select(movement => movement.Id).ToArray());
         Assert.AreSame(ownedA, forwarded.Data[0]);
         Assert.AreSame(ownedC, forwarded.Data[1]);
         Assert.AreEqual(3, request.Data.Count, "Sanitization must not mutate the received packet list.");
-        AssertCanonicalTransform(test.Entity(ScannerRoomScenarioFixture.CameraAId), ownedA.Position, ownedA.Rotation);
-        AssertCanonicalTransform(test.Entity(ScannerRoomScenarioFixture.CameraBId), NitroxVector3.Zero, NitroxQuaternion.Identity);
-        AssertCanonicalTransform(test.Entity(ScannerRoomScenarioFixture.CameraCId), ownedC.Position, ownedC.Rotation);
-    }
-
-    [TestMethod]
-    public void OrdinaryWorldMovementDoesNotInspectScannerRoomTopology()
-    {
-        MovementScenario test = new();
-        NitroxId ordinaryId = new("00000000-0000-0000-0000-000000000298");
-        GlobalRootEntity ordinaryEntity = new(
-            new NitroxTransform(),
-            GlobalRootEntity.GLOBAL_ROOT_LEVEL,
-            "ordinary-moving-entity",
-            true,
-            ordinaryId,
-            new NitroxTechType("Stalker"),
-            null,
-            null,
-            []);
-        ordinaryEntity.Transform.LocalPosition = NitroxVector3.Zero;
-        ordinaryEntity.Transform.LocalRotation = NitroxQuaternion.Identity;
-        ordinaryEntity.Transform.LocalScale = NitroxVector3.One;
-        test.Scenario.EntityRegistry.AddEntity(ordinaryEntity);
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(
-            ordinaryId, test.Scenario.PlayerA, SimulationLockType.TRANSIENT));
-        SimpleMovementData movement = CreateMovement(ordinaryId, 3.5f);
-
-        Task processing;
-        bool completedWhileRoomLocked;
-        using (test.Scenario.Manager.HoldGateAsync().GetAwaiter().GetResult())
-        {
-            processing = Task.Run(() => test.Processor.Process(
-                test.Scenario.Context(test.Scenario.PlayerA),
-                new VehicleMovements([movement], 43d)));
-            completedWhileRoomLocked = processing.Wait(TimeSpan.FromMilliseconds(500));
-        }
-        processing.Wait(TimeSpan.FromSeconds(5));
-
-        Assert.IsTrue(completedWhileRoomLocked,
-            "An ordinary non-camera movement batch must not wait for Scanner Room state.");
-        VehicleMovements forwarded = test.Forwarded().Single();
-        Assert.AreSame(movement, forwarded.Data.Single());
-        AssertCanonicalTransform(ordinaryEntity, movement.Position, movement.Rotation);
+        AssertCanonicalTransform(test.Entity(vehicleAId), ownedA.Position, ownedA.Rotation);
+        AssertCanonicalTransform(test.Entity(vehicleBId), NitroxVector3.Zero, NitroxQuaternion.Identity);
+        AssertCanonicalTransform(test.Entity(vehicleCId), ownedC.Position, ownedC.Rotation);
     }
 
     [TestMethod]
     public async Task MalformedEntriesCannotMutateOrRebroadcast()
     {
         MovementScenario test = new();
-        foreach (NitroxId cameraId in test.Scenario.CameraIds)
+        foreach (NitroxId vehicleId in vehicleIds)
         {
-            Assert.IsTrue(test.Scenario.Ownership.TryAcquire(cameraId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
+            Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
         }
         List<MovementData> malformed =
         [
-            new SimpleMovementData(ScannerRoomScenarioFixture.CameraAId, new NitroxVector3(float.NaN, 0f, 0f), NitroxQuaternion.Identity),
-            new SimpleMovementData(ScannerRoomScenarioFixture.CameraBId, NitroxVector3.Zero, new NitroxQuaternion(0f, 0f, 0f, float.NegativeInfinity)),
-            new ExosuitMovementData(ScannerRoomScenarioFixture.CameraCId, NitroxVector3.Zero, NitroxQuaternion.Identity,
+            new SimpleMovementData(vehicleAId, new NitroxVector3(float.NaN, 0f, 0f), NitroxQuaternion.Identity),
+            new SimpleMovementData(vehicleBId, NitroxVector3.Zero, new NitroxQuaternion(0f, 0f, 0f, float.NegativeInfinity)),
+            new ExosuitMovementData(vehicleCId, NitroxVector3.Zero, NitroxQuaternion.Identity,
                 new NitroxVector3(float.PositiveInfinity, 0f, 0f), NitroxVector3.Zero, 0, 0, false, true),
-            new SimpleMovementData(ScannerRoomScenarioFixture.CameraAId, NitroxVector3.Zero, new NitroxQuaternion(0f, 0f, 0f, 0f))
+            new SimpleMovementData(vehicleAId, NitroxVector3.Zero, new NitroxQuaternion(0f, 0f, 0f, 0f))
         ];
 
         await test.Processor.Process(
             test.Scenario.Context(test.Scenario.PlayerA),
             new VehicleMovements(malformed, 1d));
 
-        foreach (NitroxId cameraId in test.Scenario.CameraIds)
+        foreach (NitroxId vehicleId in vehicleIds)
         {
-            AssertCanonicalTransform(test.Entity(cameraId), NitroxVector3.Zero, NitroxQuaternion.Identity);
+            AssertCanonicalTransform(test.Entity(vehicleId), NitroxVector3.Zero, NitroxQuaternion.Identity);
         }
         Assert.AreEqual(0, test.Forwarded().Count);
     }
@@ -171,11 +135,11 @@ public sealed class VehicleMovementsPacketProcessorTest
     public async Task EmptyOversizedAndOutOfRangeTimeBatchesAreRejectedAtomically()
     {
         MovementScenario test = new();
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(ScannerRoomScenarioFixture.CameraAId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
+        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleAId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
         AuthProcessorContext context = test.Scenario.Context(test.Scenario.PlayerA);
-        SimpleMovementData movement = CreateMovement(ScannerRoomScenarioFixture.CameraAId, 4f);
+        SimpleMovementData movement = CreateMovement(vehicleAId, 4f);
         List<MovementData> oversized = Enumerable.Range(0, VehicleMovementsPacketProcessor.MAX_MOVEMENTS_PER_PACKET + 1)
-            .Select(index => (MovementData)CreateMovement(ScannerRoomScenarioFixture.CameraAId, index + 1f))
+            .Select(index => (MovementData)CreateMovement(vehicleAId, index + 1f))
             .ToList();
 
         await test.Processor.Process(context, new VehicleMovements([], 1d));
@@ -186,16 +150,16 @@ public sealed class VehicleMovementsPacketProcessorTest
         await test.Processor.Process(context, new VehicleMovements([movement], double.MinValue));
         await test.Processor.Process(context, new VehicleMovements([movement], double.MaxValue));
 
-        AssertCanonicalTransform(test.Entity(ScannerRoomScenarioFixture.CameraAId), NitroxVector3.Zero, NitroxQuaternion.Identity);
+        AssertCanonicalTransform(test.Entity(vehicleAId), NitroxVector3.Zero, NitroxQuaternion.Identity);
         Assert.AreEqual(0, test.Forwarded().Count);
     }
 
     [TestMethod]
-    public async Task OwnedExclusiveCameraMovementIsAppliedAndForwarded()
+    public async Task OwnedExclusiveMovementIsAppliedAndForwarded()
     {
         MovementScenario test = new();
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(ScannerRoomScenarioFixture.CameraAId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
-        SimpleMovementData movement = CreateMovement(ScannerRoomScenarioFixture.CameraAId, 7f);
+        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleAId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
+        SimpleMovementData movement = CreateMovement(vehicleAId, 7f);
 
         await test.Processor.Process(
             test.Scenario.Context(test.Scenario.PlayerA),
@@ -205,56 +169,15 @@ public sealed class VehicleMovementsPacketProcessorTest
         Assert.AreEqual(1, forwarded.Data.Count);
         Assert.AreSame(movement, forwarded.Data[0]);
         Assert.AreEqual(1533d, forwarded.RealTime);
-        AssertCanonicalTransform(test.Entity(ScannerRoomScenarioFixture.CameraAId), movement.Position, movement.Rotation);
-    }
-
-    [TestMethod]
-    public async Task DockedKnownWorldCameraRequiresValidatedActiveExclusiveControl()
-    {
-        MovementScenario test = new();
-        NitroxId cameraId = ScannerRoomScenarioFixture.CameraAId;
-        Assert.IsTrue((await test.Scenario.DockAsync(
-            test.Scenario.PlayerA, cameraId, 0, true)).Granted);
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(
-            cameraId, test.Scenario.PlayerA, SimulationLockType.TRANSIENT));
-
-        await test.Processor.Process(
-            test.Scenario.Context(test.Scenario.PlayerA),
-            new VehicleMovements([CreateMovement(cameraId, 7.1f)], 1533.1d));
-
-        Assert.AreEqual(0, test.Forwarded().Count);
-        AssertCanonicalTransform(test.Entity(cameraId),
-            NitroxVector3.Zero, NitroxQuaternion.Identity);
-
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(
-            cameraId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
-        await test.Processor.Process(
-            test.Scenario.Context(test.Scenario.PlayerA),
-            new VehicleMovements([CreateMovement(cameraId, 7.2f)], 1533.2d));
-
-        Assert.AreEqual(0, test.Forwarded().Count,
-            "An exclusive lock without canonical control must not move a docked camera.");
-        AssertCanonicalTransform(test.Entity(cameraId),
-            NitroxVector3.Zero, NitroxQuaternion.Identity);
-
-        Assert.IsTrue((await test.Scenario.ControlAsync(
-            test.Scenario.PlayerA, cameraId, true)).Granted);
-        SimpleMovementData authorizedMovement = CreateMovement(cameraId, 7.3f);
-        await test.Processor.Process(
-            test.Scenario.Context(test.Scenario.PlayerA),
-            new VehicleMovements([authorizedMovement], 1533.3d));
-
-        Assert.AreEqual(1, test.Forwarded().Count);
-        AssertCanonicalTransform(test.Entity(cameraId),
-            authorizedMovement.Position, authorizedMovement.Rotation);
+        AssertCanonicalTransform(test.Entity(vehicleAId), movement.Position, movement.Rotation);
     }
 
     [TestMethod]
     public async Task OwnershipCannotBeRevokedUntilAcceptedMovementIsQueued()
     {
         MovementScenario test = new();
-        NitroxId cameraId = ScannerRoomScenarioFixture.CameraAId;
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(cameraId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
+        NitroxId vehicleId = vehicleAId;
+        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
         using ManualResetEventSlim sendEntered = new();
         using ManualResetEventSlim continueSend = new();
         test.Scenario.PacketSender.When(sender => sender.SendPacketToOthersAsync(Arg.Any<VehicleMovements>(), Arg.Any<SessionId>())).Do(_ =>
@@ -265,10 +188,10 @@ public sealed class VehicleMovementsPacketProcessorTest
 
         Task movement = Task.Run(() => test.Processor.Process(
             test.Scenario.Context(test.Scenario.PlayerA),
-            new VehicleMovements([CreateMovement(cameraId, 9f)], 10d)));
+            new VehicleMovements([CreateMovement(vehicleId, 9f)], 10d)));
         Assert.IsTrue(sendEntered.Wait(TimeSpan.FromSeconds(5)), "Movement did not reach the packet enqueue boundary.");
 
-        Task<bool> revoke = Task.Run(() => test.Scenario.Ownership.RevokeOwnerOfId(cameraId));
+        Task<bool> revoke = Task.Run(() => test.Scenario.Ownership.RevokeOwnerOfId(vehicleId));
         try
         {
             Task first = await Task.WhenAny(revoke, Task.Delay(100));
@@ -290,9 +213,9 @@ public sealed class VehicleMovementsPacketProcessorTest
         // A client reports driven movement as soon as it is piloting locally, which can be a moment before the
         // server has processed its pilot-mode packet. The vehicle must keep moving for everyone else meanwhile.
         MovementScenario test = new();
-        NitroxId cameraId = ScannerRoomScenarioFixture.CameraAId;
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(cameraId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
-        DrivenVehicleMovementData movement = new(cameraId, new NitroxVector3(8f, 9f, 10f), NitroxQuaternion.Identity, 0, 0, true);
+        NitroxId vehicleId = vehicleAId;
+        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
+        DrivenVehicleMovementData movement = new(vehicleId, new NitroxVector3(8f, 9f, 10f), NitroxQuaternion.Identity, 0, 0, true);
         NitroxVector3 playerPositionBefore = test.Scenario.PlayerA.Position;
 
         await test.Processor.Process(
@@ -300,7 +223,7 @@ public sealed class VehicleMovementsPacketProcessorTest
             new VehicleMovements([movement], 1d));
 
         Assert.AreEqual(1, test.Forwarded().Count);
-        AssertCanonicalTransform(test.Entity(cameraId), movement.Position, movement.Rotation);
+        AssertCanonicalTransform(test.Entity(vehicleId), movement.Position, movement.Rotation);
         Assert.AreEqual(playerPositionBefore, test.Scenario.PlayerA.Position,
             "Only a registered pilot's own position follows the vehicle.");
     }
@@ -309,17 +232,17 @@ public sealed class VehicleMovementsPacketProcessorTest
     public async Task DrivenMovementFromRegisteredPilotAlsoMovesThePlayer()
     {
         MovementScenario test = new();
-        NitroxId cameraId = ScannerRoomScenarioFixture.CameraAId;
-        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(cameraId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
-        DrivenVehicleMovementData movement = new(cameraId, new NitroxVector3(8f, 9f, 10f), NitroxQuaternion.Identity, 0, 0, true);
-        test.Scenario.PlayerA.PlayerContext = CreatePlayerContext(test.Scenario.PlayerA, cameraId);
+        NitroxId vehicleId = vehicleAId;
+        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
+        DrivenVehicleMovementData movement = new(vehicleId, new NitroxVector3(8f, 9f, 10f), NitroxQuaternion.Identity, 0, 0, true);
+        test.Scenario.PlayerA.PlayerContext = CreatePlayerContext(test.Scenario.PlayerA, vehicleId);
 
         await test.Processor.Process(
             test.Scenario.Context(test.Scenario.PlayerA),
             new VehicleMovements([movement], 2d));
 
         Assert.AreEqual(1, test.Forwarded().Count);
-        AssertCanonicalTransform(test.Entity(cameraId), movement.Position, movement.Rotation);
+        AssertCanonicalTransform(test.Entity(vehicleId), movement.Position, movement.Rotation);
         // Kept above the vehicle: a pilot who leaves or is on the server when it stops comes back beside the vehicle,
         // not inside its hull without being seated
         Assert.AreEqual(new NitroxVector3(8f, 9f + VehiclePilotPosition.HEIGHT_ABOVE_VEHICLE, 10f), test.Scenario.PlayerA.Position);
@@ -351,19 +274,17 @@ public sealed class VehicleMovementsPacketProcessorTest
 
     private sealed class MovementScenario
     {
-        internal ScannerRoomScenarioFixture Scenario { get; } = new();
+        internal ServerScenarioFixture Scenario { get; } = new();
         internal VehicleMovementsPacketProcessor Processor { get; }
 
         internal MovementScenario()
         {
-            foreach (NitroxId cameraId in Scenario.CameraIds)
+            foreach (NitroxId vehicleId in vehicleIds)
             {
-                WorldEntity entity = Entity(cameraId);
-                entity.Transform.LocalPosition = NitroxVector3.Zero;
-                entity.Transform.LocalRotation = NitroxQuaternion.Identity;
-                entity.Transform.LocalScale = NitroxVector3.One;
+                Scenario.EntityRegistry.AddEntity(new GlobalRootEntity(new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One), GlobalRootEntity.GLOBAL_ROOT_LEVEL,
+                    "seamoth-class-id", true, vehicleId, new NitroxTechType("Seamoth"), null, null, []));
             }
-            Processor = new(Scenario.EntityRegistry, Scenario.Ownership, Scenario.Manager, Substitute.For<ILogger<VehicleMovementsPacketProcessor>>());
+            Processor = new(Scenario.EntityRegistry, Scenario.Ownership, Substitute.For<ILogger<VehicleMovementsPacketProcessor>>());
         }
 
         internal WorldEntity Entity(NitroxId id)

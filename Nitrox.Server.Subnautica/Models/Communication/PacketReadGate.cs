@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Services;
 
@@ -36,10 +35,7 @@ internal sealed class PacketReadGate(PacketRegistryService packetRegistryService
         [typeof(EntitySpawnedByClient)] = LARGE_MAX_BYTES,
         // Lists that grow with what a player sees or simulates
         [typeof(EntityTransformUpdates)] = MEDIUM_MAX_BYTES,
-        [typeof(CellVisibilityChanged)] = MEDIUM_MAX_BYTES,
-        [typeof(MapRoomScanReport)] = MEDIUM_MAX_BYTES,
-        [typeof(MapRoomScanTypesReport)] = MEDIUM_MAX_BYTES,
-        [typeof(MapRoomCameraPreview)] = MapRoomCameraPreviewImage.MAX_ENCODED_BYTES + ENVELOPE_BYTES
+        [typeof(CellVisibilityChanged)] = MEDIUM_MAX_BYTES
     };
 
     private readonly ConcurrentDictionary<Type, bool> hasAnonymousProcessorByType = new();
