@@ -1,4 +1,5 @@
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using NitroxClient.GameLogic.FMOD;
 using NitroxClient.GameLogic.Spawning.Metadata.Processor.Abstract;
 using UnityEngine;
 
@@ -19,7 +20,14 @@ public class MapRoomCameraMetadataProcessor(LiveMixinManager liveMixinManager) :
         camera.cameraNumber = metadata.CameraNumber;
         // MapRoomCamera.Start applies lightState
         camera.lightState = metadata.LightOn;
-        camera.lightsParent.SetActive(metadata.LightOn);
+        if (camera.lightsParent.activeSelf != metadata.LightOn)
+        {
+            camera.lightsParent.SetActive(metadata.LightOn);
+            using (FMODSystem.SuppressSendingSounds())
+            {
+                FMODUWE.PlayOneShot(metadata.LightOn ? camera.lightOnSound : camera.lightOffSound, camera.transform.position);
+            }
+        }
         liveMixinManager.SyncRemoteHealth(camera.liveMixin, metadata.Health);
     }
 }

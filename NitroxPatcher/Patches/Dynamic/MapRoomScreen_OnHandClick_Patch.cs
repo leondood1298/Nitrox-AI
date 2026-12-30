@@ -30,6 +30,11 @@ public sealed partial class MapRoomScreen_OnHandClick_Patch : NitroxPatch, IDyna
 
         // The camera the click is about to control
         MapRoomCamera camera = __instance.FindCamera();
+        if (!camera && MapRoomCamera.cameras.Exists(MapRoomCamera_CanBeControlled_Patch.IsControlledByAnotherPlayer))
+        {
+            __instance.gameObject.AddComponent<DenyOwnershipHand>();
+            return false;
+        }
         if (!camera || !camera.TryGetIdOrWarn(out NitroxId id) || Resolve<SimulationOwnership>().HasExclusiveLock(id))
         {
             return true;
