@@ -225,20 +225,6 @@ public partial class BuildingHandler : MonoBehaviour
         constructableBase.SetState(true, true);
         NitroxEntity.SetNewId(baseGhost.targetBase.gameObject, placeBase.FormerGhostId);
 
-        // A Scanner Room built as the first piece of a base, sent along for its cameras and fabricator id
-        if (placeBase.BuildEntity != null)
-        {
-            foreach (MapRoomEntity builtRoom in placeBase.BuildEntity.ChildEntities.OfType<MapRoomEntity>())
-            {
-                MapRoomFunctionality mapRoom = baseGhost.targetBase.GetComponentInChildren<MapRoomFunctionality>(true);
-                if (mapRoom)
-                {
-                    NitroxEntity.SetNewId(mapRoom.gameObject, builtRoom.Id);
-                    yield return InteriorPieceEntitySpawner.SpawnMapRoomParts(builtRoom, this.Resolve<Entities>());
-                }
-            }
-        }
-
         // Specific case : just a moonpool built as a base
         if (constructableBase.techType == TechType.BaseMoonpool)
         {
@@ -295,11 +281,6 @@ public partial class BuildingHandler : MonoBehaviour
         if (BuildUtils.TryTransferIdFromGhostToModule(baseGhost, updateBase.FormerGhostId, constructableBase, out GameObject moduleObject))
         {
             yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, updateBase.FormerGhostId);
-            if (updateBase.BuiltPieceEntity is MapRoomEntity builtRoom)
-            {
-                // The room's cameras and fabricator id are made by the player who built it
-                yield return InteriorPieceEntitySpawner.SpawnMapRoomParts(builtRoom, this.Resolve<Entities>());
-            }
         }
     }
 

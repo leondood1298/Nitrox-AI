@@ -82,8 +82,7 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
 
     public bool MayBeTakenByHand(GameObject item)
     {
-        // A Scanner Room camera's exclusive lock is how a player controls it; MapRoomCameras says who may take it
-        return item.GetComponent<MapRoomCamera>() || !item.TryGetNitroxId(out NitroxId id) || !IsHeldExclusivelyByAnotherPlayer(id);
+        return !item.TryGetNitroxId(out NitroxId id) || !IsHeldExclusivelyByAnotherPlayer(id);
     }
 
     // False once the session has ended while the game is still being torn down
@@ -368,10 +367,6 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
         if (gameObject.TryGetComponent(out RemotelyControlled remotelyControlled))
         {
             Object.Destroy(remotelyControlled);
-        }
-        if (gameObject.TryGetComponent(out MapRoomCameraMovementReplicator cameraReplicator))
-        {
-            Object.Destroy(cameraReplicator);
         }
     }
 

@@ -20,7 +20,7 @@ public sealed class BasePowerCommandTest
     [TestMethod]
     public async Task BasePowerCommandStatesTotalsAndAnomaliesBeforeTheListing()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ManualTimeProvider time = new(DateTimeOffset.UnixEpoch);
         BasePowerDiagnostics diagnostics = new(timeProvider: time);
         ModuleEntity healthy = AddSource(scenario, new PowerSourceMetadata(60f, 0f, BasePowerSourceType.SOLAR));
@@ -60,7 +60,7 @@ public sealed class BasePowerCommandTest
     [TestMethod]
     public async Task BasePowerCommandSwitchesTheTrace()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         BasePowerDiagnostics diagnostics = new();
         BasePowerCommand command = new(new BasePowerManager(scenario.EntityRegistry, scenario.Ownership, diagnostics, NullLogger<BasePowerManager>.Instance), diagnostics);
         RecordingCommandContext context = new();
@@ -76,7 +76,7 @@ public sealed class BasePowerCommandTest
         (await RecordingCommandContext.RunAsync(command)).Should().StartWith($"Base power ep={diagnostics.Epoch}: sources=0 ").And.Contain("Anomalies (0):");
     }
 
-    private static ModuleEntity AddSource(ScannerRoomScenarioFixture scenario, PowerSourceMetadata metadata)
+    private static ModuleEntity AddSource(ServerScenarioFixture scenario, PowerSourceMetadata metadata)
     {
         ModuleEntity source = ModuleEntity.MakeEmpty();
         source.Id = new NitroxId();

@@ -32,12 +32,6 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
             return Resolve<CreatureHealthManager>().ShouldApplyDamage(__instance, creatureId, originalDamage, position, type, dealer);
         }
 
-        // Only the simulating client damages a Scanner Room camera (see MapRoomCameraStates)
-        if (__instance.TryGetComponent(out MapRoomCamera camera))
-        {
-            return Resolve<MapRoomCameraStates>().ChangesHealthHere(camera);
-        }
-
         // A hit on a base cell counts on one client, which broadcasts it (see BaseHullDamages)
         if (__instance.GetComponent<BaseCell>())
         {
@@ -74,12 +68,6 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
     {
         if (!__runOriginal)
         {
-            return;
-        }
-
-        if (__state != __instance.health && __instance.TryGetComponent(out MapRoomCamera camera))
-        {
-            Resolve<MapRoomCameraStates>().ReportIfChanged(camera);
             return;
         }
 

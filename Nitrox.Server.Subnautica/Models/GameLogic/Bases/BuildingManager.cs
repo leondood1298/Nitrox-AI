@@ -17,21 +17,18 @@ internal sealed class BuildingManager
     private readonly EntityRegistry entityRegistry;
     private readonly WorldEntityManager worldEntityManager;
     private readonly IOptions<SubnauticaServerOptions> options;
-    private readonly ScannerRoomManager scannerRoomManager;
     private readonly ILogger<BuildingManager> logger;
 
     private readonly Dictionary<NitroxId, FinishedGhost> lastFinishByBase = [];
 
     private sealed record FinishedGhost(NitroxId GhostId, int OperationId);
 
-    public BuildingManager(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, IOptions<SubnauticaServerOptions> options,
-        ScannerRoomManager scannerRoomManager, ILogger<BuildingManager> logger)
+    public BuildingManager(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, IOptions<SubnauticaServerOptions> options, ILogger<BuildingManager> logger)
     {
         this.packetSender = packetSender;
         this.entityRegistry = entityRegistry;
         this.worldEntityManager = worldEntityManager;
         this.options = options;
-        this.scannerRoomManager = scannerRoomManager;
         this.logger = logger;
     }
 
@@ -178,17 +175,7 @@ internal sealed class BuildingManager
         }
 
         worldEntityManager.RemoveGlobalRootEntity(entity.Id);
-        foreach (MapRoomEntity mapRoom in placeBase.BuildEntity.ChildEntities.OfType<MapRoomEntity>())
-        {
-            scannerRoomManager.RoomBuilt(mapRoom);
-        }
         worldEntityManager.AddOrUpdateGlobalRootEntity(placeBase.BuildEntity);
-        // A Scanner Room built as the first piece arrives nested in the base. It must still be tracked as a global root
-        // entity, as only those get simulation ownership handed out.
-        foreach (MapRoomEntity mapRoom in placeBase.BuildEntity.ChildEntities.OfType<MapRoomEntity>())
-        {
-            worldEntityManager.AddOrUpdateGlobalRootEntity(mapRoom, false);
-        }
         return true;
     }
 
@@ -224,14 +211,6 @@ internal sealed class BuildingManager
             return false;
         }
 
-        if (!ScannerRoomManager.IsValidRoomTopology(entityRegistry, updateBase))
-        {
-            logger.ZLogWarning($"Rejected invalid Scanner Room topology update for base {updateBase.BaseId} from [{player.Name}]");
-            NotifyPlayerDesync(player, updateBase.BaseId);
-            operationId = -1;
-            return false;
-        }
-
         GiveBackModuleContents(formerGhost, updateBase.BuiltPieceEntity);
         worldEntityManager.RemoveGlobalRootEntity(updateBase.FormerGhostId);
         buildEntity.BaseData = updateBase.BaseData;
@@ -257,14 +236,16 @@ internal sealed class BuildingManager
                 childEntity.Face = updatedBulkheadDoor.Value;
             }
         }
-        scannerRoomManager.MoveRooms(updateBase.UpdatedMapRooms);
+        foreach (KeyValuePair<NitroxId, NitroxInt3> updatedMapRoom in updateBase.UpdatedMapRooms)
+        {
+            if (entityRegistry.TryGetEntityById(updatedMapRoom.Key, out MapRoomEntity childEntity))
+            {
+                childEntity.Cell = updatedMapRoom.Value;
+            }
+        }
 
         if (updateBase.BuiltPieceEntity != null && updateBase.BuiltPieceEntity is GlobalRootEntity builtPieceEntity)
         {
-            if (builtPieceEntity is MapRoomEntity builtMapRoom)
-            {
-                scannerRoomManager.RoomBuilt(builtMapRoom);
-            }
             worldEntityManager.AddOrUpdateGlobalRootEntity(builtPieceEntity);
         }
 

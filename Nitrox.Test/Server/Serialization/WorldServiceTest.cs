@@ -52,7 +52,7 @@ public sealed class WorldServiceTest
     }
 
     [TestMethod]
-    public void EntitiesSavedWithTransformsThatAreNotFiniteAreGivenFiniteOnesExceptScannerRoomCameras()
+    public void EntitiesSavedWithTransformsThatAreNotFiniteAreGivenFiniteOnes()
     {
         NitroxVector3 notANumber = new(float.NaN, float.NaN, float.NaN);
         GlobalRootEntity vehicle = new(new NitroxTransform(notANumber, NitroxQuaternion.Identity, NitroxVector3.One), GlobalRootEntity.GLOBAL_ROOT_LEVEL, "seamoth", true, new NitroxId(),
@@ -60,15 +60,12 @@ public sealed class WorldServiceTest
         GlobalRootEntity child = new(new NitroxTransform(new NitroxVector3(1, 2, 3), new NitroxQuaternion(float.NaN, 0, 0, 1), NitroxVector3.One), GlobalRootEntity.GLOBAL_ROOT_LEVEL, "item", true,
             new NitroxId(), new NitroxTechType("Titanium"), null, vehicle.Id, []);
         vehicle.ChildEntities.Add(child);
-        GlobalRootEntity camera = new(new NitroxTransform(notANumber, NitroxQuaternion.Identity, NitroxVector3.One), GlobalRootEntity.GLOBAL_ROOT_LEVEL, "camera", true, new NitroxId(),
-            new NitroxTechType("MapRoomCamera"), null, null, []);
 
-        List<(WorldEntity Entity, string Place)> healed = WorldService.HealTransformsThatAreNotFinite([vehicle, camera]);
+        List<(WorldEntity Entity, string Place)> healed = WorldService.HealTransformsThatAreNotFinite([vehicle]);
 
         healed.Select(entry => entry.Entity).Should().Equal(vehicle, child);
         vehicle.Transform.LocalPosition.Should().Be(NitroxVector3.Zero);
         child.Transform.LocalPosition.Should().Be(new NitroxVector3(1, 2, 3), "only what is not a number is replaced");
         child.Transform.LocalRotation.Should().Be(NitroxQuaternion.Identity);
-        camera.Transform.IsFinite().Should().BeFalse("the Scanner Room manager puts a camera into a free dock instead");
     }
 }

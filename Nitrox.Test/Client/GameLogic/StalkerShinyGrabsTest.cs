@@ -22,7 +22,6 @@ public sealed class StalkerShinyGrabsTest
     private readonly NitroxId itemId = new();
     private readonly FakeStalker stalker = new();
     private readonly SimulationOwnership simulationOwnership;
-    private readonly MapRoomCameras cameras;
     private readonly StalkerCameraGrabs cameraGrabs;
     private readonly StalkerShinyGrabs grabs;
 
@@ -31,8 +30,7 @@ public sealed class StalkerShinyGrabsTest
         IMultiplayerSession multiplayerSession = Substitute.For<IMultiplayerSession>();
         multiplayerSession.Reservation.Returns(new MultiplayerSessionReservation(localSession));
         simulationOwnership = new SimulationOwnership(multiplayerSession, packetSender);
-        cameras = new MapRoomCameras(packetSender, multiplayerSession, simulationOwnership, new ScannerRoomClientDiagnostics());
-        cameraGrabs = new StalkerCameraGrabs(simulationOwnership, cameras);
+        cameraGrabs = new StalkerCameraGrabs(simulationOwnership);
         grabs = new StalkerShinyGrabs(simulationOwnership, cameraGrabs);
     }
 
@@ -117,7 +115,7 @@ public sealed class StalkerShinyGrabsTest
     {
         grabs.MayPickUp(stalker, itemId);
         simulationOwnership.ReceivedSimulationLockResponse(itemId, true, SimulationLockType.EXCLUSIVE);
-        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameras, cameraGrabs, null!, null!, grabs);
+        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameraGrabs, null!, null!, grabs);
 
         await processor.Process(null!, new SimulationOwnershipChange(itemId, (SessionId)(ushort)2, SimulationLockType.EXCLUSIVE));
 
@@ -158,7 +156,7 @@ public sealed class StalkerShinyGrabsTest
     {
         grabs.MayPickUp(stalker, itemId);
         simulationOwnership.ReceivedSimulationLockResponse(itemId, true, SimulationLockType.EXCLUSIVE);
-        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameras, cameraGrabs, null!, null!, grabs);
+        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameraGrabs, null!, null!, grabs);
 
         // The item is in a cell this player stopped seeing
         await processor.Process(null!, new SimulationOwnershipChange(itemId, SessionId.SERVER_ID, SimulationLockType.TRANSIENT));

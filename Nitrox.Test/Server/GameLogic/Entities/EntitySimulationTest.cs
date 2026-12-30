@@ -24,7 +24,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void PlayersInTheWorldComeBeforePlayersStillLoading()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         Player loading = scenario.PlayerA;
         Player inTheWorld = scenario.PlayerB;
         inTheWorld.HasFinishedInitialSync = true;
@@ -40,7 +40,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void EntityIsNotGivenToALoadingPlayerWhileSomeoneIsInTheWorld()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ModuleEntity source = AddSolarPanel(scenario);
         scenario.PlayerA.HasFinishedInitialSync = false;
         scenario.PlayerB.HasFinishedInitialSync = true;
@@ -56,7 +56,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void LoadingPlayerStillGetsTheEntityWhenNobodyElseIsThere()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ModuleEntity source = AddSolarPanel(scenario);
         scenario.PlayerA.HasFinishedInitialSync = false;
 
@@ -68,7 +68,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void PlayerWhoCannotSimulateAnEntityHandsItToAnotherPlayer()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ModuleEntity source = AddSolarPanel(scenario);
         scenario.PlayerB.HasFinishedInitialSync = true;
         scenario.PlayerB.HasReportedPosition = true;
@@ -86,7 +86,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void ReleasedEntityWithNobodyElseIsLeftWithoutASimulatingPlayer()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ModuleEntity source = AddSolarPanel(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.TRANSIENT));
 
@@ -100,7 +100,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void OnlyTheSimulatingPlayerCanHandAnEntityBack()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ModuleEntity source = AddSolarPanel(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.TRANSIENT));
 
@@ -115,7 +115,7 @@ public sealed class EntitySimulationTest
     public void ExclusiveLockIsNotReleasedThisWay()
     {
         // Piloting or controlling something ends through its own lifecycle, not through a background release.
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         ModuleEntity source = AddSolarPanel(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.EXCLUSIVE));
 
@@ -129,7 +129,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void RefreshKeepsThePlayersOwnExclusiveLock()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         WorldEntity vehicle = AddVehicle(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(vehicleId, scenario.PlayerA, SimulationLockType.EXCLUSIVE));
 
@@ -142,7 +142,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void RefreshForAnotherPlayerDoesNotTakeAnExclusiveLock()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         WorldEntity vehicle = AddVehicle(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(vehicleId, scenario.PlayerA, SimulationLockType.EXCLUSIVE));
 
@@ -155,7 +155,7 @@ public sealed class EntitySimulationTest
     public void ExplicitRequestByTheHolderIsAppliedExactly()
     {
         // Leaving a vehicle asks for a transient lock on it; that request has to take effect.
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         WorldEntity vehicle = AddVehicle(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(vehicleId, scenario.PlayerA, SimulationLockType.EXCLUSIVE));
 
@@ -169,7 +169,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void ForcedAssignmentDoesNotTakeAnExclusiveLockFromAnotherPlayer()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         WorldEntity vehicle = AddVehicle(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(vehicleId, scenario.PlayerA, SimulationLockType.EXCLUSIVE));
 
@@ -182,7 +182,7 @@ public sealed class EntitySimulationTest
     public void ForcedAssignmentTakesOverATransientLock()
     {
         // A player dropping an item becomes its simulating player even if someone else simulated it in the background.
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         WorldEntity vehicle = AddVehicle(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(vehicleId, scenario.PlayerA, SimulationLockType.TRANSIENT));
 
@@ -195,7 +195,7 @@ public sealed class EntitySimulationTest
     [TestMethod]
     public void ForcedAssignmentToTheHolderKeepsTheirExclusiveLock()
     {
-        ScannerRoomScenarioFixture scenario = new();
+        ServerScenarioFixture scenario = new();
         WorldEntity vehicle = AddVehicle(scenario);
         Assert.IsTrue(scenario.Ownership.TryAcquire(vehicleId, scenario.PlayerA, SimulationLockType.EXCLUSIVE));
 
@@ -297,7 +297,7 @@ public sealed class EntitySimulationTest
     }
 
     [TestMethod]
-    public void BaseMovesWithItsPowerSourcesScannerRoomAndDockedCamerasButNotWhatIsControlled()
+    public void BaseMovesWithItsPiecesButNotWhatIsControlled()
     {
         HandOverScenario scenario = new();
         Player far = scenario.Player(1, "Far", 1000f);
@@ -311,19 +311,19 @@ public sealed class EntitySimulationTest
         scenario.AddGlobal(solarPanel, builtBase);
         MapRoomEntity room = new(new NitroxId(), builtBase.Id, new NitroxInt3());
         scenario.AddGlobal(room, builtBase);
-        WorldEntity dockedCamera = scenario.AddChild(Camera(), room);
-        WorldEntity controlledCamera = scenario.AddChild(Camera(), room);
+        ModuleEntity controlled = ModuleEntity.MakeEmpty();
+        controlled.Id = new NitroxId();
+        scenario.AddGlobal(controlled, builtBase);
         scenario.Hold(builtBase, far);
         scenario.Hold(solarPanel, far);
-        scenario.Hold(room, far);
-        Assert.IsTrue(scenario.Ownership.TryAcquire(controlledCamera.Id, controller, SimulationLockType.EXCLUSIVE));
+        Assert.IsTrue(scenario.Ownership.TryAcquire(controlled.Id, controller, SimulationLockType.EXCLUSIVE));
 
         List<SimulatedEntity> changes = scenario.HandOver(inside, [far, controller], EntitySimulation.HandOverTrigger.ENTERED);
 
-        CollectionAssert.AreEquivalent(new[] { builtBase.Id, solarPanel.Id, room.Id, dockedCamera.Id }, changes.Select(change => change.Id).ToArray(),
-            "The camera nobody simulated is given with its room, as when a room is built.");
+        CollectionAssert.AreEquivalent(new[] { builtBase.Id, solarPanel.Id, room.Id }, changes.Select(change => change.Id).ToArray(),
+            "The room nobody simulated is given with its base.");
         Assert.IsTrue(changes.All(change => change.SessionId == inside.SessionId));
-        Assert.AreEqual(controller, scenario.Ownership.GetPlayerForLock(controlledCamera.Id));
+        Assert.AreEqual(controller, scenario.Ownership.GetPlayerForLock(controlled.Id));
     }
 
     [TestMethod]
@@ -351,7 +351,7 @@ public sealed class EntitySimulationTest
     public async Task DisconnectGivesTheBaseToThePlayerThereNotToTheFirstConnected()
     {
         ConnectedPlayers players = new();
-        ScannerRoomScenarioFixture scenario = new(connectedPlayers: players);
+        ServerScenarioFixture scenario = new(connectedPlayers: players);
         Player leaving = scenario.PlayerA;
         Player farFirst = scenario.PlayerB;
         Player atTheBase = players.Connect("AtTheBase");
@@ -383,7 +383,7 @@ public sealed class EntitySimulationTest
     public async Task DisconnectStillGivesTheBaseToAFarPlayerWhenNobodyIsThere()
     {
         ConnectedPlayers players = new();
-        ScannerRoomScenarioFixture scenario = new(connectedPlayers: players);
+        ServerScenarioFixture scenario = new(connectedPlayers: players);
         Player leaving = scenario.PlayerA;
         Player farLoading = scenario.PlayerB;
         Player far = players.Connect("Far");
@@ -686,7 +686,7 @@ public sealed class EntitySimulationTest
     public async Task DisconnectPrefersAPlayerWhoseGameIsSettledAroundThePrawn()
     {
         ConnectedPlayers players = new();
-        ScannerRoomScenarioFixture scenario = new(connectedPlayers: players);
+        ServerScenarioFixture scenario = new(connectedPlayers: players);
         Player leaving = scenario.PlayerA;
         Player nearButUnsettled = scenario.PlayerB;
         Player settledFarther = players.Connect("SettledFarther");
@@ -728,9 +728,6 @@ public sealed class EntitySimulationTest
         Assert.AreEqual(ReportedSurroundingsState.NOT_A_REPORTING_VEHICLE, EntitySimulation.GetReportedSurroundings(player, cyclops));
     }
 
-    private static WorldEntity Camera() =>
-        new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("MapRoomCamera"), 0, "camera-class-id", false, new NitroxId(), null);
-
     private sealed class HandOverScenario
     {
         internal static readonly NitroxVector3 Place = new(-200f, -3f, 150f);
@@ -746,9 +743,7 @@ public sealed class EntitySimulationTest
             IPacketSender packetSender = Substitute.For<IPacketSender>();
             PlayerManager playerManager = new(null!, null!, null!, NullLogger<PlayerManager>.Instance);
             world = new WorldEntityManager(packetSender, registry, null!, playerManager, null!, NullLogger<WorldEntityManager>.Instance);
-            ScannerRoomManager manager = ScannerRoomScenarioFixture.CreateManager(registry, Ownership, new ScannerRoomDiagnostics(NullLogger<ScannerRoomDiagnostics>.Instance),
-                packetSender, playerManager, world);
-            Simulation = new EntitySimulation(packetSender, registry, world, Ownership, playerManager, manager, NullLogger<EntitySimulation>.Instance);
+            Simulation = new EntitySimulation(packetSender, registry, world, Ownership, playerManager, NullLogger<EntitySimulation>.Instance);
         }
 
         /// <param name="distance">How far from <see cref="Place" />, along x.</param>
@@ -795,14 +790,6 @@ public sealed class EntitySimulationTest
             world.AddOrUpdateGlobalRootEntity(entity, false);
         }
 
-        internal WorldEntity AddChild(WorldEntity entity, Entity parent)
-        {
-            entity.ParentId = parent.Id;
-            parent.ChildEntities.Add(entity);
-            registry.AddEntity(entity);
-            return entity;
-        }
-
         internal void Hold(Entity entity, Player player) => Assert.IsTrue(Ownership.TryAcquire(entity.Id, player, SimulationLockType.TRANSIENT));
 
         internal List<SimulatedEntity> HandOver(Player changedPlayer, List<Player> otherPlayers, EntitySimulation.HandOverTrigger trigger = EntitySimulation.HandOverTrigger.CELLS)
@@ -813,7 +800,7 @@ public sealed class EntitySimulationTest
         }
     }
 
-    private static ModuleEntity AddSolarPanel(ScannerRoomScenarioFixture scenario)
+    private static ModuleEntity AddSolarPanel(ServerScenarioFixture scenario)
     {
         ModuleEntity source = ModuleEntity.MakeEmpty();
         source.Id = new NitroxId();
@@ -821,7 +808,7 @@ public sealed class EntitySimulationTest
         return source;
     }
 
-    private static WorldEntity AddVehicle(ScannerRoomScenarioFixture scenario)
+    private static WorldEntity AddVehicle(ServerScenarioFixture scenario)
     {
         WorldEntity vehicle = new(new NitroxVector3(10f, -20f, 0f), NitroxQuaternion.Identity, NitroxVector3.One,
             new NitroxTechType("Seamoth"), 0, "seamoth-class-id", false, vehicleId, null);
@@ -829,7 +816,7 @@ public sealed class EntitySimulationTest
         return vehicle;
     }
 
-    private static void AssertLock(ScannerRoomScenarioFixture scenario, Player expectedPlayer, SimulationLockType expectedType)
+    private static void AssertLock(ServerScenarioFixture scenario, Player expectedPlayer, SimulationLockType expectedType)
     {
         Assert.IsTrue(scenario.Ownership.TryGetLock(vehicleId, out SimulationOwnershipData.PlayerLock heldLock));
         Assert.AreEqual(expectedPlayer.SessionId, heldLock.Player.SessionId);

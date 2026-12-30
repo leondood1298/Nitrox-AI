@@ -142,12 +142,6 @@ public sealed partial class Constructable_Construct_Patch : NitroxPatch, IDynami
         // Have a delay for baseGhost to be actually destroyed
         yield return null;
 
-        // A new Scanner Room comes with two cameras, which have to exist before the room's entity is made for the server.
-        if (moduleObject && moduleObject.TryGetComponent(out MapRoomFunctionality builtMapRoom))
-        {
-            Resolve<MapRoomCameraDocks>().CreateDefaultCameras(builtMapRoom);
-        }
-
         if (parentBase)
         {
             // update existing base
@@ -176,7 +170,7 @@ public sealed partial class Constructable_Construct_Patch : NitroxPatch, IDynami
                 }
                 else if (moduleObject.TryGetComponent(out MapRoomFunctionality mapRoomFunctionality))
                 {
-                    builtPiece = BuildUtils.CreateMapRoomEntityFrom(mapRoomFunctionality, parentBase, entityId, parentId, Resolve<EntityMetadataManager>());
+                    builtPiece = BuildUtils.CreateMapRoomEntityFrom(mapRoomFunctionality, parentBase, entityId, parentId);
                 }
             }
 

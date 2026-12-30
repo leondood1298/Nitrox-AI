@@ -23,15 +23,13 @@ public sealed class StalkerCameraGrabsTest
     private readonly FakeStalker stalker = new();
     private readonly IMultiplayerSession multiplayerSession = Substitute.For<IMultiplayerSession>();
     private readonly SimulationOwnership simulationOwnership;
-    private readonly MapRoomCameras cameras;
     private readonly StalkerCameraGrabs grabs;
 
     public StalkerCameraGrabsTest()
     {
         multiplayerSession.Reservation.Returns(new MultiplayerSessionReservation(localSession));
         simulationOwnership = new SimulationOwnership(multiplayerSession, packetSender);
-        cameras = new MapRoomCameras(packetSender, multiplayerSession, simulationOwnership, new ScannerRoomClientDiagnostics());
-        grabs = new StalkerCameraGrabs(simulationOwnership, cameras);
+        grabs = new StalkerCameraGrabs(simulationOwnership);
     }
 
     [TestMethod]
@@ -57,7 +55,6 @@ public sealed class StalkerCameraGrabsTest
         simulationOwnership.ReceivedSimulationLockResponse(cameraId, false, SimulationLockType.EXCLUSIVE);
 
         Assert.AreEqual((0, 1), (stalker.PickedUp, stalker.Forgotten));
-        Assert.IsTrue(cameras.CanSelectForControl(cameraId), "A refusal says nothing about who controls the camera.");
     }
 
     [TestMethod]
@@ -89,7 +86,7 @@ public sealed class StalkerCameraGrabsTest
     {
         grabs.MayPickUp(stalker, cameraId);
         simulationOwnership.ReceivedSimulationLockResponse(cameraId, true, SimulationLockType.EXCLUSIVE);
-        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameras, grabs, null!, null!);
+        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, grabs, null!, null!);
 
         // The server gave the camera to a player who asked for it, and says so like for any entity.
         await processor.Process(null!, new SimulationOwnershipChange(cameraId, (SessionId)(ushort)2, SimulationLockType.EXCLUSIVE));
@@ -103,7 +100,7 @@ public sealed class StalkerCameraGrabsTest
     public async Task ChangeOfOwnershipOfSomethingNoStalkerCarriesIsNothingToAStalker()
     {
         simulationOwnership.SimulateEntity(cameraId, SimulationLockType.TRANSIENT);
-        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameras, grabs, null!, null!);
+        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, grabs, null!, null!);
 
         await processor.Process(null!, new SimulationOwnershipChange(cameraId, (SessionId)(ushort)2, SimulationLockType.EXCLUSIVE));
 

@@ -231,21 +231,6 @@ internal sealed class BasePowerDiagnostics(ILogger<BasePowerDiagnostics>? logger
         }
     }
 
-    public void RecordMark(string label)
-    {
-        try
-        {
-            lock (sync)
-            {
-                Write(LogLevel.Information, FormatMarker("mark", label));
-            }
-        }
-        catch (Exception)
-        {
-            Interlocked.Increment(ref ownFailures);
-        }
-    }
-
     public IReadOnlyDictionary<NitroxId, BasePowerSourceDiagnostics> GetSources()
     {
         lock (sync)

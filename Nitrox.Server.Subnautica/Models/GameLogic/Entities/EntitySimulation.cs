@@ -16,7 +16,6 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     private const SimulationLockType DEFAULT_ENTITY_SIMULATION_LOCKTYPE = SimulationLockType.TRANSIENT;
     private readonly EntityRegistry entityRegistry;
     private readonly ILogger<EntitySimulation> logger;
-    private readonly ScannerRoomManager scannerRoomManager;
 
     private readonly IPacketSender packetSender;
     private readonly PlayerManager playerManager;
@@ -24,15 +23,13 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     private readonly WorldEntityManager worldEntityManager;
 
     public EntitySimulation(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager,
-        SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager,
-        ScannerRoomManager scannerRoomManager, ILogger<EntitySimulation> logger)
+        SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager, ILogger<EntitySimulation> logger)
     {
         this.packetSender = packetSender;
         this.entityRegistry = entityRegistry;
         this.worldEntityManager = worldEntityManager;
         this.simulationOwnershipData = simulationOwnershipData;
         this.playerManager = playerManager;
-        this.scannerRoomManager = scannerRoomManager;
         this.logger = logger;
     }
 
@@ -109,8 +106,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
             {
                 continue;
             }
-            // A Scanner Room camera being controlled stays with its controller; control ends through its own lifecycle
-            if (!scannerRoomManager.IsControlledBy(worldEntity.Id, simulatingPlayer) && simulationOwnershipData.RevokeIfOwner(worldEntity.Id, simulatingPlayer))
+            if (simulationOwnershipData.RevokeIfOwner(worldEntity.Id, simulatingPlayer))
             {
                 yield return worldEntity;
             }
@@ -363,8 +359,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
 
     public async Task OnEventAsync(ISessionCleaner.Args args)
     {
-        // Scanner Room camera control ends first, with its own packet, before anything is reassigned
-        List<SimulationOwnershipData.RevokedLock> revokedLocks = await scannerRoomManager.RevokeLocksOfSessionAsync(args.Session.Id);
+        List<SimulationOwnershipData.RevokedLock> revokedLocks = simulationOwnershipData.RevokeAllLocksForOwner(args.Session.Id);
         List<NitroxId> revokedEntityIds = revokedLocks.Select(revoked => revoked.EntityId).ToList();
         List<Entity> revokedEntities = entityRegistry.GetEntities(revokedEntityIds);
         List<NitroxId> unregisteredRevokedIds = revokedEntityIds.Except(revokedEntities.Select(entity => entity.Id)).ToList();

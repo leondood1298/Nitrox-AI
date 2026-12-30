@@ -48,8 +48,6 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [ProtoInclude(91, typeof(ThermalPlantMetadata))]
 // Numbers from 200 on stay apart from the next ones Nitrox hands out, so that they cannot collide.
 [ProtoInclude(200, typeof(PowerSourceMetadata))]
-[ProtoInclude(201, typeof(MapRoomMetadata))]
-[ProtoInclude(202, typeof(MapRoomCameraMetadata))]
 [ProtoInclude(203, typeof(CyclopsDamagePointMetadata))]
 [ProtoInclude(204, typeof(MedicalCabinetMetadata))]
 [ProtoInclude(205, typeof(SupplyCrateMetadata))]

@@ -15,14 +15,14 @@ public sealed class PDAScanFinishedPacketProcessorTest
 {
     private static readonly NitroxTechType fragment = new("SeamothFragment");
 
-    private ScannerRoomScenarioFixture scenario;
+    private ServerScenarioFixture scenario;
     private PDAScanFinishedPacketProcessor processor;
 
     [TestInitialize]
     public void Init()
     {
-        scenario = new ScannerRoomScenarioFixture();
-        processor = new PDAScanFinishedPacketProcessor(new PdaManager(NullLogger<PdaManager>.Instance), scenario.WorldEntityManager, scenario.Manager);
+        scenario = new ServerScenarioFixture();
+        processor = new PDAScanFinishedPacketProcessor(new PdaManager(NullLogger<PdaManager>.Instance), scenario.WorldEntityManager);
     }
 
     [TestMethod]

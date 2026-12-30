@@ -242,40 +242,10 @@ public static class BuildUtils
         return baseGhost.targetBase.NormalizeCell(baseGhost.targetBase.WorldToGrid(baseGhost.ghostBase.occupiedBounds.center));
     }
 
-    public static MapRoomEntity CreateMapRoomEntityFrom(MapRoomFunctionality mapRoomFunctionality, Base @base, NitroxId id, NitroxId parentId, EntityMetadataManager entityMetadataManager)
+    public static MapRoomEntity CreateMapRoomEntityFrom(MapRoomFunctionality mapRoomFunctionality, Base @base, NitroxId id, NitroxId parentId)
     {
         Int3 mapRoomCell = @base.NormalizeCell(@base.WorldToGrid(mapRoomFunctionality.transform.position));
-        MapRoomEntity mapRoomEntity = new(id, parentId, mapRoomCell.ToDto());
-
-        foreach (ItemsContainer.ItemGroup itemGroup in mapRoomFunctionality.storageContainer.container._items.Values)
-        {
-            foreach (InventoryItem item in itemGroup.items)
-            {
-                mapRoomEntity.ChildEntities.Add(Items.ConvertToInventoryItemEntity(item.item.gameObject, id, entityMetadataManager));
-            }
-        }
-        mapRoomEntity.ChildEntities.AddRange(MapRoomCameraDocks.GetCameraEntities(mapRoomFunctionality, id));
-        if (TryCreateMapRoomFabricatorEntity(mapRoomFunctionality, id, entityMetadataManager, out PathBasedChildEntity fabricator))
-        {
-            mapRoomEntity.ChildEntities.Add(fabricator);
-        }
-
-        return mapRoomEntity;
-    }
-
-    // Part of the room's object, so it is found by its path like the fabricator of a Cyclops
-    private static bool TryCreateMapRoomFabricatorEntity(MapRoomFunctionality mapRoomFunctionality, NitroxId mapRoomId, EntityMetadataManager entityMetadataManager, out PathBasedChildEntity fabricator)
-    {
-        fabricator = null;
-        CrafterLogic crafterLogic = mapRoomFunctionality.GetComponentInChildren<CrafterLogic>(true);
-        if (!crafterLogic || crafterLogic.gameObject == mapRoomFunctionality.gameObject)
-        {
-            return false;
-        }
-        string path = crafterLogic.gameObject.GetFullHierarchyPath().Replace(mapRoomFunctionality.gameObject.GetFullHierarchyPath(), string.Empty).TrimStart('/');
-        NitroxId fabricatorId = NitroxEntity.GetIdOrGenerateNew(crafterLogic.gameObject);
-        fabricator = new PathBasedChildEntity(path, fabricatorId, null, entityMetadataManager.Extract(crafterLogic.gameObject).OrNull(), mapRoomId, []);
-        return true;
+        return new(id, parentId, mapRoomCell.ToDto());
     }
 
     // TODO: Use this for a latter singleplayer save converter
@@ -319,7 +289,7 @@ public static class BuildUtils
                 {
                     continue;
                 }
-                AddChild(CreateMapRoomEntityFrom(mapRoomFunctionality, targetBase, mapRoomId, baseId, entityMetadataManager));
+                AddChild(CreateMapRoomEntityFrom(mapRoomFunctionality, targetBase, mapRoomId, baseId));
             }
             else if (transform.TryGetComponent(out IBaseModule baseModule))
             {

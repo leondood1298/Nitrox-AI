@@ -19,7 +19,7 @@
 - **The whole story, together.** From the Lifepod to the rocket launch: data boxes, Precursor terminals, the cure, the Sunbeam and a launch that waits for everyone aboard.
 - **Tested by playing.** Besides the unit tests, bots played the whole story unattended with up to four players at once, and ran a 2.5-hour session with rejoins and a server restart.
 - **Nothing new to learn.** No new items, modules or content. If it works one way in single player, it works that way here; the few places where several players need a rule are listed [below](#what-works-differently-with-several-players).
-- **A server that checks what it is sent.** It checks every packet's type and size before reading it, decides who may change power, Scanner Room, vehicle, Cyclops, plant and creature data, and ties player names to per-world keys.
+- **A server that checks what it is sent.** It checks every packet's type and size before reading it, decides who may change power, vehicle, Cyclops, plant and creature data, and ties player names to per-world keys.
 - **Windows and Linux downloads.** Every release has zips for Windows x64, Linux x64 and Linux arm64.
 - **Newer than the latest Nitrox release.** Built on the Nitrox 1.9 development code, not the 1.8.1 release.
 

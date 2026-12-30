@@ -7,8 +7,7 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwnership simulationOwnership, BasePowerSources basePowerSources, MapRoomCameraStates mapRoomCameraStates,
-                                             LiveMixinManager liveMixinManager)
+public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwnership simulationOwnership, BasePowerSources basePowerSources, LiveMixinManager liveMixinManager)
     : IClientPacketProcessor<EntityDestroyed>
 {
     public const DamageType DAMAGE_TYPE_RUN_ORIGINAL = (DamageType)100;
@@ -16,7 +15,6 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
     private readonly Entities entities = entities;
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
     private readonly BasePowerSources basePowerSources = basePowerSources;
-    private readonly MapRoomCameraStates mapRoomCameraStates = mapRoomCameraStates;
     private readonly LiveMixinManager liveMixinManager = liveMixinManager;
 
     public Task Process(ClientProcessorContext context, EntityDestroyed packet)
@@ -36,20 +34,14 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
             return Task.CompletedTask;
         }
 
-        // Before the suppressor: a local player who dies of it reports that as usual. A camera shows its own death below.
-        if (packet.Killed && !gameObject.GetComponent<MapRoomCamera>() && gameObject.TryGetComponent(out LiveMixin liveMixin))
+        // Before the suppressor: a local player who dies of it reports that as usual
+        if (packet.Killed && gameObject.TryGetComponent(out LiveMixin liveMixin))
         {
             liveMixinManager.ShowRemoteDeath(liveMixin);
         }
 
         using (PacketSuppressor<EntityDestroyed>.Suppress())
         {
-            // A Scanner Room camera dies only on its simulating client
-            if (gameObject.TryGetComponent(out MapRoomCamera camera))
-            {
-                mapRoomCameraStates.ShowDestructionIfKilled(camera);
-            }
-
             // This type of check could get out of control if there are many types with custom destroy logic. If we get a couple more, move to separate processors.
             if (gameObject.TryGetComponent(out Vehicle vehicle))
             {

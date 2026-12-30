@@ -8,11 +8,10 @@ using Nitrox.Model.DataStructures;
 namespace Nitrox.Model.Subnautica.Helper;
 
 /// <summary>
-///     Scanner Room and base power diagnostic lines, all starting with <c>[TAG] n= ep= side= sid= ev= out=</c> so one grep works on every log.
+///     Base power diagnostic lines, all starting with <c>[TAG] n= ep= side= sid= ev= out=</c> so one grep works on every log.
 /// </summary>
 public static class DiagnosticLineFormat
 {
-    public const string SCANNER_ROOM_TAG = "[SRD1]";
     public const string BASE_POWER_TAG = "[BPD1]";
     public const char SERVER_SIDE = 'S';
     public const char CLIENT_SIDE = 'C';

@@ -9,13 +9,12 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class PickupItemPacketProcessor(EntityRegistry entityRegistry, WorldEntityManager worldEntityManager,
-    SimulationOwnershipData simulationOwnershipData, ScannerRoomManager scannerRoomManager, ItemClaims itemClaims)
+    SimulationOwnershipData simulationOwnershipData, ItemClaims itemClaims)
     : IAuthPacketProcessor<PickupItem>
 {
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
-    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly ItemClaims itemClaims = itemClaims;
 
     public async Task Process(AuthProcessorContext context, PickupItem packet)
@@ -31,11 +30,6 @@ internal sealed class PickupItemPacketProcessor(EntityRegistry entityRegistry, W
         if (entityRegistry.TryGetEntityById(id, out Entity? current) && itemClaims.TryGetOtherHolder(current, context.Sender, out string? holderName))
         {
             await ItemClaimCorrections.PutBackAsync(context, current, holderName);
-            return;
-        }
-
-        if (await scannerRoomManager.EntityPickedUpAsync(context.Sender, packet.Item))
-        {
             return;
         }
 

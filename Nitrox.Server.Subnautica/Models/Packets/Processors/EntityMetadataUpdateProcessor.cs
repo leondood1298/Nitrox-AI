@@ -11,7 +11,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, ScannerRoomManager scannerRoomManager, BasePowerManager basePowerManager,
+internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, BasePowerManager basePowerManager,
     WorldEntityManager worldEntityManager, EntitySimulation entitySimulation, ItemClaims itemClaims, ILogger<EntityMetadataUpdateProcessor> logger, MetadataWriteCrossings? writeCrossings = null) : IAuthPacketProcessor<EntityMetadataUpdate>
 {
     private readonly MetadataWriteCrossings writeCrossings = writeCrossings ?? new MetadataWriteCrossings();
@@ -20,7 +20,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
-    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly BasePowerManager basePowerManager = basePowerManager;
     private readonly ItemClaims itemClaims = itemClaims;
     private readonly ILogger<EntityMetadataUpdateProcessor> logger = logger;
@@ -33,12 +32,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
             {
                 // Sent up to once a second; the base power diagnostics thin out the repeats
                 basePowerManager.RejectUnknownSource(context.Sender, packet.Id);
-                return;
-            }
-            if (packet.NewValue is MapRoomCameraMetadata)
-            {
-                // A camera's battery can be reported once more while its removal is on its way
-                scannerRoomManager.RejectMetadataForUnknownCamera(context.Sender, packet.Id);
                 return;
             }
             logger.ZLogError($"Entity metadata {packet.NewValue.GetType()} updated on an entity unknown to the server {packet.Id}");
@@ -54,7 +47,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         if ((GateEscapePodMetadata(context.Sender, entity, packet.NewValue) ??
              GatePlayerMetadata(context.Sender, entity, packet.NewValue) ??
              GatePowerMetadata(context.Sender, entity, packet.NewValue) ??
-             GateScannerRoomMetadata(context.Sender, entity, packet.NewValue) ??
              GateCreatureMetadata(context.Sender, entity, packet.NewValue) ??
              GateFiltrationMachineMetadata(context.Sender, entity, packet.NewValue) ??
              GateTimeCapsuleMetadata(context.Sender, entity, packet.NewValue) ??
@@ -127,15 +119,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         ThermalPlantMetadata temperatureReport => basePowerManager.AcceptTemperature(entity, temperatureReport),
         // A Lifepod cell holds nothing but its power state, also before its first report
         _ when entity.Metadata is PowerSourceMetadata || entity is EscapePodPowerCellEntity => basePowerManager.RejectReplacement(sender, entity, metadata),
-        _ => null
-    };
-
-    private MetadataUpdateResult? GateScannerRoomMetadata(Player sender, Entity entity, EntityMetadata metadata) => metadata switch
-    {
-        MapRoomMetadata scanState => scannerRoomManager.AcceptRoomMetadata(sender, entity, scanState),
-        MapRoomCameraMetadata cameraState => scannerRoomManager.TryAcceptCameraMetadata(sender, entity, cameraState),
-        CrafterMetadata when entity is MapRoomEntity room => scannerRoomManager.RejectFabricatorStateForRoom(sender, room),
-        _ when ScannerRoomManager.HoldsScannerRoomState(entity) => scannerRoomManager.RejectReplacement(sender, entity, metadata),
         _ => null
     };
 

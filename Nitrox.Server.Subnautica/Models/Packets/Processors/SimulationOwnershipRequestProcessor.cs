@@ -7,18 +7,15 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class SimulationOwnershipRequestProcessor(EntitySimulation entitySimulation, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, ScannerRoomManager scannerRoomManager)
+internal sealed class SimulationOwnershipRequestProcessor(EntitySimulation entitySimulation, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData)
     : IAuthPacketProcessor<SimulationOwnershipRequest>
 {
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly EntityRegistry entityRegistry = entityRegistry;
-    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
 
     public async Task Process(AuthProcessorContext context, SimulationOwnershipRequest ownershipRequest)
     {
-        await scannerRoomManager.MakeWayForExclusiveRequestAsync(context.Sender, ownershipRequest);
-
         List<SimulatedEntity> simulatedEntities;
         if (entityRegistry.TryGetEntityById(ownershipRequest.Id, out Entity entity))
         {
@@ -37,12 +34,10 @@ internal sealed class SimulationOwnershipRequestProcessor(EntitySimulation entit
         if (simulatedEntities.Count == 0)
         {
             await context.ReplyAsync(new SimulationOwnershipResponse(ownershipRequest.Id, false, ownershipRequest.LockType));
-            await scannerRoomManager.ExclusiveRequestAnsweredAsync(context.Sender, ownershipRequest, false);
             return;
         }
 
         await context.ReplyAsync(new SimulationOwnershipResponse(ownershipRequest.Id, true, ownershipRequest.LockType));
         await context.SendToAllAsync(new SimulationOwnershipChange(simulatedEntities));
-        await scannerRoomManager.ExclusiveRequestAnsweredAsync(context.Sender, ownershipRequest, true);
     }
 }

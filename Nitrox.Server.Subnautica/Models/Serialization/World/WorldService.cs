@@ -31,8 +31,6 @@ internal class WorldService : IHostedService
 
     private readonly TaskCompletionSource<bool> hasFinishedLoadingTcs = new();
     private readonly SaveService saveService;
-    private readonly ScannerRoomDiagnostics scannerRoomDiagnostics;
-    private readonly ScannerRoomManager scannerRoomManager;
     private readonly IProgressReporter progressReporter;
     private readonly IOptions<ServerStartOptions> startOptions;
     private readonly StoryManager storyManager;
@@ -63,8 +61,6 @@ internal class WorldService : IHostedService
         PdaManager pdaManager,
         EscapePodManager escapePodManager,
         SaveService saveService,
-        ScannerRoomDiagnostics scannerRoomDiagnostics,
-        ScannerRoomManager scannerRoomManager,
         IProgressReporter progressReporter,
         IOptions<ServerStartOptions> startOptions,
         ActiveTeleporters activeTeleporters,
@@ -84,8 +80,6 @@ internal class WorldService : IHostedService
         this.pdaManager = pdaManager;
         this.escapePodManager = escapePodManager;
         this.saveService = saveService;
-        this.scannerRoomDiagnostics = scannerRoomDiagnostics;
-        this.scannerRoomManager = scannerRoomManager;
         this.progressReporter = progressReporter;
         this.startOptions = startOptions;
         this.activeTeleporters = activeTeleporters;
@@ -107,9 +101,6 @@ internal class WorldService : IHostedService
             return false;
         }
 
-        // A copy of every room taken at one moment, so packet handling never waits for a save
-        List<GlobalRootEntity> globalRootEntities = scannerRoomManager.DetachRooms(worldEntityManager.GetPersistentGlobalRootEntities(),
-            out IReadOnlyList<ScannerRoomSnapshot> savedRooms);
         (List<NitroxInt3> spawnedBatches, List<Entity> entities) = worldEntityManager.SnapshotForSave();
         PersistedWorldData persistedWorld = new()
         {
@@ -119,20 +110,11 @@ internal class WorldService : IHostedService
                 GameData = GameData.From(pdaManager, storyManager.StoryGoalData, storyScheduler, storyManager, timeService, activeTeleporters, collectedTimeCapsules)
             },
             PlayerData = PlayerData.From(playerManager.GetAllPlayers()),
-            GlobalRootData = GlobalRootData.From(globalRootEntities),
+            GlobalRootData = GlobalRootData.From(worldEntityManager.GetPersistentGlobalRootEntities()),
             EntityData = EntityData.From(PersistedEntities.SelectForSave(entities))
         };
         // Once files are being written the save must finish, so the stopping token is not passed on
-        bool saved = Save(persistedWorld, saveDir);
-        if (saved)
-        {
-            foreach (ScannerRoomSnapshot savedRoom in savedRooms)
-            {
-                scannerRoomDiagnostics.RecordCapturedCheckpoint("save", savedRoom.Room, ScannerRoomStateFingerprint.Create(savedRoom.Room),
-                    ScannerRoomStateFingerprint.Validate(savedRoom.Room), "serialized_snapshot");
-            }
-        }
-        return saved;
+        return Save(persistedWorld, saveDir);
     }
 
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -379,7 +361,7 @@ internal class WorldService : IHostedService
 
     /// <summary>
     ///     Puts an entity whose transform is not finite at its parent or the world's origin, as it would break the object on
-    ///     every client. Scanner Room cameras are left to <see cref="ScannerRoomManager.WorldLoaded" />.
+    ///     every client.
     /// </summary>
     internal static List<(WorldEntity Entity, string Place)> HealTransformsThatAreNotFinite(IEnumerable<GlobalRootEntity> entities)
     {
@@ -392,7 +374,7 @@ internal class WorldService : IHostedService
 
         void Heal(Entity entity, Entity? parent)
         {
-            if (entity is WorldEntity { Transform: { } transform } worldEntity && !transform.IsFinite() && !ScannerRoomManager.IsCamera(entity))
+            if (entity is WorldEntity { Transform: { } transform } worldEntity && !transform.IsFinite())
             {
                 bool moved = !transform.LocalPosition.IsFinite();
                 transform.LocalPosition = moved ? NitroxVector3.Zero : transform.LocalPosition;
@@ -446,8 +428,6 @@ internal class WorldService : IHostedService
                 logger.ZLogInformation($"{repairedCrashHomes} crash homes without their crashfish make a new one when next loaded.");
             }
             RepairPlanters();
-            // Before loaded entities become available to automatic simulation.
-            scannerRoomManager.WorldLoaded();
             LavaLarvaAttachments.DetachFromMissingVehicles(entityRegistry);
             await escapePodManager.AddKnownPodsAsync(entityRegistry.GetEntities<EscapePodEntity>());
 

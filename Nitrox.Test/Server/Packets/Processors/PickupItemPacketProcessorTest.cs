@@ -34,9 +34,7 @@ public sealed class PickupItemPacketProcessorTest
         IPacketSender packetSender = Substitute.For<IPacketSender>();
         SimulationOwnershipData ownership = new();
         WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
-        ScannerRoomManager scannerRoomManager = ScannerRoomScenarioFixture.CreateManager(entityRegistry, ownership, new ScannerRoomDiagnostics(NullLogger<ScannerRoomDiagnostics>.Instance),
-            packetSender, players.PlayerManager, worldEntityManager);
-        PickupItemPacketProcessor processor = new(entityRegistry, worldEntityManager, ownership, scannerRoomManager, new ItemClaims(entityRegistry, players.PlayerManager));
+        PickupItemPacketProcessor processor = new(entityRegistry, worldEntityManager, ownership, new ItemClaims(entityRegistry, players.PlayerManager));
 
         PlaceholderGroupWorldEntity crate = new(new NitroxTransform(new NitroxVector3(10, -20, 30), NitroxQuaternion.Identity, NitroxVector3.One), 0, BATTERY_CRATE_CLASS_ID, true,
             new NitroxId(), new NitroxTechType("None"), new SupplyCrateMetadata(true, false, 0), null, [], 0);
@@ -140,5 +138,5 @@ public sealed class PickupItemPacketProcessorTest
     }
 
     private static PickupItemPacketProcessor CreateProcessor(ItemClaimScenario scenario) =>
-        new(scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.ScannerRoomManager, scenario.ItemClaims);
+        new(scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.ItemClaims);
 }

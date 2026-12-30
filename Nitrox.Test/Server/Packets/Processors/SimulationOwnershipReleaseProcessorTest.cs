@@ -19,7 +19,7 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 [TestClass]
 public sealed class SimulationOwnershipReleaseProcessorTest
 {
-    private ScannerRoomScenarioFixture scenario;
+    private ServerScenarioFixture scenario;
     private ConnectedPlayers players;
     private SimulationOwnershipReleaseProcessor processor;
     private IPacketSender packetSender;
@@ -29,7 +29,7 @@ public sealed class SimulationOwnershipReleaseProcessorTest
     [TestInitialize]
     public void Init()
     {
-        scenario = new ScannerRoomScenarioFixture();
+        scenario = new ServerScenarioFixture();
         players = new ConnectedPlayers();
         processor = new SimulationOwnershipReleaseProcessor(players.PlayerManager, scenario.EntitySimulation, scenario.EntityRegistry);
         packetSender = Substitute.For<IPacketSender>();

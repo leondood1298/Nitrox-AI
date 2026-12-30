@@ -248,7 +248,7 @@ internal sealed partial class EntitySimulation
             {
                 continue;
             }
-            if (ShouldMoveDescendant(parent, child, root, rootPosition, newHolder, out Player? childHolder) &&
+            if (ShouldMoveDescendant(child, root, rootPosition, newHolder, out Player? childHolder) &&
                 simulationOwnershipData.TryTransferTransient(child.Id, childHolder, newHolder))
             {
                 bool changesPosition = child is WorldEntity worldChild && SimulationWhitelist.ShouldSimulateEntityMovement(worldChild);
@@ -262,20 +262,18 @@ internal sealed partial class EntitySimulation
 
     /// <summary>
     ///     A locked descendant moves unless the lock is exclusive or its simulating player has the surroundings loaded. An unlocked
-    ///     one is taken only if it is a global entity or simulated with its parent (a Scanner Room's cameras).
+    ///     one is taken only if it is a global entity.
     /// </summary>
-    private bool ShouldMoveDescendant(Entity parent, Entity child, GlobalRootEntity root, NitroxVector3 rootPosition, Player newHolder, out Player? childHolder)
+    private bool ShouldMoveDescendant(Entity child, GlobalRootEntity root, NitroxVector3 rootPosition, Player newHolder, out Player? childHolder)
     {
         childHolder = null;
         if (simulationOwnershipData.TryGetLock(child.Id, out SimulationOwnershipData.PlayerLock childLock))
         {
             childHolder = childLock.Player;
             return childLock.LockType == SimulationLockType.TRANSIENT && childHolder != newHolder &&
-                   !SimulationSurroundings.HasLoaded(childHolder, root, rootPosition) &&
-                   !scannerRoomManager.IsControlledBy(child.Id, childHolder);
+                   !SimulationSurroundings.HasLoaded(childHolder, root, rootPosition);
         }
-        return child is GlobalRootEntity ||
-               (SimulationWhitelist.ShouldPropagateSimulation(parent) && SimulationWhitelist.ShouldSimulateEntity(child));
+        return child is GlobalRootEntity;
     }
 
     /// <returns>The entities that belong to no global entity, for the ordinary reassignment.</returns>

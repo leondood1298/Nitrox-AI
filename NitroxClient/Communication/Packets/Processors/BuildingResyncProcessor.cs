@@ -223,7 +223,7 @@ internal sealed class BuildingResyncProcessor(Entities entities, EntityMetadataM
                         Log.Warn($"[Base RESYNC] Base {buildEntity.Id} was destroyed before Scanner Room restoration");
                         yield break;
                     }
-                    yield return InteriorPieceEntitySpawner.RestoreMapRoom(@base, mapRoomEntity, entities, entityMetadataManager);
+                    yield return InteriorPieceEntitySpawner.RestoreMapRoom(@base, mapRoomEntity);
                     break;
                 case BaseLeakEntity baseLeakEntity:
                     yield return entities.SpawnEntityAsync(baseLeakEntity, true);

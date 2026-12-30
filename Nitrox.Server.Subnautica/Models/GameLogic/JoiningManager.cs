@@ -29,7 +29,6 @@ internal sealed class JoiningManager(
     StoryManager storyManager,
     StoryScheduler storyScheduler,
     EntitySimulation entitySimulation,
-    ScannerRoomManager scannerRoomManager,
     EscapePodManager escapePodManager,
     EntityRegistry entityRegistry,
     LootSpawnerResource lootSpawnerResource,
@@ -50,7 +49,6 @@ internal sealed class JoiningManager(
     private readonly StoryManager storyManager = storyManager;
     private readonly StoryScheduler storyScheduler = storyScheduler;
     private readonly EntitySimulation entitySimulation = entitySimulation;
-    private readonly ScannerRoomManager scannerRoomManager = scannerRoomManager;
     private readonly IOptions<SubnauticaServerOptions> options = options;
     private readonly ILogger<JoiningManager> logger = logger;
     private readonly EscapePodManager escapePodManager = escapePodManager;
@@ -299,8 +297,8 @@ internal sealed class JoiningManager(
             entityRegistry.ReparentEntity(player.Entity, assignedEscapePodId);
         }
 
-        // Copied, Scanner Rooms included: the packet is serialized here while packet processors keep changing the live entities
-        List<GlobalRootEntity> globalRootEntities = EntityCopies.Copy(scannerRoomManager.DetachRooms(worldEntityManager.GetGlobalRootEntities(true)), out bool torn);
+        // Copied: the packet is serialized here while packet processors keep changing the live entities
+        List<GlobalRootEntity> globalRootEntities = EntityCopies.Copy(worldEntityManager.GetGlobalRootEntities(true), out bool torn);
         if (torn)
         {
             logger.ZLogWarning($"The world kept changing while it was copied for {player.Name}; a few items may show only after a resync");

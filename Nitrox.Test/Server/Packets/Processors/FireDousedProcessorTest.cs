@@ -34,9 +34,7 @@ public sealed class FireDousedProcessorTest
         SimulationOwnershipData ownership = new();
         // Batch spawning and progress reporting play no part here
         WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
-        ScannerRoomManager scannerRoomManager = ScannerRoomScenarioFixture.CreateManager(entityRegistry, ownership, new ScannerRoomDiagnostics(NullLogger<ScannerRoomDiagnostics>.Instance),
-            packetSender, players.PlayerManager, worldEntityManager);
-        EntitySimulation entitySimulation = new(packetSender, entityRegistry, worldEntityManager, ownership, players.PlayerManager, scannerRoomManager, NullLogger<EntitySimulation>.Instance);
+        EntitySimulation entitySimulation = new(packetSender, entityRegistry, worldEntityManager, ownership, players.PlayerManager, NullLogger<EntitySimulation>.Instance);
         processor = new FireDousedProcessor(entitySimulation, worldEntityManager, entityRegistry);
 
         NitroxId fireId = new();

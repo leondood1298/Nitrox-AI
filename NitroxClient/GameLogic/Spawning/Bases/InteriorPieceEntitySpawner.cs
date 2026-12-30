@@ -183,7 +183,7 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
         return interiorPiece;
     }
 
-    public static IEnumerator RestoreMapRoom(Base @base, MapRoomEntity mapRoomEntity, Entities entities, EntityMetadataManager entityMetadataManager)
+    public static IEnumerator RestoreMapRoom(Base @base, MapRoomEntity mapRoomEntity)
     {
         MapRoomFunctionality mapRoomFunctionality = @base.GetMapRoomFunctionalityForCell(mapRoomEntity.Cell.ToUnity());
         if (!mapRoomFunctionality)
@@ -192,17 +192,5 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
             yield break;
         }
         NitroxEntity.SetNewId(mapRoomFunctionality.gameObject, mapRoomEntity.Id);
-        entityMetadataManager.ApplyMetadata(mapRoomFunctionality.gameObject, mapRoomEntity.Metadata);
-        yield return entities.SpawnBatchAsync(mapRoomEntity.ChildEntities.OfType<InventoryItemEntity>().ToList<Entity>(), true);
-        yield return SpawnMapRoomParts(mapRoomEntity, entities);
-    }
-
-    /// <summary>
-    ///     Spawns a Scanner Room's fabricator and the cameras it really has in its docks (see MapRoomCameraDocking_Start_Patch).
-    /// </summary>
-    public static IEnumerator SpawnMapRoomParts(MapRoomEntity mapRoomEntity, Entities entities)
-    {
-        yield return entities.SpawnBatchAsync(mapRoomEntity.ChildEntities.OfType<PathBasedChildEntity>().ToList<Entity>(), true);
-        yield return entities.SpawnBatchAsync(MapRoomCameraDocks.GetCameraEntities(mapRoomEntity), true);
     }
 }

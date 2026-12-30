@@ -10,7 +10,7 @@ namespace NitroxClient.GameLogic;
 ///     A Stalker carrying a Scanner Room camera holds the camera's exclusive lock, the one a player controls it with. The
 ///     server gives the camera to any player who asks for it; the Stalker then drops it.
 /// </summary>
-public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership, MapRoomCameras mapRoomCameras)
+public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership)
 {
     private readonly Dictionary<NitroxId, IStalker> carriersByCameraId = [];
 
@@ -46,11 +46,6 @@ public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership, 
 
     internal bool MayPickUp(IStalker stalker, NitroxId cameraId)
     {
-        // The local player is about to get the camera, with the same lock
-        if (mapRoomCameras.HasPendingControl(cameraId))
-        {
-            return false;
-        }
         if (simulationOwnership.HasExclusiveLock(cameraId))
         {
             Carry(stalker, cameraId);
@@ -118,8 +113,7 @@ public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership, 
     private void GiveLockBack(NitroxId cameraId)
     {
         simulationOwnership.SetCarriedByCreature(cameraId, false);
-        // Kept if the local player controls the camera with it
-        if (simulationOwnership.HasExclusiveLock(cameraId) && !mapRoomCameras.HasLocalControl(cameraId) && !mapRoomCameras.HasPendingControl(cameraId))
+        if (simulationOwnership.HasExclusiveLock(cameraId))
         {
             // Set here at once, so the next Stalker or the player asks for the exclusive lock again
             simulationOwnership.SimulateEntity(cameraId, SimulationLockType.TRANSIENT);
