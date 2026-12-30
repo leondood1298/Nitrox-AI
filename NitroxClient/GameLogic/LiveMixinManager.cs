@@ -43,16 +43,16 @@ public class LiveMixinManager
         this.simulationOwnership = simulationOwnership;
     }
 
-    // Currently, we only apply live mixin updates to vehicles as there is more work to implement
+    // Currently, we only apply live mixin updates to vehicles and Scanner Room cameras as there is more work to implement
     // damage for regular entities like fish.
-    public bool IsWhitelistedUpdateType(LiveMixin entity) => IsVehicleOrCyclops(entity);
+    public bool IsWhitelistedUpdateType(LiveMixin entity) => IsVehicleOrCamera(entity);
 
-    public static bool IsVehicleOrCyclops(LiveMixin entity)
+    public static bool IsVehicleOrCamera(LiveMixin entity)
     {
         Vehicle vehicle = entity.GetComponent<Vehicle>();
         SubRoot subRoot = entity.GetComponent<SubRoot>();
 
-        return (vehicle || (subRoot && subRoot.isCyclops));
+        return vehicle || (subRoot && subRoot.isCyclops) || entity.GetComponent<MapRoomCamera>();
     }
     
     /// <summary>

@@ -13,6 +13,7 @@ public class MapRoomEntity : GlobalRootEntity
 {
     // Submarine/Build/MapRoomCamera.prefab
     private const string CAMERA_CLASS_ID = "733fd479-0760-4bc2-a03e-281cbf02bfa4";
+    private const float CAMERA_MAX_HEALTH = 400;
     private const string FABRICATOR_PATH = "MapRoomFabricatorSpawn/MapRoomFabricator(Clone)";
     private static readonly string[] dockingPointPaths = ["dockingPoint1", "dockingPoint2"];
 
@@ -66,7 +67,7 @@ public class MapRoomEntity : GlobalRootEntity
 
             InstalledBatteryEntity battery = new(0, batteryId, new NitroxTechType("Battery"), null, cameraId, []);
             NitroxTransform transform = new(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One);
-            GlobalRootEntity camera = new(transform, GLOBAL_ROOT_LEVEL, CAMERA_CLASS_ID, true, cameraId, new NitroxTechType("MapRoomCamera"), new MapRoomCameraMetadata(cameraCount, false), dockId, [battery]);
+            GlobalRootEntity camera = new(transform, GLOBAL_ROOT_LEVEL, CAMERA_CLASS_ID, true, cameraId, new NitroxTechType("MapRoomCamera"), new MapRoomCameraMetadata(cameraCount, false, CAMERA_MAX_HEALTH), dockId, [battery]);
             children.Add(new PathBasedChildEntity(dockingPointPath, dockId, null, null, mapRoomId, [camera]));
         }
         children.Add(new PathBasedChildEntity(FABRICATOR_PATH, lastId.Increment(), null, null, mapRoomId, []));

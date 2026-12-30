@@ -7,6 +7,6 @@ public class MapRoomCameraMetadataExtractor : EntityMetadataExtractor<MapRoomCam
 {
     public override MapRoomCameraMetadata Extract(MapRoomCamera camera)
     {
-        return new(camera.cameraNumber, camera.lightsParent.activeSelf);
+        return new(camera.cameraNumber, camera.lightsParent.activeSelf, camera.liveMixin.health);
     }
 }

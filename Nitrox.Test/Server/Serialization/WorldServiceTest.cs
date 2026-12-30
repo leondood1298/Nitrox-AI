@@ -98,6 +98,6 @@ public sealed class WorldServiceTest
         registry.GetAllEntities().Should().HaveCount(entitiesAfterFirstLoad);
 
         static GlobalRootEntity Camera(int number, NitroxId? parentId) => new(new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One), GlobalRootEntity.GLOBAL_ROOT_LEVEL,
-            "camera", true, new NitroxId(), new NitroxTechType("MapRoomCamera"), new MapRoomCameraMetadata(number, false), parentId, []);
+            "camera", true, new NitroxId(), new NitroxTechType("MapRoomCamera"), new MapRoomCameraMetadata(number, false, 400), parentId, []);
     }
 }

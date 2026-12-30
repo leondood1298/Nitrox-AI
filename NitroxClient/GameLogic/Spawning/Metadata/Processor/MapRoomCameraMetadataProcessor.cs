@@ -4,8 +4,10 @@ using UnityEngine;
 
 namespace NitroxClient.GameLogic.Spawning.Metadata.Processor;
 
-public class MapRoomCameraMetadataProcessor : EntityMetadataProcessor<MapRoomCameraMetadata>
+public class MapRoomCameraMetadataProcessor(LiveMixinManager liveMixinManager) : EntityMetadataProcessor<MapRoomCameraMetadata>
 {
+    private readonly LiveMixinManager liveMixinManager = liveMixinManager;
+
     public override void ProcessMetadata(GameObject gameObject, MapRoomCameraMetadata metadata)
     {
         if (!gameObject.TryGetComponent(out MapRoomCamera camera))
@@ -18,5 +20,6 @@ public class MapRoomCameraMetadataProcessor : EntityMetadataProcessor<MapRoomCam
         // MapRoomCamera.Start applies lightState
         camera.lightState = metadata.LightOn;
         camera.lightsParent.SetActive(metadata.LightOn);
+        liveMixinManager.SyncRemoteHealth(camera.liveMixin, metadata.Health);
     }
 }

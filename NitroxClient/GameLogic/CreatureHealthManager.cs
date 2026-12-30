@@ -459,7 +459,7 @@ public class CreatureHealthManager
         {
             return true;
         }
-        bool isVehicle = LiveMixinManager.IsVehicleOrCyclops(liveMixin);
+        bool isVehicle = LiveMixinManager.IsVehicleOrCamera(liveMixin);
         if (!isVehicle && !liveMixin.GetComponent<Creature>())
         {
             return true;
