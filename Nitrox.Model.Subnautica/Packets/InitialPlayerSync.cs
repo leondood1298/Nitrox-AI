@@ -50,6 +50,7 @@ namespace Nitrox.Model.Subnautica.Packets
 
         // Where the player died and has not been back since; each gets a beacon only they see
         public List<NitroxVector3> DeathMarkers { get; }
+        public List<TrackedResource> TrackedResources { get; }
 
         public InitialPlayerSync(NitroxId playerGameObjectId,
             bool firstTimeConnecting,
@@ -81,7 +82,8 @@ namespace Nitrox.Model.Subnautica.Packets
             IEnumerable<string> activeTeleporters,
             IEnumerable<PdaNotification> unreadPdaNotifications,
             IEnumerable<CollectedTimeCapsule> collectedTimeCapsules,
-            IEnumerable<NitroxVector3> deathMarkers)
+            IEnumerable<NitroxVector3> deathMarkers,
+            List<TrackedResource> trackedResources)
         {
             DeathMarkers = deathMarkers.ToList();
             AssignedEscapePodId = assignedEscapePodId;
@@ -114,6 +116,7 @@ namespace Nitrox.Model.Subnautica.Packets
             ActiveTeleporters = activeTeleporters.ToList();
             UnreadPdaNotifications = unreadPdaNotifications.ToList();
             CollectedTimeCapsules = collectedTimeCapsules.ToList();
+            TrackedResources = trackedResources;
         }
 
         /// <remarks>Used for deserialization</remarks>
@@ -148,7 +151,8 @@ namespace Nitrox.Model.Subnautica.Packets
             List<string> activeTeleporters,
             List<PdaNotification> unreadPdaNotifications,
             List<CollectedTimeCapsule> collectedTimeCapsules,
-            List<NitroxVector3> deathMarkers)
+            List<NitroxVector3> deathMarkers,
+            List<TrackedResource> trackedResources)
         {
             DeathMarkers = deathMarkers;
             AssignedEscapePodId = assignedEscapePodId;
@@ -181,6 +185,7 @@ namespace Nitrox.Model.Subnautica.Packets
             ActiveTeleporters = activeTeleporters;
             UnreadPdaNotifications = unreadPdaNotifications;
             CollectedTimeCapsules = collectedTimeCapsules;
+            TrackedResources = trackedResources;
         }
     }
 }

@@ -194,6 +194,7 @@ internal static partial class ServiceCollectionExtensions
                     .AddSingleton<CollectedTimeCapsules>()
                     .AddSingleton<ItemClaims>()
                     .AddSingleton<RepairedBaseLeaks>()
+                    .AddSingleton<ResourceTrackerManager>()
                     .AddSingleton<BatchEntitySpawner>()
                     .AddSingleton<IBatchEntityGenerator>(provider => provider.GetRequiredService<BatchEntitySpawner>())
                     .AddSingleton<SpawnedBatches>()

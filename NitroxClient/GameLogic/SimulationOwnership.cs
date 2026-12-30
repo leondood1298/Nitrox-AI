@@ -32,7 +32,7 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
     // The entity's id, and whether the local player simulates it now
     public event System.Action<NitroxId, bool>? SimulationChanged;
 
-    // Held for a local creature that carries them (a Stalker with an item or a Scanner Room camera in its mouth)
+    // Held for a local creature that carries them (a Stalker with an item in its mouth)
     private readonly HashSet<NitroxId> carriedByCreatureIds = [];
 
     public void SetCarriedByCreature(NitroxId id, bool carried)
@@ -84,6 +84,8 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
     {
         return !item.TryGetNitroxId(out NitroxId id) || !IsHeldExclusivelyByAnotherPlayer(id);
     }
+
+    public bool IsLockRequested(NitroxId id) => lockRequestsById.ContainsKey(id);
 
     // False once the session has ended while the game is still being torn down
     private bool HasSession => multiplayerSession.Reservation != null;
@@ -305,7 +307,7 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
                 {
                     if (IsCarriedByCreature(simulatedEntity.Id))
                     {
-                        // Expected: the creature lets go of it (StalkerShinyGrabs.LockLost, StalkerCameraGrabs.LockLost)
+                        // Expected: the creature lets go of it (StalkerShinyGrabs.LockLost)
                         Log.Info($"The server gave the exclusive lock on {simulatedEntity.Id}, held for a creature of this game that carries it, to {simulatedEntity.SessionId}; the creature drops it");
                     }
                     else

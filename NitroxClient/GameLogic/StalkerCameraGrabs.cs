@@ -7,8 +7,8 @@ using UnityEngine;
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     A Stalker carrying a Scanner Room camera holds the camera's exclusive lock, the one a player controls it with. The
-///     server gives the camera to any player who asks for it; the Stalker then drops it.
+///     A Stalker's client takes a Scanner Room camera over with its exclusive lock and goes back to a transient one at once,
+///     so that any player can still take control of the camera. The Stalker then drops it.
 /// </summary>
 public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership)
 {
@@ -39,85 +39,69 @@ public sealed class StalkerCameraGrabs(SimulationOwnership simulationOwnership)
         if (carriersByCameraId.TryGetValue(cameraId, out IStalker stalker))
         {
             carriersByCameraId.Remove(cameraId);
-            simulationOwnership.SetCarriedByCreature(cameraId, false);
             stalker.Drop();
         }
     }
 
     internal bool MayPickUp(IStalker stalker, NitroxId cameraId)
     {
+        // The local player controls it. As in the game, that does not stop the Stalker
         if (simulationOwnership.HasExclusiveLock(cameraId))
         {
             Carry(stalker, cameraId);
             return true;
         }
-        simulationOwnership.RequestSimulationLock(new LockRequest<StalkerCameraGrab>(cameraId, SimulationLockType.EXCLUSIVE, LockAnswered, new StalkerCameraGrab(stalker)));
+        // The game tries every frame while the Stalker is close to the camera
+        if (!simulationOwnership.IsLockRequested(cameraId))
+        {
+            simulationOwnership.RequestSimulationLock(new LockRequest<StalkerCameraGrab>(cameraId, SimulationLockType.EXCLUSIVE, LockAnswered, new StalkerCameraGrab(stalker)));
+        }
         return false;
     }
 
-    internal void Dropped(NitroxId cameraId)
-    {
-        if (carriersByCameraId.Remove(cameraId))
-        {
-            GiveLockBack(cameraId);
-        }
-    }
+    internal void Dropped(NitroxId cameraId) => carriersByCameraId.Remove(cameraId);
 
     private void LockAnswered(NitroxId cameraId, bool acquired, StalkerCameraGrab grab)
     {
         IStalker stalker = grab.Stalker;
         if (!acquired)
         {
-            // A player controls the camera
+            // Another player controls the camera
             stalker.ForgetTarget();
             return;
         }
+
+        // Set here at once, so that the local player asks for the exclusive lock again before taking control
+        simulationOwnership.SimulateEntity(cameraId, SimulationLockType.TRANSIENT);
+        simulationOwnership.RequestSimulationLock(cameraId, SimulationLockType.TRANSIENT);
         if (!stalker.StillWantsTarget)
         {
-            GiveLockBack(cameraId);
             stalker.ForgetTarget();
             return;
         }
-        bool carries = false;
+
         try
         {
             applyingGrantedPickup = true;
-            carries = stalker.PickUp();
+            // The game can still refuse: the camera went into a player's hands meanwhile, for example
+            if (stalker.PickUp())
+            {
+                Carry(stalker, cameraId);
+            }
         }
         finally
         {
             applyingGrantedPickup = false;
-            // The game can still refuse: the camera went into a player's hands meanwhile, for example
-            if (carries)
-            {
-                Carry(stalker, cameraId);
-            }
-            else
-            {
-                GiveLockBack(cameraId);
-            }
         }
     }
 
     private void Carry(IStalker stalker, NitroxId cameraId)
     {
         carriersByCameraId[cameraId] = stalker;
-        simulationOwnership.SetCarriedByCreature(cameraId, true);
-        // A camera only reports its position while a player flies it
+        // A camera only reports its position while a player controls it
         if (EntityPositionBroadcaster.Instance)
         {
             EntityPositionBroadcaster.Instance.WatchEntity(cameraId);
-        }
-    }
-
-    private void GiveLockBack(NitroxId cameraId)
-    {
-        simulationOwnership.SetCarriedByCreature(cameraId, false);
-        if (simulationOwnership.HasExclusiveLock(cameraId))
-        {
-            // Set here at once, so the next Stalker or the player asks for the exclusive lock again
-            simulationOwnership.SimulateEntity(cameraId, SimulationLockType.TRANSIENT);
-            simulationOwnership.RequestSimulationLock(cameraId, SimulationLockType.TRANSIENT);
         }
     }
 

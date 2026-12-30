@@ -101,6 +101,10 @@ public class GlobalRootEntitySpawner : SyncEntitySpawner<GlobalRootEntity>
                     creatureDeath.respawn = false;
                 }
             }
+            else if (parentTransform.TryGetComponent(out MapRoomCameraDocking dockingPoint))
+            {
+                dockingPoint.DockCamera(gameObject.GetComponent<MapRoomCamera>());
+            }
             else
             {
                 gameObject.transform.SetParent(parentTransform, false);

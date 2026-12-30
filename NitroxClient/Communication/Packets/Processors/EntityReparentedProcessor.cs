@@ -26,6 +26,15 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
             return Task.CompletedTask;
         }
 
+        if (packet.NewParentId == null)
+        {
+            using (PacketSuppressor<EntityReparented>.Suppress())
+            {
+                RemoveFromParent(entity.Value);
+            }
+            return Task.CompletedTask;
+        }
+
         if (!NitroxEntity.TryGetObjectFrom(packet.NewParentId, out GameObject newParent))
         {
             Log.Warn($"[{nameof(EntityReparentedProcessor)}] New parent {packet.NewParentId} of {packet.Id} is not loaded here");
@@ -70,7 +79,13 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
             Type entityType = entities.RequireEntityType(packet.Id);
 
             // Move this to a resolver if there ends up being a lot of custom reparenting logic
-            if (entityType == typeof(InventoryItemEntity))
+            // The dock comes first because a camera remains known as an InventoryItemEntity to the player who last carried it
+            if (newParent.TryGetComponent(out MapRoomCameraDocking dockingPoint))
+            {
+                EntityPositionBroadcaster.Instance.RemoveEntityMovementControl(entity.Value, packet.Id);
+                dockingPoint.DockCamera(entity.Value.RequireComponent<MapRoomCamera>());
+            }
+            else if (entityType == typeof(InventoryItemEntity))
             {
                 InventoryItemReparented(entity.Value, newParent);
             }
@@ -104,6 +119,20 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
     }
 
     internal static bool IsAlreadyIn(IItemsContainer? currentContainer, IItemsContainer newContainer) => currentContainer != null && ReferenceEquals(currentContainer, newContainer);
+
+    private void RemoveFromParent(GameObject entity)
+    {
+        if (!entity.TryGetComponent(out MapRoomCamera camera))
+        {
+            Log.Error($"[{nameof(EntityReparentedProcessor)}] {entity.GetFullHierarchyPath()} can't be removed from its parent");
+            return;
+        }
+
+        if (camera.dockingPoint)
+        {
+            camera.dockingPoint.UndockCamera();
+        }
+    }
 
     private void PerformDefaultReparenting(GameObject entity, GameObject newParent)
     {

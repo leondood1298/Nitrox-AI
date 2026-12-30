@@ -55,7 +55,7 @@ public sealed class JoiningManagerTest
         ConnectedPlayers players = new();
         ServerPlayer late = players.Connect("Late");
         IPacketSender packetSender = Substitute.For<IPacketSender>();
-        JoiningManager joiningManager = new(packetSender, players.PlayerManager, players.SessionManager, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
+        JoiningManager joiningManager = new(packetSender, players.PlayerManager, players.SessionManager, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!, null!,
                                             Options.Create(new SubnauticaServerOptions()), NullLogger<JoiningManager>.Instance);
 
         bool wasAwaited = await joiningManager.SyncFinishedAsync(late);

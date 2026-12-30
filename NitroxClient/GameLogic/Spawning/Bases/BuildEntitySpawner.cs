@@ -92,7 +92,7 @@ public class BuildEntitySpawner : EntitySpawner<BuildEntity>
                         result.Set(Optional.Empty);
                         yield break;
                     }
-                    yield return InteriorPieceEntitySpawner.RestoreMapRoom(@base, mapRoomEntity);
+                    yield return InteriorPieceEntitySpawner.RestoreMapRoom(@base, mapRoomEntity, entities);
                     break;
                 case BaseLeakEntity baseLeakEntity:
                     atLeastOneLeak = true;

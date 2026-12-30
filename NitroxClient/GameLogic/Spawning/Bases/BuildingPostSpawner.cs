@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using Nitrox.Model.DataStructures;
+using NitroxClient.GameLogic.Bases;
 using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.BedSync;
 using NitroxClient.MonoBehaviours.Overrides;
@@ -25,9 +26,7 @@ public static class BuildingPostSpawner
         }
         else if (gameObject.TryGetComponent(out MapRoomFunctionality mapRoomFunctionality))
         {
-            // TODO: remove once scanner rooms are properly synced
-            Log.InGame(Language.main.Get("Nitrox_ScannerRoomWarn"));
-            return null;
+            return SetupMapRoom(mapRoomFunctionality);
         }
         else if (gameObject.TryGetComponent(out Bed bed))
         {
@@ -126,6 +125,17 @@ public static class BuildingPostSpawner
         if (!bedObject.GetComponent<RemoteBedController>())
         {
             bedObject.AddComponent<RemoteBedController>();
+        }
+    }
+
+    private static IEnumerator SetupMapRoom(MapRoomFunctionality mapRoomFunctionality)
+    {
+        // Not the id given to the post spawner, which is the base's if the room is the first piece of it
+        if (mapRoomFunctionality.TryGetIdOrWarn(out NitroxId mapRoomId))
+        {
+            // The room creates its fabricator in its first frame
+            yield return null;
+            yield return mapRoomFunctionality.Resolve<Entities>().SpawnBatchAsync(BuildUtils.CreateMapRoomChildren(mapRoomId));
         }
     }
 }

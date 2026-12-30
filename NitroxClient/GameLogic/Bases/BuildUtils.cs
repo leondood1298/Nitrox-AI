@@ -245,7 +245,20 @@ public static class BuildUtils
     public static MapRoomEntity CreateMapRoomEntityFrom(MapRoomFunctionality mapRoomFunctionality, Base @base, NitroxId id, NitroxId parentId)
     {
         Int3 mapRoomCell = @base.NormalizeCell(@base.WorldToGrid(mapRoomFunctionality.transform.position));
-        return new(id, parentId, mapRoomCell.ToDto());
+        MapRoomEntity mapRoomEntity = new(id, parentId, mapRoomCell.ToDto());
+        mapRoomEntity.ChildEntities.AddRange(CreateMapRoomChildren(id));
+        return mapRoomEntity;
+    }
+
+    public static List<Entity> CreateMapRoomChildren(NitroxId mapRoomId)
+    {
+        List<Entity> children = MapRoomEntity.CreateDefaultChildren(mapRoomId, MapRoomCamera.cameras.Count);
+        foreach (Entity child in children)
+        {
+            // A room which is deconstructed and constructed again gets the same ids, but its cameras may have left it before and still exist
+            child.ChildEntities.RemoveAll(camera => NitroxEntity.TryGetObjectFrom(camera.Id, out _));
+        }
+        return children;
     }
 
     // TODO: Use this for a latter singleplayer save converter
