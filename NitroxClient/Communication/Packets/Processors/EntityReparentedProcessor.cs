@@ -1,5 +1,6 @@
 using System;
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
@@ -23,6 +24,12 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
             // In some cases, the affected entity may be pending spawning or out of range.
             // we only require the parent (in this case, the visible entity is undergoing
             // some change that must be shown, and if not is an error).
+            // A pending one is spawned at its new parent, e.g. a camera which docks the moment it is dropped.
+            Entity? pendingEntity = entities.EntitiesToSpawn.Find(pending => pending.Id.Equals(packet.Id));
+            if (pendingEntity != null)
+            {
+                pendingEntity.ParentId = packet.NewParentId;
+            }
             return Task.CompletedTask;
         }
 

@@ -116,6 +116,26 @@ namespace NitroxClient.MonoBehaviours
                 uniqueIdentifier.id = id.ToString();
                 UniqueIdentifier.identifiers[id.ToString()] = uniqueIdentifier;
             }
+
+            if (gameObject.TryGetComponent(out ResourceTracker resourceTracker))
+            {
+                UpdateTrackedId(resourceTracker, id.ToString());
+            }
+        }
+
+        /// <summary>
+        /// An item which comes out of an outcrop gets its id after the game listed it as a resource for scanner rooms.
+        /// </summary>
+        private static void UpdateTrackedId(ResourceTracker resourceTracker, string id)
+        {
+            if (resourceTracker.uniqueId != id &&
+                ResourceTrackerDatabase.resources.TryGetValue(resourceTracker.techType, out Dictionary<string, ResourceTrackerDatabase.ResourceInfo> resources) &&
+                resources.ContainsKey(resourceTracker.uniqueId))
+            {
+                ResourceTrackerDatabase.Unregister(resourceTracker.uniqueId, resourceTracker.techType);
+                resourceTracker.uniqueId = id;
+                resourceTracker.Register();
+            }
         }
 
         public static NitroxId GenerateNewId(GameObject gameObject)

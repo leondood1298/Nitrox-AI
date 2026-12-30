@@ -13,6 +13,11 @@ public sealed partial class MapRoomCamera_CanBeControlled_Patch : NitroxPatch, I
 
     public static void Postfix(MapRoomCamera __instance, ref bool __result)
     {
-        __result = __result && !(__instance.TryGetNitroxId(out NitroxId id) && Resolve<SimulationOwnership>().IsHeldExclusivelyByAnotherPlayer(id));
+        __result = __result && !IsControlledByAnotherPlayer(__instance);
+    }
+
+    internal static bool IsControlledByAnotherPlayer(MapRoomCamera camera)
+    {
+        return camera.TryGetNitroxId(out NitroxId id) && Resolve<SimulationOwnership>().IsHeldExclusivelyByAnotherPlayer(id);
     }
 }

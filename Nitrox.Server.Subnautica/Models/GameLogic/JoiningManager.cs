@@ -300,7 +300,10 @@ internal sealed class JoiningManager(
         }
 
         // Copied: the packet is serialized here while packet processors keep changing the live entities
-        List<GlobalRootEntity> globalRootEntities = EntityCopies.Copy(worldEntityManager.GetGlobalRootEntities(true), out bool torn);
+        List<GlobalRootEntity> liveGlobalRootEntities = worldEntityManager.GetGlobalRootEntities(true);
+        // Not from the copies, which don't have them
+        Dictionary<NitroxId, int> buildOperations = BuildingManager.GetEntitiesOperations(liveGlobalRootEntities);
+        List<GlobalRootEntity> globalRootEntities = EntityCopies.Copy(liveGlobalRootEntities, out bool torn);
         if (torn)
         {
             logger.ZLogWarning($"The world kept changing while it was copied for {player.Name}; a few items may show only after a resync");
@@ -338,7 +341,7 @@ internal sealed class JoiningManager(
             new(new(player.PingInstancePreferences), player.PinnedRecipePreferences.ToList()),
             storyManager.GetTimeData(),
             isFirstPlayer,
-            BuildingManager.GetEntitiesOperations(globalRootEntities),
+            buildOperations,
             options.Value.KeepInventoryOnDeath,
             sessionSettings,
             player.InPrecursor,
