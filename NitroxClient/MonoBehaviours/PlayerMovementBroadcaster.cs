@@ -37,8 +37,10 @@ public class PlayerMovementBroadcaster : MonoBehaviour
 
         // Freecam does disable main camera control
         // But it's also disabled when driving the cyclops through a cyclops camera (content.activeSelf is only true when controlling through a cyclops camera)
+        // and when controlling a scanner room camera
+        bool isControllingMapRoomCamera = uGUI_CameraDrone.main.GetCamera();
         if (!MainCameraControl.main.isActiveAndEnabled &&
-            !uGUI_CameraCyclops.main.content.activeSelf)
+            !uGUI_CameraCyclops.main.content.activeSelf && !isControllingMapRoomCamera)
         {
             return;
         }
@@ -48,7 +50,8 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             return;
         }
 
-        if (Player.main.isPiloting)
+        // The game counts controlling a scanner room camera as piloting, but the player remains in front of the screen
+        if (Player.main.isPiloting && !isControllingMapRoomCamera)
         {
             return;
         }
