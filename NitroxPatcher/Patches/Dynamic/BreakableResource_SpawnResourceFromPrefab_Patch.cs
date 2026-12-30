@@ -35,6 +35,20 @@ public sealed partial class BreakableResource_SpawnResourceFromPrefab_Patch : Ni
     private static void Callback(GameObject __instance)
     {
         NitroxEntity.SetNewId(__instance, new());
+        UpdateTrackedId(__instance);
         Resolve<Items>().Dropped(__instance);
+    }
+
+    /// <summary>
+    /// The game waits for the item to load, by then ResourceTracker.Start has already listed it for scanner rooms under its former id.
+    /// </summary>
+    private static void UpdateTrackedId(GameObject item)
+    {
+        if (item.TryGetComponent(out ResourceTracker resourceTracker) && ResourceTracker_Register_Patch.IsRegistered(resourceTracker))
+        {
+            ResourceTrackerDatabase.Unregister(resourceTracker.uniqueId, resourceTracker.techType);
+            resourceTracker.uniqueId = resourceTracker.prefabIdentifier.Id;
+            resourceTracker.Register();
+        }
     }
 }
