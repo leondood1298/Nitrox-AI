@@ -61,7 +61,8 @@ public class PlayerMovementBroadcaster : MonoBehaviour
 
         // IDEA: possibly only CameraRotation is of interest, because bodyrotation is extracted from that.
         Quaternion bodyRotation = MainCameraControl.main.viewModel.transform.rotation;
-        Quaternion aimingRotation = Player.main.camRoot.GetAimingTransform().rotation;
+        // Aiming only turns the scanner room camera while controlling one
+        Quaternion aimingRotation = isControllingMapRoomCamera ? bodyRotation : Player.main.camRoot.GetAimingTransform().rotation;
 
         // World rotations, inside a base too: the server gives the body rotation back on joining as a world rotation
         if (!movementThrottle.ShouldSend(currentPosition.ToDto(), bodyRotation.ToDto(), aimingRotation.ToDto(), playerVelocity.magnitude, Time.unscaledTime))
