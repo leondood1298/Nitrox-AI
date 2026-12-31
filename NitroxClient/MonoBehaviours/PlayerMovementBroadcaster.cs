@@ -37,7 +37,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
 
         // Freecam does disable main camera control
         // But it's also disabled when driving the cyclops through a cyclops camera (content.activeSelf is only true when controlling through a cyclops camera)
-        // and when controlling a scanner room camera
+        // and when controlling a scanner room camera. Without further packets, the body would drift on with its last velocity for the other players
         bool isControllingMapRoomCamera = uGUI_CameraDrone.main.GetCamera();
         if (!MainCameraControl.main.isActiveAndEnabled &&
             !uGUI_CameraCyclops.main.content.activeSelf && !isControllingMapRoomCamera)

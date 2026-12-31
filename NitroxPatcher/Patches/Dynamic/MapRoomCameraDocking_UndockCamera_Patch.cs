@@ -1,7 +1,6 @@
 using System.Reflection;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
-using NitroxClient.Communication;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
@@ -20,12 +19,12 @@ public sealed partial class MapRoomCameraDocking_UndockCamera_Patch : NitroxPatc
     public static void Postfix(MapRoomCamera __state)
     {
         // Picking up a camera already moves it out of the dock for everyone
-        if (PacketSuppressor<EntityReparented>.IsSuppressed || Resolve<Items>().PickingUpCount > 0 || !__state.TryGetIdOrWarn(out NitroxId cameraId))
+        if (Resolve<Items>().PickingUpCount > 0 || !__state.TryGetIdOrWarn(out NitroxId cameraId))
         {
             return;
         }
 
-        Resolve<IPacketSender>().Send(new EntityReparented(cameraId, null));
+        Resolve<IPacketSender>().Send(new MapRoomCameraUndocked(cameraId));
         if (Resolve<SimulationOwnership>().HasAnyLockType(cameraId))
         {
             EntityPositionBroadcaster.Instance.WatchEntity(cameraId);

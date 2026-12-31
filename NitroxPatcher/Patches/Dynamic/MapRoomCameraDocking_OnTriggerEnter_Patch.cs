@@ -33,7 +33,7 @@ public sealed partial class MapRoomCameraDocking_OnTriggerEnter_Patch : NitroxPa
         if (__instance.TryGetIdOrWarn(out NitroxId dockId) && __instance.camera.TryGetIdOrWarn(out NitroxId cameraId))
         {
             EntityPositionBroadcaster.Instance.StopWatchingEntity(cameraId);
-            Resolve<IPacketSender>().Send(new EntityReparented(cameraId, dockId));
+            Resolve<IPacketSender>().Send(new MapRoomCameraDocked(cameraId, dockId));
         }
     }
 }
