@@ -623,6 +623,20 @@ public sealed class EntityMetadataUpdateProcessorTest
     }
 
     [TestMethod]
+    public async Task APlayerWhoLeftAboardIsNotLostWithTheDestroyedCyclops()
+    {
+        VehicleEntity cyclops = AddCyclops(new CyclopsMetadata(false, false, false, true, 1, 100f, false), simulator);
+        PlayerEntity absentPlayer = new(new NitroxTransform(), 0, null, false, new NitroxId(), NitroxTechType.None, null, cyclops.Id, []);
+        entityRegistry.AddEntity(absentPlayer);
+        entityRegistry.ReparentEntity(absentPlayer, cyclops);
+
+        await Send(simulator, cyclops, new CyclopsMetadata(false, false, false, false, 1, 0f, true));
+
+        Assert.IsNull(absentPlayer.ParentId, "The wreck is not saved, and its children are not either.");
+        Assert.IsTrue(entityRegistry.TryGetEntityById(absentPlayer.Id, out Entity _));
+    }
+
+    [TestMethod]
     public async Task AnotherPlayersCopyCannotDestroyTheCyclopsNorItsDockedVehicles()
     {
         VehicleEntity cyclops = AddCyclops(new CyclopsMetadata(false, false, false, true, 1, 100f, false), simulator);
