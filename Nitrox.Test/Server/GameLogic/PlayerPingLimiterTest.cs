@@ -1,4 +1,5 @@
 using Nitrox.Model.Core;
+using Nitrox.Test.Server.Helper;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
@@ -8,7 +9,7 @@ public sealed class PlayerPingLimiterTest
     [TestMethod]
     public void ABurstIsRelayedAndTheNextPingIsRefused()
     {
-        PlayerPingLimiter limiter = new(() => TimeSpan.Zero);
+        PlayerPingLimiter limiter = new(new FakeTimeProvider());
 
         for (int i = 0; i < PlayerPingLimiter.BURST; i++)
         {
@@ -20,7 +21,7 @@ public sealed class PlayerPingLimiterTest
     [TestMethod]
     public void AnotherPlayerIsNotLimitedByTheFirst()
     {
-        PlayerPingLimiter limiter = new(() => TimeSpan.Zero);
+        PlayerPingLimiter limiter = new(new FakeTimeProvider());
         for (int i = 0; i < PlayerPingLimiter.BURST; i++)
         {
             limiter.TryPing((SessionId)1);
@@ -32,14 +33,14 @@ public sealed class PlayerPingLimiterTest
     [TestMethod]
     public void PingsAreAllowedAgainOnceTheWindowHasPassed()
     {
-        TimeSpan now = TimeSpan.Zero;
-        PlayerPingLimiter limiter = new(() => now);
+        FakeTimeProvider time = new();
+        PlayerPingLimiter limiter = new(time);
         for (int i = 0; i < PlayerPingLimiter.BURST; i++)
         {
             limiter.TryPing((SessionId)1);
         }
 
-        now = PlayerPingLimiter.WINDOW;
+        time.Advance(PlayerPingLimiter.WINDOW);
 
         Assert.IsTrue(limiter.TryPing((SessionId)1));
     }

@@ -8,6 +8,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Test.Server.GameLogic;
 using Nitrox.Test.Server.Helper;
@@ -33,7 +34,7 @@ public sealed class FireDousedProcessorTest
         entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
         SimulationOwnershipData ownership = new();
         // Batch spawning and progress reporting play no part here
-        WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
+        WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation entitySimulation = new(packetSender, entityRegistry, worldEntityManager, ownership, players.PlayerManager, NullLogger<EntitySimulation>.Instance);
         processor = new FireDousedProcessor(entitySimulation, worldEntityManager, entityRegistry);
 

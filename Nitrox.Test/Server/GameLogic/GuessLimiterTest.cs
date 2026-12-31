@@ -1,4 +1,5 @@
 using Nitrox.Server.Subnautica.Models.Administration;
+using Nitrox.Test.Server.Helper;
 
 namespace Nitrox.Test.Server.GameLogic;
 
@@ -59,14 +60,5 @@ public sealed class GuessLimiterTest
         SecretComparison.AreEqual("secret", "secret").Should().BeTrue();
         SecretComparison.AreEqual("secre", "secret").Should().BeFalse();
         SecretComparison.AreEqual(null, "").Should().BeTrue();
-    }
-
-    private sealed class FakeTimeProvider : TimeProvider
-    {
-        private DateTimeOffset now = DateTimeOffset.UnixEpoch;
-
-        public override DateTimeOffset GetUtcNow() => now;
-
-        public void Advance(TimeSpan duration) => now += duration;
     }
 }

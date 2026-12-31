@@ -7,21 +7,14 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.PictureFrames;
 /// <summary>
 ///     The pictures of a world, one file each next to the world's save files (so backups have them), named by the SHA-256 of their bytes.
 /// </summary>
-internal sealed partial class PictureFrameFiles
+internal sealed partial class PictureFrameFiles(IOptions<ServerStartOptions> startOptions)
 {
     private const string FILE_PREFIX = "PictureFrame-";
     private const string FILE_EXTENSION = ".jpg";
 
-    private readonly Func<string> directory;
+    private readonly IOptions<ServerStartOptions> startOptions = startOptions;
 
-    public PictureFrameFiles(IOptions<ServerStartOptions> startOptions) : this(() => startOptions.Value.GetServerSavePath())
-    {
-    }
-
-    internal PictureFrameFiles(Func<string> directory)
-    {
-        this.directory = directory;
-    }
+    private string SaveDirectory => startOptions.Value.GetServerSavePath();
 
     public static bool IsHash(string? hash) => hash != null && HashRegex().IsMatch(hash);
 
@@ -46,7 +39,7 @@ internal sealed partial class PictureFrameFiles
         {
             return;
         }
-        Directory.CreateDirectory(directory());
+        Directory.CreateDirectory(SaveDirectory);
         // Written aside first: a picture half written when the server stops would otherwise be kept as it is
         string partPath = $"{path}.part";
         File.WriteAllBytes(partPath, picture);
@@ -60,11 +53,11 @@ internal sealed partial class PictureFrameFiles
 
     public IEnumerable<string> All()
     {
-        if (!Directory.Exists(directory()))
+        if (!Directory.Exists(SaveDirectory))
         {
             yield break;
         }
-        foreach (string path in Directory.EnumerateFiles(directory(), $"{FILE_PREFIX}*{FILE_EXTENSION}"))
+        foreach (string path in Directory.EnumerateFiles(SaveDirectory, $"{FILE_PREFIX}*{FILE_EXTENSION}"))
         {
             string name = Path.GetFileNameWithoutExtension(path);
             string hash = name[FILE_PREFIX.Length..];
@@ -81,7 +74,7 @@ internal sealed partial class PictureFrameFiles
         {
             throw new ArgumentException($"Not a picture hash: {hash}", nameof(hash));
         }
-        return Path.Combine(directory(), $"{FILE_PREFIX}{hash}{FILE_EXTENSION}");
+        return Path.Combine(SaveDirectory, $"{FILE_PREFIX}{hash}{FILE_EXTENSION}");
     }
 
     [GeneratedRegex("^[0-9a-f]{64}$")]

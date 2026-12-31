@@ -158,13 +158,4 @@ public sealed class VehicleDockingProcessorTest
     {
         return processor.Process(new AuthProcessorContext(sender, packetSender), packet);
     }
-
-    private sealed class FakeTimeProvider : TimeProvider
-    {
-        private DateTimeOffset now = DateTimeOffset.UnixEpoch;
-
-        public override DateTimeOffset GetUtcNow() => now;
-
-        public void Advance(TimeSpan duration) => now += duration;
-    }
 }

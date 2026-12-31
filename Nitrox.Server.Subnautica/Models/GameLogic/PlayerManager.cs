@@ -21,10 +21,10 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
 // TODO: This manager should only handle player data. Move connection related state to other managers.
-internal sealed partial class PlayerManager(SessionManager sessionManager, BanService banService, IOptions<SubnauticaServerOptions> options, ILogger<PlayerManager> logger, WorldIdentity? worldIdentity = null)
+internal sealed partial class PlayerManager(SessionManager sessionManager, BanService banService, IOptions<SubnauticaServerOptions> options, ILogger<PlayerManager> logger, WorldIdentity worldIdentity)
     : ISessionCleaner
 {
-    private readonly WorldIdentity? worldIdentity = worldIdentity;
+    private readonly WorldIdentity worldIdentity = worldIdentity;
     private int namesUntiedForNewIdentity;
 
     [GeneratedRegex(NitroxConstants.PLAYER_NAME_VALID_REGEX, RegexOptions.NonBacktracking)]
@@ -49,7 +49,7 @@ internal sealed partial class PlayerManager(SessionManager sessionManager, BanSe
     // "Server" is how server messages are shown in chat
     private static readonly string[] RESERVED_NAMES = ["Server"];
 
-    private readonly GuessLimiter passwordGuesses = new();
+    private readonly GuessLimiter passwordGuesses = new(TimeProvider.System);
 
     private sealed record PendingKey(string PublicKey, bool WasTiedBefore);
 
@@ -135,7 +135,7 @@ internal sealed partial class PlayerManager(SessionManager sessionManager, BanSe
         // The key is proven by signing this connection's challenge, so a signature seen once cannot be used again
         joinChallenges.Remove(sessionId, out string? challenge);
         string? publicKey = authenticationContext.PlayerPublicKey;
-        if (!PlayerIdentityProof.Verify(publicKey, authenticationContext.PlayerSignature, worldIdentity?.Value ?? "", challenge))
+        if (!PlayerIdentityProof.Verify(publicKey, authenticationContext.PlayerSignature, worldIdentity.Value, challenge))
         {
             logger.ZLogWarning($"Refused {authenticationContext.Username} from {endPoint}: the game did not prove it holds a player key");
             MultiplayerSessionReservationState rejectedState = MultiplayerSessionReservationState.REJECTED | MultiplayerSessionReservationState.AUTHENTICATION_FAILED;
@@ -369,7 +369,7 @@ internal sealed partial class PlayerManager(SessionManager sessionManager, BanSe
     /// </summary>
     private void UntieNamesIfTheWorldIdentityIsNew()
     {
-        if (worldIdentity == null || !worldIdentity.CreatedThisRun || Interlocked.Exchange(ref namesUntiedForNewIdentity, 1) == 1)
+        if (!worldIdentity.CreatedThisRun || Interlocked.Exchange(ref namesUntiedForNewIdentity, 1) == 1)
         {
             return;
         }

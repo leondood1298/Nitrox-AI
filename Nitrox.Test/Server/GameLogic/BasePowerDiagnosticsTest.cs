@@ -10,6 +10,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Extensions;
 using Nitrox.Server.Subnautica.Models.GameLogic;
+using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Processors;
 using Nitrox.Test.Server.Helper;
 
@@ -57,9 +58,9 @@ public sealed class BasePowerDiagnosticsTest
         List<(LogLevel Level, string Message)> processorLog = [];
         List<(LogLevel Level, string Message)> diagnosticsLog = [];
         BasePowerDiagnostics diagnostics = new(LogSubstitute.Capturing<BasePowerDiagnostics>(diagnosticsLog), scenario.Ownership);
-        EntityMetadataUpdateProcessor processor = new(new PlayerManager(null!, null!, null!, NullLogger<PlayerManager>.Instance), scenario.EntityRegistry,
+        EntityMetadataUpdateProcessor processor = new(new PlayerManager(null!, null!, null!, NullLogger<PlayerManager>.Instance, null!), scenario.EntityRegistry,
             scenario.Ownership, CreateManager(scenario, diagnostics), scenario.WorldEntityManager, scenario.EntitySimulation, scenario.ItemClaims,
-            LogSubstitute.Capturing<EntityMetadataUpdateProcessor>(processorLog));
+            LogSubstitute.Capturing<EntityMetadataUpdateProcessor>(processorLog), new MetadataWriteCrossings(TimeProvider.System));
 
         // Player B wrongly believes it simulates the source and reports its level once a second.
         for (int report = 0; report < 40; report++)
@@ -88,7 +89,7 @@ public sealed class BasePowerDiagnosticsTest
         Assert.IsTrue(scenario.Ownership.TryAcquire(source.Id, scenario.PlayerA, SimulationLockType.TRANSIENT));
         List<(LogLevel Level, string Message)> log = [];
         BasePowerDiagnostics diagnostics = new(LogSubstitute.Capturing<BasePowerDiagnostics>(log), scenario.Ownership);
-        SimulationOwnershipReleaseProcessor processor = new(new PlayerManager(null!, null!, null!, NullLogger<PlayerManager>.Instance),
+        SimulationOwnershipReleaseProcessor processor = new(new PlayerManager(null!, null!, null!, NullLogger<PlayerManager>.Instance, null!),
             scenario.EntitySimulation, scenario.EntityRegistry, diagnostics);
 
         // Player A does not have the source's object and gives its simulation back; nobody else is connected.

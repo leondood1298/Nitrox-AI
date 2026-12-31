@@ -57,12 +57,12 @@ internal sealed class WorldEntityManager
     internal Dictionary<AbsoluteEntityCell, Dictionary<NitroxId, WorldEntity>> worldEntitiesByCell = [];
 
     public WorldEntityManager(IPacketSender packetSender, EntityRegistry entityRegistry, IBatchEntityGenerator batchEntityGenerator, PlayerManager playerManager, IProgressReporter progressReporter,
-        ILogger<WorldEntityManager> logger, SpawnedBatches? spawnedBatches = null)
+        ILogger<WorldEntityManager> logger, SpawnedBatches spawnedBatches)
     {
         this.packetSender = packetSender;
         this.entityRegistry = entityRegistry;
         this.batchEntityGenerator = batchEntityGenerator;
-        this.spawnedBatches = spawnedBatches ?? new SpawnedBatches();
+        this.spawnedBatches = spawnedBatches;
         this.playerManager = playerManager;
         this.logger = logger;
         this.progressReporter = progressReporter;

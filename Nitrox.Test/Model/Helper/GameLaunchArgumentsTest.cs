@@ -16,8 +16,8 @@ public class GameLaunchArgumentsTest
     [TestMethod]
     public void NoDataPathMeansNoDataPathArgument()
     {
-        GameLaunchArguments.Build("-vrmode none", null).Should().Be("-vrmode none");
-        GameLaunchArguments.Build(null, null).Should().BeEmpty();
+        GameLaunchArguments.Build("-vrmode none", null, []).Should().Be("-vrmode none");
+        GameLaunchArguments.Build(null, null, null).Should().BeEmpty();
     }
 
     [TestMethod]

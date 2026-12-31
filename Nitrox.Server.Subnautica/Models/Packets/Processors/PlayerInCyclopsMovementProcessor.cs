@@ -5,9 +5,9 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class PlayerInCyclopsMovementProcessor(EntityRegistry entityRegistry, ILogger<PlayerInCyclopsMovementProcessor> logger,
-    EntitySimulation? entitySimulation = null) : IAuthPacketProcessor<PlayerInCyclopsMovement>
+    EntitySimulation entitySimulation) : IAuthPacketProcessor<PlayerInCyclopsMovement>
 {
-    private readonly EntitySimulation? entitySimulation = entitySimulation;
+    private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly ILogger<PlayerInCyclopsMovementProcessor> logger = logger;
 
@@ -24,9 +24,6 @@ internal sealed class PlayerInCyclopsMovementProcessor(EntityRegistry entityRegi
         context.Sender.Position = playerEntity.Transform.Position;
         context.Sender.Rotation = playerEntity.Transform.Rotation;
         await context.SendToOthersAsync(packet);
-        if (entitySimulation != null)
-        {
-            await entitySimulation.HandOverIfPlayerMovedAsync(context.Sender);
-        }
+        await entitySimulation.HandOverIfPlayerMovedAsync(context.Sender);
     }
 }

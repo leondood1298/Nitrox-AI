@@ -180,44 +180,25 @@ public sealed class ItemClaimsTest
     [TestMethod]
     public void APickedFruitCountsAsPickedLatelyForAMoment()
     {
-        TimeSpan now = TimeSpan.Zero;
-        ItemClaims claims = new(scenario.EntityRegistry, scenario.Players.PlayerManager, () => now);
         NitroxId plant = new();
 
-        claims.NotePicked(plant, 2);
+        scenario.ItemClaims.NotePicked(plant, 2);
 
-        claims.PickedLately(plant, 2).Should().BeTrue();
-        claims.PickedLately(plant, 1).Should().BeFalse();
-        now = ItemClaims.RECENT_PICK;
-        claims.PickedLately(plant, 2).Should().BeFalse();
-    }
-
-    [TestMethod]
-    public void ATimeSkipRightAfterAPickEndsTheMomentAFruitCountsAsPickedLately()
-    {
-        TimeSpan realNow = TimeSpan.Zero;
-        TimeSpan gameNow = TimeSpan.FromSeconds(27865);
-        ItemClaims claims = new(scenario.EntityRegistry, scenario.Players.PlayerManager, () => realNow, () => gameNow);
-        NitroxId plant = new();
-
-        claims.NotePicked(plant, 2);
-        realNow += TimeSpan.FromSeconds(0.4);
-        gameNow += TimeSpan.FromSeconds(934);
-
-        claims.PickedLately(plant, 2).Should().BeFalse();
+        scenario.ItemClaims.PickedLately(plant, 2).Should().BeTrue();
+        scenario.ItemClaims.PickedLately(plant, 1).Should().BeFalse();
+        // Game time, so sleeping through the night right after a pick ends the moment too
+        scenario.TimeService.GameTime += ItemClaims.RECENT_PICK;
+        scenario.ItemClaims.PickedLately(plant, 2).Should().BeFalse();
     }
 
     [TestMethod]
     public void AFruitPickedLatelyStaysSoWhileGameTimeStandsStill()
     {
-        TimeSpan realNow = TimeSpan.Zero;
-        TimeSpan gameNow = TimeSpan.FromSeconds(100);
-        ItemClaims claims = new(scenario.EntityRegistry, scenario.Players.PlayerManager, () => realNow, () => gameNow);
         NitroxId plant = new();
 
-        claims.NotePicked(plant, 2);
-        realNow += TimeSpan.FromMinutes(5);
+        scenario.ItemClaims.NotePicked(plant, 2);
+        scenario.Wait(TimeSpan.FromMinutes(5));
 
-        claims.PickedLately(plant, 2).Should().BeTrue();
+        scenario.ItemClaims.PickedLately(plant, 2).Should().BeTrue();
     }
 }

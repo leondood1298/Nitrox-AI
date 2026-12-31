@@ -17,7 +17,7 @@ internal sealed class LoginCommand(IOptions<SubnauticaServerOptions> optionsProv
 
     private readonly IOptions<SubnauticaServerOptions> optionsProvider = optionsProvider;
     private readonly SessionManager sessionManager = sessionManager;
-    private readonly GuessLimiter guesses = new();
+    private readonly GuessLimiter guesses = new(TimeProvider.System);
 
     [Description("Log in to server as admin (requires password); kept when you join again")]
     public async Task Execute(ICommandContext context, [Description("The admin password for the server")] [SingleLine] string adminPassword)

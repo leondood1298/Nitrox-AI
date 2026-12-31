@@ -6,7 +6,7 @@ namespace Nitrox.Server.Subnautica.Models.Administration;
 ///     Slows down guessing a password: after a few wrong tries from an address or a connection, each further try waits
 ///     twice as long as the one before. A right password clears the count.
 /// </summary>
-internal sealed class GuessLimiter(TimeProvider? timeProvider = null)
+internal sealed class GuessLimiter(TimeProvider timeProvider)
 {
     // So that a typo costs nothing
     public const int FREE_FAILURES = 3;
@@ -18,7 +18,7 @@ internal sealed class GuessLimiter(TimeProvider? timeProvider = null)
 
     private readonly Dictionary<string, Entry> entries = [];
     private readonly Lock entriesLock = new();
-    private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly TimeProvider timeProvider = timeProvider;
 
     /// <param name="keys">What the try is counted against, such as the address and the connection.</param>
     public TimeSpan GetRemainingWait(params string[] keys)

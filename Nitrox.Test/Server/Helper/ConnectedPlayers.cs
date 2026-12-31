@@ -33,7 +33,7 @@ internal sealed class ConnectedPlayers
     // Made once per key name: making RSA keys is slow
     private static readonly ConcurrentDictionary<string, string> privateKeysByName = new();
 
-    private readonly WorldIdentity? worldIdentity;
+    private readonly WorldIdentity worldIdentity;
 
     public PlayerManager PlayerManager { get; }
     public BanService BanService { get; }
@@ -41,22 +41,22 @@ internal sealed class ConnectedPlayers
 
     public ConnectedPlayers(WorldIdentity? worldIdentity = null, SubnauticaServerOptions? options = null)
     {
-        this.worldIdentity = worldIdentity;
         Options = options ?? new SubnauticaServerOptions();
         // The ban check a connecting player goes through waits until the ban list has been loaded, which happens when
         // the service starts. No save has this name, so there is no ban file to read.
         ServerStartOptions startOptions = new() { SaveName = $"test-{Guid.NewGuid():N}" };
+        this.worldIdentity = worldIdentity ?? new WorldIdentity(Microsoft.Extensions.Options.Options.Create(startOptions), NullLogger<WorldIdentity>.Instance);
         BanService = new BanService(new ServerJsonSerializer(NullLogger<ServerJsonSerializer>.Instance), Microsoft.Extensions.Options.Options.Create(startOptions), NullLogger<BanService>.Instance);
         BanService.StartAsync(CancellationToken.None).GetAwaiter().GetResult();
         BanService.StopAsync(CancellationToken.None).GetAwaiter().GetResult();
-        PlayerManager = new PlayerManager(sessionManager, BanService, Microsoft.Extensions.Options.Options.Create(Options), NullLogger<PlayerManager>.Instance, worldIdentity);
+        PlayerManager = new PlayerManager(sessionManager, BanService, Microsoft.Extensions.Options.Options.Create(Options), NullLogger<PlayerManager>.Instance, this.worldIdentity);
     }
 
     public SessionManager SessionManager => sessionManager;
 
     public static string PublicKeyOf(string key) => PlayerKeys.Prove(PrivateKeyOf(key), "", "challenge").Proof.PublicKey;
 
-    public PlayerKeys.Proof Prove(string key, string challenge) => PlayerKeys.Prove(PrivateKeyOf(key), worldIdentity?.Value ?? "", challenge).Proof;
+    public PlayerKeys.Proof Prove(string key, string challenge) => PlayerKeys.Prove(PrivateKeyOf(key), worldIdentity.Value, challenge).Proof;
 
     private static string PrivateKeyOf(string key) => privateKeysByName.GetOrAdd(key, _ => PlayerKeys.Prove("", "", "challenge").PrivateKeyXml);
 

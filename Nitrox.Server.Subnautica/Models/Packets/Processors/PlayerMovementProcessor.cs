@@ -5,10 +5,10 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class PlayerMovementProcessor(EntityRegistry entityRegistry, EntitySimulation? entitySimulation = null) : IAuthPacketProcessor<PlayerMovement>
+internal sealed class PlayerMovementProcessor(EntityRegistry entityRegistry, EntitySimulation entitySimulation) : IAuthPacketProcessor<PlayerMovement>
 {
     private readonly EntityRegistry entityRegistry = entityRegistry;
-    private readonly EntitySimulation? entitySimulation = entitySimulation;
+    private readonly EntitySimulation entitySimulation = entitySimulation;
 
     public async Task Process(AuthProcessorContext context, PlayerMovement packet)
     {
@@ -28,9 +28,6 @@ internal sealed class PlayerMovementProcessor(EntityRegistry entityRegistry, Ent
         context.Sender.Position = packet.Position;
         context.Sender.Rotation = packet.BodyRotation;
         await context.SendToOthersAsync(packet);
-        if (entitySimulation != null)
-        {
-            await entitySimulation.HandOverIfPlayerMovedAsync(context.Sender);
-        }
+        await entitySimulation.HandOverIfPlayerMovedAsync(context.Sender);
     }
 }

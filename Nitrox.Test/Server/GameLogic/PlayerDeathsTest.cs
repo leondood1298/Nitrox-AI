@@ -10,6 +10,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Test.Server.Helper;
 using NSubstitute;
@@ -102,7 +103,7 @@ public sealed class PlayerDeathsTest
         {
             Player = Players.Connect("Diver");
             Player.GameMode = gameMode;
-            WorldEntityManager world = new(Substitute.For<IPacketSender>(), Registry, null!, Players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
+            WorldEntityManager world = new(Substitute.For<IPacketSender>(), Registry, null!, Players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
             PlayerEntity body = new(new NitroxTransform(deathPosition, NitroxQuaternion.Identity, NitroxVector3.One), 0, null, false, Player.GameObjectId, NitroxTechType.None, null, null, []);
             Registry.AddOrUpdate(body);
             world.TrackEntityInTheWorld(body);

@@ -33,7 +33,7 @@ public sealed class VehicleUndockingProcessorTest
         entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
         simulationOwnershipData = new SimulationOwnershipData();
         packetSender = Substitute.For<IPacketSender>();
-        processor = new VehicleUndockingProcessor(entityRegistry, simulationOwnershipData, new VehicleDockingTimes(), NullLogger<VehicleUndockingProcessor>.Instance);
+        processor = new VehicleUndockingProcessor(entityRegistry, simulationOwnershipData, new VehicleDockingTimes(TimeProvider.System), NullLogger<VehicleUndockingProcessor>.Instance);
         playerA = players.Connect("PlayerA");
         playerB = players.Connect("PlayerB");
     }

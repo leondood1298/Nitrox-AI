@@ -12,11 +12,11 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegistry,
     SimulationOwnershipData simulationOwnershipData,
-    ILogger<VehicleMovementsPacketProcessor> logger, EntitySimulation? entitySimulation = null, VehicleDockingTimes? dockingTimes = null)
+    ILogger<VehicleMovementsPacketProcessor> logger, EntitySimulation entitySimulation, VehicleDockingTimes dockingTimes)
     : IAuthPacketProcessor<VehicleMovements>
 {
-    private readonly EntitySimulation? entitySimulation = entitySimulation;
-    private readonly VehicleDockingTimes? dockingTimes = dockingTimes;
+    private readonly EntitySimulation entitySimulation = entitySimulation;
+    private readonly VehicleDockingTimes dockingTimes = dockingTimes;
     internal const int MAX_MOVEMENTS_PER_PACKET = VehicleMovements.MAX_MOVEMENTS_PER_PACKET;
 
     private static readonly NitroxVector3 CyclopsSteeringWheelRelativePosition = new(-0.05f, 0.97f, -23.54f);
@@ -65,8 +65,7 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
                     }
 
                     // Driven movement of a docked vehicle: it left its bay without us hearing of it
-                    if (dockingTimes != null &&
-                        VehicleDockingAuthority.HasLeftBay(worldEntity, movementData is DrivenVehicleMovementData, dockingTimes.SinceDocked(movementData.Id)))
+                    if (VehicleDockingAuthority.HasLeftBay(worldEntity, movementData is DrivenVehicleMovementData, dockingTimes.SinceDocked(movementData.Id)))
                     {
                         logger.ZLogInformation($"Vehicle {movementData.Id} is driven by {context.Sender.Name} while the server had it docked in {worldEntity.ParentId}; it left the bay");
                         entityRegistry.RemoveFromParent(worldEntity);
@@ -104,13 +103,10 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
             });
         await sendTask;
         // After the ownership lock is released: the hand-over takes its own lock and then the ownership lock
-        if (entitySimulation != null)
+        await entitySimulation.HandOverIfPlayerMovedAsync(context.Sender);
+        foreach ((MovementData _, WorldEntity entity) in candidates)
         {
-            await entitySimulation.HandOverIfPlayerMovedAsync(context.Sender);
-            foreach ((MovementData _, WorldEntity entity) in candidates)
-            {
-                await entitySimulation.HandOverIfRootMovedAsync(entity);
-            }
+            await entitySimulation.HandOverIfRootMovedAsync(entity);
         }
         if (unauthorizedCount > 0)
         {

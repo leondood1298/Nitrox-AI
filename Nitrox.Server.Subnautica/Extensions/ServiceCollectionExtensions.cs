@@ -164,6 +164,7 @@ internal static partial class ServiceCollectionExtensions
                     .AddHostedSingletonService<TimeService>()
                     .AddHostedSingletonService<FmodService>()
                     .AddSingleton<Func<WorldService>>(provider => provider.GetRequiredService<WorldService>)
+                    .AddSingleton(TimeProvider.System)
                     .AddSingleton<JoiningManager>()
                     .AddSingleton<BuildingManager>()
                     .AddSingleton<PlayerManager>()

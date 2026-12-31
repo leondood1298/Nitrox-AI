@@ -8,12 +8,12 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class SubRootChangedPacketProcessor(EntityRegistry entityRegistry, ILogger<SubRootChangedPacketProcessor> logger, EntitySimulation? entitySimulation = null)
+internal sealed class SubRootChangedPacketProcessor(EntityRegistry entityRegistry, ILogger<SubRootChangedPacketProcessor> logger, EntitySimulation entitySimulation)
     : IAuthPacketProcessor<SubRootChanged>
 {
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly ILogger<SubRootChangedPacketProcessor> logger = logger;
-    private readonly EntitySimulation? entitySimulation = entitySimulation;
+    private readonly EntitySimulation entitySimulation = entitySimulation;
 
     public async Task Process(AuthProcessorContext context, SubRootChanged packet)
     {
@@ -32,7 +32,7 @@ internal sealed class SubRootChangedPacketProcessor(EntityRegistry entityRegistr
         context.Sender.SubRootId = packet.SubRootId;
         await context.SendToOthersAsync(packet);
 
-        if (packet.SubRootId.HasValue && entitySimulation != null)
+        if (packet.SubRootId.HasValue)
         {
             // A player inside a large base or a Cyclops has it loaded wherever its origin is
             List<SimulatedEntity> handOvers = [];

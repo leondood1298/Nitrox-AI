@@ -1,4 +1,3 @@
-using System.IO;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Nitrox.Model.Configuration;
@@ -7,6 +6,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
+using Nitrox.Server.Subnautica.Extensions;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.PictureFrames;
@@ -17,25 +17,15 @@ public sealed class PictureFrameStoreTest
     private static readonly NitroxId frameA = new("00000000-0000-0000-0000-000000000b01");
     private static readonly NitroxId frameB = new("00000000-0000-0000-0000-000000000b02");
 
-    private string directory = null!;
+    private readonly IOptions<ServerStartOptions> world = Options.Create(new ServerStartOptions { SaveName = $"pictures-{Guid.NewGuid():N}" });
     private EntityRegistry registry = null!;
 
     [TestInitialize]
     public void Setup()
     {
-        directory = Path.Combine(Path.GetTempPath(), $"nitrox-pictures-{Guid.NewGuid():N}");
         registry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
         registry.AddEntity(Frame(frameA));
         registry.AddEntity(Frame(frameB));
-    }
-
-    [TestCleanup]
-    public void Cleanup()
-    {
-        if (Directory.Exists(directory))
-        {
-            Directory.Delete(directory, true);
-        }
     }
 
     [TestMethod]
@@ -48,7 +38,7 @@ public sealed class PictureFrameStoreTest
 
         Assert.AreEqual(hash, ((PictureFrameMetadata)registry.GetEntityById(frameA).Value.Metadata).PictureHash);
         CollectionAssert.AreEqual(picture, store.GetPictureOf(frameA, hash));
-        Assert.IsTrue(File.Exists(Path.Combine(directory, $"PictureFrame-{hash}.jpg")), "Pictures are files of the world's folder, which its backups copy.");
+        Assert.IsTrue(File.Exists(Path.Combine(world.Value.GetServerSavePath(), $"PictureFrame-{hash}.jpg")), "Pictures are files of the world's folder, which its backups copy.");
     }
 
     [TestMethod]
@@ -83,7 +73,7 @@ public sealed class PictureFrameStoreTest
 
         Assert.AreEqual(0, store.UsedBytes());
         Assert.IsNull(store.TryStore(frameB, Picture(700 * 1024, 2), out _, out _));
-        Assert.IsFalse(File.Exists(Path.Combine(directory, $"PictureFrame-{firstHash}.jpg")), "The picture no frame shows is removed with the next one stored.");
+        Assert.IsFalse(File.Exists(Path.Combine(world.Value.GetServerSavePath(), $"PictureFrame-{firstHash}.jpg")), "The picture no frame shows is removed with the next one stored.");
     }
 
     [TestMethod]
@@ -96,7 +86,7 @@ public sealed class PictureFrameStoreTest
         Assert.IsNull(store.TryStore(frameA, Picture(100, 2), out string newHash, out _));
 
         Assert.AreEqual(sharedHash, newHash);
-        Assert.IsFalse(File.Exists(Path.Combine(directory, $"PictureFrame-{oldHash}.jpg")));
+        Assert.IsFalse(File.Exists(Path.Combine(world.Value.GetServerSavePath(), $"PictureFrame-{oldHash}.jpg")));
         Assert.AreEqual(100, store.UsedBytes());
     }
 
@@ -123,7 +113,7 @@ public sealed class PictureFrameStoreTest
     }
 
     private PictureFrameStore Store(int maxKilobytes = 2048, int maxTotalMegabytes = 64) =>
-        new(registry, new PictureFrameFiles(() => directory),
+        new(registry, new PictureFrameFiles(world),
             Options.Create(new SubnauticaServerOptions { PictureFrameMaxKilobytes = maxKilobytes, PictureFramesMaxTotalMegabytes = maxTotalMegabytes }),
             NullLogger<PictureFrameStore>.Instance);
 

@@ -10,7 +10,7 @@ namespace Nitrox.Model.Helper;
 /// </summary>
 public static class GameLaunchArguments
 {
-    public static string Build(string? userArguments, string? dataPath, IEnumerable<string>? extraArguments = null)
+    public static string Build(string? userArguments, string? dataPath, IEnumerable<string>? extraArguments)
     {
         List<string> parts = [];
         if (!string.IsNullOrWhiteSpace(userArguments))

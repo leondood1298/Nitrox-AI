@@ -8,6 +8,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Test.Server.GameLogic;
 using Nitrox.Test.Server.Helper;
@@ -27,29 +28,23 @@ public sealed class PickupItemPacketProcessorTest
     [TestMethod]
     public async Task AnItemTakenFromACrateIsNoLongerInTheCrate()
     {
-        ConnectedPlayers players = new();
-        Player taker = players.Connect("Taker");
-        players.Connect("Other");
-        EntityRegistry entityRegistry = new(NullLogger<EntityRegistry>.Instance);
-        IPacketSender packetSender = Substitute.For<IPacketSender>();
-        SimulationOwnershipData ownership = new();
-        WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
-        PickupItemPacketProcessor processor = new(entityRegistry, worldEntityManager, ownership, new ItemClaims(entityRegistry, players.PlayerManager));
+        ItemClaimScenario scenario = new();
+        PickupItemPacketProcessor processor = CreateProcessor(scenario);
 
         PlaceholderGroupWorldEntity crate = new(new NitroxTransform(new NitroxVector3(10, -20, 30), NitroxQuaternion.Identity, NitroxVector3.One), 0, BATTERY_CRATE_CLASS_ID, true,
             new NitroxId(), new NitroxTechType("None"), new SupplyCrateMetadata(true, false, 0), null, [], 0);
         PrefabPlaceholderEntity item = new(new NitroxTransform(new NitroxVector3(0, 0.3f, 0), NitroxQuaternion.Identity, NitroxVector3.One), 0, BATTERY_CLASS_ID, true,
             new NitroxId(), new NitroxTechType("Battery"), null, crate.Id, [], 0);
         crate.ChildEntities.Add(item);
-        entityRegistry.AddOrUpdate(crate);
-        entityRegistry.AddOrUpdate(item);
+        scenario.EntityRegistry.AddOrUpdate(crate);
+        scenario.EntityRegistry.AddOrUpdate(item);
 
-        InventoryItemEntity taken = new(item.Id, BATTERY_CLASS_ID, new NitroxTechType("Battery"), null, taker.GameObjectId, []);
-        await processor.Process(new AuthProcessorContext(taker, packetSender), new PickupItem(taken));
+        InventoryItemEntity taken = new(item.Id, BATTERY_CLASS_ID, new NitroxTechType("Battery"), null, scenario.PlayerA.GameObjectId, []);
+        await processor.Process(scenario.Context(scenario.PlayerA), new PickupItem(taken));
 
         crate.ChildEntities.Should().BeEmpty();
         crate.Metadata.Should().BeOfType<SupplyCrateMetadata>().Which.Open.Should().BeTrue();
-        entityRegistry.GetEntityById(item.Id).Value.Should().BeSameAs(taken);
+        scenario.EntityRegistry.GetEntityById(item.Id).Value.Should().BeSameAs(taken);
     }
 
     [TestMethod]
