@@ -1,4 +1,6 @@
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication;
 using NitroxClient.GameLogic.Spawning.Metadata.Processor.Abstract;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
@@ -30,7 +32,10 @@ public class SupplyCrateMetadataProcessor : EntityMetadataProcessor<SupplyCrateM
         bool initialSyncCompleted = Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted;
         if (animation && IsOpenedInSight(initialSyncCompleted, Resolve<Entities>().SpawningEntities))
         {
-            crate.ToggleOpenState();
+            using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
+            {
+                crate.ToggleOpenState();
+            }
             return;
         }
 

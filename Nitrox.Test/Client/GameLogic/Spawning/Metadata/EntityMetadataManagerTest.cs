@@ -21,7 +21,7 @@ public sealed class EntityMetadataManagerTest
     [TestMethod]
     public void SpawnPacketStateIsUsedWhenNothingNewerArrived()
     {
-        Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false));
+        Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: true));
     }
 
     [TestMethod]
@@ -29,8 +29,8 @@ public sealed class EntityMetadataManagerTest
     {
         manager.RegisterNewerMetadata(entityId, update);
 
-        Assert.AreSame(update, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false));
-        Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false), "It is used for one spawn only.");
+        Assert.AreSame(update, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: true));
+        Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: true), "It is used for one spawn only.");
     }
 
     [TestMethod]
@@ -40,7 +40,7 @@ public sealed class EntityMetadataManagerTest
         manager.RegisterNewerMetadata(entityId, update);
         manager.RegisterNewerMetadata(entityId, laterUpdate);
 
-        Assert.AreSame(laterUpdate, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false));
+        Assert.AreSame(laterUpdate, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: true));
     }
 
     [TestMethod]
@@ -51,7 +51,7 @@ public sealed class EntityMetadataManagerTest
         manager.RegisterNewerMetadata(entityId, new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED).WithSize(0.1035f));
         manager.RegisterNewerMetadata(entityId, new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED).WithLeash(new Nitrox.Model.DataStructures.Unity.NitroxVector3(1f, 2f, 3f)));
 
-        CreatureMetadata taken = (CreatureMetadata)manager.TakeNewest(entityId, spawnedWith, spawnContinues: false);
+        CreatureMetadata taken = (CreatureMetadata)manager.TakeNewest(entityId, spawnedWith, consumeNewer: true);
 
         Assert.IsTrue(taken.HasSize);
         Assert.AreEqual(0.1035f, taken.Size);
@@ -74,7 +74,7 @@ public sealed class EntityMetadataManagerTest
         manager.RegisterNewerMetadata(entityId, new ThermalPlantMetadata(60f));
         manager.RegisterNewerMetadata(new NitroxId(), update);
 
-        Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false));
+        Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: true));
     }
 
     [TestMethod]
@@ -83,27 +83,27 @@ public sealed class EntityMetadataManagerTest
         // Base pieces get their metadata before their children spawn and once more when they are done.
         manager.RegisterNewerMetadata(entityId, update);
 
-        Assert.AreSame(update, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: true));
-        Assert.AreSame(update, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false));
+        Assert.AreSame(update, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: false));
+        Assert.AreSame(update, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: true));
         Assert.IsFalse(manager.IsAwaitingSpawnEnd(entityId, fromSpawnPacket));
     }
 
     [TestMethod]
     public void UpdateArrivingWhileTheChildrenSpawnIsWhatTheEntityEndsWith()
     {
-        Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: true));
+        Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: false));
         Assert.IsTrue(manager.IsAwaitingSpawnEnd(entityId, update), "Tells the packet processor to keep updates until the spawn has ended.");
 
         manager.RegisterNewerMetadata(entityId, update);
 
-        Assert.AreSame(update, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false));
+        Assert.AreSame(update, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: true));
     }
 
     [TestMethod]
     public void NothingIsAwaitedForAnEntityThatIsNotSpawning()
     {
         Assert.IsFalse(manager.IsAwaitingSpawnEnd(entityId, update));
-        manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false);
+        manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: true);
         Assert.IsFalse(manager.IsAwaitingSpawnEnd(entityId, update));
     }
 
@@ -114,7 +114,7 @@ public sealed class EntityMetadataManagerTest
 
         manager.ClearNewerMetadata();
 
-        Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, spawnContinues: false));
+        Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: true));
     }
 
     /// <summary>

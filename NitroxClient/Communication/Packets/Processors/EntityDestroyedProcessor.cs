@@ -53,7 +53,7 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
             }
             else if (gameObject.TryGetComponent(out Pickupable pickupable))
             {
-                DestroyPickupable(pickupable);
+                Entities.DestroyPickupable(pickupable);
             }
             else if (gameObject.TryGetComponent(out CyclopsDamagePoint cyclopsDamagePoint))
             {
@@ -72,7 +72,7 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
         return Task.CompletedTask;
     }
 
-    private void DestroyVehicle(Vehicle vehicle)
+    private static void DestroyVehicle(Vehicle vehicle)
     {
         if (vehicle.GetPilotingMode()) //Check Local Object Have Player inside
         {
@@ -103,7 +103,7 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
         }
     }
 
-    private void DestroySubroot(SubRoot subRoot)
+    private static void DestroySubroot(SubRoot subRoot)
     {
         DamageInfo damageInfo = new() { type = DAMAGE_TYPE_RUN_ORIGINAL };
         if (subRoot.live.health > 0f)
@@ -119,17 +119,7 @@ public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwners
         subRoot.OnTakeDamage(damageInfo);
     }
 
-    private void DestroyPickupable(Pickupable pickupable)
-    {
-        // The OnDestroy method on Pickupable can send extra EntityDestroyed packets if the item is in an Equipment container, causing a loop.
-        // The packet suppressor does not help since destroying an object is not synchronous and only happens at the end of a frame.
-        // Calling OnDestroy now means the offending SetInventoryItem call only runs once and additional packets are suppressed.
-
-        pickupable.OnDestroy();
-        Object.Destroy(pickupable.gameObject);
-    }
-
-    private void DestroyCyclopsDamagePoint(CyclopsDamagePoint cyclopsDamagePoint)
+    private static void DestroyCyclopsDamagePoint(CyclopsDamagePoint cyclopsDamagePoint)
     {
         // Through CyclopsDamagePoint.OnRepair, which returns the point to its pool
         cyclopsDamagePoint.liveMixin.AddHealth(cyclopsDamagePoint.liveMixin.maxHealth);

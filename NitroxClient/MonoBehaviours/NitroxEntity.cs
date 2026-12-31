@@ -207,6 +207,14 @@ namespace NitroxClient.MonoBehaviours
             RegisterCurrentIdentityIfAvailable();
         }
 
+        public void OnDestroy()
+        {
+            if (Id != null && gameObjectsById.TryGetValue(Id, out GameObject registeredObject) && registeredObject == gameObject)
+            {
+                gameObjectsById.Remove(Id);
+            }
+        }
+
         public void OnProtoSerializeObjectTree(ProtobufSerializer _)
         {
         }

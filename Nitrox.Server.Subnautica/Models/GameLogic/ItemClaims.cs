@@ -224,7 +224,7 @@ internal sealed class ItemClaims
     public bool TryTakeBatterySlot(InstalledBatteryEntity battery, [NotNullWhen(false)] out string? occupantHolder)
     {
         if (battery.ParentId != null && entityRegistry.TryGetEntityById(battery.ParentId, out Entity? parent) &&
-            parent.ChildEntities.OfType<InstalledBatteryEntity>().Any(other => other.ComponentIndex == battery.ComponentIndex && other.Id != battery.Id))
+            parent.ChildEntities.OfType<InstalledBatteryEntity>().Any(other => other.StorageRootPath == battery.StorageRootPath && other.Id != battery.Id))
         {
             occupantHolder = SOMEONE;
             return false;

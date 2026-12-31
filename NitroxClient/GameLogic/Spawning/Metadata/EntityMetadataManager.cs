@@ -71,10 +71,10 @@ public class EntityMetadataManager
         return Optional.Empty;
     }
 
-    /// <param name="spawnContinues">
-    ///     True when metadata will be applied once more at the end of the spawn; what is applied now is kept so that application cannot put the older state back.
+    /// <param name="consumeNewer">
+    ///     False when metadata will be applied once more at the end of the spawn; what is applied now is kept so that application cannot put the older state back.
     /// </param>
-    public void ApplyMetadata(GameObject gameObject, EntityMetadata metadata, bool spawnContinues = false)
+    public void ApplyMetadata(GameObject gameObject, EntityMetadata metadata, bool consumeNewer = true)
     {
         // In case a metadata update was received while this entity was in the spawn queue
         if (gameObject.TryGetNitroxId(out NitroxId objectId))
@@ -83,7 +83,7 @@ public class EntityMetadataManager
             metadata ??= WaitingCreatureUpdate(objectId);
             if (metadata != null)
             {
-                metadata = TakeNewest(objectId, metadata, spawnContinues);
+                metadata = TakeNewest(objectId, metadata, consumeNewer);
             }
         }
         Optional<IEntityMetadataProcessor> metadataProcessor = FromMetaData(metadata);
@@ -94,7 +94,7 @@ public class EntityMetadataManager
         }
     }
 
-    internal EntityMetadata TakeNewest(NitroxId entityId, EntityMetadata metadata, bool spawnContinues)
+    internal EntityMetadata TakeNewest(NitroxId entityId, EntityMetadata metadata, bool consumeNewer)
     {
         Type kind = metadata.GetType();
         if (newerMetadataById.TryGetValue(entityId, out Dictionary<Type, EntityMetadata> newerByType))
@@ -116,7 +116,7 @@ public class EntityMetadataManager
                 newerMetadataById.Remove(entityId);
             }
         }
-        if (spawnContinues)
+        if (!consumeNewer)
         {
             RegisterNewerMetadata(entityId, metadata);
         }

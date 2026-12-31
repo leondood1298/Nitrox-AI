@@ -15,6 +15,7 @@ using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.GameLogic.Players;
 using Nitrox.Server.Subnautica.Models.GameLogic.Unlockables;
+using Nitrox.Server.Subnautica.Models.Serialization.SaveDataUpgrades;
 using Nitrox.Server.Subnautica.Services;
 using Nitrox.Server.Subnautica.Services.Core;
 
@@ -22,6 +23,9 @@ namespace Nitrox.Server.Subnautica.Models.Serialization.World;
 
 internal class WorldService : IHostedService
 {
+    // The save format number came during 1.9.0.0; worlds without it are refused
+    private static readonly Version firstVersionWithSaveFormat = new(1, 9, 0, 0);
+
     private readonly EntityRegistry entityRegistry;
     private readonly EscapePodManager escapePodManager;
     private readonly ResourceTrackerManager resourceTrackerManager;
@@ -42,6 +46,7 @@ internal class WorldService : IHostedService
     private readonly ActiveTeleporters activeTeleporters;
     private readonly CollectedTimeCapsules collectedTimeCapsules;
     private readonly CrashHomeRespawns crashHomeRespawns;
+    private readonly SaveDataUpgrade[] upgrades;
     public IServerSerializer Serializer { get; private set; }
 
     /// <summary>
@@ -68,6 +73,7 @@ internal class WorldService : IHostedService
         ActiveTeleporters activeTeleporters,
         CollectedTimeCapsules collectedTimeCapsules,
         CrashHomeRespawns crashHomeRespawns,
+        IEnumerable<SaveDataUpgrade> upgrades,
         ILogger<WorldService> logger)
     {
         // Made at startup, so that it hears of every crashfish that leaves the registry
@@ -87,6 +93,7 @@ internal class WorldService : IHostedService
         this.startOptions = startOptions;
         this.activeTeleporters = activeTeleporters;
         this.collectedTimeCapsules = collectedTimeCapsules;
+        this.upgrades = upgrades.Where(upgrade => upgrade.TargetVersion >= firstVersionWithSaveFormat).ToArray();
         this.logger = logger;
 
         Serializer = jsonSerializer;
@@ -223,6 +230,32 @@ internal class WorldService : IHostedService
                 }
             }
             return false;
+        }
+    }
+
+    /// <summary>
+    ///     Converts a copy of the save: the save itself is a fallback that has to keep matching its manifest.
+    ///     The upgrades run for every older format, so each has to leave alone what is converted already.
+    /// </summary>
+    private PersistedWorldData LoadOlderPersistedWorld(ResolvedGeneration generation)
+    {
+        string folder = Directory.CreateTempSubdirectory("nitrox-save-upgrade-").FullName;
+        try
+        {
+            Dictionary<string, string> copies = generation.PathsByName.ToDictionary(file => file.Key, file => Path.Combine(folder, file.Key));
+            foreach ((string name, string path) in generation.PathsByName)
+            {
+                File.Copy(path, copies[name]);
+            }
+            foreach (SaveDataUpgrade upgrade in upgrades)
+            {
+                upgrade.UpgradeSaveFiles(folder, FileEnding);
+            }
+            return LoadPersistedWorld(generation with { PathsByName = copies });
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
         }
     }
 
@@ -524,7 +557,7 @@ internal class WorldService : IHostedService
                     logger.ZLogWarning($"Skipped the {candidate.Description} of world \"{worldName}\": it is of another save format.");
                     continue;
                 }
-                loaded = LoadPersistedWorld(candidate);
+                loaded = candidateFormat < NitroxSaveFormat.CURRENT ? LoadOlderPersistedWorld(candidate) : LoadPersistedWorld(candidate);
                 ReportFallback(candidate);
                 break;
             }

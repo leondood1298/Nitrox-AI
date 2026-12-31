@@ -23,7 +23,8 @@ public class NitroxCyclops : MonoBehaviour
 
     public static readonly Dictionary<NitroxCyclops, float> ScaledNoiseByCyclops = [];
 
-    public void Start()
+    // Not in Start: a Cyclops just built by another player is set to receiving before Start runs
+    public void Awake()
     {
         cyclopsMotor = Player.mainObject.GetComponent<CyclopsMotor>();
         subRoot = GetComponent<SubRoot>();
@@ -31,7 +32,10 @@ public class NitroxCyclops : MonoBehaviour
         worldForces = GetComponent<WorldForces>();
         stabilizer = GetComponent<Stabilizer>();
         cyclopsNoiseManager = GetComponent<CyclopsNoiseManager>();
+    }
 
+    public void Start()
+    {
         UWE.Utils.SetIsKinematicAndUpdateInterpolation(rigidbody, false, true);
 
         WorkaroundColliders();

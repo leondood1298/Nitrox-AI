@@ -76,7 +76,7 @@ public sealed class PersistedEntitiesTest
         WorldEntity flashlight = NewWorldEntity((WorldEntity?)null);
         NitroxId batteryId = new();
         flashlight.ChildEntities.Add(new PrefabChildEntity(batteryId, "battery", new NitroxTechType("Battery"), 0, new BatteryMetadata(82.2f), flashlight.Id));
-        flashlight.ChildEntities.Add(new InstalledBatteryEntity(0, batteryId, new NitroxTechType("Battery"), new BatteryMetadata(45f), flashlight.Id, []));
+        flashlight.ChildEntities.Add(new InstalledBatteryEntity("", "BatterySlot", batteryId, new NitroxTechType("Battery"), new BatteryMetadata(45f), flashlight.Id, []));
 
         PersistedEntities.LoadedEntities loaded = PersistedEntities.PrepareLoaded(WriteAndRead(PersistedEntities.SelectForSave([flashlight])), []);
 
@@ -93,7 +93,7 @@ public sealed class PersistedEntitiesTest
                                           new NitroxTechType("Flashlight"), null, null, []);
         NitroxId batteryId = new();
         flashlight.ChildEntities.Add(new PrefabChildEntity(batteryId, "battery", new NitroxTechType("Battery"), 0, new BatteryMetadata(82.2f), flashlight.Id));
-        flashlight.ChildEntities.Add(new InstalledBatteryEntity(0, batteryId, new NitroxTechType("Battery"), new BatteryMetadata(45f), flashlight.Id, []));
+        flashlight.ChildEntities.Add(new InstalledBatteryEntity("", "BatterySlot", batteryId, new NitroxTechType("Battery"), new BatteryMetadata(45f), flashlight.Id, []));
 
         PersistedEntities.LoadedEntities loaded = PersistedEntities.PrepareLoaded([], [flashlight]);
 

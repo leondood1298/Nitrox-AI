@@ -1,34 +1,21 @@
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic.Helper;
 using NitroxClient.GameLogic.PlayerLogic;
-using NitroxClient.GameLogic.Spawning.Metadata;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
-public class ItemContainers
+public class ItemContainers(IPacketSender packetSender, Items items, Entities entities, Trashcans trashcans)
 {
-    private readonly IPacketSender packetSender;
-    private readonly EntityMetadataManager entityMetadataManager;
-    private readonly Items items;
-    private readonly Entities entities;
-    private readonly Trashcans trashcans;
-    private readonly RecreatedInventoryItems recreatedItems = new();
-
-    public ItemContainers(IPacketSender packetSender, EntityMetadataManager entityMetadataManager, Items items, Entities entities, Trashcans trashcans)
-    {
-        this.packetSender = packetSender;
-        this.entityMetadataManager = entityMetadataManager;
-        this.items = items;
-        this.entities = entities;
-        this.trashcans = trashcans;
-    }
+    private readonly IPacketSender packetSender = packetSender;
+    private readonly Items items = items;
+    private readonly Entities entities = entities;
+    private readonly Trashcans trashcans = trashcans;
 
     public void BroadcastItemAdd(Pickupable pickupable, Transform containerTransform, ItemsContainer container)
     {
@@ -75,11 +62,6 @@ public class ItemContainers
             return;
         }
 
-        if (recreatedItems.TakeArrival(itemId, ownerId))
-        {
-            return;
-        }
-
         if (packetSender.Send(new EntityReparented(itemId, ownerId)))
         {
             Log.Debug($"Sent: Added item ({itemId}) of type {pickupable.GetTechType()} to container {containerTransform.gameObject.GetFullHierarchyPath()}");
@@ -109,63 +91,5 @@ public class ItemContainers
             container.UnsafeAdd(new InventoryItem(pickupable));
             Log.Debug($"Received: Added item {pickupable.GetTechType()} to container {owner.Value.GetFullHierarchyPath()}");
         }
-    }
-
-    public void BroadcastBatteryAdd(GameObject battery, EnergyMixin energyMixin, TechType techType)
-    {
-        if (!battery.TryGetIdOrWarn(out NitroxId id))
-        {
-            return;
-        }
-
-        NitroxEntity parent = energyMixin.gameObject.FindAncestor<NitroxEntity>();
-        if (!parent)
-        {
-            Log.Warn($"Battery entity {id} is not attached to an entity");
-            return;
-        }
-
-        EnergyMixin[] components = parent.gameObject.GetAllComponentsInChildren<EnergyMixin>();
-        int componentIndex = 0;
-        for (int i = 0; i < components.Length; i++)
-        {
-            if (components[i] == energyMixin)
-            {
-                componentIndex = i;
-                break;
-            }
-        }
-
-        Optional<EntityMetadata> metadata = entityMetadataManager.Extract(battery);
-
-        InstalledBatteryEntity installedBattery = new(componentIndex, id, techType.ToDto(), metadata.OrNull(), parent.Id, []);
-        entities.MarkAsSpawned(installedBattery);
-
-        EntitySpawnedByClient spawnedPacket = new(installedBattery);
-        packetSender.Send(spawnedPacket);
-    }
-
-    // Sent before anything is put into the slot instead, so that the server does not find the slot taken
-    public void BatteryRemoved(EnergyMixin energyMixin, InventoryItem item)
-    {
-        NitroxEntity parent = energyMixin.gameObject.FindAncestor<NitroxEntity>();
-        if (parent)
-        {
-            BatteryChildEntityHelper.ForgetPendingInstalledBattery(energyMixin, parent.Id);
-        }
-
-        Pickupable battery = item?.item;
-        // A battery destroyed with its tool, or removed because the server said so, was not taken by the local player
-        if (!battery || battery.isDestroyed || PacketSuppressor<EntitySpawnedByClient>.IsSuppressed || !Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted)
-        {
-            return;
-        }
-        if (!battery.TryGetNitroxId(out NitroxId batteryId) || !entities.IsKnownEntity(batteryId) || !Player.main || !Player.main.TryGetNitroxId(out NitroxId playerId))
-        {
-            return;
-        }
-        items.MovedIntoInventory(battery.gameObject, playerId);
-        // The game puts it into the inventory next: that is this same move
-        recreatedItems.Remember(batteryId, playerId);
     }
 }

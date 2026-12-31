@@ -1,6 +1,3 @@
-using System;
-using Nitrox.Model.DataStructures;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
@@ -16,9 +13,7 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
 
     public Task Process(ClientProcessorContext context, EntityReparented packet)
     {
-        Optional<GameObject> entity = NitroxEntity.GetObjectFrom(packet.Id);
-
-        if (!entity.HasValue)
+        if (!NitroxEntity.TryGetObjectFrom(packet.Id, out GameObject gameObject))
         {
             // In some cases, the affected entity may be pending spawning or out of range.
             // we only require the parent (in this case, the visible entity is undergoing
@@ -32,7 +27,8 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
             return Task.CompletedTask;
         }
 
-        if (entity.Value.TryGetComponent(out Pickupable pickupable))
+        bool isPickupable = gameObject.TryGetComponent(out Pickupable pickupable);
+        if (isPickupable)
         {
             WaterParkItem waterParkItem = pickupable.GetComponent<WaterParkItem>();
             // If the entity is being parented to a WaterPark
@@ -67,46 +63,21 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
 
         using (PacketSuppressor<EntityReparented>.Suppress())
         {
-            Type entityType = entities.RequireEntityType(packet.Id);
-
-            // Move this to a resolver if there ends up being a lot of custom reparenting logic
-            if (entityType == typeof(InventoryItemEntity))
+            if (isPickupable && InventoryContainerHelper.TryGetContainerByOwner(newParent) is { HasValue: true, Value: ItemsContainer container })
             {
-                InventoryItemReparented(entity.Value, newParent);
+                // A packet replayed after the loading screen may describe a move the snapshot already has
+                if (!IsAlreadyIn(pickupable.inventoryItem?.container, container))
+                {
+                    container.UnsafeAdd(new InventoryItem(pickupable));
+                }
             }
             else
             {
-                PerformDefaultReparenting(entity.Value, newParent);
+                gameObject.transform.SetParent(newParent.transform, false);
             }
         }
         return Task.CompletedTask;
     }
 
-    private void InventoryItemReparented(GameObject entity, GameObject newParent)
-    {
-        Optional<ItemsContainer> opContainer = InventoryContainerHelper.TryGetContainerByOwner(newParent);
-
-        if (!opContainer.HasValue)
-        {
-            Log.Error($"Could not find container field on GameObject {newParent.GetFullHierarchyPath()}");
-            return;
-        }
-
-        Pickupable pickupable = entity.RequireComponent<Pickupable>();
-
-        ItemsContainer container = opContainer.Value;
-        // A packet replayed after the loading screen may describe a move the snapshot already has
-        if (IsAlreadyIn(pickupable.inventoryItem?.container, container))
-        {
-            return;
-        }
-        container.UnsafeAdd(new InventoryItem(pickupable));
-    }
-
     internal static bool IsAlreadyIn(IItemsContainer? currentContainer, IItemsContainer newContainer) => currentContainer != null && ReferenceEquals(currentContainer, newContainer);
-
-    private void PerformDefaultReparenting(GameObject entity, GameObject newParent)
-    {
-        entity.transform.SetParent(newParent.transform, false);
-    }
 }

@@ -131,9 +131,8 @@ public class Items
         int level = gameObject.TryGetComponent(out LargeWorldEntity largeWorldEntity) ? (int)largeWorldEntity.cellLevel : 0;
 
         WorldEntity droppedItem;
-        List<Entity> childrenEntities = GetPrefabChildren(gameObject, id, entityMetadataManager).Concat(GetStoredItems(gameObject, id, entityMetadataManager)).ToList();
-        // Reflects the tool's actual current battery state (if any); never assumes a default one, since a dropped item always already exists.
-        BatteryChildEntityHelper.TryPopulateInstalledBattery(gameObject, childrenEntities, id, entityMetadataManager, allowDefaultBattery: false);
+        List<Entity> childrenEntities = [.. GetPrefabChildren(gameObject, id, entityMetadataManager), .. GetStoredItems(gameObject, id, entityMetadataManager)];
+        childrenEntities.TryPopulateWithInstalledBattery(gameObject, id, entityMetadataManager);
 
         // If the item is dropped in a WaterPark we need to handle it differently
         NitroxId parentId = null;
@@ -225,8 +224,9 @@ public class Items
         string classId = gameObject.GetComponent<PrefabIdentifier>().ClassId;
         int level = gameObject.TryGetComponent(out LargeWorldEntity largeWorldEntity) ? (int)largeWorldEntity.cellLevel : 0;
 
-        List<Entity> childrenEntities = GetPrefabChildren(gameObject, id, entityMetadataManager).ToList();
-        BatteryChildEntityHelper.TryPopulateInstalledBattery(gameObject, childrenEntities, id, entityMetadataManager, allowDefaultBattery: false);
+        List<Entity> childrenEntities = [.. GetPrefabChildren(gameObject, id, entityMetadataManager)];
+        childrenEntities.TryPopulateWithInstalledBattery(gameObject, id, entityMetadataManager);
+
         WorldEntity placedItem;
 
         // If the object is dropped in the water, it'll be parented to a CellRoot so we let it as WorldEntity (see Items.Dropped)
@@ -254,12 +254,12 @@ public class Items
 
     // This function will record any notable children of the dropped item as a PrefabChildEntity.  In this case, a 'notable'
     // child is one that UWE has tagged with a PrefabIdentifier (class id) and has entity metadata that can be extracted.
-    // A battery in a tool's battery slot is not one of them: it is the tool's InstalledBatteryEntity (BatteryChildEntityHelper).
+    // Installed batteries are skipped here because they are serialized via BatteryChildEntityHelper.TryPopulateWithInstalledBattery.
+    // TODO: Most likely dead code now, needs investigation.
     public static IEnumerable<Entity> GetPrefabChildren(GameObject gameObject, NitroxId parentId, EntityMetadataManager entityMetadataManager)
     {
-        HashSet<GameObject> installedBatteries = GetInstalledBatteries(gameObject);
         foreach (IGrouping<string, PrefabIdentifier> prefabGroup in gameObject.GetAllComponentsInChildren<PrefabIdentifier>()
-                                                                              .Where(prefab => prefab.gameObject != gameObject && !installedBatteries.Contains(prefab.gameObject))
+                                                                              .Where(prefab => prefab.gameObject != gameObject)
                                                                               .GroupBy(prefab => prefab.classId))
         {
             int indexInGroup = 0;
@@ -274,26 +274,17 @@ public class Items
                     TechTag techTag = prefab.gameObject.GetComponent<TechTag>();
                     TechType techType = techTag ? techTag.type : TechType.None;
 
+                    if (BatteryChildEntityHelper.BatteryTechTypes.Contains(techType))
+                    {
+                        continue;
+                    }
+
                     yield return new PrefabChildEntity(id, prefab.classId, techType.ToDto(), indexInGroup, metadata.Value, parentId);
 
                     indexInGroup++;
                 }
             }
         }
-    }
-
-    private static HashSet<GameObject> GetInstalledBatteries(GameObject gameObject)
-    {
-        HashSet<GameObject> batteries = [];
-        foreach (EnergyMixin energyMixin in gameObject.GetAllComponentsInChildren<EnergyMixin>())
-        {
-            InventoryItem storedItem = energyMixin.batterySlot != null ? energyMixin.batterySlot.storedItem : null;
-            if (storedItem != null && storedItem.item)
-            {
-                batteries.Add(storedItem.item.gameObject);
-            }
-        }
-        return batteries;
     }
 
     // Inventory.AddPending sets an item aside until there is room; the server keeps it in the inventory meanwhile
@@ -324,10 +315,7 @@ public class Items
     /// </summary>
     private InventoryItemEntity ConvertToInventoryEntityUntracked(GameObject gameObject, NitroxId parentId)
     {
-        // Entities that are already known by the server were already spawned before (e.g. dropped and picked back up), so their
-        // actual current battery state (which can be empty) must be preserved instead of assuming a freshly filled default battery.
-        bool isExistingEntity = gameObject.TryGetNitroxId(out NitroxId existingId) && entities.IsKnownEntity(existingId);
-        InventoryItemEntity inventoryItemEntity = ConvertToInventoryItemEntity(gameObject, parentId, entityMetadataManager, !isExistingEntity);
+        InventoryItemEntity inventoryItemEntity = ConvertToInventoryItemEntity(gameObject, parentId, entityMetadataManager);
 
         // Some picked up entities are not known by the server for several reasons.  First it can be picked up via a spawn item command.  Another
         // example is that some obects are not 'real' objects until they are clicked and end up spawning a prefab.  For example, the fire extinguisher
@@ -342,17 +330,17 @@ public class Items
         return inventoryItemEntity;
     }
 
-    public static InventoryItemEntity ConvertToInventoryItemEntity(GameObject gameObject, NitroxId parentId, EntityMetadataManager entityMetadataManager, bool allowDefaultBattery = true)
+    public static InventoryItemEntity ConvertToInventoryItemEntity(GameObject gameObject, NitroxId parentId, EntityMetadataManager entityMetadataManager)
     {
         NitroxId itemId = NitroxEntity.GetIdOrGenerateNew(gameObject); // id may not exist, create if missing
         string classId = gameObject.RequireComponent<PrefabIdentifier>().ClassId;
         TechType techType = SyncedTechType(gameObject, gameObject.RequireComponent<Pickupable>().GetTechType());
         Optional<EntityMetadata> metadata = entityMetadataManager.Extract(gameObject);
-        List<Entity> children = GetPrefabChildren(gameObject, itemId, entityMetadataManager).ToList();
+        List<Entity> children = [.. GetPrefabChildren(gameObject, itemId, entityMetadataManager)];
 
         children.AddRange(GetStoredItems(gameObject, itemId, entityMetadataManager));
         InventoryItemEntity inventoryItemEntity = new(itemId, classId, techType.ToDto(), metadata.OrNull(), parentId, children, gameObject.GetComponent<Pickupable>().destroyOnDeath);
-        BatteryChildEntityHelper.TryPopulateInstalledBattery(gameObject, inventoryItemEntity.ChildEntities, itemId, entityMetadataManager, allowDefaultBattery);
+        inventoryItemEntity.ChildEntities.TryPopulateWithInstalledBattery(gameObject, itemId, entityMetadataManager);
 
         return inventoryItemEntity;
     }
@@ -368,7 +356,7 @@ public class Items
         {
             if (stored?.item && stored.item.GetComponent<PrefabIdentifier>())
             {
-                yield return ConvertToInventoryItemEntity(stored.item.gameObject, parentId, entityMetadataManager, false);
+                yield return ConvertToInventoryItemEntity(stored.item.gameObject, parentId, entityMetadataManager);
             }
         }
     }
@@ -427,7 +415,7 @@ public class Items
                 string classId = pickupable.RequireComponent<PrefabIdentifier>().ClassId;
                 NitroxId itemId = NitroxEntity.GetIdOrGenerateNew(pickupable.gameObject);
                 Optional<EntityMetadata> metadata = entityMetadataManager.Extract(pickupable.gameObject);
-                List<Entity> children = GetPrefabChildren(pickupable.gameObject, itemId, entityMetadataManager).Concat(GetStoredItems(pickupable.gameObject, itemId, entityMetadataManager)).ToList();
+                List<Entity> children = [.. GetPrefabChildren(pickupable.gameObject, itemId, entityMetadataManager), .. GetStoredItems(pickupable.gameObject, itemId, entityMetadataManager)];
 
                 entities.Add(new(itemEntry.Key, classId, itemId, pickupable.GetTechType().ToDto(), metadata.OrNull(), equipmentId, children));
             }

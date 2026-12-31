@@ -1,17 +1,16 @@
 using System.Collections;
 using System.Collections.Generic;
 using Nitrox.Model.Core;
-using NitroxClient.Communication;
-using NitroxClient.Communication.Abstract;
-using NitroxClient.GameLogic.Helper;
-using NitroxClient.GameLogic.Spawning.Metadata;
-using NitroxClient.GameLogic.Spawning.Metadata.Extractor;
-using NitroxClient.MonoBehaviours;
-using NitroxClient.Unity.Helper;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication;
+using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic.Helper;
+using NitroxClient.GameLogic.Spawning.Metadata;
+using NitroxClient.MonoBehaviours;
+using NitroxClient.Unity.Helper;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
@@ -312,33 +311,13 @@ public class Vehicles
         bay.InvokeRepeating(nameof(VehicleDockingBay.RepairVehicle), 0.0f, 5f);
     }
 
-    /// <summary>
-    /// Removes ALL <see cref="NitroxEntity"/> on the <see cref="GameObject"/> and its children.
-    /// </summary>
-    /// <remarks>
-    /// Subnautica pre-emptively loads a prefab of each vehicle (such as a cyclops) during the initial game load.  This allows the game to instantaniously
-    /// use this prefab for the first constructor event.  Subsequent constructor events will use this prefab as a template.  However, this is problematic
-    /// because the template + children are now tagged with NitroxEntity because players are interacting with it. We need to remove any NitroxEntity from
-    /// the new gameObject that used the template.
-    /// </remarks>
-    public static void RemoveNitroxEntitiesTagging(GameObject constructedObject)
-    {
-        NitroxEntity[] nitroxEntities = constructedObject.GetComponentsInChildren<NitroxEntity>(true);
-
-        foreach (NitroxEntity nitroxEntity in nitroxEntities)
-        {
-            nitroxEntity.Remove();
-            Object.DestroyImmediate(nitroxEntity);
-        }
-    }
-
-    public static VehicleEntity BuildVehicleEntity(GameObject constructedObject, NitroxId constructedObjectId, TechType techType, NitroxId constructorId = null)
+    public static VehicleEntity BuildVehicleEntity(GameObject constructedObject, NitroxId constructedObjectId, TechType techType, EntityMetadataManager entityMetadataManager, NitroxId constructorId = null)
     {
         VehicleEntity vehicleEntity = new(constructorId, DayNightCycle.main.timePassedAsFloat, constructedObject.transform.ToLocalDto(), string.Empty, false, constructedObjectId, techType.ToDto(), null);
-        VehicleChildEntityHelper.PopulateChildren(constructedObjectId, constructedObject.GetFullHierarchyPath(), vehicleEntity.ChildEntities, constructedObject);
+        VehicleChildEntityHelper.PopulateWithInteractiveChildren(constructedObject, constructedObjectId, vehicleEntity.ChildEntities, entityMetadataManager);
         if (techType == TechType.RocketBase)
         {
-            // The rocket's time capsule is a scene object outside the rocket, so PopulateChildren does not find it
+            // The rocket's time capsule is a scene object outside the rocket, so PopulateWithInteractiveChildren does not find it
             vehicleEntity.ChildEntities.Add(TimeCapsules.CreateRocketCapsule(constructedObject, constructedObjectId));
         }
         return vehicleEntity;

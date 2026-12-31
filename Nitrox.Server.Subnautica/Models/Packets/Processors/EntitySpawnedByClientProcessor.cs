@@ -135,22 +135,15 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
         }
 
         // One slot holds one item: two players who filled the same slot at the same moment
-        string? occupant = null;
-        bool slotFree = entity switch
-        {
-            InstalledModuleEntity module => itemClaims.TryTakeSlot(module, context.Sender, out occupant),
-            InstalledBatteryEntity battery => itemClaims.TryTakeBatterySlot(battery, out occupant),
-            _ => true
-        };
-        if (!slotFree)
+        if (entity is InstalledModuleEntity module && !itemClaims.TryTakeSlot(module, context.Sender, out string? occupant))
         {
             if (current != null)
             {
-                await ItemClaimCorrections.PutBackAsync(context, current, occupant!);
+                await ItemClaimCorrections.PutBackAsync(context, current, occupant);
             }
             else
             {
-                await ItemClaimCorrections.RemoveMadeItemAsync(context, entity, occupant!, false);
+                await ItemClaimCorrections.RemoveMadeItemAsync(context, entity, occupant, false);
             }
             return false;
         }

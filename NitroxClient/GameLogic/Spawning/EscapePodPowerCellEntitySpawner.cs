@@ -46,7 +46,7 @@ public class EscapePodPowerCellEntitySpawner(EntityMetadataManager entityMetadat
 
         NitroxEntity.SetNewId(powerSource.gameObject, entity.Id);
         // At once: with an id the simulating client reports its level within a second (PowerSource_UpdateConnectionCallback_Patch)
-        entityMetadataManager.ApplyMetadata(powerSource.gameObject, entity.Metadata, spawnContinues: true);
+        entityMetadataManager.ApplyMetadata(powerSource.gameObject, entity.Metadata, consumeNewer: false);
         result.Set(Optional.Of(powerSource.gameObject));
         return true;
     }
