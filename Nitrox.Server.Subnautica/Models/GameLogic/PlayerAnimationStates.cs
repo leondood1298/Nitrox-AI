@@ -17,7 +17,7 @@ internal sealed class PlayerAnimationStates : ISessionCleaner
     private readonly Lock statesLock = new();
 
     // Being underwater also lasts, but joining players get that with the rest of the player's details
-    public static bool IsLasting(AnimChangeType type) => type is AnimChangeType.USING_PDA or AnimChangeType.USING_TOOL or AnimChangeType.USING_TOOL_ALT or AnimChangeType.BLEEDER_ATTACHED
+    private static bool IsLasting(AnimChangeType type) => type is AnimChangeType.USING_PDA or AnimChangeType.USING_TOOL or AnimChangeType.USING_TOOL_ALT or AnimChangeType.BLEEDER_ATTACHED
                                                                     or AnimChangeType.ON_SURFACE or AnimChangeType.STASIS_RIFLE_CHARGED or AnimChangeType.DIVE_REEL_OUT_OF_AMMO
                                                                     or AnimChangeType.EXOSUIT_USE_LEFT or AnimChangeType.EXOSUIT_USE_RIGHT;
 

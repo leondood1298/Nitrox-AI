@@ -36,19 +36,12 @@ public sealed class StalkerFedByPlayerProcessorTest
     [TestMethod]
     public async Task FeedingReachesThePlayerWhoSimulatesTheStalkerOnly()
     {
-        await Send(feeder, new StalkerFedByPlayer(stalkerId, feeder.GameObjectId, 1.5f, false));
+        await Send(feeder, new StalkerFedByPlayer(stalkerId, feeder.GameObjectId, 1.5f, true));
 
-        Assert.AreEqual(1.5f, ConnectedPlayers.SentTo<StalkerFedByPlayer>(packetSender, simulator).Single().FoodValue);
+        StalkerFedByPlayer received = ConnectedPlayers.SentTo<StalkerFedByPlayer>(packetSender, simulator).Single();
+        Assert.AreEqual(1.5f, received.FoodValue);
+        Assert.IsTrue(received.HeroPeeper, "The simulating player's game decides the Stalker's infection, so the healing happens there.");
         Assert.AreEqual(0, ConnectedPlayers.SentTo<StalkerFedByPlayer>(packetSender, bystander).Count);
-    }
-
-    [TestMethod]
-    public async Task HeroPeeperFedByHandReachesTheSimulatingPlayerAsOne()
-    {
-        // The simulating player's game is where the Stalker's infection is decided, so the healing happens there
-        await Send(feeder, new StalkerFedByPlayer(stalkerId, feeder.GameObjectId, 1f, true));
-
-        Assert.IsTrue(ConnectedPlayers.SentTo<StalkerFedByPlayer>(packetSender, simulator).Single().HeroPeeper);
     }
 
     [TestMethod]
@@ -65,9 +58,11 @@ public sealed class StalkerFedByPlayerProcessorTest
     [DataRow(-1f)]
     [DataRow(3.5f)]
     [DataRow(float.NaN)]
-    public void FoodValueOutsideWhatAFishFeedsIsRefused(float foodValue)
+    public async Task FoodValueOutsideWhatAFishFeedsIsRefused(float foodValue)
     {
-        Assert.IsFalse(StalkerFedByPlayerProcessor.IsValid(new StalkerFedByPlayer(stalkerId, feeder.GameObjectId, foodValue, false), simulator, feeder));
+        await Send(feeder, new StalkerFedByPlayer(stalkerId, feeder.GameObjectId, foodValue, false));
+
+        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
     }
 
     [TestMethod]

@@ -19,14 +19,4 @@ public sealed class PdaNotificationTest
         new[] { 2, 3, 4, 5, 7 }.Should().OnlyContain(group => PdaNotification.IsKept(group));
         new[] { 0, 1, 6, 8 }.Should().NotContain(group => PdaNotification.IsKept(group));
     }
-
-    [TestMethod]
-    public void ABlueprintIsMarkedInTheBlueprintsTheCraftTreeAndTheBuilder()
-    {
-        PdaNotification.ForBlueprint("757").Should().BeEquivalentTo([
-            new PdaNotification(PdaNotificationGroup.BLUEPRINTS, "757"),
-            new PdaNotification(PdaNotificationGroup.CRAFT_TREE, "757"),
-            new PdaNotification(PdaNotificationGroup.BUILDER, "757")
-        ]);
-    }
 }

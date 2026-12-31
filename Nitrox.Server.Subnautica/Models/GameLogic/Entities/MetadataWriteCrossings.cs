@@ -23,7 +23,7 @@ internal sealed class MetadataWriteCrossings(TimeProvider timeProvider)
         DateTimeOffset now = timeProvider.GetUtcNow();
         lock (lastWritesLock)
         {
-            bool crossed = lastWrites.TryGetValue(entityId, out (SessionId Writer, DateTimeOffset At) last) && Crossed(last.Writer, last.At, writer, now);
+            bool crossed = lastWrites.TryGetValue(entityId, out (SessionId Writer, DateTimeOffset At) last) && last.Writer != writer && now - last.At < CROSSING_TIME;
             lastWrites[entityId] = (writer, now);
             if (lastWrites.Count > 4096)
             {
@@ -31,11 +31,6 @@ internal sealed class MetadataWriteCrossings(TimeProvider timeProvider)
             }
             return crossed;
         }
-    }
-
-    internal static bool Crossed(SessionId lastWriter, DateTimeOffset lastAt, SessionId writer, DateTimeOffset now)
-    {
-        return lastWriter != writer && now - lastAt < CROSSING_TIME;
     }
 
     private void Forget(DateTimeOffset now)

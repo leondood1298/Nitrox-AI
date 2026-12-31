@@ -1,5 +1,6 @@
 using Nitrox.Model.Packets;
 using Nitrox.Model.Subnautica.Logger;
+using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Test.Server.Packets;
@@ -11,36 +12,104 @@ namespace Nitrox.Test.Server.Packets;
 [TestClass]
 public sealed class PacketRelayPolicyTest
 {
+    /// <summary>
+    ///     Packets only the server sends (or that no client sends any more). One received from a client is dropped.
+    /// </summary>
+    private static readonly HashSet<Type> sentOnlyByServer =
+    [
+        typeof(AuroraAndTimeUpdate),
+        typeof(BuildingDesyncWarning),
+        typeof(BuildingResync),
+        typeof(DeathMarkersChanged),
+        typeof(DebugStartMapPacket),
+        typeof(DeconstructionBegin),
+        typeof(Disconnect),
+        typeof(DropSimulationOwnership),
+        typeof(FastCheatChanged),
+        typeof(FMODActiveLoops),
+        typeof(GameModeChanged),
+        typeof(InitialPlayerSync),
+        typeof(InitialSyncTransfer),
+        typeof(ItemClaimLost),
+        typeof(ItemPosition),
+        typeof(JoinQueueInfo),
+        typeof(KeepInventoryChanged),
+        typeof(MultiplayerSessionPolicy),
+        typeof(MultiplayerSessionReservation),
+        typeof(MutePlayer),
+        typeof(PermsChanged),
+        typeof(PictureFrameImage),
+        typeof(PictureFrameRefused),
+        typeof(PlanterSlotTaken),
+        typeof(PlayerJoinedMultiplayerSession),
+        typeof(PlayerKicked),
+        typeof(PlayerTeleported),
+        typeof(PlayerTimeCapsuleContent),
+        typeof(PlaySunbeamEvent),
+        typeof(RocketLaunch),
+        typeof(RocketLaunchRefused),
+        typeof(RocketResync),
+        typeof(ServerStopped),
+        typeof(SimulationOwnershipChange),
+        typeof(SimulationOwnershipResponse),
+        typeof(SleepComplete),
+        typeof(SleepStatusUpdate),
+        typeof(SpawnEntities),
+        typeof(TimeChange)
+    ];
+
     [TestMethod]
     public void EveryPacketTypeIsProcessedRelayedOrSentOnlyByTheServer()
     {
-        HashSet<Type> processed = PacketRelayPolicy.GetTypesWithServerProcessor();
+        HashSet<Type> processed = GetTypesWithServerProcessor();
         Type[] packetTypes = typeof(Packet).Assembly.GetTypes()
                                            .Concat(typeof(SubnauticaInGameLogger).Assembly.GetTypes())
                                            .Where(type => typeof(Packet).IsAssignableFrom(type) && type.IsClass && !type.IsAbstract)
                                            .ToArray();
 
-        string[] unclassified = packetTypes.Where(type => !processed.Contains(type) && !PacketRelayPolicy.RELAYED.Contains(type) && !PacketRelayPolicy.SENT_ONLY_BY_SERVER.Contains(type))
+        string[] unclassified = packetTypes.Where(type => !processed.Contains(type) && !PacketRelayPolicy.RELAYED.Contains(type) && !sentOnlyByServer.Contains(type))
                                            .Select(type => type.Name)
                                            .Order()
                                            .ToArray();
 
-        string.Join(", ", unclassified).Should().BeEmpty("a new packet type must be put in PacketRelayPolicy: relayed between players, or sent only by the server");
+        string.Join(", ", unclassified).Should().BeEmpty("a new packet type must be put in PacketRelayPolicy.RELAYED, or in the list here if only the server sends it");
     }
 
     [TestMethod]
     public void NoPacketTypeIsInTwoClasses()
     {
-        HashSet<Type> processed = PacketRelayPolicy.GetTypesWithServerProcessor();
+        HashSet<Type> processed = GetTypesWithServerProcessor();
 
-        PacketRelayPolicy.RELAYED.Intersect(PacketRelayPolicy.SENT_ONLY_BY_SERVER).Should().BeEmpty();
+        PacketRelayPolicy.RELAYED.Intersect(sentOnlyByServer).Should().BeEmpty();
         PacketRelayPolicy.RELAYED.Intersect(processed).Should().BeEmpty("a packet with a processor is not passed on by the default one");
     }
 
     [TestMethod]
     public void PacketsOnlyTheServerSendsAreNotRelayed()
     {
-        PacketRelayPolicy.IsRelayed(typeof(Nitrox.Model.Subnautica.Packets.PermsChanged)).Should().BeFalse();
-        PacketRelayPolicy.IsRelayed(typeof(Nitrox.Model.Subnautica.Packets.KeepInventoryChanged)).Should().BeFalse();
+        PacketRelayPolicy.IsRelayed(typeof(PermsChanged)).Should().BeFalse();
+        PacketRelayPolicy.IsRelayed(typeof(KeepInventoryChanged)).Should().BeFalse();
+    }
+
+    private static HashSet<Type> GetTypesWithServerProcessor()
+    {
+        HashSet<Type> types = [];
+        foreach (Type type in typeof(PacketRelayPolicy).Assembly.GetTypes().Where(type => type is { IsClass: true, IsAbstract: false }))
+        {
+            foreach (Type implemented in type.GetInterfaces().Where(i => i.IsGenericType))
+            {
+                Type definition = implemented.GetGenericTypeDefinition();
+                if (definition != typeof(IAuthPacketProcessor<>) && definition != typeof(IAnonPacketProcessor<>))
+                {
+                    continue;
+                }
+                Type packetType = implemented.GetGenericArguments()[0];
+                if (packetType != typeof(Packet))
+                {
+                    types.Add(packetType);
+                }
+            }
+        }
+        return types;
     }
 }

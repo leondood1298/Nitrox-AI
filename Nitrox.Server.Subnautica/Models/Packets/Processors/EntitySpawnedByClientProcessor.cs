@@ -73,32 +73,20 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
             {
                 continue;
             }
-            switch (GetSpawnView(player.CanSee(entity), sawItBefore.Contains(player)))
+            if (player.CanSee(entity))
             {
-                case SpawnView.SEES_IT:
-                    await context.SendAsync(spawnEntities, player.SessionId);
-                    break;
-                case SpawnView.SAW_IT_LEAVE:
-                    // Forced, so that the client removes its old copy; it spawns again when the cell loads
-                    goneFromView ??= new SpawnEntities(entity, simulatedEntities, true);
-                    logger.ZLogInformation($"[DDV1] {entity.TechType} {entity.Id} left {previous?.GetType().Name} under {previous?.ParentId} for a cell {player.Name} has not loaded; telling them to remove their copy");
-                    await context.SendAsync(goneFromView, player.SessionId);
-                    break;
+                await context.SendAsync(spawnEntities, player.SessionId);
+            }
+            else if (sawItBefore.Contains(player))
+            {
+                // An item dropped into a cell they have not loaded would stay in their copy of the dropper's inventory.
+                // Forced, so that the client removes its old copy; it spawns again when the cell loads
+                goneFromView ??= new SpawnEntities(entity, simulatedEntities, true);
+                logger.ZLogInformation($"[DDV1] {entity.TechType} {entity.Id} left {previous?.GetType().Name} under {previous?.ParentId} for a cell {player.Name} has not loaded; telling them to remove their copy");
+                await context.SendAsync(goneFromView, player.SessionId);
             }
         }
     }
-
-    internal enum SpawnView
-    {
-        NONE,
-        SEES_IT,
-        SAW_IT_LEAVE
-    }
-
-    /// <summary>
-    ///     A player who saw the entity where it was hears of it too, or an item dropped into a cell they have not loaded stays in their copy of the dropper's inventory.
-    /// </summary>
-    internal static SpawnView GetSpawnView(bool seesItNow, bool sawItBefore) => seesItNow ? SpawnView.SEES_IT : sawItBefore ? SpawnView.SAW_IT_LEAVE : SpawnView.NONE;
 
     /// <summary>
     ///     Decides between two clients that did the same thing at the same moment (see <see cref="ItemClaims" />).

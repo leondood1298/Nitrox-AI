@@ -1,12 +1,10 @@
 using Microsoft.Extensions.Logging.Abstractions;
-using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
-using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using Nitrox.Test.Server.GameLogic;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
@@ -188,29 +186,12 @@ public sealed class SimulationSurroundingsTest
         return builtBase;
     }
 
-    internal static Player CreatePlayer(ushort sessionId, string name, NitroxVector3 position, bool inTheWorld = true) => new(
-        (PeerId)(uint)sessionId,
-        (SessionId)sessionId,
-        name,
-        false,
-        null,
-        position,
-        NitroxQuaternion.Identity,
-        new NitroxId($"00000000-0000-0000-0001-{sessionId:D12}"),
-        Optional.Empty,
-        Perms.PLAYER,
-        new PlayerStatsData(45f, 45f, 100f, 100f, 100f, 0f),
-        SubnauticaGameMode.SURVIVAL,
-        Array.Empty<NitroxTechType>(),
-        Array.Empty<Optional<NitroxId>>(),
-        new Dictionary<string, NitroxId>(),
-        new Dictionary<string, float>(),
-        new Dictionary<string, PingInstancePreference>(),
-        new List<int>(),
-        false,
-        false)
+    private static Player CreatePlayer(ushort id, string name, NitroxVector3 position, bool inTheWorld = true)
     {
-        HasFinishedInitialSync = inTheWorld,
-        HasReportedPosition = true
-    };
+        Player player = ServerScenarioFixture.CreatePlayer(id, id, name);
+        player.Position = position;
+        player.HasFinishedInitialSync = inTheWorld;
+        player.HasReportedPosition = true;
+        return player;
+    }
 }

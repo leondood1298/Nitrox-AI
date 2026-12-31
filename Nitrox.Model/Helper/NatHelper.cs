@@ -101,7 +101,7 @@ public static class NatHelper
         _ => ResultCodes.UNKNOWN_ERROR
     };
 
-    internal static Mapping CreateMapping(int privatePort, int publicPort, Protocol protocol, string description, int lifetimeSeconds = PERMANENT) => new(protocol, privatePort, publicPort, lifetimeSeconds, description);
+    private static Mapping CreateMapping(int privatePort, int publicPort, Protocol protocol, string description, int lifetimeSeconds = PERMANENT) => new(protocol, privatePort, publicPort, lifetimeSeconds, description);
 
     public enum ResultCodes
     {

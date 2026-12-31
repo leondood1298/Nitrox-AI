@@ -46,10 +46,10 @@ internal sealed class SleepManager(IPacketSender packetSender, PlayerManager pla
     }
 
     // A player queued or loading does not count: their client drops the sleep packets until it is in the world
-    internal static int CountPlayersInGame(IEnumerable<Player> connectedPlayers, SessionId? leaving = null) =>
+    private static int CountPlayersInGame(IEnumerable<Player> connectedPlayers, SessionId? leaving = null) =>
         connectedPlayers.Count(player => player.HasFinishedInitialSync && (!leaving.HasValue || !player.SessionId.Equals(leaving.Value)));
 
-    internal static bool AreAllInBed(int playersInBed, int playersInGame) => playersInGame > 0 && playersInBed >= playersInGame;
+    private static bool AreAllInBed(int playersInBed, int playersInGame) => playersInGame > 0 && playersInBed >= playersInGame;
 
     private bool AreAllPlayersInBed() => AreAllInBed(sessionIdsInBed.Count, CountPlayersInGame(playerManager.ConnectedPlayers()));
 

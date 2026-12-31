@@ -1,6 +1,8 @@
-using System.Reflection;
 using System.Runtime.CompilerServices;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.Packets;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using Nitrox.Model.Subnautica.Packets;
 
 namespace Nitrox.Test.Model.Subnautica;
 
@@ -24,18 +26,21 @@ public sealed class EntityMetadataTest
         print.Should().NotThrow();
     }
 
-    [TestMethod]
-    public void EveryMetadataTypeIsCheckedForToString()
-    {
-        MetadataTypes.Should().Contain(row => (Type)row[0] == typeof(DrillableMetadata));
-    }
+    public static IEnumerable<object[]> CutMetadata =>
+    [
+        [new StarshipDoorMetadata(true, false, true, 42.5f)],
+        [new SupplyCrateMetadata(false, true, 42.5f)]
+    ];
 
     [TestMethod]
-    public void DrillableMetadataOfADepositNotStartedYetPrintsWithoutChunkHealth()
+    [DynamicData(nameof(CutMetadata))]
+    public void UpdateCarriesTheOpenStateAndTheCutProgressToOtherPlayers(EntityMetadata metadata)
     {
-        DrillableMetadata metadata = new(null, 0f);
+        Packet.InitSerializer();
 
-        metadata.ToString().Should().Contain("ChunkHealth: null");
+        EntityMetadataUpdate received = (EntityMetadataUpdate)Packet.Deserialize(new EntityMetadataUpdate(new NitroxId(), metadata).Serialize());
+
+        received.NewValue.Should().BeEquivalentTo(metadata, options => options.RespectingRuntimeTypes());
     }
 
     private static EntityMetadata CreateWithDefaultValues(Type type)

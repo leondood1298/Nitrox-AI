@@ -2,15 +2,12 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Nitrox.Model.Configuration;
-using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
-using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Bases;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
-using Nitrox.Server.Subnautica.Models.Communication;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Bases;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
@@ -38,8 +35,8 @@ internal sealed class BuildingScenarioFixture
     internal EntitySimulation EntitySimulation { get; }
     internal BuildingManager BuildingManager { get; }
     internal BuildEntity Base { get; }
-    internal ServerPlayer PlayerA { get; } = CreatePlayer(1, "A");
-    internal ServerPlayer PlayerB { get; } = CreatePlayer(2, "B");
+    internal ServerPlayer PlayerA { get; } = ServerScenarioFixture.CreatePlayer(1, 1, "A");
+    internal ServerPlayer PlayerB { get; } = ServerScenarioFixture.CreatePlayer(2, 2, "B");
 
     internal BuildingScenarioFixture()
     {
@@ -112,26 +109,4 @@ internal sealed class BuildingScenarioFixture
         await action();
         return SentPackets().Skip(alreadySent).ToList();
     }
-
-    private static ServerPlayer CreatePlayer(ushort sessionId, string name) => new(
-        (PeerId)(uint)sessionId,
-        (SessionId)sessionId,
-        name,
-        false,
-        null,
-        NitroxVector3.Zero,
-        NitroxQuaternion.Identity,
-        new NitroxId($"00000000-0000-0000-0000-{sessionId:D12}"),
-        Optional.Empty,
-        Perms.PLAYER,
-        new PlayerStatsData(45f, 45f, 100f, 100f, 100f, 0f),
-        SubnauticaGameMode.SURVIVAL,
-        Array.Empty<NitroxTechType>(),
-        Array.Empty<Optional<NitroxId>>(),
-        new Dictionary<string, NitroxId>(),
-        new Dictionary<string, float>(),
-        new Dictionary<string, PingInstancePreference>(),
-        new List<int>(),
-        false,
-        false);
 }

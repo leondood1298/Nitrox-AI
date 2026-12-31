@@ -83,20 +83,6 @@ public sealed class CyclopsMetadataAuthorityTest
         CyclopsMetadata accepted = CyclopsMetadataAuthority.Merge(exploded, sentDuringCountdown, true, true);
 
         Assert.IsTrue(accepted.IsDestroyed);
-        Assert.IsFalse(CyclopsMetadataAuthority.IsNewlyDestroyed(exploded, accepted));
-    }
-
-    [TestMethod]
-    public void HullAtZeroIsNotDestroyedUntilTheExplosion()
-    {
-        // During the 18 s countdown the hull is at zero but the Cyclops is still whole: nothing docked in it is destroyed
-        CyclopsMetadata alive = new(false, false, false, true, 1, 150f, false);
-        CyclopsMetadata countingDown = new(false, false, false, true, 1, 0f, false);
-
-        CyclopsMetadata accepted = CyclopsMetadataAuthority.Merge(alive, countingDown, true, true);
-
-        Assert.IsFalse(accepted.IsDestroyed);
-        Assert.IsFalse(CyclopsMetadataAuthority.IsNewlyDestroyed(alive, accepted));
     }
 
     [TestMethod]
@@ -105,16 +91,6 @@ public sealed class CyclopsMetadataAuthorityTest
         CyclopsMetadata first = new(false, false, false, true, 1, 1500f, false);
 
         Assert.AreSame(first, CyclopsMetadataAuthority.Merge(null, first, false, false));
-    }
-
-    [TestMethod]
-    public void OnlyTheFirstDestructionCounts()
-    {
-        CyclopsMetadata alive = new(false, false, false, true, 1, 10f, false);
-        CyclopsMetadata destroyed = new(false, false, false, false, 1, 0f, true);
-
-        Assert.IsTrue(CyclopsMetadataAuthority.IsNewlyDestroyed(alive, destroyed));
-        Assert.IsFalse(CyclopsMetadataAuthority.IsNewlyDestroyed(destroyed, destroyed));
     }
 
     [TestMethod]

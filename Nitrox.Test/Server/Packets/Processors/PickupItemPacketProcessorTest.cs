@@ -1,18 +1,11 @@
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
-using Nitrox.Server.Subnautica.Models.GameLogic;
-using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
-using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
-using Nitrox.Server.Subnautica.Models.Packets.Core;
-using Nitrox.Test.Server.GameLogic;
 using Nitrox.Test.Server.Helper;
-using NSubstitute;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
@@ -118,18 +111,6 @@ public sealed class PickupItemPacketProcessorTest
         // Alice's client does not know Bob's body yet: it gets the item with Bob's announcement, which carries the body
         scenario.SentToOthersOf<SpawnEntities>(scenario.PlayerB).Should().BeEmpty();
         scenario.EntityRegistry.GetEntityById(scenario.PlayerB.GameObjectId).Value.ChildEntities.Should().ContainSingle().Which.Should().BeSameAs(startingItem);
-    }
-
-    [TestMethod]
-    public void OthersAreToldOfAnItemUnlessItWentIntoTheInventoryOfAPlayerTheyDoNotKnowYet()
-    {
-        NitroxId body = new();
-        InventoryItemEntity inOwnInventory = new(new NitroxId(), "water", new NitroxTechType("FilteredWater"), null, body, []);
-        InventoryItemEntity inALocker = new(new NitroxId(), "water", new NitroxTechType("FilteredWater"), null, new NitroxId(), []);
-
-        PickupItemPacketProcessor.OthersAreTold(inOwnInventory, body, senderHasFinishedLoading: false).Should().BeFalse();
-        PickupItemPacketProcessor.OthersAreTold(inOwnInventory, body, senderHasFinishedLoading: true).Should().BeTrue();
-        PickupItemPacketProcessor.OthersAreTold(inALocker, body, senderHasFinishedLoading: false).Should().BeTrue();
     }
 
     private static PickupItemPacketProcessor CreateProcessor(ItemClaimScenario scenario) =>

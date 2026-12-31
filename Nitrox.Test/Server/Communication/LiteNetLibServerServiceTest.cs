@@ -20,7 +20,7 @@ public sealed class LiteNetLibServerServiceTest
     {
         byte[] data = new ServerStopped().Serialize();
 
-        Packet packet = LiteNetLibServerService.ReadPacket(Framed(data.Length, data));
+        Packet packet = LiteNetLibServerService.ReadPacket(Framed(data.Length, data), (_, _) => PacketReadGate.Verdict.READ);
 
         packet.Should().BeOfType<ServerStopped>();
     }
@@ -32,7 +32,7 @@ public sealed class LiteNetLibServerServiceTest
     [DataRow(9, DisplayName = "Length past the data received")]
     public void LengthThatDoesNotFitTheDataIsRefused(int length)
     {
-        Action read = () => LiteNetLibServerService.ReadPacket(Framed(length, new byte[8]));
+        Action read = () => LiteNetLibServerService.ReadPacket(Framed(length, new byte[8]), (_, _) => PacketReadGate.Verdict.READ);
 
         read.Should().Throw<InvalidDataException>();
     }
@@ -42,7 +42,7 @@ public sealed class LiteNetLibServerServiceTest
     {
         NetDataReader reader = new(new byte[] { 1, 2 });
 
-        Action read = () => LiteNetLibServerService.ReadPacket(reader);
+        Action read = () => LiteNetLibServerService.ReadPacket(reader, (_, _) => PacketReadGate.Verdict.READ);
 
         read.Should().Throw<InvalidDataException>();
     }
@@ -52,7 +52,7 @@ public sealed class LiteNetLibServerServiceTest
     {
         byte[] garbage = Enumerable.Range(0, 64).Select(i => (byte)(i * 37 + 11)).ToArray();
 
-        Action read = () => LiteNetLibServerService.ReadPacket(Framed(garbage.Length, garbage));
+        Action read = () => LiteNetLibServerService.ReadPacket(Framed(garbage.Length, garbage), (_, _) => PacketReadGate.Verdict.READ);
 
         read.Should().Throw<Exception>();
     }

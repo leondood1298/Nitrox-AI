@@ -41,15 +41,12 @@ internal static class PersistedEntities
 
         // A child listed both at the top and inside its parent: the top copy is kept
         Dictionary<NitroxId, Entity> entitiesById = [];
-        int copiesOfGlobalRootChildren = 0;
         foreach (Entity entity in topEntities.Concat(topEntities.SelectMany(Descendants)))
         {
-            if (globalRootTreeIds.Contains(entity.Id))
+            if (!globalRootTreeIds.Contains(entity.Id))
             {
-                copiesOfGlobalRootChildren++;
-                continue;
+                entitiesById.TryAdd(entity.Id, entity);
             }
-            entitiesById.TryAdd(entity.Id, entity);
         }
 
         foreach (Entity entity in entitiesById.Values)
@@ -86,7 +83,7 @@ internal static class PersistedEntities
             }
         }
 
-        return new LoadedEntities(kept, orphans, duplicates, copiesOfGlobalRootChildren, duplicateChildren);
+        return new LoadedEntities(kept, orphans, duplicates, duplicateChildren);
     }
 
     /// <summary>
@@ -170,5 +167,5 @@ internal static class PersistedEntities
         }
     }
 
-    public sealed record LoadedEntities(List<Entity> Entities, int Orphans, int SerializedDuplicates, int CopiesOfGlobalRootChildren, int DuplicateChildren);
+    public sealed record LoadedEntities(List<Entity> Entities, int Orphans, int SerializedDuplicates, int DuplicateChildren);
 }

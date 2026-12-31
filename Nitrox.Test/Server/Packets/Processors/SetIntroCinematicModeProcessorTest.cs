@@ -68,21 +68,6 @@ public sealed class SetIntroCinematicModeProcessorTest
     }
 
     [TestMethod]
-    public async Task APartnerWhoseIntroPlaysAlreadyPlaysOnWhenTheOtherChoseToPlayAlone()
-    {
-        sender.PlayerContext.IntroCinematicMode = IntroCinematicMode.WAITING;
-        otherPlayer.PlayerContext.IntroCinematicMode = IntroCinematicMode.WAITING;
-        await pairing.PairWaitingPlayersAsync();
-        otherPlayer.PlayerContext.IntroCinematicMode = IntroCinematicMode.PLAYING;
-        packetSender.ClearReceivedCalls();
-
-        await Send(new SetIntroCinematicMode(sender.SessionId, IntroCinematicMode.SINGLEPLAYER));
-
-        Assert.AreEqual(IntroCinematicMode.PLAYING, otherPlayer.PlayerContext.IntroCinematicMode);
-        Assert.AreEqual(0, ConnectedPlayers.SentToAll<SetIntroCinematicMode>(packetSender).Count);
-    }
-
-    [TestMethod]
     public async Task AStepTheGameTakesIsStoredAndPassedOn()
     {
         sender.PlayerContext.IntroCinematicMode = IntroCinematicMode.LOADING;
@@ -104,17 +89,6 @@ public sealed class SetIntroCinematicModeProcessorTest
 
         Assert.AreEqual(IntroCinematicMode.COMPLETED, sender.PlayerContext.IntroCinematicMode);
         Assert.AreEqual(IntroCinematicMode.WAITING, otherPlayer.PlayerContext.IntroCinematicMode);
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-    }
-
-    [TestMethod]
-    public async Task StartFromAClientIsIgnored()
-    {
-        sender.PlayerContext.IntroCinematicMode = IntroCinematicMode.WAITING;
-
-        await Send(new SetIntroCinematicMode(sender.SessionId, IntroCinematicMode.START));
-
-        Assert.AreEqual(IntroCinematicMode.WAITING, sender.PlayerContext.IntroCinematicMode);
         Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
     }
 

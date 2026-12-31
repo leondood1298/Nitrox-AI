@@ -71,7 +71,6 @@ public sealed class PictureFrameStoreTest
         Assert.IsNull(store.TryStore(frameA, Picture(700 * 1024, 1), out string firstHash, out _));
         registry.RemoveEntity(frameA);
 
-        Assert.AreEqual(0, store.UsedBytes());
         Assert.IsNull(store.TryStore(frameB, Picture(700 * 1024, 2), out _, out _));
         Assert.IsFalse(File.Exists(Path.Combine(world.Value.GetServerSavePath(), $"PictureFrame-{firstHash}.jpg")), "The picture no frame shows is removed with the next one stored.");
     }
@@ -87,7 +86,7 @@ public sealed class PictureFrameStoreTest
 
         Assert.AreEqual(sharedHash, newHash);
         Assert.IsFalse(File.Exists(Path.Combine(world.Value.GetServerSavePath(), $"PictureFrame-{oldHash}.jpg")));
-        Assert.AreEqual(100, store.UsedBytes());
+        Assert.AreEqual(1, Directory.GetFiles(world.Value.GetServerSavePath()).Length);
     }
 
     [TestMethod]

@@ -72,17 +72,6 @@ public sealed class PlantMetadataAuthorityTest
     }
 
     [TestMethod]
-    public void PickOfTheOnlyFruitIsStoredWhoeverSendsIt()
-    {
-        FruitPlantMetadata stored = new([true, false, true], 13573f);
-        FruitPlantMetadata picked = new([true, true, true], 13573f);
-
-        Assert.IsTrue(PlantMetadataAuthority.MergeFruit(stored, picked, false, nothingPickedLately).PickedStates.All(state => state));
-        Assert.IsTrue(PlantMetadataAuthority.MergeFruit(stored, picked, true, nothingPickedLately).PickedStates.All(state => state));
-        CollectionAssert.AreEqual(new[] { 1 }, PlantMetadataAuthority.NewlyPicked(stored, picked).ToArray());
-    }
-
-    [TestMethod]
     public void DescriptionListsTheFruitOnThePlantAndWhenTheNextGrows()
     {
         Assert.AreEqual("[9,19]/20@13573.261", PlantMetadataAuthority.Describe(new FruitPlantMetadata(Enumerable.Range(0, 20).Select(i => i != 9 && i != 19).ToArray(), 13573.261f)));

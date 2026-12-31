@@ -5,7 +5,6 @@ using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Packets;
-using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Test.Server.Helper;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
@@ -82,8 +81,6 @@ public class RemoveCreatureCorpseProcessorTest
 
     private static RemoveCreatureCorpseProcessor CreateProcessor(ItemClaimScenario scenario)
     {
-        EntitySimulation entitySimulation = new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager,
-            NullLogger<EntitySimulation>.Instance);
-        return new RemoveCreatureCorpseProcessor(scenario.PacketSender, scenario.Players.PlayerManager, entitySimulation, scenario.WorldEntityManager, scenario.EntityRegistry, NullLogger<RemoveCreatureCorpseProcessor>.Instance);
+        return new RemoveCreatureCorpseProcessor(scenario.PacketSender, scenario.Players.PlayerManager, scenario.EntitySimulation, scenario.WorldEntityManager, scenario.EntityRegistry, NullLogger<RemoveCreatureCorpseProcessor>.Instance);
     }
 }

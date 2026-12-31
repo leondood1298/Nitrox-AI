@@ -17,6 +17,9 @@ internal sealed class RocketLaunchManager(PlayerManager playerManager, EntityReg
 {
     private const string ROCKET_TECH_TYPE = "RocketBase";
 
+    // Generous: only refuses a centre that cannot belong to this rocket at all
+    private const float MAX_COCKPIT_DISTANCE = 100f;
+
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly IPacketSender packetSender = packetSender;
@@ -58,6 +61,6 @@ internal sealed class RocketLaunchManager(PlayerManager playerManager, EntityReg
     {
         return entityRegistry.TryGetEntityById(rocketId, out WorldEntity? rocket) &&
                rocket.TechType?.Name == ROCKET_TECH_TYPE &&
-               RocketCockpit.CanBeCockpitOf(rocket.Transform.Position, cockpitCenter);
+               NitroxVector3.Distance(rocket.Transform.Position, cockpitCenter) <= MAX_COCKPIT_DISTANCE;
     }
 }

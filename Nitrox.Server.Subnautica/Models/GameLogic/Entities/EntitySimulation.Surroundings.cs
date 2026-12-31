@@ -69,8 +69,6 @@ internal sealed partial class EntitySimulation
         }
     }
 
-    internal static ReportedSurroundingsState GetReportedSurroundings(Player player, Entity entity) => SimulationSurroundings.GetReportedState(player, entity);
-
     private void ForgetReportedSurroundings(NitroxId id)
     {
         foreach (Player player in playerManager.GetConnectedPlayers())

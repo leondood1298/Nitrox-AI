@@ -43,11 +43,3 @@ internal sealed class ReportedVehicleSurroundings
         }
     }
 }
-
-internal enum ReportedSurroundingsState
-{
-    NOT_A_REPORTING_VEHICLE,
-    NOT_REPORTED,
-    SETTLED,
-    UNSETTLED
-}

@@ -5,31 +5,17 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 [TestClass]
 public sealed class EscapePodMetadataAuthorityTest
 {
-    [TestMethod]
-    public void AcceptsIndependentPodAndRadioRepairs()
-    {
-        EscapePodMetadata podRepaired = EscapePodMetadataAuthority.Merge(new(false, false), new(true, false));
-        EscapePodMetadata bothRepaired = EscapePodMetadataAuthority.Merge(podRepaired, new(false, true));
-
-        Assert.IsTrue(bothRepaired.PodRepaired);
-        Assert.IsTrue(bothRepaired.RadioRepaired);
-    }
+    public static IEnumerable<object?[]> Repairs =>
+    [
+        [new EscapePodMetadata(true, false), new EscapePodMetadata(false, true), new EscapePodMetadata(true, true)],
+        [new EscapePodMetadata(true, true), new EscapePodMetadata(false, false), new EscapePodMetadata(true, true)],
+        [null, new EscapePodMetadata(true, false), new EscapePodMetadata(true, false)]
+    ];
 
     [TestMethod]
-    public void NeverRegressesPersistedRepairs()
+    [DynamicData(nameof(Repairs))]
+    public void Merge_ARepairIsNeverUndone(EscapePodMetadata? stored, EscapePodMetadata requested, EscapePodMetadata expected)
     {
-        EscapePodMetadata accepted = EscapePodMetadataAuthority.Merge(new(true, true), new(false, false));
-
-        Assert.IsTrue(accepted.PodRepaired);
-        Assert.IsTrue(accepted.RadioRepaired);
-    }
-
-    [TestMethod]
-    public void SupportsLegacyMissingMetadata()
-    {
-        EscapePodMetadata accepted = EscapePodMetadataAuthority.Merge(null, new(true, false));
-
-        Assert.IsTrue(accepted.PodRepaired);
-        Assert.IsFalse(accepted.RadioRepaired);
+        EscapePodMetadataAuthority.Merge(stored, requested).Should().BeEquivalentTo(expected);
     }
 }

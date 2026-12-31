@@ -1,4 +1,3 @@
-using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic;
@@ -20,7 +19,7 @@ internal sealed class RemoveCreatureCorpseProcessor(IPacketSender packetSender, 
 
     public async Task Process(AuthProcessorContext context, RemoveCreatureCorpse packet)
     {
-        if (!packet.DeathPosition.IsFinite() || !IsFinite(packet.DeathRotation))
+        if (!packet.DeathPosition.IsFinite() || !packet.DeathRotation.IsFinite())
         {
             logger.ZLogWarning($"Ignoring the corpse of {packet.CreatureId} from {context.Sender.Name}: its place is not finite");
             return;
@@ -55,7 +54,4 @@ internal sealed class RemoveCreatureCorpseProcessor(IPacketSender packetSender, 
         return entity is WorldEntity and not CellRootEntity and not CreatureRespawnEntity &&
                (entity is not GlobalRootEntity || entity.GetType() == typeof(GlobalRootEntity));
     }
-
-    private static bool IsFinite(NitroxQuaternion rotation) =>
-        float.IsFinite(rotation.X) && float.IsFinite(rotation.Y) && float.IsFinite(rotation.Z) && float.IsFinite(rotation.W);
 }

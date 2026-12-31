@@ -1,6 +1,5 @@
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
-using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
@@ -125,6 +124,19 @@ public sealed class VehicleDockingProcessorTest
 
         Assert.AreEqual(secondBay.Id, seamoth.ParentId);
         Assert.AreEqual(firstBay.Id, prawn.ParentId);
+    }
+
+    [TestMethod]
+    public async Task DockingReportedTwiceIsAccepted()
+    {
+        MoonpoolEntity bay = AddBay();
+        VehicleEntity seamoth = AddVehicle(playerA);
+        await Send(playerA, new VehicleDocking(seamoth.Id, bay.Id, playerA.SessionId));
+
+        await Send(playerA, new VehicleDocking(seamoth.Id, bay.Id, playerA.SessionId));
+
+        Assert.AreEqual(bay.Id, seamoth.ParentId);
+        Assert.AreEqual(0, ConnectedPlayers.SentTo<VehicleUndocking>(packetSender, playerA).Count);
     }
 
     [TestMethod]

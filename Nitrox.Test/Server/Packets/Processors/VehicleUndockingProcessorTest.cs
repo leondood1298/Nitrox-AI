@@ -1,6 +1,5 @@
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
-using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
@@ -71,6 +70,18 @@ public sealed class VehicleUndockingProcessorTest
 
         await Send(playerB, new VehicleUndocking(seamoth.Id, bay.Id, playerB.SessionId, true));
         await Send(playerB, new VehicleUndocking(seamoth.Id, bay.Id, playerB.SessionId, false));
+
+        Assert.AreEqual(bay.Id, seamoth.ParentId);
+        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
+    }
+
+    [TestMethod]
+    public async Task UndockingFromABayTheVehicleIsNotInChangesNothing()
+    {
+        MoonpoolEntity bay = AddBay();
+        VehicleEntity seamoth = AddDockedVehicle(bay, playerA);
+
+        await Send(playerA, new VehicleUndocking(seamoth.Id, AddBay().Id, playerA.SessionId, true));
 
         Assert.AreEqual(bay.Id, seamoth.ParentId);
         Assert.AreEqual(0, packetSender.ReceivedCalls().Count());

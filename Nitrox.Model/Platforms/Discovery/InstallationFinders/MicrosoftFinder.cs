@@ -15,7 +15,8 @@ public sealed class MicrosoftFinder : IGameFinder
 {
     public GameFinderResult FindGame(GameInfo gameInfo)
     {
-        List<string> candidates = CandidatePaths(GetDriveRoots(), gameInfo.Name).ToList();
+        // The drive root keeps its separator: "C:" alone would mean the current folder of drive C.
+        List<string> candidates = GetDriveRoots().Select(root => Path.Combine(root, "XboxGames", gameInfo.Name, "Content")).ToList();
         foreach (string path in candidates)
         {
             if (GameInstallationHelper.HasValidGameFolder(path, gameInfo))
@@ -26,10 +27,6 @@ public sealed class MicrosoftFinder : IGameFinder
 
         return Error($"Game installation directory was not found in {string.Join(", ", candidates)}. Please enter the path to the '{gameInfo.Name}' installation");
     }
-
-    // The drive root keeps its separator: "C:" alone would mean the current folder of drive C.
-    internal static IEnumerable<string> CandidatePaths(IEnumerable<string> driveRoots, string gameName) =>
-        driveRoots.Select(root => Path.Combine(root, "XboxGames", gameName, "Content"));
 
     internal static IEnumerable<string> GetDriveRoots()
     {

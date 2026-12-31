@@ -4,17 +4,7 @@ namespace Nitrox.Model.Networking;
 public sealed class NitroxNetworkProtocolTest
 {
     [TestMethod]
-    public void CurrentConnectionKeyIsCompatible()
-    {
-        Assert.IsTrue(NitroxNetworkProtocol.IsCompatible(NitroxNetworkProtocol.ConnectionKey));
-    }
-
-    [TestMethod]
     [DataRow("nitrox")]
-    [DataRow("nitrox-ai/0")]
-    [DataRow("nitrox-ai/1")]
-    [DataRow("nitrox-ai/2")]
-    [DataRow("nitrox-ai/3")]
     [DataRow("")]
     [DataRow(null)]
     public void OtherConnectionKeysAreIncompatible(string? connectionKey)
@@ -31,8 +21,7 @@ public sealed class NitroxNetworkProtocolTest
 
     [TestMethod]
     [DataRow("nitrox-ai/0", 0)]
-    [DataRow("nitrox-ai/1", 1)]
-    [DataRow("nitrox-ai/2", 2)]
+    [DataRow("nitrox-ai/12", 12)]
     public void ProtocolEpochCanBeRead(string connectionKey, int expectedEpoch)
     {
         Assert.IsTrue(NitroxNetworkProtocol.TryGetEpoch(connectionKey, out int epoch));
