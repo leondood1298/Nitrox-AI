@@ -1,6 +1,5 @@
 using System;
 using Nitrox.Model.DataStructures;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
@@ -24,21 +23,6 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
             // In some cases, the affected entity may be pending spawning or out of range.
             // we only require the parent (in this case, the visible entity is undergoing
             // some change that must be shown, and if not is an error).
-            // A pending one is spawned at its new parent, e.g. a camera which docks the moment it is dropped.
-            Entity? pendingEntity = entities.EntitiesToSpawn.Find(pending => pending.Id.Equals(packet.Id));
-            if (pendingEntity != null)
-            {
-                pendingEntity.ParentId = packet.NewParentId;
-            }
-            return Task.CompletedTask;
-        }
-
-        if (packet.NewParentId == null)
-        {
-            using (PacketSuppressor<EntityReparented>.Suppress())
-            {
-                RemoveFromParent(entity.Value);
-            }
             return Task.CompletedTask;
         }
 
@@ -86,13 +70,7 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
             Type entityType = entities.RequireEntityType(packet.Id);
 
             // Move this to a resolver if there ends up being a lot of custom reparenting logic
-            // The dock comes first because a camera remains known as an InventoryItemEntity to the player who last carried it
-            if (newParent.TryGetComponent(out MapRoomCameraDocking dockingPoint))
-            {
-                EntityPositionBroadcaster.Instance.RemoveEntityMovementControl(entity.Value, packet.Id);
-                dockingPoint.DockCamera(entity.Value.RequireComponent<MapRoomCamera>());
-            }
-            else if (entityType == typeof(InventoryItemEntity))
+            if (entityType == typeof(InventoryItemEntity))
             {
                 InventoryItemReparented(entity.Value, newParent);
             }
@@ -126,20 +104,6 @@ internal sealed class EntityReparentedProcessor(Entities entities) : IClientPack
     }
 
     internal static bool IsAlreadyIn(IItemsContainer? currentContainer, IItemsContainer newContainer) => currentContainer != null && ReferenceEquals(currentContainer, newContainer);
-
-    private void RemoveFromParent(GameObject entity)
-    {
-        if (!entity.TryGetComponent(out MapRoomCamera camera))
-        {
-            Log.Error($"[{nameof(EntityReparentedProcessor)}] {entity.GetFullHierarchyPath()} can't be removed from its parent");
-            return;
-        }
-
-        if (camera.dockingPoint)
-        {
-            camera.dockingPoint.UndockCamera();
-        }
-    }
 
     private void PerformDefaultReparenting(GameObject entity, GameObject newParent)
     {

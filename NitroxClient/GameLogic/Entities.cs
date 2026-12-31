@@ -182,6 +182,22 @@ namespace NitroxClient.GameLogic
             CellsToSpawn.Clear();
         }
 
+        /// <summary>
+        ///     Changes the parent of an entity which is still waiting to be spawned.
+        /// </summary>
+        /// <returns>Whether the entity is waiting to be spawned</returns>
+        public bool TryReparentPendingEntity(NitroxId entityId, NitroxId newParentId)
+        {
+            Entity? pendingEntity = EntitiesToSpawn.Find(entity => entity.Id.Equals(entityId));
+            if (pendingEntity == null)
+            {
+                return false;
+            }
+
+            pendingEntity.ParentId = newParentId;
+            return true;
+        }
+
         public void EnqueueEntitiesToSpawn(List<Entity> entitiesToEnqueue, List<AbsoluteEntityCell> cellsToSpawn, bool coldStart = false)
         {
             EntitiesToSpawn.InsertRange(0, entitiesToEnqueue);
