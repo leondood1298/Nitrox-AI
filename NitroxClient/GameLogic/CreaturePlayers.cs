@@ -63,15 +63,6 @@ public static class CreaturePlayers
         return nearest;
     }
 
-    public static Vector3 EyePosition(GameObject player)
-    {
-        if (Player.main && player == Player.main.gameObject && MainCamera.camera)
-        {
-            return MainCamera.camera.transform.position;
-        }
-        return player.transform.position;
-    }
-
     public static int NearestIndex(IReadOnlyList<float> distances, IReadOnlyList<bool> accepted, float maxDistance)
     {
         int nearest = -1;

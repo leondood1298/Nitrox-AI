@@ -148,8 +148,8 @@ public class CreatureInfections
     /// </summary>
     public CreatureInfectionMetadata? GetDecidedState(InfectedMixin infectedMixin)
     {
-        // Sea Treaders, Stalkers and Sand Sharks have metadata of their own, which carries the infection
-        if (infectedMixin.player || !infectedMixin.TryGetComponent(out Creature creature) || creature is SeaTreader or Stalker or SandShark)
+        // Sea Treaders and Stalkers have metadata of their own, which carries the infection
+        if (infectedMixin.player || !infectedMixin.TryGetComponent(out Creature creature) || creature is SeaTreader or Stalker)
         {
             return null;
         }
