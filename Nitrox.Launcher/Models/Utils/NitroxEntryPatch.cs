@@ -188,7 +188,7 @@ public static class NitroxEntryPatch
         DeleteLeftover(files, Path.Combine(managedPath, BACKUP_TEMP_NAME));
 
         string result;
-        if (files.Exists(backup))
+        if (files.Exists(backup) && !IsVanilla(files, assemblyCSharp))
         {
             byte[] vanilla = files.ReadAllBytes(backup);
             using (ModuleDefMD backupModule = LoadGameCode(vanilla, backup))
@@ -209,6 +209,8 @@ public static class NitroxEntryPatch
             MethodDef awakeMethod = FindEntryMethod(module);
             if (!IsNitroxEntryCall(awakeMethod.Body.Instructions.FirstOrDefault()))
             {
+                // The backup is of the version before the game was updated or verified
+                DeleteLeftover(files, backup);
                 result = "The game's code file was already unmodified";
             }
             else
@@ -352,6 +354,19 @@ public static class NitroxEntryPatch
             throw new EntryPatchException($"The game's code has no {TARGET_TYPE_NAME}.{TARGET_METHOD_NAME}, so this game version is not supported by Nitrox.");
         }
         return method;
+    }
+
+    private static bool IsVanilla(EntryPatchFiles files, string assemblyCSharp)
+    {
+        try
+        {
+            using ModuleDefMD module = LoadGameCode(ReadGameCode(files, assemblyCSharp), assemblyCSharp);
+            return !IsNitroxEntryCall(FindEntryMethod(module).Body.Instructions.FirstOrDefault());
+        }
+        catch (EntryPatchException)
+        {
+            return false;
+        }
     }
 
     private static bool IsNitroxEntryCall(Instruction? instruction) => instruction?.Operand?.ToString() == NITROX_EXECUTE_INSTRUCTION;
