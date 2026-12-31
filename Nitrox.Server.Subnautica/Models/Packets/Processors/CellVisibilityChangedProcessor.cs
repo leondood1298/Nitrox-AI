@@ -61,7 +61,7 @@ sealed class CellVisibilityChangedProcessor(EntitySimulation entitySimulation, W
         {
             // Vehicles, the Cyclops and bases are in no cell: who simulates them follows who has their surroundings loaded
             List<SimulatedEntity> handOvers = [];
-            entitySimulation.HandOverBySurroundings(context.Sender, EntitySimulation.HandOverTrigger.CELLS, handOvers);
+            entitySimulation.HandOverBySurroundings(context.Sender, false, handOvers);
             await entitySimulation.BroadcastSimulationChanges(handOvers);
         }
     }

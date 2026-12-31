@@ -293,7 +293,7 @@ public sealed class EntitySimulationTest
 
         loading.HasFinishedInitialSync = true;
         loading.HasReportedPosition = true;
-        Assert.AreEqual(1, scenario.HandOver(loading, EntitySimulation.HandOverTrigger.SYNC_FINISHED).Count);
+        Assert.AreEqual(1, scenario.HandOver(loading, true).Count);
         Assert.AreEqual(loading, scenario.Ownership.GetPlayerForLock(vehicle.Id));
     }
 
@@ -319,7 +319,7 @@ public sealed class EntitySimulationTest
         scenario.Hold(solarPanel, far);
         Assert.IsTrue(scenario.Ownership.TryAcquire(controlled.Id, controller, SimulationLockType.EXCLUSIVE));
 
-        List<SimulatedEntity> changes = scenario.HandOver(inside, EntitySimulation.HandOverTrigger.ENTERED);
+        List<SimulatedEntity> changes = scenario.HandOver(inside, true);
 
         CollectionAssert.AreEquivalent(new[] { builtBase.Id, solarPanel.Id, room.Id }, changes.Select(change => change.Id).ToArray(),
             "The room nobody simulated is given with its base.");
@@ -456,16 +456,16 @@ public sealed class EntitySimulationTest
     }
 
     [TestMethod]
-    public void EveryTriggerRemembersWhereThePlayerWasLookedAt()
+    public void EveryLookRemembersWhereThePlayerWas()
     {
         HandOverScenario scenario = new();
         Player player = scenario.Player("Diver", 10f);
 
-        foreach (EntitySimulation.HandOverTrigger trigger in new[] { EntitySimulation.HandOverTrigger.CELLS, EntitySimulation.HandOverTrigger.SYNC_FINISHED, EntitySimulation.HandOverTrigger.ENTERED })
+        foreach (bool withPartsToPilot in new[] { false, true })
         {
             player.Position += new NitroxVector3(1f, 0f, 0f);
-            scenario.HandOver(player, trigger);
-            Assert.AreEqual(player.Position, player.LastSurroundingsCheckPosition, trigger.ToString());
+            scenario.HandOver(player, withPartsToPilot);
+            Assert.AreEqual(player.Position, player.LastSurroundingsCheckPosition);
         }
     }
 
@@ -503,7 +503,7 @@ public sealed class EntitySimulationTest
         scenario.Hold(passenger, far);
 
         Assert.AreEqual(0, scenario.HandOver(far).Count, "Not looked at on every cell change.");
-        List<SimulatedEntity> changes = scenario.HandOver(far, EntitySimulation.HandOverTrigger.MOVED);
+        List<SimulatedEntity> changes = scenario.HandOver(far, true);
 
         Assert.AreEqual(locker.Id, changes.Single().Id);
         Assert.AreEqual(pilot, scenario.Ownership.GetPlayerForLock(locker.Id));
@@ -606,7 +606,7 @@ public sealed class EntitySimulationTest
         Assert.AreEqual(0, scenario.Report(joiner, prawn, true).Count, "Still loading.");
 
         joiner.HasFinishedInitialSync = true;
-        Assert.AreEqual(1, scenario.HandOver(joiner, EntitySimulation.HandOverTrigger.SYNC_FINISHED).Count);
+        Assert.AreEqual(1, scenario.HandOver(joiner, true).Count);
         Assert.AreEqual(joiner, scenario.Ownership.GetPlayerForLock(prawn.Id));
     }
 
@@ -618,7 +618,7 @@ public sealed class EntitySimulationTest
         Player joiner = scenario.Player("Joiner", 15f);
         GlobalRootEntity prawn = scenario.AddPrawn();
         scenario.Hold(prawn, holder);
-        Assert.AreEqual(0, scenario.HandOver(joiner, EntitySimulation.HandOverTrigger.SYNC_FINISHED).Count, "Its game has not said yet.");
+        Assert.AreEqual(0, scenario.HandOver(joiner, true).Count, "Its game has not said yet.");
 
         Assert.AreEqual(1, scenario.Report(joiner, prawn, true).Count);
         Assert.AreEqual(joiner, scenario.Ownership.GetPlayerForLock(prawn.Id));
@@ -769,10 +769,10 @@ public sealed class EntitySimulationTest
 
         internal void Hold(Entity entity, Player player) => Assert.IsTrue(Ownership.TryAcquire(entity.Id, player, SimulationLockType.TRANSIENT));
 
-        internal List<SimulatedEntity> HandOver(Player changedPlayer, EntitySimulation.HandOverTrigger trigger = EntitySimulation.HandOverTrigger.CELLS)
+        internal List<SimulatedEntity> HandOver(Player changedPlayer, bool withPartsToPilot = false)
         {
             List<SimulatedEntity> changes = [];
-            Simulation.HandOverBySurroundings(changedPlayer, trigger, changes);
+            Simulation.HandOverBySurroundings(changedPlayer, withPartsToPilot, changes);
             return changes;
         }
     }

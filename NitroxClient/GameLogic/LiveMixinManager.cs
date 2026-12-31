@@ -21,9 +21,6 @@ public class LiveMixinManager
 
     public bool IsRemoteHealthChanging { get; private set; }
 
-    // For the log line of a vehicle's destruction
-    public string LastAppliedVehicleHit { get; set; } = "none";
-
     /// <summary>
     ///     True while <see cref="ReplayRemoteKill"/> notifies an object's components of a death which happened for another player.
     /// </summary>

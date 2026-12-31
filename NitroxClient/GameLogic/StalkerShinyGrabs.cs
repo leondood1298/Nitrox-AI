@@ -67,12 +67,10 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         {
             return;
         }
-        target.TryGetNitroxId(out NitroxId itemId);
-        Log.Info($"[SSG1] ev=interpolationOff item={itemId} was={rigidbody.interpolation}");
         rigidbody.interpolation = RigidbodyInterpolation.None;
     }
 
-    public void Dropped(CollectShiny collectShiny, GameObject target)
+    public void Dropped(GameObject target)
     {
         if (!target)
         {
@@ -85,36 +83,8 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         }
         if (target.TryGetNitroxId(out NitroxId itemId))
         {
-            if (carriersByItemId.ContainsKey(itemId))
-            {
-                LogCarry("drop", collectShiny, target);
-            }
             Dropped(itemId);
         }
-    }
-
-    /// <summary>
-    ///     Diagnostics [SSG1]. CollectShiny.ManagedLateUpdate moves the attach point to the mouth each frame while carrying:
-    ///     far from the mouth at the drop means it did not run (lateUpdate=-1) or something moved the point afterwards.
-    /// </summary>
-    private static void LogCarry(string ev, CollectShiny collectShiny, GameObject item)
-    {
-        if (!collectShiny || !item)
-        {
-            return;
-        }
-        Transform attach = collectShiny.shinyTargetAttach;
-        Transform mouth = collectShiny.mouth;
-        Transform parent = item.transform.parent;
-        string parentText = !parent ? "-" : parent == attach ? "attach" : parent.name;
-        float attachToMouth = attach && mouth ? Vector3.Distance(attach.position, mouth.position) : -1f;
-        float itemToAttach = attach ? Vector3.Distance(item.transform.position, attach.position) : -1f;
-        Rigidbody rigidbody = item.GetComponent<Rigidbody>();
-        string body = rigidbody ? $"kinematic={rigidbody.isKinematic} interpolation={rigidbody.interpolation}" : "kinematic=-";
-        item.TryGetNitroxId(out NitroxId itemId);
-        collectShiny.TryGetNitroxId(out NitroxId stalkerId);
-        string remote = $"remote={(bool)item.GetComponent<RemotelyControlled>()} stalkerRemote={(bool)collectShiny.GetComponent<RemotelyControlled>()}";
-        Log.Info($"[SSG1] ev={ev} item={itemId} stalker={stalkerId} pickedUp={collectShiny.targetPickedUp} lateUpdate={collectShiny.managedLateUpdateIndex} parent={parentText} attachToMouth={attachToMouth:0.00} itemToAttach={itemToAttach:0.00} {body} {remote}");
     }
 
     public void LockLost(NitroxId itemId)
@@ -227,7 +197,6 @@ public sealed class StalkerShinyGrabs(SimulationOwnership simulationOwnership, S
         public bool PickUp()
         {
             collectShiny.TryPickupShinyTarget();
-            LogCarry("pickup", collectShiny, item);
             return StillWantsTarget && collectShiny.targetPickedUp;
         }
 

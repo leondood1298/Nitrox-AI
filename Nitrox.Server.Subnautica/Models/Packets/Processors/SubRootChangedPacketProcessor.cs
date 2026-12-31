@@ -36,7 +36,7 @@ internal sealed class SubRootChangedPacketProcessor(EntityRegistry entityRegistr
         {
             // A player inside a large base or a Cyclops has it loaded wherever its origin is
             List<SimulatedEntity> handOvers = [];
-            entitySimulation.HandOverBySurroundings(context.Sender, EntitySimulation.HandOverTrigger.ENTERED, handOvers);
+            entitySimulation.HandOverBySurroundings(context.Sender, true, handOvers);
             await entitySimulation.BroadcastSimulationChanges(handOvers);
         }
     }

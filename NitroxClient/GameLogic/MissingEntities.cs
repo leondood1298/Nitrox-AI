@@ -17,14 +17,11 @@ public class MissingEntities(SimulationOwnership simulationOwnership)
 
     public const float CHECK_INTERVAL = 2f;
 
-    private const float SUMMARY_INTERVAL = 60f;
-
     private const int MAX_TRACKED = 256;
 
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
     private readonly Dictionary<NitroxId, float> nextAskTimeById = [];
     private float nextCheckTime;
-    private float nextSummaryTime = SUMMARY_INTERVAL;
 
     public void MovedWithoutObject(NitroxId id, float now, bool mayAsk)
     {
@@ -42,13 +39,12 @@ public class MissingEntities(SimulationOwnership simulationOwnership)
             return;
         }
         nextAskTimeById[id] = now + ASK_INTERVAL;
-        simulationOwnership.ReportMissing(id, "moved");
+        simulationOwnership.ReportMissing(id);
     }
 
     public void Found(NitroxId id)
     {
         nextAskTimeById.Remove(id);
-        simulationOwnership.ForgetLoggedMissing(id);
     }
 
     /// <param name="needsNoReport">True for an entity whose object exists here, or one that has none in any client.</param>
@@ -61,16 +57,7 @@ public class MissingEntities(SimulationOwnership simulationOwnership)
         nextCheckTime = now + CHECK_INTERVAL;
         foreach (NitroxId id in simulationOwnership.GetHeldWithoutObject(needsNoReport))
         {
-            simulationOwnership.ReportMissing(id, "held");
-        }
-        if (now >= nextSummaryTime)
-        {
-            nextSummaryTime = now + SUMMARY_INTERVAL;
-            int reports = simulationOwnership.TakeMissingReportCount();
-            if (reports > 0)
-            {
-                Log.Info($"[MOB1] ev=summary reports={reports} seconds={SUMMARY_INTERVAL}");
-            }
+            simulationOwnership.ReportMissing(id);
         }
     }
 }

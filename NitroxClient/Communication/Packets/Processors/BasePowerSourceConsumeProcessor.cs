@@ -19,7 +19,7 @@ internal sealed class BasePowerSourceConsumeProcessor(SimulationOwnership simula
                 powerSource.SetPower(Mathf.Max(0f, powerSource.power - packet.Amount));
                 break;
             case ForwardedDraw.HAND_BACK:
-                Log.Warn($"[BasePower] Power source {packet.SourceId} does not exist on this client; handing its simulation back");
+                Log.Warn($"[{nameof(BasePowerSourceConsumeProcessor)}] Power source {packet.SourceId} does not exist on this client; handing its simulation back");
                 simulationOwnership.StopSimulatingEntity(packet.SourceId);
                 context.Send(new SimulationOwnershipRelease(packet.SourceId));
                 break;

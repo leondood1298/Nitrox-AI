@@ -7,5 +7,5 @@ public sealed partial class BasePowerRelay_PowerDownEvent_Patch : NitroxPatch, I
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((BasePowerRelay t) => t.PowerDownEvent(default));
 
-    public static bool Prefix(BasePowerRelay __instance) => Resolve<BasePowerRelayAudioSuppressor>().ShouldPlay(__instance, "audio_down");
+    public static bool Prefix(BasePowerRelay __instance) => Resolve<BasePowerRelayAudioSuppressor>().ShouldPlay(__instance);
 }

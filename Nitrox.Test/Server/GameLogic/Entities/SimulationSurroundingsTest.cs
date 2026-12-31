@@ -133,22 +133,6 @@ public sealed class SimulationSurroundingsTest
     }
 
     [TestMethod]
-    public void LogNamesTheClauseThatCountedThePlayerAsHavingItLoaded()
-    {
-        Player inBox = CreatePlayer(1, "Box", rootPosition + new NitroxVector3(20f, 0f, 0f));
-        Player byCell = CreatePlayer(2, "Cell", rootPosition + new NitroxVector3(60f, 0f, 0f));
-        byCell.AddCells([new AbsoluteEntityCell(rootPosition, SimulationSurroundings.CELL_LEVEL)]);
-        Player inside = CreatePlayer(3, "Inside", rootPosition + new NitroxVector3(300f, 0f, 0f));
-        inside.SubRootId = Optional.Of(rootId);
-        Player far = CreatePlayer(4, "Far", rootPosition + new NitroxVector3(300f, 0f, 0f));
-
-        Assert.AreEqual("box", SimulationSurroundings.DescribeLoaded(inBox, rootBase, rootPosition));
-        Assert.AreEqual("cell", SimulationSurroundings.DescribeLoaded(byCell, rootBase, rootPosition));
-        Assert.AreEqual("inside", SimulationSurroundings.DescribeLoaded(inside, rootBase, rootPosition));
-        Assert.AreEqual("none", SimulationSurroundings.DescribeLoaded(far, rootBase, rootPosition));
-    }
-
-    [TestMethod]
     public void CyclopsIsAwakeOnlyWithinTheGamesFreezeDistance()
     {
         // The game holds the Cyclops still from 48 m of the camera; the reported cell no longer counts for it
@@ -165,7 +149,6 @@ public sealed class SimulationSurroundingsTest
         Assert.IsFalse(SimulationSurroundings.HasLoaded(atFifty, cyclops, rootPosition), "Measured: held still by its holder's game from 50 m.");
         Assert.IsFalse(SimulationSurroundings.HasLoaded(diagonal, cyclops, rootPosition), "The game measures the straight distance, 57 m here.");
         Assert.IsTrue(SimulationSurroundings.HasLoaded(inside, cyclops, rootPosition));
-        Assert.AreEqual("near", SimulationSurroundings.DescribeLoaded(near, cyclops, rootPosition));
     }
 
     [TestMethod]

@@ -194,7 +194,6 @@ namespace NitroxClient.MonoBehaviours
         {
             try
             {
-                ProcessedPacketTrail.Add(Time.frameCount, packet.GetType().Name);
                 PacketProcessorsInvoker.Entry processor = processorInvoker.GetProcessor(packet.GetType());
                 if (processor == null)
                 {

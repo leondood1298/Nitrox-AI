@@ -17,7 +17,7 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
 {
     private const float BROADCAST_THROTTLE_SECONDS = 1f;
 
-    // Remote copies can drift while the level is pinned. The server's basepower command calls a source silent for three times as long frozen.
+    // Remote copies can drift while the level is pinned.
     private const float UNCHANGED_HEARTBEAT_SECONDS = 30f;
 
     private const float CHANGE_FRACTION_OF_CAPACITY = 0.01f;

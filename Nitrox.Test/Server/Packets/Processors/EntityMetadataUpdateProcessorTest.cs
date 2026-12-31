@@ -31,7 +31,6 @@ public sealed class EntityMetadataUpdateProcessorTest
     private ConnectedPlayers players;
     private EntityRegistry entityRegistry;
     private SimulationOwnershipData simulationOwnershipData;
-    private BasePowerDiagnostics diagnostics;
     private EntityMetadataUpdateProcessor processor;
     private IPacketSender packetSender;
     private Player simulator;
@@ -44,8 +43,7 @@ public sealed class EntityMetadataUpdateProcessorTest
         players = new ConnectedPlayers();
         entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
         simulationOwnershipData = new SimulationOwnershipData();
-        diagnostics = new BasePowerDiagnostics();
-        BasePowerManager basePowerManager = new(entityRegistry, simulationOwnershipData, diagnostics, NullLogger<BasePowerManager>.Instance);
+        BasePowerManager basePowerManager = new(simulationOwnershipData, NullLogger<BasePowerManager>.Instance);
         packetSender = Substitute.For<IPacketSender>();
         WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation entitySimulation = new(packetSender, entityRegistry, worldEntityManager, simulationOwnershipData, players.PlayerManager, NullLogger<EntitySimulation>.Instance);
@@ -181,13 +179,12 @@ public sealed class EntityMetadataUpdateProcessorTest
     }
 
     [TestMethod]
-    public async Task StateForASourceTheServerDoesNotHaveIsCountedAndNobodyIsTold()
+    public async Task NobodyIsToldOfTheStateForASourceTheServerDoesNotHave()
     {
         // The source was destroyed while the state travelled, or it only exists on that client.
         await processor.Process(new AuthProcessorContext(simulator, packetSender),
             new EntityMetadataUpdate(new NitroxId(), new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR)));
 
-        Assert.AreEqual(1L, diagnostics.RejectedUpdates);
         Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
     }
 

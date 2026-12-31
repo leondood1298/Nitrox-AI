@@ -86,21 +86,6 @@ public sealed class EntityDestroyedPacketProcessorTest
     private static EntityDestroyedPacketProcessor CreateProcessor(ItemClaimScenario scenario)
     {
         return new EntityDestroyedPacketProcessor(scenario.Players.PlayerManager, scenario.EntitySimulation, scenario.WorldEntityManager, scenario.EntityRegistry,
-            scenario.ItemClaims, scenario.Ownership, NullLogger<EntityDestroyedPacketProcessor>.Instance);
-    }
-
-    [TestMethod]
-    public void VehicleDestructionLineNamesTheSenderAndWhetherItSimulatedTheVehicle()
-    {
-        VehicleEntity seamoth = new(null, 0f, new NitroxTransform(new NitroxVector3(-274, -188, 11), NitroxQuaternion.Identity, NitroxVector3.One), "classId", false,
-                                    new NitroxId(), new NitroxTechType("Seamoth"), null);
-
-        string byHolder = EntityDestroyedPacketProcessor.DescribeVehicleDestruction(seamoth, "botA", "botA");
-        string byOther = EntityDestroyedPacketProcessor.DescribeVehicleDestruction(seamoth, "botA", "botB");
-        string byNobody = EntityDestroyedPacketProcessor.DescribeVehicleDestruction(seamoth, "botA", null);
-
-        byHolder.Should().Contain("destroyed by botA (simulated by the sender)").And.Contain("Seamoth");
-        byOther.Should().Contain("destroyed by botA (simulated by botB)");
-        byNobody.Should().Contain("(simulated by nobody)");
+            scenario.ItemClaims);
     }
 }

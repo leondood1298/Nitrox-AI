@@ -60,14 +60,9 @@ public sealed partial class LargeWorldEntity_UpdateCell_Patch : NitroxPatch, IDy
         }
 
         // A waking cell puts its waiters back; its entity list from the server may not have this entity, so it must not be destroyed
-        bool foundCell = EntityCells.TryGetCellOf(largeWorldEntity, out EntityCell entityCell);
-        if (foundCell && EntityCells.IsWakingAfterLoadWasReported(entityCell.state))
+        if (EntityCells.TryGetCellOf(largeWorldEntity, out EntityCell entityCell) && EntityCells.IsWakingAfterLoadWasReported(entityCell.state))
         {
             return;
-        }
-        if (foundCell && entityCell.state == EntityCell.State.QueuedForAwake && largeWorldEntity.TryGetNitroxId(out NitroxId queuedId))
-        {
-            Log.Info($"[MOB1] ev=removedIntoWakingCell id={queuedId} level={(int)largeWorldEntity.cellLevel} at={entityObject.transform.position}");
         }
 
         // The server keeps the entity where it came into the sleeping cell, not where it sank to since, maybe under the floor

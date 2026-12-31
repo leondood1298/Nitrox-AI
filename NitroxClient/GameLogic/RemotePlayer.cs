@@ -37,8 +37,6 @@ public class RemotePlayer : INitroxPlayer
     // Where the game's look target rests in front of the camera (Player/camPivot/camRoot/camOffset/LookTarget)
     private static readonly Vector3 DEFAULT_LOOK_TARGET_OFFSET = new(0f, 0f, 4f);
 
-    private const float ARMS_LOG_DELAY_SECONDS = 1f;
-
     // As Player.StartHideGlovesFor(12) in Player.TriggerInfectionRevealAsync
     private const string GLOVES_SLOT = "Gloves";
 
@@ -175,11 +173,7 @@ public class RemotePlayer : INitroxPlayer
         {
             ResetStates();
         });
-
-        Body.AddComponent<RemoteBodyWatch>().Init(this);
     }
-
-    public bool IsRemoved => removed;
 
     /// <summary>
     ///     Makes the body again where it last was if something other than this player's leaving destroyed it.
@@ -202,14 +196,14 @@ public class RemotePlayer : INitroxPlayer
 
     private void RebuildBody()
     {
-        Log.Warn($"[RPB1] {PlayerName}'s body was destroyed while they are still in the game; making it again at {lastWorldPosition}");
+        Log.Warn($"[{nameof(RemotePlayer)}] {PlayerName}'s body was destroyed while they are still in the game; making it again at {lastWorldPosition}");
         try
         {
             Pawn?.Unregister();
         }
         catch (System.Exception ex)
         {
-            Log.Warn($"[RPB1] Could not leave the Cyclops of {PlayerName}'s lost body: {ex.Message}");
+            Log.Warn($"[{nameof(RemotePlayer)}] Could not leave the Cyclops of {PlayerName}'s lost body: {ex.Message}");
         }
         Pawn = null;
         cyclopsWalk.Reset();
@@ -772,18 +766,6 @@ public class RemotePlayer : INitroxPlayer
         // ArmsController.Update sets this for the local player every frame; it does not run for this body
         AnimationController.SetBoolIfPresent("holding_tool", tool);
         RequestArmsReconfigure();
-        CoroutineHost.StartCoroutine(LogArmsOnceSettled(tool ? tool.name : null));
-    }
-
-    private IEnumerator LogArmsOnceSettled(string? toolName)
-    {
-        yield return new WaitForSeconds(ARMS_LOG_DELAY_SECONDS);
-        if (!Body || !ArmsController)
-        {
-            yield break;
-        }
-        string change = toolName != null ? $"drew {toolName}" : "put away their tool";
-        Log.Info($"[RPA1] {PlayerName} {change}, body at {Body.transform.position}: {RemoteArmsDiagnostic.Describe(ArmsController)}");
     }
 
     public void RequestArmsReconfigure()

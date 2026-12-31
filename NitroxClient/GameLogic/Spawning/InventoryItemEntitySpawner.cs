@@ -160,7 +160,6 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
         {
             plantable.growingPlant.AddReference(metadata);
         }
-        PlantFruitDiagnostics.ReportPlanted(plantable, metadata);
     }
 
     private IEnumerator PlantOnceSlotIsFree(Planter planter, Plantable plantable, Planter.PlantSlot slot, PlantableMetadata metadata)
@@ -176,7 +175,7 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
         if (slot.isOccupied)
         {
             slotId = planter.GetFreeSlotID(plantable.size == Plantable.PlantSize.Large);
-            Log.Warn($"[{nameof(InventoryItemEntitySpawner)}] [PLD1] Slot {metadata.SlotID} of {planter.name} is still taken here by {slot.plantable.AliveOrNull()?.name}: {plantable.name} is shown in slot {slotId} instead");
+            Log.Warn($"[{nameof(InventoryItemEntitySpawner)}] Slot {metadata.SlotID} of {planter.name} is still taken here by {slot.plantable.AliveOrNull()?.name}: {plantable.name} is shown in slot {slotId} instead");
         }
         if (slotId < 0)
         {

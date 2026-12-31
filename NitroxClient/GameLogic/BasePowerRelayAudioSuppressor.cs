@@ -1,5 +1,4 @@
 using System.Runtime.CompilerServices;
-using Nitrox.Model.DataStructures;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
@@ -8,7 +7,7 @@ namespace NitroxClient.GameLogic;
 /// <summary>
 ///     Silences the base power voice of relays created during the initial sync until the restored power has settled.
 /// </summary>
-public sealed class BasePowerRelayAudioSuppressor(BasePowerClientDiagnostics diagnostics)
+public sealed class BasePowerRelayAudioSuppressor
 {
     private const float LOAD_SETTLE_SECONDS = 2f;
 
@@ -23,28 +22,19 @@ public sealed class BasePowerRelayAudioSuppressor(BasePowerClientDiagnostics dia
         }
     }
 
-    /// <returns>False when the voice callback <paramref name="eventName" /> must be skipped for this relay.</returns>
-    public bool ShouldPlay(BasePowerRelay relay, string eventName)
+    /// <returns>False when a voice callback must be skipped for this relay.</returns>
+    public bool ShouldPlay(BasePowerRelay relay)
     {
-        bool initialSyncCompleted = Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted;
-        bool waitScreenWaiting = WaitScreen.IsWaiting;
-        bool tracked = loadWindows.TryGetValue(relay, out LoadWindow? window);
-        float suppressUntil = window?.SuppressUntil ?? float.NegativeInfinity;
-        bool suppress = tracked && (!initialSyncCompleted || Time.time < suppressUntil);
-        string suppressionReason = !tracked ? "live" : !initialSyncCompleted ? "initial_sync" : suppress ? "load_settle" : "live";
-        if (tracked && !suppress)
+        if (!loadWindows.TryGetValue(relay, out LoadWindow? window))
         {
-            loadWindows.Remove(relay);
+            return true;
         }
-
-        NitroxId? baseId = null;
-        if (relay.subRoot && relay.subRoot.TryGetNitroxId(out NitroxId id))
+        if (!(Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted) || Time.time < window.SuppressUntil)
         {
-            baseId = id;
+            return false;
         }
-        diagnostics.RecordAudioTransition(eventName, suppress, baseId,
-            relay.GetPower(), relay.GetMaxPower(), initialSyncCompleted, waitScreenWaiting, suppressionReason);
-        return !suppress;
+        loadWindows.Remove(relay);
+        return true;
     }
 
     private sealed record LoadWindow(float SuppressUntil);

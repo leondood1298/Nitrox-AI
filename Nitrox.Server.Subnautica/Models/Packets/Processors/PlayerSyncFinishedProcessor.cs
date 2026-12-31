@@ -38,7 +38,7 @@ internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, Joinin
 
         // The cells this player reported while loading did not count yet
         List<SimulatedEntity> handOvers = [];
-        entitySimulation.HandOverBySurroundings(context.Sender, EntitySimulation.HandOverTrigger.SYNC_FINISHED, handOvers);
+        entitySimulation.HandOverBySurroundings(context.Sender, true, handOvers);
         await entitySimulation.BroadcastSimulationChanges(handOvers);
 
         // The world and the other players exist on the joining client now, so it can show what they are doing
