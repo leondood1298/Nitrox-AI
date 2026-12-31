@@ -172,6 +172,20 @@ public class NitroxEntryPatchTest
     }
 
     [TestMethod]
+    public void RestoreKeepsAGameFileThatIsNewerThanTheBackup()
+    {
+        NitroxEntryPatch.Apply(gameRoot, EntryPatchFiles.Default);
+        byte[] updated = CreateGameCode(5);
+        File.WriteAllBytes(gameCode, updated);
+
+        NitroxEntryPatch.RestoreGameFiles(gameRoot, EntryPatchFiles.Default);
+
+        File.ReadAllBytes(gameCode).Should().Equal(updated);
+        File.Exists(backup).Should().BeFalse();
+        File.Exists(patcher).Should().BeFalse();
+    }
+
+    [TestMethod]
     public void RestoreWithoutBackupTakesTheEntryCallOut()
     {
         NitroxEntryPatch.Apply(gameRoot, EntryPatchFiles.Default);
