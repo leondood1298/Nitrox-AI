@@ -1,3 +1,6 @@
+> [!NOTE]
+> This is the guide of the original project, [Nitrox](https://github.com/SubnauticaNitrox/Nitrox), and it is about contributing there. The code of this fork follows it. For this fork itself, open an [issue](https://github.com/leondood1298/Nitrox-AI/issues) or a pull request in this repository, and please don't ask the Nitrox team about it.
+
 # Contributing to Nitrox
 
 Thank you for your interest in contributing to Nitrox! Whether you’re a first-timer or a seasoned developer, we welcome your help.
