@@ -61,6 +61,7 @@ public class PatchesTranspilerTest
         [typeof(FireExtinguisherHolder_TryStoreTank_Patch), 3],
         [typeof(Flare_Update_Patch), 0],
         [typeof(FootstepSounds_OnStep_Patch), 6],
+        [typeof(GasoPod_Update_Patch), 0],
         [typeof(GrowingPlant_SpawnGrownModelAsync_Patch), -1],
         [typeof(GameInputSystem_Initialize_Patch), 2],
         [typeof(Player_TriggerInfectionRevealAsync_Patch), 1],
