@@ -42,7 +42,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
             {
                 return new(entitiesById.Values.Where(entity => entity is not GlobalRootEntity));
             }
-            return new List<Entity>(entitiesById.Values);            
+            return new List<Entity>(entitiesById.Values);
         }
 
         public List<Entity> GetEntities(List<NitroxId> ids)
@@ -89,7 +89,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
 
         public void AddEntities(IEnumerable<Entity> entities)
         {
-            foreach(Entity entity in entities)
+            foreach (Entity entity in entities)
             {
                 AddEntity(entity);
             }
@@ -110,6 +110,10 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities
                 KeepLastChildPerId(entity);
                 if (entitiesById.TryGetValue(entity.Id, out Entity currentEntity))
                 {
+                    if (currentEntity != entity && currentEntity.ParentId != entity.ParentId)
+                    {
+                        RemoveFromParent(currentEntity);
+                    }
                     entitiesById.TryUpdate(entity.Id, entity, currentEntity);
                 }
                 else

@@ -6,31 +6,20 @@ using Nitrox.Model.Subnautica.Helper;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Abstract;
 using NitroxClient.GameLogic.Simulation;
+using NitroxClient.GameLogic.Spawning.Metadata;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
-/// <summary>
-///     Another player's build at a mobile vehicle bay is replayed here with the build animation (see VehicleEntitySpawner).
-/// </summary>
-public class MobileVehicleBay
+public class MobileVehicleBay(IPacketSender packetSender, SimulationOwnership simulationOwnership, EntityMetadataManager entityMetadataManager)
 {
-    private readonly IPacketSender packetSender;
-    private readonly SimulationOwnership simulationOwnership;
-
-    private readonly Dictionary<ConstructorInput, NitroxId> replayingBays = [];
-
-    private readonly Dictionary<NitroxId, GameObject> replayedVehicles = [];
+    private readonly IPacketSender packetSender = packetSender;
+    private readonly SimulationOwnership simulationOwnership = simulationOwnership;
+    private readonly EntityMetadataManager entityMetadataManager = entityMetadataManager;
 
     // The bay whose build lock was granted, while ConstructorInput.Craft runs again.
     private ConstructorInput grantedBay;
-
-    public MobileVehicleBay(IPacketSender packetSender, SimulationOwnership simulationOwnership)
-    {
-        this.packetSender = packetSender;
-        this.simulationOwnership = simulationOwnership;
-    }
 
     /// <summary>
     ///     Like a pilot's seat, a bay builds for one player at a time: ConstructorInput.Craft, which takes the resources,
@@ -100,13 +89,6 @@ public class MobileVehicleBay
 
     private sealed record BuildRequest(ConstructorInput Bay, TechType TechType, float Duration) : LockRequestContext;
 
-    // The vehicle the game makes next at this bay gets vehicleId and is not announced.
-    public void BeginReplay(ConstructorInput bay, NitroxId vehicleId, TechType techType, float remainingDuration)
-    {
-        replayingBays[bay] = vehicleId;
-        MarkBuilding(bay, techType, remainingDuration);
-    }
-
     // The game refuses to open a bay whose crafter logic is in progress (ConstructorInput.OnHandClick).
     public void MarkBuilding(ConstructorInput bay, TechType techType, float remainingDuration)
     {
@@ -117,38 +99,11 @@ public class MobileVehicleBay
         }
     }
 
-    public GameObject EndReplay(ConstructorInput bay, NitroxId vehicleId)
+    public void BeginCrafting(ConstructorInput constructor, GameObject constructedObject, TechType techType)
     {
-        replayingBays.Remove(bay);
-        if (!replayedVehicles.TryGetValue(vehicleId, out GameObject vehicle))
-        {
-            return null;
-        }
-        replayedVehicles.Remove(vehicleId);
-        return vehicle;
-    }
-
-    public void BeginCrafting(ConstructorInput constructor, GameObject constructedObject, TechType techType, float duration)
-    {
-        // Sometimes build templates, such as the cyclops, are already tagged with IDs.  Remove any that exist to retag.
-        // TODO: this seems to happen because various patches execute when the cyclops template loads (on game load).
-        // This will leave vehicles with NitroxEntity but an empty NitroxId.  We need to chase these down and only call
-        // the code paths when the owner has a simulation lock.
-        Vehicles.RemoveNitroxEntitiesTagging(constructedObject);
-
-        if (replayingBays.TryGetValue(constructor, out NitroxId replayedId))
-        {
-            replayingBays.Remove(constructor);
-            NitroxEntity.SetNewId(constructedObject, replayedId);
-            replayedVehicles[replayedId] = constructedObject;
-            return;
-        }
-
         constructor.constructor.TryGetIdOrWarn(out NitroxId constructorId);
-
         NitroxId constructedObjectId = NitroxEntity.GenerateNewId(constructedObject);
-
-        VehicleEntity vehicleEntity = Vehicles.BuildVehicleEntity(constructedObject, constructedObjectId, techType, constructorId);
+        VehicleEntity vehicleEntity = Vehicles.BuildVehicleEntity(constructedObject, constructedObjectId, techType, entityMetadataManager, constructorId);
 
         bool changesPosition = SimulationWhitelist.ShouldSimulateEntityMovement(vehicleEntity);
         simulationOwnership.TakeOwnership(constructedObjectId, SimulationLockType.TRANSIENT, changesPosition);

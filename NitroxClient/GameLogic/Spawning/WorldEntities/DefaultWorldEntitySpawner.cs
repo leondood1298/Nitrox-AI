@@ -36,8 +36,6 @@ public class DefaultWorldEntitySpawner : IWorldEntitySpawner, IWorldEntitySyncSp
         gameObject.transform.localRotation = entity.Transform.LocalRotation.ToUnity();
         gameObject.transform.localScale = entity.Transform.LocalScale.ToUnity();
 
-        CrafterLogic.NotifyCraftEnd(gameObject, techType);
-
         // Parenting process
         WaterPark parentWaterPark = null;
         if (parent.HasValue)
@@ -87,7 +85,7 @@ public class DefaultWorldEntitySpawner : IWorldEntitySpawner, IWorldEntitySyncSp
             prefab = null;
             return false;
         }
-        
+
         return prefabCacheByTechType.TryGetValue(techType, out prefab);
     }
 
@@ -99,6 +97,7 @@ public class DefaultWorldEntitySpawner : IWorldEntitySpawner, IWorldEntitySyncSp
         {
             prefabCacheByClassId[classId] = prefabObject;
             prefabCacheByTechType[techType] = prefabObject;
+            ScenePrefabDatabase.scenePrefabs.TryAdd(classId, prefabObject);
         }
         else
         {

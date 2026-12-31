@@ -13,6 +13,10 @@ public sealed partial class Inventory_AddPending_Patch : NitroxPatch, IDynamicPa
 
     public static void Postfix(Pickupable pickupable)
     {
+        if (EnergyMixin_Select_Patch.Running)
+        {
+            return;
+        }
         Resolve<Items>().Pending(pickupable);
     }
 }

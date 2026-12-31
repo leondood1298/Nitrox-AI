@@ -114,7 +114,7 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
                 moduleObject.AddComponent<RemoteBedController>();
             }
             yield return BuildingPostSpawner.ApplyPostSpawner(moduleObject, interiorPiece.Id);
-            entityMetadataManager.ApplyMetadata(moduleObject, interiorPiece.Metadata, spawnContinues: true);
+            entityMetadataManager.ApplyMetadata(moduleObject, interiorPiece.Metadata, consumeNewer: false);
             result.Set(moduleObject);
         }
     }
@@ -193,7 +193,7 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
         }
         NitroxEntity.SetNewId(mapRoomFunctionality.gameObject, mapRoomEntity.Id);
 
-        yield return entities.SpawnBatchAsync(mapRoomEntity.ChildEntities.ToList(), true);
+        yield return entities.SpawnBatchAsync([.. mapRoomEntity.ChildEntities], true);
         entities.OnEntitySpawned(mapRoomEntity, mapRoomFunctionality.gameObject);
     }
 }

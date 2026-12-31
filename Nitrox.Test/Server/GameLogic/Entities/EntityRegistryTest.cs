@@ -28,7 +28,7 @@ public sealed class EntityRegistryTest
                                      new NitroxTechType("Flashlight"), null, null,
                                      [
                                          new PrefabChildEntity(batteryId, "battery", new NitroxTechType("Battery"), 0, new BatteryMetadata(82.2f), flashlightId),
-                                         new InstalledBatteryEntity(0, batteryId, new NitroxTechType("Battery"), new BatteryMetadata(82.2f), flashlightId, [])
+                                         new InstalledBatteryEntity("", "BatterySlot", batteryId, new NitroxTechType("Battery"), new BatteryMetadata(82.2f), flashlightId, [])
                                      ]);
 
         registry.AddOrUpdate(flashlight);
@@ -47,7 +47,7 @@ public sealed class EntityRegistryTest
         registry.AddOrUpdate(tool);
         // A stale copy in the parent's children which the id index does not point at
         tool.ChildEntities.Add(new PrefabChildEntity(batteryId, "battery", new NitroxTechType("Battery"), 0, new BatteryMetadata(80f), toolId));
-        InstalledBatteryEntity installed = new(0, batteryId, new NitroxTechType("Battery"), new BatteryMetadata(40f), toolId, []);
+        InstalledBatteryEntity installed = new("", "BatterySlot", batteryId, new NitroxTechType("Battery"), new BatteryMetadata(40f), toolId, []);
 
         registry.AddOrUpdate(installed);
 

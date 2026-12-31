@@ -39,7 +39,7 @@ internal static class MapRoomParts
 
         foreach (Entity camera in entityRegistry.GetAllEntities().Where(entity => entity.TechType?.Name == "MapRoomCamera" && !entity.ChildEntities.OfType<InstalledBatteryEntity>().Any()))
         {
-            entityRegistry.AddOrUpdate(new InstalledBatteryEntity(0, new NitroxId(), new NitroxTechType("Battery"), null, camera.Id, []));
+            entityRegistry.AddOrUpdate(MapRoomEntity.CreateCameraBattery(new NitroxId(), camera.Id));
         }
     }
 }

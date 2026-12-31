@@ -1,12 +1,13 @@
 namespace Nitrox.Model.Serialization;
 
 /// <summary>
-///     Layout version of a saved world, kept in Version.json. A world of another format is refused rather than half-understood.
+///     Layout version of a saved world, kept in Version.json. An older readable one is converted when it is loaded, any other is refused rather than half-understood.
 /// </summary>
 public static class NitroxSaveFormat
 {
-    // Increment whenever saved data changes so that worlds saved before can no longer be read correctly.
-    public const int CURRENT = 2;
+    // Increment whenever saved data changes so that worlds saved before can no longer be read correctly, and either convert
+    // them in a SaveDataUpgrade or raise OLDEST_READABLE.
+    public const int CURRENT = 3;
 
     public const int OLDEST_READABLE = 1;
 

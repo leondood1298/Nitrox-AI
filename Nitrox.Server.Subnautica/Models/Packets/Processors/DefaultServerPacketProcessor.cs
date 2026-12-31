@@ -23,7 +23,6 @@ internal sealed class DefaultServerPacketProcessor(ILogger<DefaultServerPacketPr
         typeof(StasisSphereShot),
         typeof(StasisSphereHit),
         typeof(SeaTreaderChunkPickedUp),
-        typeof(Nitrox.Model.Subnautica.Packets.ToggleLights)
     ];
 
     public async Task Process(AuthProcessorContext context, Packet packet)

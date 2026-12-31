@@ -27,7 +27,6 @@ internal static class PacketRelayPolicy
         typeof(SpotLightTargetChanged),
         typeof(StasisSphereHit),
         typeof(StasisSphereShot),
-        typeof(Nitrox.Model.Subnautica.Packets.ToggleLights),
         typeof(TorpedoHit),
         typeof(TorpedoShot),
         typeof(TorpedoTargetAcquired),

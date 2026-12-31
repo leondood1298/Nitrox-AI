@@ -169,11 +169,11 @@ public sealed class ItemClaimsTest
     [TestMethod]
     public void OneBatterySlotHoldsOneBattery()
     {
-        InstalledBatteryEntity first = new(0, new NitroxId(), new NitroxTechType("PowerCell"), null, scenario.Locker.Id, []);
+        InstalledBatteryEntity first = new("", "BatterySlot", new NitroxId(), new NitroxTechType("PowerCell"), null, scenario.Locker.Id, []);
         scenario.EntityRegistry.AddOrUpdate(first);
 
-        scenario.ItemClaims.TryTakeBatterySlot(new InstalledBatteryEntity(0, new NitroxId(), new NitroxTechType("PowerCell"), null, scenario.Locker.Id, []), out _).Should().BeFalse();
-        scenario.ItemClaims.TryTakeBatterySlot(new InstalledBatteryEntity(1, new NitroxId(), new NitroxTechType("PowerCell"), null, scenario.Locker.Id, []), out _).Should().BeTrue();
+        scenario.ItemClaims.TryTakeBatterySlot(new InstalledBatteryEntity("", "BatterySlot", new NitroxId(), new NitroxTechType("PowerCell"), null, scenario.Locker.Id, []), out _).Should().BeFalse();
+        scenario.ItemClaims.TryTakeBatterySlot(new InstalledBatteryEntity("BatterySlot2", "BatterySlot2/Slot", new NitroxId(), new NitroxTechType("PowerCell"), null, scenario.Locker.Id, []), out _).Should().BeTrue();
         scenario.ItemClaims.TryTakeBatterySlot(first, out _).Should().BeTrue();
     }
 
