@@ -10,7 +10,6 @@ using Nitrox.Model.Server;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
@@ -432,7 +431,7 @@ internal class WorldService : IHostedService
                 logger.ZLogInformation($"{repairedCrashHomes} crash homes without their crashfish make a new one when next loaded.");
             }
             RepairPlanters();
-            EnsureMapRoomsHaveTheirParts(entityRegistry);
+            MapRoomParts.RepairAfterLoad(entityRegistry);
             LavaLarvaAttachments.DetachFromMissingVehicles(entityRegistry);
             await escapePodManager.AddKnownPodsAsync(entityRegistry.GetEntities<EscapePodEntity>());
 
@@ -487,40 +486,6 @@ internal class WorldService : IHostedService
         {
             logger.ZLogWarning($"Plant {removal.Plant.Id} ({removal.Plant.TechType}) in planter {removal.Plant.ParentId} was removed: it {removal.Reason}");
             entityRegistry.RemoveEntity(removal.Plant.Id);
-        }
-    }
-
-    /// <summary>
-    ///     Scanner rooms used to be saved without docks, with the docked cameras directly in the room, and cameras without a battery.
-    /// </summary>
-    internal static void EnsureMapRoomsHaveTheirParts(EntityRegistry entityRegistry)
-    {
-        int lastCameraNumber = entityRegistry.GetAllEntities().Select(entity => (entity.Metadata as MapRoomCameraMetadata)?.CameraNumber ?? 0).DefaultIfEmpty().Max();
-        foreach (MapRoomEntity mapRoom in entityRegistry.GetEntities<MapRoomEntity>())
-        {
-            if (mapRoom.ChildEntities.OfType<PathBasedChildEntity>().Any(part => part.Path.StartsWith("dockingPoint", StringComparison.Ordinal)))
-            {
-                continue;
-            }
-
-            int dockedCameras = mapRoom.ChildEntities.OfType<GlobalRootEntity>().Count();
-            foreach (Entity oldPart in mapRoom.ChildEntities.Where(child => child is GlobalRootEntity or PathBasedChildEntity).ToList())
-            {
-                entityRegistry.RemoveEntity(oldPart.Id);
-            }
-            List<Entity> parts = MapRoomEntity.CreateDefaultChildren(mapRoom.Id, lastCameraNumber);
-            // The cameras which were not docked are still in the world or in an inventory
-            foreach (Entity emptyDock in parts.Skip(dockedCameras))
-            {
-                emptyDock.ChildEntities.Clear();
-            }
-            parts.ForEach(entityRegistry.AddOrUpdate);
-            lastCameraNumber += dockedCameras;
-        }
-
-        foreach (Entity camera in entityRegistry.GetAllEntities().Where(entity => entity.TechType?.Name == "MapRoomCamera" && !entity.ChildEntities.OfType<InstalledBatteryEntity>().Any()))
-        {
-            entityRegistry.AddOrUpdate(new InstalledBatteryEntity(0, new NitroxId(), new NitroxTechType("Battery"), null, camera.Id, []));
         }
     }
 
