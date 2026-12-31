@@ -29,12 +29,6 @@ public static class SeaEmperorBabyRules
         return MakeId(spawnerX, spawnerY, spawnerZ, "claim");
     }
 
-    // DropEnzymes.Update disables itself at the limit
-    public static bool StillDrops(int dropCount, int dropLimit)
-    {
-        return dropLimit <= 0 || dropCount < dropLimit;
-    }
-
     private static NitroxId MakeId(float x, float y, float z, string what)
     {
         // Rounded, so tiny float differences give the same id on every client

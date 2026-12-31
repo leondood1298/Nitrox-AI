@@ -31,7 +31,7 @@ public class Vehicles
 
     private int lastRemoteDockingNumber;
 
-    public const float REFUSED_DOCKING_HOLD_SECONDS = 30f;
+    private const float REFUSED_DOCKING_HOLD_SECONDS = 30f;
 
     // A refused vehicle may still touch the bay's trigger: it does not try that bay again until it left the bay's area
     private readonly Dictionary<Vehicle, (VehicleDockingBay Bay, float Time)> refusedDockings = [];
@@ -219,17 +219,12 @@ public class Vehicles
         {
             return false;
         }
-        if (IsRefusalStanding(refusal.Time, Time.time))
+        if (Time.time - refusal.Time < REFUSED_DOCKING_HOLD_SECONDS)
         {
             return true;
         }
         refusedDockings.Remove(vehicle);
         return false;
-    }
-
-    public static bool IsRefusalStanding(float refusedAt, float now)
-    {
-        return now - refusedAt < REFUSED_DOCKING_HOLD_SECONDS;
     }
 
     public static Vehicle GetOtherVehicleInBay(VehicleDockingBay bay, Vehicle vehicle)
@@ -283,14 +278,6 @@ public class Vehicles
         bay.dockedVehicle = null;
         bay.CancelInvoke(nameof(VehicleDockingBay.RepairVehicle));
         SkyEnvironmentChanged.Broadcast(vehicle.gameObject, (GameObject)null);
-    }
-
-    /// <summary>
-    ///     An undocking of our own vehicle sent to us is the server's refusal of our docking.
-    /// </summary>
-    public static bool IsRefusedDocking(SessionId undockingSession, SessionId ownSession, bool undockingStart)
-    {
-        return !undockingStart && undockingSession == ownSession;
     }
 
     /// <summary>

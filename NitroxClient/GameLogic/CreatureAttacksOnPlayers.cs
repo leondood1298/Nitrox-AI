@@ -26,24 +26,13 @@ public sealed class CreatureAttacksOnPlayers(IPacketSender packetSender, Simulat
 
     public void EndExplosion() => explodingCreature = null;
 
-    public static bool ShouldReport(bool victimIsRemotePlayer, bool localPlayerSimulatesCreature)
-    {
-        return victimIsRemotePlayer && localPlayerSimulatesCreature;
-    }
-
-    // The simulating client reports the hits, so a remote creature aggressive here would bite a second time
-    public static bool ShouldLeaveToSimulatingPlayer(bool victimIsLocalPlayer, bool localPlayerSimulatesCreature, bool movedByAnotherPlayer, bool applyingReportedAttack)
-    {
-        return victimIsLocalPlayer && !localPlayerSimulatesCreature && movedByAnotherPlayer && !applyingReportedAttack;
-    }
-
     public bool CanBiteRemotePlayer(Creature creature, RemotePlayer remotePlayer)
     {
         if (!creature || !creature.TryGetNitroxId(out NitroxId creatureId))
         {
             return false;
         }
-        if (!ShouldReport(true, simulationOwnership.HasAnyLockType(creatureId)))
+        if (!simulationOwnership.HasAnyLockType(creatureId))
         {
             return false;
         }
@@ -63,7 +52,7 @@ public sealed class CreatureAttacksOnPlayers(IPacketSender packetSender, Simulat
             return;
         }
 
-        if (ShouldReport(true, simulationOwnership.HasAnyLockType(creatureId)))
+        if (simulationOwnership.HasAnyLockType(creatureId))
         {
             packetSender.Send(new CreatureAttackedPlayer(creatureId, remotePlayerIdentifier.RemotePlayer.SessionId, originalDamage, type));
         }
@@ -103,9 +92,9 @@ public sealed class CreatureAttacksOnPlayers(IPacketSender packetSender, Simulat
             return false;
         }
 
-        return ShouldLeaveToSimulatingPlayer(true, simulationOwnership.HasAnyLockType(creatureId),
-                                             creature.GetComponent<RemotelyControlled>() || simulationOwnership.IsSimulatedByAnotherPlayer(creatureId),
-                                             reportedAttacksBeingApplied > 0);
+        // The simulating client reports the hits, so a remote creature aggressive here would bite a second time
+        return reportedAttacksBeingApplied == 0 && !simulationOwnership.HasAnyLockType(creatureId) &&
+               (creature.GetComponent<RemotelyControlled>() || simulationOwnership.IsSimulatedByAnotherPlayer(creatureId));
     }
 
     public void ApplyReported(CreatureAttackedPlayer attack)

@@ -1,6 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Threading;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
@@ -17,107 +15,66 @@ namespace NitroxClient.GameLogic;
 public sealed class BasePowerClientDiagnostics
 {
     // Enough to see every source and relay of a large base while a player joins
-    internal const int SOURCE_HISTORY_CAPACITY = 48;
-    internal const int AUDIO_HISTORY_CAPACITY = 16;
-
-    // Plus the line with which each trace says it stopped
-    internal const int HISTORY_CAPACITY = SOURCE_HISTORY_CAPACITY + AUDIO_HISTORY_CAPACITY + 2;
+    private const int SOURCE_HISTORY_CAPACITY = 48;
+    private const int AUDIO_HISTORY_CAPACITY = 16;
 
     private const int REPEAT_KEY_CAPACITY = 128;
-    private const int PROBLEM_CAPACITY = 32;
 
     // Same as the server's BasePowerDiagnostics, so the two logs compare
     private const int REASON_LENGTH = 64;
 
     private readonly string epoch = DiagnosticLineFormat.NewEpoch();
-    private readonly List<string> history = new(HISTORY_CAPACITY);
     private readonly object sync = new();
     private readonly DiagnosticRepeatSampler repeatSampler = new(REPEAT_KEY_CAPACITY);
-    private readonly Queue<string> problems = new(PROBLEM_CAPACITY);
-    private readonly Func<SessionId?> localSessionId;
-    private readonly Func<DateTimeOffset> utcNow;
+    private readonly IMultiplayerSession multiplayerSession;
     private bool epochAnnounced;
     private int audioEntries;
     private int sourceEntries;
     private long nextSequence;
     private bool audioTruncated;
     private bool sourceTruncated;
-    private long ownFailures;
 
-    internal string Epoch => epoch;
-
-    // Failures are swallowed, because these calls sit in the middle of the game code they observe
-    internal long OwnFailures => Interlocked.Read(ref ownFailures);
-
-    public BasePowerClientDiagnostics() : this(static () => null, static () => DateTimeOffset.UtcNow)
+    public BasePowerClientDiagnostics(IMultiplayerSession multiplayerSession)
     {
+        this.multiplayerSession = multiplayerSession;
     }
 
-    public BasePowerClientDiagnostics(IMultiplayerSession multiplayerSession) : this(() => multiplayerSession.Reservation?.SessionId,
-        static () => DateTimeOffset.UtcNow)
-    {
-    }
-
-    internal BasePowerClientDiagnostics(Func<SessionId?> localSessionId, Func<DateTimeOffset> utcNow)
-    {
-        this.localSessionId = localSessionId;
-        this.utcNow = utcNow;
-    }
-
-    internal string? RecordSourceApply(NitroxId? sourceId, PowerSourceMetadata metadata, bool objectFound,
+    public void RecordSourceApply(NitroxId? sourceId, PowerSourceMetadata metadata, bool objectFound,
         bool initialSyncCompleted, bool waitScreenWaiting, string reason)
     {
         BasePowerSourceTypes.TryGetCapacity(metadata.SourceType, out float maxPower);
-        return Record(false, "source_apply", objectFound ? "ok" : "missing", null, sourceId, metadata.Power, maxPower,
+        Record(false, "source_apply", objectFound ? "ok" : "missing", null, sourceId, metadata.Power, maxPower,
             initialSyncCompleted, waitScreenWaiting, $"{reason}_{metadata.SourceType}");
     }
 
-    public string? RecordAudioTransition(string eventName, bool suppressed, NitroxId? baseId, float power, float maxPower,
+    public void RecordAudioTransition(string eventName, bool suppressed, NitroxId? baseId, float power, float maxPower,
         bool initialSyncCompleted, bool waitScreenWaiting, string? reason)
     {
-        return Record(true, eventName, suppressed ? "suppress" : "pass", baseId, null, power, maxPower,
+        Record(true, eventName, suppressed ? "suppress" : "pass", baseId, null, power, maxPower,
             initialSyncCompleted, waitScreenWaiting, reason ?? "live");
     }
 
     /// <summary>
     ///     A client reports once a second until it learns who simulates the source, so repeats are thinned out.
     /// </summary>
-    internal string? RecordSourceRejected(NitroxId sourceId, PowerSourceMetadata canonical, string? reason) =>
+    public void RecordSourceRejected(NitroxId sourceId, PowerSourceMetadata canonical, string? reason) =>
         RecordProblem("source_update", "reject", sourceId, canonical, reason, WithoutDigits(reason));
 
-    // Kept apart from the join trace, which stops at its capacity
-    internal IReadOnlyList<string> GetProblems()
-    {
-        lock (sync)
-        {
-            return problems.ToArray();
-        }
-    }
-
-    internal IReadOnlyList<string> GetHistory()
-    {
-        lock (sync)
-        {
-            return history.ToArray();
-        }
-    }
-
     // Never throws: a failure here must not abort the power event or the metadata apply that reported it
-    private string? Record(bool audio, string eventName, string outcome, NitroxId? baseId, NitroxId? sourceId,
+    private void Record(bool audio, string eventName, string outcome, NitroxId? baseId, NitroxId? sourceId,
         float power, float maxPower, bool initialSyncCompleted, bool waitScreenWaiting, string reason)
     {
         try
         {
-            return RecordCore(audio, eventName, outcome, baseId, sourceId, power, maxPower, initialSyncCompleted, waitScreenWaiting, reason);
+            RecordCore(audio, eventName, outcome, baseId, sourceId, power, maxPower, initialSyncCompleted, waitScreenWaiting, reason);
         }
         catch (Exception)
         {
-            Interlocked.Increment(ref ownFailures);
-            return null;
+            // A diagnostic must not break what it observes
         }
     }
 
-    private string? RecordCore(bool audio, string eventName, string outcome, NitroxId? baseId, NitroxId? sourceId,
+    private void RecordCore(bool audio, string eventName, string outcome, NitroxId? baseId, NitroxId? sourceId,
         float power, float maxPower, bool initialSyncCompleted, bool waitScreenWaiting, string reason)
     {
         SessionId? sessionId = ReadLocalSessionId();
@@ -128,7 +85,7 @@ public sealed class BasePowerClientDiagnostics
             if (!epochAnnounced)
             {
                 epochAnnounced = true;
-                marker = $"{DiagnosticLineFormat.Header(DiagnosticLineFormat.BASE_POWER_TAG, null, epoch, DiagnosticLineFormat.CLIENT_SIDE, sessionId, "epoch", "info")} utc={ReadUtcStamp()} reason=client_diagnostics_started";
+                marker = $"{DiagnosticLineFormat.Header(DiagnosticLineFormat.BASE_POWER_TAG, null, epoch, DiagnosticLineFormat.CLIENT_SIDE, sessionId, "epoch", "info")} utc={DiagnosticLineFormat.UtcStamp(DateTimeOffset.UtcNow)} reason=client_diagnostics_started";
             }
             int capacity = audio ? AUDIO_HISTORY_CAPACITY : SOURCE_HISTORY_CAPACITY;
             bool atCapacity = audio ? audioEntries >= capacity : sourceEntries >= capacity;
@@ -137,7 +94,7 @@ public sealed class BasePowerClientDiagnostics
                 bool alreadyTruncated = audio ? audioTruncated : sourceTruncated;
                 if (alreadyTruncated)
                 {
-                    return null;
+                    return;
                 }
                 if (audio)
                 {
@@ -149,7 +106,6 @@ public sealed class BasePowerClientDiagnostics
                 }
                 line = FormatLine(++nextSequence, sessionId, audio ? "audio_trace_limit" : "source_trace_limit",
                     "truncated", null, null, 0f, 0f, initialSyncCompleted, waitScreenWaiting, $"capacity_{capacity}");
-                history.Add(line);
             }
             else
             {
@@ -164,7 +120,6 @@ public sealed class BasePowerClientDiagnostics
 
                 line = FormatLine(++nextSequence, sessionId, eventName, outcome, baseId, sourceId, power, maxPower,
                     initialSyncCompleted, waitScreenWaiting, reason);
-                history.Add(line);
             }
         }
         if (marker != null)
@@ -173,10 +128,9 @@ public sealed class BasePowerClientDiagnostics
             Write(marker);
         }
         Write(line);
-        return line;
     }
 
-    private string? RecordProblem(string eventName, string outcome, NitroxId sourceId, PowerSourceMetadata shown, string? reason, string repeatKey)
+    private void RecordProblem(string eventName, string outcome, NitroxId sourceId, PowerSourceMetadata shown, string? reason, string repeatKey)
     {
         try
         {
@@ -188,32 +142,25 @@ public sealed class BasePowerClientDiagnostics
             {
                 if (!repeatSampler.Observe($"{eventName}|{sourceId}|{repeatKey}", out long occurrences))
                 {
-                    return null;
+                    return;
                 }
                 if (!epochAnnounced)
                 {
                     epochAnnounced = true;
-                    marker = $"{DiagnosticLineFormat.Header(DiagnosticLineFormat.BASE_POWER_TAG, null, epoch, DiagnosticLineFormat.CLIENT_SIDE, sessionId, "epoch", "info")} utc={ReadUtcStamp()} reason=client_diagnostics_started";
+                    marker = $"{DiagnosticLineFormat.Header(DiagnosticLineFormat.BASE_POWER_TAG, null, epoch, DiagnosticLineFormat.CLIENT_SIDE, sessionId, "epoch", "info")} utc={DiagnosticLineFormat.UtcStamp(DateTimeOffset.UtcNow)} reason=client_diagnostics_started";
                 }
                 line = FormattableString.Invariant(
                     $"{DiagnosticLineFormat.Header(DiagnosticLineFormat.BASE_POWER_TAG, ++nextSequence, epoch, DiagnosticLineFormat.CLIENT_SIDE, sessionId, eventName, outcome)} base={DiagnosticLineFormat.NOT_APPLICABLE} source={DiagnosticLineFormat.ShortId(sourceId, true)} power={shown.Power:F2}/{maxPower:F2} initial={DiagnosticLineFormat.NOT_APPLICABLE} wait={DiagnosticLineFormat.NOT_APPLICABLE}{(occurrences > 1 ? $" rep={DiagnosticLineFormat.Number(occurrences)}" : "")} reason={DiagnosticLineFormat.Token($"{shown.SourceType}_{reason}", REASON_LENGTH)}");
-                if (problems.Count == PROBLEM_CAPACITY)
-                {
-                    problems.Dequeue();
-                }
-                problems.Enqueue(line);
             }
             if (marker != null)
             {
                 Write(marker);
             }
             Write(line);
-            return line;
         }
         catch (Exception)
         {
-            Interlocked.Increment(ref ownFailures);
-            return null;
+            // A diagnostic must not break what it observes
         }
     }
 
@@ -240,24 +187,12 @@ public sealed class BasePowerClientDiagnostics
     {
         try
         {
-            return localSessionId();
+            return multiplayerSession.Reservation?.SessionId;
         }
         catch (Exception)
         {
             // The session is torn down while late packets are still being applied
             return null;
-        }
-    }
-
-    private string ReadUtcStamp()
-    {
-        try
-        {
-            return DiagnosticLineFormat.UtcStamp(utcNow());
-        }
-        catch (Exception)
-        {
-            return DiagnosticLineFormat.NOT_APPLICABLE;
         }
     }
 
@@ -270,7 +205,7 @@ public sealed class BasePowerClientDiagnostics
         }
         catch (Exception)
         {
-            Interlocked.Increment(ref ownFailures);
+            // A diagnostic must not break what it observes
         }
     }
 

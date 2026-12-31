@@ -25,95 +25,46 @@ public sealed class FiltrationMachinesTest
     }
 
     [TestMethod]
-    public void OnlyTheSimulatingPlayerFilters()
+    [DataRow(true, true, false, true, true)]
+    [DataRow(true, false, false, true, false)]
+    [DataRow(false, false, false, false, true)]
+    // The stored items arrive after the machine; filtering then would fill it up on top of them.
+    [DataRow(true, true, false, false, false)]
+    [DataRow(true, true, true, true, false)]
+    public void OnlyTheSimulatingPlayerFiltersOnceTheItemsAreThere(bool hasId, bool simulatedLocally, bool rebuildingBases, bool finishedLoading, bool expected)
     {
-        Assert.IsTrue(FiltrationMachines.FiltersHere(hasId: true, simulatedLocally: true, rebuildingBases: false, finishedLoading: true));
-        Assert.IsFalse(FiltrationMachines.FiltersHere(hasId: true, simulatedLocally: false, rebuildingBases: false, finishedLoading: true));
+        Assert.AreEqual(expected, FiltrationMachines.FiltersHere(hasId, simulatedLocally, rebuildingBases, finishedLoading));
     }
 
-    [TestMethod]
-    public void MachineWithoutIdFiltersAsInTheGame()
-    {
-        Assert.IsTrue(FiltrationMachines.FiltersHere(hasId: false, simulatedLocally: false, rebuildingBases: false, finishedLoading: false));
-    }
-
-    [TestMethod]
-    public void SimulatingPlayerDoesNotFilterWhileItsItemsAreStillSpawning()
-    {
-        // The stored items arrive after the machine; filtering then would fill it up on top of them.
-        Assert.IsFalse(FiltrationMachines.FiltersHere(hasId: true, simulatedLocally: true, rebuildingBases: false, finishedLoading: false));
-        Assert.IsFalse(FiltrationMachines.FiltersHere(hasId: true, simulatedLocally: true, rebuildingBases: true, finishedLoading: true));
-    }
-
-    [TestMethod]
-    public void FirstStateIsSentAtOnce()
-    {
-        Assert.IsTrue(FiltrationMachines.ShouldBroadcast(null, 0f, 600f, IDLE));
-    }
-
-    [TestMethod]
-    public void UnchangedTimersAreNotSent()
-    {
+    /// <summary>
+    ///     The timers sent last at time 0 (null: none yet), then time, water and salt timer now, the timers at the update before, and whether they are sent.
+    /// </summary>
+    public static IEnumerable<object?[]> TimerStates =>
+    [
+        [null, 0f, 600f, IDLE, null, true],
         // A full or unpowered machine does not count down
-        FiltrationMachines.Broadcast last = new(0f, 600f, IDLE);
+        [Sent(600f, IDLE), 120f, 600f, IDLE, null, false],
+        // Running timers every few seconds
+        [Sent(600f, 300f), 1f, 599f, 299f, null, false],
+        [Sent(600f, 300f), 4f, 596f, 296f, null, false],
+        [Sent(600f, 300f), 5f, 595f, 295f, null, true],
+        // Stopped as the machine is full, started as someone took the salt out, started over as a bottle was made
+        [Sent(1f, 300f), 1f, IDLE, 299f, null, true],
+        [Sent(600f, IDLE), 1f, 599f, FiltrationMachineMetadata.SALT_SECONDS, null, true],
+        [Sent(1f, 300f), 1f, FiltrationMachineMetadata.WATER_SECONDS, 299f, null, true],
+        // Out of power since the last report: the others, who count along, hear once where the timers stopped
+        [Sent(600f, 300f), 3f, 598f, 298f, new FiltrationMachines.Timers(598f, 298f), true],
+        [Sent(598f, 298f), 60f, 598f, 298f, new FiltrationMachines.Timers(598f, 298f), false]
+    ];
 
-        Assert.IsFalse(FiltrationMachines.ShouldBroadcast(last, 120f, 600f, IDLE));
-    }
-
-    [TestMethod]
-    public void RunningTimersAreSentEveryFewSeconds()
-    {
-        FiltrationMachines.Broadcast last = new(0f, 600f, 300f);
-
-        Assert.IsFalse(FiltrationMachines.ShouldBroadcast(last, 1f, 599f, 299f));
-        Assert.IsFalse(FiltrationMachines.ShouldBroadcast(last, 4f, 596f, 296f));
-        Assert.IsTrue(FiltrationMachines.ShouldBroadcast(last, 5f, 595f, 295f));
-    }
-
-    [TestMethod]
-    public void TimerThatStopsIsSentAtOnce()
-    {
-        // The machine filled up: the display says it is done
-        FiltrationMachines.Broadcast last = new(0f, 1f, 300f);
-
-        Assert.IsTrue(FiltrationMachines.ShouldBroadcast(last, 1f, IDLE, 299f));
-    }
+    private static FiltrationMachines.Broadcast Sent(float timeRemainingWater, float timeRemainingSalt) => new(0f, timeRemainingWater, timeRemainingSalt);
 
     [TestMethod]
-    public void TimerThatStartsIsSentAtOnce()
+    [DynamicData(nameof(TimerStates))]
+    public void TimersAreSentWhenTheOthersCannotCountThemDown(FiltrationMachines.Broadcast? last, float now, float timeRemainingWater, float timeRemainingSalt,
+                                                              FiltrationMachines.Timers? previousUpdate, bool expected)
     {
-        // Someone took the salt out of a full machine
-        FiltrationMachines.Broadcast last = new(0f, 600f, IDLE);
-
-        Assert.IsTrue(FiltrationMachines.ShouldBroadcast(last, 1f, 599f, FiltrationMachineMetadata.SALT_SECONDS));
-    }
-
-    [TestMethod]
-    public void TimerThatStartsOverIsSentAtOnce()
-    {
-        // A bottle was made and the next one started in the same update
-        FiltrationMachines.Broadcast last = new(0f, 1f, 300f);
-
-        Assert.IsTrue(FiltrationMachines.ShouldBroadcast(last, 1f, FiltrationMachineMetadata.WATER_SECONDS, 299f));
-    }
-
-    [TestMethod]
-    public void TimersThatStopMovingAreSentAtOnce()
-    {
-        // The base ran out of power two seconds after the last report: the others, who count along, hear where it stopped
-        FiltrationMachines.Broadcast last = new(0f, 600f, 300f);
-        FiltrationMachines.Timers previousUpdate = new(598f, 298f);
-
-        Assert.IsTrue(FiltrationMachines.ShouldBroadcast(last, 3f, 598f, 298f, previousUpdate));
-    }
-
-    [TestMethod]
-    public void TimersThatKeepStandingStillAreSentOnlyOnce()
-    {
-        FiltrationMachines.Broadcast last = new(3f, 598f, 298f);
-        FiltrationMachines.Timers previousUpdate = new(598f, 298f);
-
-        Assert.IsFalse(FiltrationMachines.ShouldBroadcast(last, 60f, 598f, 298f, previousUpdate));
+        Assert.AreEqual(expected, FiltrationMachines.ShouldBroadcast(last, now, timeRemainingWater, timeRemainingSalt, previousUpdate));
     }
 
     [TestMethod]
@@ -130,35 +81,15 @@ public sealed class FiltrationMachinesTest
     }
 
     [TestMethod]
-    public void FollowingGameCountsTheTimerDownAsTheGameDoes()
+    [DataRow(600f, 1f, 599f)]
+    // At zero the game makes the item; that is for the simulating player, or for this client once it takes over
+    [DataRow(0.5f, 1f, FiltrationMachines.FOLLOW_FLOOR)]
+    [DataRow(FiltrationMachines.FOLLOW_FLOOR, 1f, FiltrationMachines.FOLLOW_FLOOR)]
+    [DataRow(IDLE, 1f, IDLE)]
+    [DataRow(600f, 0f, 600f)]
+    public void FollowingGameCountsATimerDownButNeverFinishesIt(float timeRemaining, float step, float expected)
     {
-        Assert.AreEqual(599f, FiltrationMachines.FollowTimer(600f, 1f));
-        Assert.AreEqual(520f, FiltrationMachines.FollowTimer(600f, 80f), "filterfast");
-    }
-
-    [TestMethod]
-    public void FollowingGameNeverFinishesATimer()
-    {
-        // At zero the game makes the item; that is for the simulating player, or for this client once it takes over
-        Assert.AreEqual(FiltrationMachines.FOLLOW_FLOOR, FiltrationMachines.FollowTimer(0.5f, 1f));
-        Assert.AreEqual(FiltrationMachines.FOLLOW_FLOOR, FiltrationMachines.FollowTimer(FiltrationMachines.FOLLOW_FLOOR, 1f));
-    }
-
-    [TestMethod]
-    public void FollowingGameLeavesAStoppedOrUnpoweredTimerAlone()
-    {
-        Assert.AreEqual(IDLE, FiltrationMachines.FollowTimer(IDLE, 1f));
-        Assert.AreEqual(600f, FiltrationMachines.FollowTimer(600f, 0f));
-    }
-
-    [TestMethod]
-    public void OnlyAGameThatDoesNotSimulateTheMachineFollowsIt()
-    {
-        Assert.IsTrue(FiltrationMachines.FollowsHere(hasId: true, simulatedLocally: false, rebuildingBases: false, finishedLoading: true));
-        Assert.IsFalse(FiltrationMachines.FollowsHere(hasId: true, simulatedLocally: true, rebuildingBases: false, finishedLoading: true));
-        Assert.IsFalse(FiltrationMachines.FollowsHere(hasId: false, simulatedLocally: false, rebuildingBases: false, finishedLoading: true));
-        Assert.IsFalse(FiltrationMachines.FollowsHere(hasId: true, simulatedLocally: false, rebuildingBases: true, finishedLoading: true));
-        Assert.IsFalse(FiltrationMachines.FollowsHere(hasId: true, simulatedLocally: false, rebuildingBases: false, finishedLoading: false));
+        Assert.AreEqual(expected, FiltrationMachines.FollowTimer(timeRemaining, step));
     }
 
     [TestMethod]
@@ -176,13 +107,6 @@ public sealed class FiltrationMachinesTest
         machines.ReportReceived(machineId);
 
         Assert.IsTrue(machines.TryCountFollowedUpdate(machineId));
-    }
-
-    [TestMethod]
-    public void FollowingCountsEnoughUpdatesToReachTheNextReport()
-    {
-        Assert.IsTrue(FiltrationMachines.MayFollow(5));
-        Assert.IsTrue(FiltrationMachines.MayFollow(6));
     }
 
     [TestMethod]

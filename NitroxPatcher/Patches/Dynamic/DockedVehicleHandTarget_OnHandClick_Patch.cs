@@ -54,14 +54,12 @@ public sealed partial class DockedVehicleHandTarget_OnHandClick_Patch : NitroxPa
         {
             return;
         }
-        if (ShouldGiveLockBack(handled, UndockingStarted, Resolve<SimulationOwnership>().HasExclusiveLock(vehicleId)))
+        if (handled && !UndockingStarted && Resolve<SimulationOwnership>().HasExclusiveLock(vehicleId))
         {
             // As at the end of piloting: we keep simulating it, and another player may take it
             Resolve<SimulationOwnership>().RequestSimulationLock(vehicleId, SimulationLockType.TRANSIENT);
         }
     }
-
-    internal static bool ShouldGiveLockBack(bool gameHandledClick, bool undockingStarted, bool hasExclusiveLock) => gameHandledClick && !undockingStarted && hasExclusiveLock;
 
     private static bool CanAnnounceUndocking(VehicleDockingBay dockingBay)
     {

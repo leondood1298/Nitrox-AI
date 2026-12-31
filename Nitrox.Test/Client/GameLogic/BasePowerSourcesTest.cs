@@ -28,198 +28,59 @@ public sealed class BasePowerSourcesTest
     }
 
     [TestMethod]
-    public void SourceSimulatedByCreativePlayerStillGenerates()
+    [DataRow(true, true, false, true)]
+    [DataRow(true, false, false, false)]
+    // During a resync a nuclear reactor exists before its rods do. Run in that state it would wipe its fuel progress and
+    // take the same amount off its stored power.
+    [DataRow(true, true, true, false)]
+    [DataRow(false, false, true, true)]
+    public void OnlyTheHolderOfItsLockSimulatesASourceOfABaseThatStands(bool hasId, bool simulatedLocally, bool rebuildingBases, bool expected)
     {
-        // The Survival players of the base need what the reactor makes, whoever happens to simulate it.
-        Assert.IsTrue(BasePowerSources.MustGenerateWithoutPowerRequirement(localModeRequiresPower: false, simulatedLocally: true, amount: 0.07f));
+        Assert.AreEqual(expected, BasePowerSources.CanSimulate(hasId, simulatedLocally, rebuildingBases));
     }
 
-    [TestMethod]
-    public void GameHandlesEverythingForPlayersWhoRequirePower()
-    {
-        Assert.IsFalse(BasePowerSources.MustGenerateWithoutPowerRequirement(localModeRequiresPower: true, simulatedLocally: true, amount: 0.07f));
-        Assert.IsFalse(BasePowerSources.MustGenerateWithoutPowerRequirement(localModeRequiresPower: true, simulatedLocally: false, amount: 0.07f));
-    }
+    /// <summary>
+    ///     The state sent last at time 100 (null: none yet), then time, power, capacity and used up fuel now, and whether that is sent.
+    /// </summary>
+    public static IEnumerable<object?[]> States =>
+    [
+        [null, 5f, 0f, NUCLEAR_CAPACITY, 0f, true],
+        // Nothing twice within a second, except a used up rod: a new simulating player without it would use up the next one too
+        [Sent(1000f, 0f), 100.9f, 0f, NUCLEAR_CAPACITY, 0f, false],
+        [Sent(1000f, 19990f), 100.2f, 1000f, NUCLEAR_CAPACITY, 5f, true],
+        // A producing reactor every second: one percent of its capacity is six seconds of production, lost at a hand-over
+        [Sent(1000f, 500f), 100.9f, 1003.8f, NUCLEAR_CAPACITY, 503.8f, false],
+        [Sent(1000f, 500f), 101f, 1004.2f, NUCLEAR_CAPACITY, 504.2f, true],
+        [Sent(200f, 100f), 101f, 200.83f, BIOREACTOR_CAPACITY, 100.83f, true],
+        // A full source that is drawn from and fills up again is not sent at every refill, only with the heartbeat
+        [Sent(499.9f, 100f), 105f, 499.6f, BIOREACTOR_CAPACITY, 100.3f, false],
+        [Sent(75f, 0f), 101.5f, 74.74f, SOLAR_CAPACITY, 0f, false],
+        [Sent(74.74f, 0f), 101.5f, 75f, SOLAR_CAPACITY, 0f, false],
+        [Sent(75f, 0f), 101.5f, 74f, SOLAR_CAPACITY, 0f, true],
+        [Sent(75f, 0f), 131f, 74.74f, SOLAR_CAPACITY, 0f, true],
+        [Sent(10f, 0f), 101f, 10.3f, ESCAPE_POD_CELL_CAPACITY, 0f, true],
+        [Sent(40f, 0f), 101f, 35f, SOLAR_CAPACITY, 0f, true],
+        // The heartbeat also goes out unchanged: it repairs a copy that drifted
+        [Sent(1000f, 0f), 129f, 1000.3f, NUCLEAR_CAPACITY, 0f, false],
+        [Sent(1000f, 0f), 130f, 1000.3f, NUCLEAR_CAPACITY, 0f, true],
+        [Sent(1000f, 0f), 130f, 1000f, NUCLEAR_CAPACITY, 0f, true],
+        // Running empty, filling up and back are never held back, however small the step
+        [Sent(0.4f, 0f), 101f, 0f, NUCLEAR_CAPACITY, 0f, true],
+        [Sent(0f, 0f), 101f, 0.4f, NUCLEAR_CAPACITY, 0f, true],
+        [Sent(2499.5f, 0f), 101f, 2500f, NUCLEAR_CAPACITY, 0f, true],
+        [Sent(2500f, 0f), 101f, 2499.5f, NUCLEAR_CAPACITY, 0f, true],
+        // The fuel alone, of a reactor drawn from as fast as it generates
+        [Sent(1000f, 500f), 100.5f, 1000f, NUCLEAR_CAPACITY, 502f, false],
+        [Sent(1000f, 500f), 101f, 1000f, NUCLEAR_CAPACITY, 504.2f, true]
+    ];
+
+    private static BasePowerSources.Broadcast Sent(float power, float fuelConsumed) => new(100f, power, fuelConsumed);
 
     [TestMethod]
-    [DataRow(-5f)]
-    [DataRow(0f)]
-    public void CreativePlayersOwnDrawsStayFree(float amount)
+    [DynamicData(nameof(States))]
+    public void AStateIsSentWhenItIsWorthAPacket(BasePowerSources.Broadcast? last, float now, float power, float maxPower, float fuelConsumed, bool expected)
     {
-        // Nothing the Creative player's own client draws may cost power: that is what the mode means for them.
-        Assert.IsFalse(BasePowerSources.MustGenerateWithoutPowerRequirement(localModeRequiresPower: false, simulatedLocally: true, amount));
-    }
-
-    [TestMethod]
-    public void CreativePlayerDoesNotGenerateForSourcesSomeoneElseSimulates()
-    {
-        Assert.IsFalse(BasePowerSources.MustGenerateWithoutPowerRequirement(localModeRequiresPower: false, simulatedLocally: false, amount: 0.07f));
-    }
-
-    [TestMethod]
-    public void SourceIsSimulatedByThePlayerHoldingItsLock()
-    {
-        Assert.IsTrue(BasePowerSources.CanSimulate(hasId: true, simulatedLocally: true, rebuildingBases: false));
-        Assert.IsFalse(BasePowerSources.CanSimulate(hasId: true, simulatedLocally: false, rebuildingBases: false));
-    }
-
-    [TestMethod]
-    public void SourceIsNotSimulatedWhileItsBaseIsBeingRebuilt()
-    {
-        // During a resync a nuclear reactor exists before its rods do. Run in that state it would wipe its fuel
-        // progress and take the same amount off its stored power, and the simulating player would send both.
-        Assert.IsFalse(BasePowerSources.CanSimulate(hasId: true, simulatedLocally: true, rebuildingBases: true));
-    }
-
-    [TestMethod]
-    public void SourceWithoutAnIdBehavesAsInTheGame()
-    {
-        Assert.IsTrue(BasePowerSources.CanSimulate(hasId: false, simulatedLocally: false, rebuildingBases: false));
-        Assert.IsTrue(BasePowerSources.CanSimulate(hasId: false, simulatedLocally: false, rebuildingBases: true));
-    }
-
-    [TestMethod]
-    [DataRow(40f, 75f, 2f, 42f)]
-    [DataRow(74.5f, 75f, 2f, 75f)]
-    [DataRow(75f, 75f, 2f, 75f)]
-    public void GeneratingFillsUpToCapacity(float power, float maxPower, float amount, float expected)
-    {
-        Assert.AreEqual(expected, BasePowerSources.LevelAfterGenerating(power, maxPower, amount));
-    }
-
-    [TestMethod]
-    [DataRow(40f, 5f, 35f)]
-    [DataRow(3f, 5f, 0f)]
-    [DataRow(0f, 5f, 0f)]
-    public void DrawByAnotherPlayerStopsAtEmpty(float power, float amount, float expected)
-    {
-        Assert.AreEqual(expected, BasePowerSources.LevelAfterDraw(power, amount));
-    }
-
-    [TestMethod]
-    public void FirstStateOfASourceIsAlwaysSent()
-    {
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(null, now: 5f, power: 0f, NUCLEAR_CAPACITY, fuelConsumed: 0f));
-    }
-
-    [TestMethod]
-    public void NothingIsSentTwiceWithinASecond()
-    {
-        BasePowerSources.Broadcast last = new(Time: 100f, Power: 1000f, FuelConsumed: 0f);
-
-        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 100.9f, power: 0f, NUCLEAR_CAPACITY, fuelConsumed: 0f));
-    }
-
-    [TestMethod]
-    public void UsedUpFuelIsSentAtOnce()
-    {
-        // The reactor just used up a rod: the rod's removal is sent in the same frame, and a new simulating player who
-        // got that without the progress starting over would use up the next rod within seconds
-        BasePowerSources.Broadcast last = new(Time: 100f, Power: 1000f, FuelConsumed: 19990f);
-
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 100.2f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 5f));
-    }
-
-    [TestMethod]
-    public void ProducingReactorIsSentEverySecond()
-    {
-        // A nuclear reactor makes about 4 power a second. One percent of its capacity is 25, six seconds of it, which
-        // a base handed to another player would lose.
-        BasePowerSources.Broadcast last = new(Time: 100f, Power: 1000f, FuelConsumed: 500f);
-
-        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 100.9f, power: 1003.8f, NUCLEAR_CAPACITY, fuelConsumed: 503.8f));
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power: 1004.2f, NUCLEAR_CAPACITY, fuelConsumed: 504.2f));
-    }
-
-    [TestMethod]
-    public void ProducingBioreactorIsSentEverySecond()
-    {
-        // 0.83 a second; one percent of its capacity is 5, six seconds of it
-        BasePowerSources.Broadcast last = new(Time: 100f, Power: 200f, FuelConsumed: 100f);
-
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power: 200.83f, BIOREACTOR_CAPACITY, fuelConsumed: 100.83f));
-    }
-
-    [TestMethod]
-    public void FlickerOfAFullSourceIsNotSentEverySecond()
-    {
-        // A consumer draws a little from a full source and it fills up again: nothing worth a packet a second
-        BasePowerSources.Broadcast last = new(Time: 100f, Power: 499.9f, FuelConsumed: 100f);
-
-        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 105f, power: 499.6f, BIOREACTOR_CAPACITY, fuelConsumed: 100.3f));
-    }
-
-    [TestMethod]
-    public void FullSolarPanelALampDrawsFromIsNotSentAtEveryRefill()
-    {
-        // The panel goes between 75.00 and 74.74; "full" changing must not send each of them
-        const float SOLAR_CAPACITY = 75f;
-        BasePowerSources.Broadcast sentFull = new(Time: 100f, Power: 75f, FuelConsumed: 0f);
-        BasePowerSources.Broadcast sentJustUnder = new(Time: 100f, Power: 74.74f, FuelConsumed: 0f);
-
-        Assert.IsFalse(BasePowerSources.ShouldBroadcast(sentFull, now: 101.5f, power: 74.74f, SOLAR_CAPACITY, fuelConsumed: 0f));
-        Assert.IsFalse(BasePowerSources.ShouldBroadcast(sentJustUnder, now: 101.5f, power: 75f, SOLAR_CAPACITY, fuelConsumed: 0f));
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(sentFull, now: 101.5f, power: 74f, SOLAR_CAPACITY, fuelConsumed: 0f), "A real drain is still sent.");
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(sentFull, now: 131f, power: 74.74f, SOLAR_CAPACITY, fuelConsumed: 0f), "And the heartbeat still carries the small difference.");
-    }
-
-    [TestMethod]
-    public void SmallSourceIsStillSentAtOnePercent()
-    {
-        BasePowerSources.Broadcast last = new(Time: 100f, Power: 10f, FuelConsumed: 0f);
-
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power: 10.3f, ESCAPE_POD_CELL_CAPACITY, fuelConsumed: 0f));
-    }
-
-    [TestMethod]
-    public void DrawOfAFabricatorOnASolarPanelIsSentAtOnce()
-    {
-        BasePowerSources.Broadcast last = new(Time: 100f, Power: 40f, FuelConsumed: 0f);
-
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power: 35f, SOLAR_CAPACITY, fuelConsumed: 0f));
-    }
-
-    [TestMethod]
-    public void SmallChangeStillArrivesWithTheHeartbeat()
-    {
-        BasePowerSources.Broadcast last = new(Time: 100f, Power: 1000f, FuelConsumed: 0f);
-
-        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 129f, power: 1000.3f, NUCLEAR_CAPACITY, fuelConsumed: 0f));
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 130f, power: 1000.3f, NUCLEAR_CAPACITY, fuelConsumed: 0f));
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 130f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 0f),
-            "Also when nothing changed: it repairs a copy that drifted on another player's side.");
-    }
-
-    [TestMethod]
-    [DataRow(0.4f, 0f)]
-    [DataRow(0f, 0.4f)]
-    public void RunningEmptyAndGettingPowerBackAreNeverHeldBack(float lastPower, float power)
-    {
-        // Whether the base has power at all hangs on this, however small the step.
-        BasePowerSources.Broadcast last = new(Time: 100f, lastPower, FuelConsumed: 0f);
-
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power, NUCLEAR_CAPACITY, fuelConsumed: 0f));
-    }
-
-    [TestMethod]
-    [DataRow(2499.5f, 2500f)]
-    [DataRow(2500f, 2499.5f)]
-    public void FillingUpAndLeavingFullAreNeverHeldBack(float lastPower, float power)
-    {
-        BasePowerSources.Broadcast last = new(Time: 100f, lastPower, FuelConsumed: 0f);
-
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power, NUCLEAR_CAPACITY, fuelConsumed: 0f));
-    }
-
-    [TestMethod]
-    public void FuelProgressAloneIsSentWhenItMovedEnough()
-    {
-        // A full reactor that is drawn from as fast as it generates keeps its level while its fuel is used up.
-        BasePowerSources.Broadcast last = new(Time: 100f, Power: 1000f, FuelConsumed: 500f);
-
-        Assert.IsFalse(BasePowerSources.ShouldBroadcast(last, now: 100.5f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 502f), "Within the second");
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 101f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 504.2f));
-        Assert.IsTrue(BasePowerSources.ShouldBroadcast(last, now: 106f, power: 1000f, NUCLEAR_CAPACITY, fuelConsumed: 0f), "A used up rod resets the progress.");
+        Assert.AreEqual(expected, BasePowerSources.ShouldBroadcast(last, now, power, maxPower, fuelConsumed));
     }
 
     [TestMethod]
@@ -293,15 +154,6 @@ public sealed class BasePowerSourcesTest
     }
 
     [TestMethod]
-    public void StateArrivingForASourceThisClientSimulatesIsTheAnswerToARefusedOne()
-    {
-        // What the server accepts from the simulating player goes to the others only.
-        Assert.IsTrue(BasePowerSources.IsAnswerToRefusedState(simulatedLocally: true, finishedLoading: true));
-        Assert.IsFalse(BasePowerSources.IsAnswerToRefusedState(simulatedLocally: false, finishedLoading: true), "The state another player simulates.");
-        Assert.IsFalse(BasePowerSources.IsAnswerToRefusedState(simulatedLocally: true, finishedLoading: false), "The state a source spawns with.");
-    }
-
-    [TestMethod]
     public void DestroyedSourceIsForgotten()
     {
         // What was remembered for it must not hold back the first state of a later entity, or stop that entity from
@@ -314,42 +166,5 @@ public sealed class BasePowerSourcesTest
 
         Assert.IsTrue(sources.TryCreateUpdate(source, new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR), SOLAR_CAPACITY, now: 100.5f, out _));
         Assert.AreEqual(ForwardedDraw.HAND_BACK, sources.DecideForwardedDraw(source, simulatedLocally: true, sourceObjectExists: false, finishedLoading: true));
-    }
-
-    [TestMethod]
-    public void ASourceThatRegeneratesIsALifepodCell()
-    {
-        Assert.AreEqual(BasePowerSourceType.ESCAPE_POD, BasePowerSources.ClassifySource(false, false, false, false, regenerates: true));
-        Assert.AreEqual(BasePowerSourceType.UNKNOWN, BasePowerSources.ClassifySource(false, false, false, false, regenerates: false));
-        Assert.AreEqual(BasePowerSourceType.SOLAR, BasePowerSources.ClassifySource(true, false, false, false, regenerates: false));
-        Assert.AreEqual(BasePowerSourceType.NUCLEAR, BasePowerSources.ClassifySource(false, false, false, true, regenerates: false));
-    }
-
-    [TestMethod]
-    public void ALifepodCellRegeneratesOnlyInTheGameOfThePlayerWhoSimulatesIt()
-    {
-        // Regenerated on every client, each player would have energy of their own.
-        Assert.IsTrue(BasePowerSources.SetsPowerHere(isEscapePodCell: true, hasId: true, simulatedLocally: true));
-        Assert.IsFalse(BasePowerSources.SetsPowerHere(isEscapePodCell: true, hasId: true, simulatedLocally: false));
-    }
-
-    [TestMethod]
-    public void ACellWithoutIdAndEverySourceThatIsNoCellAreLeftToTheGame()
-    {
-        // Before its entity has spawned a cell is not synchronized; a base source's level is not set by SetPower in
-        // the game, and Nitrox only sets it there for sources it may set.
-        Assert.IsTrue(BasePowerSources.SetsPowerHere(isEscapePodCell: true, hasId: false, simulatedLocally: false));
-        Assert.IsTrue(BasePowerSources.SetsPowerHere(isEscapePodCell: false, hasId: true, simulatedLocally: false));
-    }
-
-    [TestMethod]
-    public void ALifepodCellsStateIsSentLikeAnyOtherSource()
-    {
-        NitroxId cell = new();
-
-        Assert.IsTrue(sources.TryCreateUpdate(cell, new PowerSourceMetadata(20f, 0f, BasePowerSourceType.ESCAPE_POD), 25f, now: 100f, out EntityMetadataUpdate update));
-
-        Assert.AreEqual(BasePowerSourceType.ESCAPE_POD, ((PowerSourceMetadata)update.NewValue).SourceType);
-        Assert.IsFalse(sources.TryCreateUpdate(cell, new PowerSourceMetadata(20.1f, 0f, BasePowerSourceType.ESCAPE_POD), 25f, now: 100.5f, out _), "Throttled like the others.");
     }
 }

@@ -86,9 +86,7 @@ public class EquipmentSlots
     }
 
     // Not while the player is put together on joining or taken apart on leaving
-    internal static bool IsPlayersOwnChange(bool sessionJoined, bool initialSyncCompleted) => sessionJoined && initialSyncCompleted;
-
-    private static bool InRunningGame => IsPlayersOwnChange(Multiplayer.Joined, Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted);
+    private static bool InRunningGame => Multiplayer.Joined && Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted;
 
     private void ReportPlayerEquipment(Player player, NitroxId playerId)
     {

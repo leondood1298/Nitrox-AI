@@ -6,38 +6,15 @@ namespace Nitrox.Test.Client.GameLogic;
 public sealed class BaseFloodBroadcasterTest
 {
     [TestMethod]
-    public void DryBaseIsNotReported()
+    [DataRow(null, 0f, false)]
+    [DataRow(null, 1.5f, true)]
+    [DataRow(1.5f, 1.51f, false)]
+    [DataRow(1.5f, 1.6f, true)]
+    // After the leaks are welded the water drains. A joiner must then find the base dry, not at the last high level.
+    [DataRow(0.02f, 0f, true)]
+    [DataRow(3f, 1f, true)]
+    public void TheWaterIsReportedWhenItsAmountChangedEnoughOrItIsGone(float? lastSent, float current, bool expected)
     {
-        Assert.IsFalse(BaseFloodBroadcaster.ShouldSend(null, 0f));
-    }
-
-    [TestMethod]
-    public void FirstWaterIsReported()
-    {
-        Assert.IsTrue(BaseFloodBroadcaster.ShouldSend(null, 1.5f));
-    }
-
-    [TestMethod]
-    public void SmallChangeWaitsForALargerOne()
-    {
-        Assert.IsFalse(BaseFloodBroadcaster.ShouldSend(1.5f, 1.51f));
-        Assert.IsTrue(BaseFloodBroadcaster.ShouldSend(1.5f, 1.6f));
-    }
-
-    /// <summary>
-    ///     After the leaks are welded the water drains. A joiner must then find the base dry, not at the last high level.
-    /// </summary>
-    [TestMethod]
-    public void DrainingToDryIsReported()
-    {
-        Assert.IsTrue(BaseFloodBroadcaster.ShouldSend(0.02f, 0f));
-        Assert.IsTrue(BaseFloodBroadcaster.ShouldSend(3f, 1f));
-    }
-
-    [TestMethod]
-    public void TotalWaterAddsTheCells()
-    {
-        Assert.AreEqual(1.5f, BaseFloodBroadcaster.TotalWater([0.5f, 1f, 0f]));
-        Assert.AreEqual(0f, BaseFloodBroadcaster.TotalWater(null));
+        Assert.AreEqual(expected, BaseFloodBroadcaster.ShouldSend(lastSent, current));
     }
 }

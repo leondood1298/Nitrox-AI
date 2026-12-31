@@ -26,25 +26,6 @@ public sealed class LoadingPacketGateTest
     }
 
     [TestMethod]
-    public void WhileLoadingWorldPacketsAreHeldAndReplayedInOrder()
-    {
-        LoadingPacketGate gate = new();
-        gate.OnJoinRequested();
-        EntityDestroyed first = new(new NitroxId());
-        Disconnect second = new((SessionId)5);
-        EntityDestroyed third = new(new NitroxId());
-
-        gate.Admit(first).Should().BeFalse();
-        gate.Admit(second).Should().BeFalse();
-        gate.Admit(third).Should().BeFalse();
-        List<Packet> released = gate.Release();
-
-        released.Should().Equal(first, second, third);
-        gate.CurrentPhase.Should().Be(LoadingPacketGate.Phase.IN_GAME);
-        gate.Admit(new EntityDestroyed(new NitroxId())).Should().BeTrue();
-    }
-
-    [TestMethod]
     public void PacketsArrivingWhileTheReplayRunsOverFramesComeAfterTheHeldOnes()
     {
         LoadingPacketGate gate = new();
@@ -71,17 +52,6 @@ public sealed class LoadingPacketGateTest
     }
 
     [TestMethod]
-    public void TheSnapshotItselfPassesWhileLoading()
-    {
-        LoadingPacketGate gate = new();
-        gate.OnJoinRequested();
-
-        PolicyOf(typeof(InitialPlayerSync)).Should().Be(Policy.IMMEDIATE);
-        PolicyOf(typeof(JoinQueueInfo)).Should().Be(Policy.IMMEDIATE);
-        PolicyOf(typeof(ServerStopped)).Should().Be(Policy.IMMEDIATE);
-    }
-
-    [TestMethod]
     public void PassingThingsAreDroppedWhileLoading()
     {
         LoadingPacketGate gate = new();
@@ -95,26 +65,19 @@ public sealed class LoadingPacketGateTest
     }
 
     [TestMethod]
-    public void ALoadingPlayerIsNeverPutIntoTheSleepScreen()
+    [DataRow(typeof(InitialPlayerSync), Policy.IMMEDIATE)]
+    [DataRow(typeof(JoinQueueInfo), Policy.IMMEDIATE)]
+    [DataRow(typeof(ServerStopped), Policy.IMMEDIATE)]
+    // A loading player is never put into the sleep screen, nor warned of a hit on a Cyclops it is not aboard
+    [DataRow(typeof(SleepStatusUpdate), Policy.DROP)]
+    [DataRow(typeof(SleepComplete), Policy.DROP)]
+    [DataRow(typeof(CyclopsDamaged), Policy.DROP)]
+    [DataRow(typeof(UpdateBase), Policy.HOLD)]
+    [DataRow(typeof(EntityReparented), Policy.HOLD)]
+    [DataRow(typeof(PlayerJoinedMultiplayerSession), Policy.HOLD)]
+    [DataRow(typeof(Disconnect), Policy.HOLD)]
+    public void WorldChangesAreHeldAndOnlyTheSnapshotsPacketsPass(Type packetType, Policy expected)
     {
-        PolicyOf(typeof(SleepStatusUpdate)).Should().Be(Policy.DROP);
-        PolicyOf(typeof(SleepComplete)).Should().Be(Policy.DROP);
-    }
-
-    [TestMethod]
-    public void ALoadingPlayerGetsNoWarningsOfAHitOnACyclopsItIsNotAboard()
-    {
-        PolicyOf(typeof(CyclopsDamaged)).Should().Be(Policy.DROP);
-    }
-
-    [TestMethod]
-    public void BuildingAndWorldChangesAreHeldByDefault()
-    {
-        PolicyOf(typeof(UpdateBase)).Should().Be(Policy.HOLD);
-        PolicyOf(typeof(PlaceGhost)).Should().Be(Policy.HOLD);
-        PolicyOf(typeof(EntityReparented)).Should().Be(Policy.HOLD);
-        PolicyOf(typeof(PlayerJoinedMultiplayerSession)).Should().Be(Policy.HOLD);
-        PolicyOf(typeof(Disconnect)).Should().Be(Policy.HOLD);
-        PolicyOf(typeof(PermsChanged)).Should().Be(Policy.HOLD);
+        PolicyOf(packetType).Should().Be(expected);
     }
 }

@@ -18,14 +18,13 @@ public class FireExtinguisherHolders
         this.itemSources = itemSources;
     }
 
-    // A new token per stored tank: the server still remembers a claim on the previous tank for a while
-    internal static string TankToken(NitroxId? storedTankId) => storedTankId == null ? "tank" : $"tank:{storedTankId}";
-
     public void Clicking(FireExtinguisherHolder holder)
     {
         if (holder.hasTank && !holder.isTakeTankAsyncInProgress && holder.TryGetNitroxId(out NitroxId holderId))
         {
-            itemSources.Expect(TechType.FireExtinguisher, holderId, TankToken(GetStoredTank(holderId)));
+            // A new token per stored tank: the server still remembers a claim on the previous tank for a while
+            NitroxId? storedTankId = GetStoredTank(holderId);
+            itemSources.Expect(TechType.FireExtinguisher, holderId, storedTankId == null ? "tank" : $"tank:{storedTankId}");
         }
     }
 

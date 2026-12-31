@@ -63,12 +63,7 @@ public class LiveMixinManager
         GameObject gameObject = liveMixin.gameObject;
         bool isCreature = gameObject.GetComponent<Creature>() || gameObject.GetComponent<CreatureDeath>();
         bool comesBack = gameObject.GetComponent<CoralBlendWhite>() || gameObject.GetComponent<RespawnOnKill>();
-        return RemovesHarvestableForEveryone(isCreature, comesBack, TechData.GetHarvestType(CraftData.GetTechType(gameObject)));
-    }
-
-    public static bool RemovesHarvestableForEveryone(bool isCreature, bool comesBack, HarvestType harvestType)
-    {
-        return !isCreature && !comesBack && harvestType == HarvestType.DamageAlive;
+        return !isCreature && !comesBack && TechData.GetHarvestType(CraftData.GetTechType(gameObject)) == HarvestType.DamageAlive;
     }
 
     public bool ShouldBroadcastDeath(LiveMixin liveMixin)

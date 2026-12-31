@@ -78,8 +78,6 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
         return id != null && simulatedElsewhereIds.Contains(id);
     }
 
-    internal static bool IsAnotherPlayersSimulation(bool isLocalPlayer, SessionId sessionId) => !isLocalPlayer && sessionId.IsPlayer;
-
     public bool MayBeTakenByHand(GameObject item)
     {
         return !item.TryGetNitroxId(out NitroxId id) || !IsHeldExclusivelyByAnotherPlayer(id);
@@ -262,7 +260,7 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
         {
             exclusivelyHeldElsewhereIds.Remove(simulatedEntity.Id);
         }
-        if (IsAnotherPlayersSimulation(isLocalPlayerNewOwner, simulatedEntity.SessionId))
+        if (!isLocalPlayerNewOwner && simulatedEntity.SessionId.IsPlayer)
         {
             simulatedElsewhereIds.Add(simulatedEntity.Id);
         }
@@ -419,14 +417,12 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
     /// </summary>
     public void FollowHolderIfNotSimulatedHere(NitroxId entityId, GameObject gameObject)
     {
-        if (!ShouldFollowHolder(HasAnyLockType(entityId), IsVehicle(gameObject), gameObject.GetComponent<MovementReplicator>()))
+        if (HasAnyLockType(entityId) || !IsVehicle(gameObject) || gameObject.GetComponent<MovementReplicator>())
         {
             return;
         }
         MovementReplicator.AddReplicatorToObject(gameObject);
     }
-
-    internal static bool ShouldFollowHolder(bool simulatedHere, bool isVehicle, bool hasReplicator) => isVehicle && !simulatedHere && !hasReplicator;
 
     public bool IsVehicle(GameObject gameObject)
     {

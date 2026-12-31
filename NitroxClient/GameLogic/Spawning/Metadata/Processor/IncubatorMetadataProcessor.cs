@@ -15,7 +15,8 @@ public class IncubatorMetadataProcessor : EntityMetadataProcessor<IncubatorMetad
     public override void ProcessMetadata(GameObject gameObject, IncubatorMetadata metadata)
     {
         Incubator incubator = gameObject.GetComponentInChildren<Incubator>();
-        bool hatchingNow = IsHatchingSeenHere(incubator.powered, incubator.hatched, metadata.Hatched);
+        // Hatching is only played for a player who already sees the incubator powered and waiting
+        bool playHatching = incubator.powered;
 
         if (metadata.Powered && !incubator.powered)
         {
@@ -25,7 +26,7 @@ public class IncubatorMetadataProcessor : EntityMetadataProcessor<IncubatorMetad
         if (metadata.Hatched && !incubator.hatched)
         {
             incubator.hatched = true;
-            if (hatchingNow)
+            if (playHatching)
             {
                 incubator.OnHatched();
             }
@@ -34,12 +35,6 @@ public class IncubatorMetadataProcessor : EntityMetadataProcessor<IncubatorMetad
                 RestoreHatched(incubator);
             }
         }
-    }
-
-    // Only played for a player who already sees the incubator powered and waiting
-    internal static bool IsHatchingSeenHere(bool shownPowered, bool shownHatched, bool hatched)
-    {
-        return hatched && shownPowered && !shownHatched;
     }
 
     private static void RestorePowered(GameObject gameObject, Incubator incubator)

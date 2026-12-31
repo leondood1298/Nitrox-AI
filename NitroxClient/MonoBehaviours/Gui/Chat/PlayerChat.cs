@@ -15,7 +15,12 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
 {
     public class PlayerChat : uGUI_InputGroup
     {
+        private const int LINE_CHAR_LIMIT = 255;
         private const int MESSAGES_LIMIT = 64;
+
+        // So one entry does not grow past what the UI can draw
+        private const int LINES_PER_ENTRY_LIMIT = 20;
+
         private const float TOGGLED_TRANSPARENCY = 0.4f;
 
         private static readonly Queue<ChatLogEntry> entries = [];
@@ -131,10 +136,12 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
                 yield return null; // Skips one frame to ensure the object is destroyed
             }
 
-            message = ChatLogRules.Sanitize(message);
+            message = SanitizeMessage(message);
             ChatLogEntry chatLogEntry;
             GameObject chatLogEntryObject;
-            if (ChatLogRules.JoinsEntry(entries.Count != 0 ? entries.Last() : null, playerName, isServer))
+            // The server and a player are never the same sender, whatever name the player chose
+            if (entries.Count != 0 && entries.Last().PlayerName == playerName && entries.Last().IsServer == isServer &&
+                entries.Last().LineCount < LINES_PER_ENTRY_LIMIT)
             {
                 chatLogEntry = entries.Last();
                 chatLogEntry.MessageText += $"{Environment.NewLine}{message}";
@@ -179,6 +186,12 @@ namespace NitroxClient.MonoBehaviours.Gui.Chat
             base.Select(true);
             inputField.Select();
             inputField.ActivateInputField();
+        }
+
+        private static string SanitizeMessage(string message)
+        {
+            message = (message ?? string.Empty).Trim().TrimEnd('\n').Trim();
+            return message.Length < LINE_CHAR_LIMIT ? message : message.Substring(0, LINE_CHAR_LIMIT);
         }
 
         private void ToggleBackgroundTransparency()

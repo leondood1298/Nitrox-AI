@@ -135,12 +135,4 @@ public sealed class LoadingPacketGate
     {
         CurrentPhase = Phase.IN_GAME;
     }
-
-    public List<Packet> Release()
-    {
-        List<Packet> released = [.. held];
-        held.Clear();
-        CurrentPhase = Phase.IN_GAME;
-        return released;
-    }
 }

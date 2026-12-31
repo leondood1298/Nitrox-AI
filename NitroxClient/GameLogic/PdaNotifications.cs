@@ -44,7 +44,7 @@ public class PdaNotifications
         // every entry written in between as new. The stored markers say which are.
         if (DayNightCycle.main)
         {
-            PDALog.time = GetLogClock(DayNightCycle.main.timePassedAsFloat, PDALog.entries.Values.Select(entry => entry.timestamp));
+            PDALog.time = PDALog.entries.Values.Select(entry => entry.timestamp).Aggregate(DayNightCycle.main.timePassedAsFloat, Math.Max);
         }
 
         List<PdaNotification> current = manager.notifications.Keys
@@ -63,7 +63,8 @@ public class PdaNotifications
             NotificationManager.SerializedData data = new();
             foreach (PdaNotification notification in toAdd)
             {
-                float duration = GetDuration(notification.Group);
+                // As the game gives it in KnownTech.UnreadAdd, PDALog.Add and PDAEncyclopedia.Add
+                float duration = notification.Group is PdaNotificationGroup.BUILDER or PdaNotificationGroup.CRAFT_TREE ? 2f : 3f;
                 data.notifications[new NotificationManager.NotificationId((NotificationManager.Group)notification.Group, notification.Key)] =
                     new NotificationManager.NotificationData { duration = duration, timeLeft = duration };
             }
@@ -108,24 +109,9 @@ public class PdaNotifications
                                    pdaData.EncyclopediaEntries.Concat(sync.CollectedTimeCapsules.Select(capsule => capsule.Id)));
     }
 
-    internal static float GetLogClock(float now, IEnumerable<float> entryTimes)
-    {
-        return entryTimes.Aggregate(now, Math.Max);
-    }
-
     // A game clock correction can move it back, and PDALog.OnUpdate would mark every entry since then as new again.
     public static bool MayAdvanceLogClock()
     {
         return !DayNightCycle.main || DayNightCycle.main.timePassedAsFloat >= PDALog.time;
-    }
-
-    // As the game gives it in KnownTech.UnreadAdd, PDALog.Add and PDAEncyclopedia.Add.
-    internal static float GetDuration(PdaNotificationGroup group)
-    {
-        return group switch
-        {
-            PdaNotificationGroup.BUILDER or PdaNotificationGroup.CRAFT_TREE => 2f,
-            _ => 3f
-        };
     }
 }

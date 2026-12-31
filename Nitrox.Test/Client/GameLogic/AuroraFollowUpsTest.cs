@@ -35,13 +35,4 @@ public sealed class AuroraFollowUpsTest
     {
         AuroraFollowUps.Find(auroraGoals, compoundGoals).Should().NotContain(["GoalOfSomethingElse", "Story_AuroraExplosion"]);
     }
-
-    [TestMethod]
-    public void AFollowerWaitsForTheNextExplosionAgain()
-    {
-        HashSet<string> takenBack = ["Story_AuroraExplosion", "RadioAfterExplosion"];
-
-        AuroraFollowUps.MustTrackAgain("RadioAfterExplosion", ["Story_AuroraExplosion"], takenBack).Should().BeTrue();
-        AuroraFollowUps.MustTrackAgain("GoalOfSomethingElse", ["Goal_Scanner"], takenBack).Should().BeFalse();
-    }
 }

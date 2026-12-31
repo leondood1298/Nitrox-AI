@@ -16,17 +16,12 @@ internal sealed class EntityMetadataUpdateProcessor(Entities entities, EntityMet
     private readonly Entities entities = entities;
     private readonly EntityMetadataManager entityMetadataManager = entityMetadataManager;
 
-    // An update arriving before the entity finished spawning is newer than the spawn's state; the initial sync and a resync spawn without the queue
-    internal static bool MustKeepForSpawn(bool spawningEntities, bool rebuildingBases, bool objectExists, bool awaitingSpawnEnd)
-    {
-        return spawningEntities || rebuildingBases || !objectExists || awaitingSpawnEnd;
-    }
-
     public Task Process(ClientProcessorContext context, EntityMetadataUpdate update)
     {
         bool objectExists = NitroxEntity.TryGetObjectFrom(update.Id, out GameObject gameObject);
         bool rebuildingBases = BuildingHandler.Main && BuildingHandler.Main.Resyncing;
-        if (MustKeepForSpawn(entities.SpawningEntities, rebuildingBases, objectExists, entityMetadataManager.IsAwaitingSpawnEnd(update.Id, update.NewValue)))
+        // An update arriving before the entity finished spawning is newer than the spawn's state; the initial sync and a resync spawn without the queue
+        if (entities.SpawningEntities || rebuildingBases || !objectExists || entityMetadataManager.IsAwaitingSpawnEnd(update.Id, update.NewValue))
         {
             entityMetadataManager.RegisterNewerMetadata(update.Id, update.NewValue);
         }

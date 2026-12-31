@@ -13,7 +13,7 @@ namespace NitroxClient.GameLogic;
 public sealed class CreatureLeashes(SimulationOwnership simulationOwnership, Entities entities)
 {
     // Some creatures move their leash all the time (a Skyray, a Cuddlefish following a player)
-    public const float LEASH_RESEND_DISTANCE = 2f;
+    private const float LEASH_RESEND_DISTANCE = 2f;
 
     private const float LEASH_THROTTLE_SECONDS = 2f;
 
@@ -24,13 +24,6 @@ public sealed class CreatureLeashes(SimulationOwnership simulationOwnership, Ent
     private readonly Dictionary<NitroxId, Vector3> pendingLeashById = [];
     private readonly HashSet<NitroxId> knownSizeIds = [];
 
-    public static bool LeashMovedEnough(float distance) => distance >= LEASH_RESEND_DISTANCE;
-
-    /// <summary>
-    ///     A creature that grows (GrowMixin) or is in an alien containment (scaled by its age) keeps its own size.
-    /// </summary>
-    public static bool TakesSharedSize(bool grows, bool insideWaterPark) => !grows && !insideWaterPark;
-
     public void ApplyReceived(GameObject gameObject, CreatureMetadata metadata)
     {
         if (!gameObject.TryGetComponent(out Creature creature) || !gameObject.TryGetNitroxId(out NitroxId creatureId) || creature is SeaTreader)
@@ -38,7 +31,8 @@ public sealed class CreatureLeashes(SimulationOwnership simulationOwnership, Ent
             return;
         }
         WaterParkCreature waterParkCreature = creature.GetComponent<WaterParkCreature>();
-        if (metadata.HasSize && TakesSharedSize(creature.GetComponent<GrowMixin>(), waterParkCreature && waterParkCreature.IsInsideWaterPark()))
+        // A creature that grows (GrowMixin) or is in an alien containment (scaled by its age) keeps its own size
+        if (metadata.HasSize && !creature.GetComponent<GrowMixin>() && !(waterParkCreature && waterParkCreature.IsInsideWaterPark()))
         {
             knownSizeIds.Add(creatureId);
             // Before Creature.Start this also keeps it from rolling a size of its own
@@ -87,7 +81,7 @@ public sealed class CreatureLeashes(SimulationOwnership simulationOwnership, Ent
     public void OnBehaviourUpdated(Creature creature)
     {
         if (!creature.TryGetNitroxId(out NitroxId creatureId) || creature is SeaTreader || !simulationOwnership.HasAnyLockType(creatureId) ||
-            !knownLeashById.TryGetValue(creatureId, out Vector3 knownLeash) || !LeashMovedEnough(Vector3.Distance(knownLeash, creature.leashPosition)) ||
+            !knownLeashById.TryGetValue(creatureId, out Vector3 knownLeash) || Vector3.Distance(knownLeash, creature.leashPosition) < LEASH_RESEND_DISTANCE ||
             IsDeadOrContained(creature))
         {
             return;

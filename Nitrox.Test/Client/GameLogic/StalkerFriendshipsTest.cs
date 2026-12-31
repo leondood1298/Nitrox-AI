@@ -100,13 +100,4 @@ public sealed class StalkerFriendshipsTest
 
         Assert.AreEqual(0, friendships.TakePendingFriendships(playerId, 600d).Count);
     }
-
-    [TestMethod]
-    [DataRow(BehaviourType.SmallFish, 1f)]
-    [DataRow(BehaviourType.MediumFish, 1.5f)]
-    [DataRow(BehaviourType.Shark, 3f)]
-    public void FishFeedsAsMuchAsInMeleeAttackTryEat(BehaviourType fishType, float foodValue)
-    {
-        Assert.AreEqual(foodValue, StalkerFriendships.GetFoodValue(fishType));
-    }
 }

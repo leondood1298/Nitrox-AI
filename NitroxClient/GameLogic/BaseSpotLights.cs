@@ -20,19 +20,13 @@ public class BaseSpotLights
         this.simulationOwnership = simulationOwnership;
     }
 
-    internal static SpotLightTargeting Decide(bool hasId, bool simulatedLocally)
+    public SpotLightTargeting GetTargeting(BaseSpotLight spotLight)
     {
-        if (!hasId)
+        if (!spotLight.TryGetNitroxId(out NitroxId id))
         {
             return SpotLightTargeting.CHOOSE_LOCALLY;
         }
-        return simulatedLocally ? SpotLightTargeting.CHOOSE_AND_SHARE : SpotLightTargeting.FOLLOW;
-    }
-
-    public SpotLightTargeting GetTargeting(BaseSpotLight spotLight)
-    {
-        bool hasId = spotLight.TryGetNitroxId(out NitroxId id);
-        return Decide(hasId, hasId && simulationOwnership.HasAnyLockType(id));
+        return simulationOwnership.HasAnyLockType(id) ? SpotLightTargeting.CHOOSE_AND_SHARE : SpotLightTargeting.FOLLOW;
     }
 
     public void TargetChosen(BaseSpotLight spotLight, Creature before)

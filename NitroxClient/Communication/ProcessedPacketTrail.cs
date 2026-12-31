@@ -8,7 +8,7 @@ namespace NitroxClient.Communication;
 /// </summary>
 public static class ProcessedPacketTrail
 {
-    public const int CAPACITY = 32;
+    private const int CAPACITY = 32;
 
     private static readonly Queue<(int Frame, string Packet)> trail = new();
 

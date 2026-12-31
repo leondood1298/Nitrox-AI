@@ -16,7 +16,7 @@ namespace NitroxClient.GameLogic;
 public sealed class Bleeders(IPacketSender packetSender, SimulationOwnership simulationOwnership, PlayerManager playerManager)
 {
     // About where it would collide with the body
-    public const float TOUCH_DISTANCE = 1.2f;
+    private const float TOUCH_DISTANCE = 1.2f;
 
     // As in AttachAndSuck.OnCollisionEnter
     private const float REATTACH_DELAY = 4f;
@@ -24,8 +24,6 @@ public sealed class Bleeders(IPacketSender packetSender, SimulationOwnership sim
     private readonly IPacketSender packetSender = packetSender;
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
     private readonly PlayerManager playerManager = playerManager;
-
-    public static bool TouchesBody(float distance) => distance <= TOUCH_DISTANCE;
 
     public bool MayLatchOnHere(AttachAndSuck attachAndSuck)
     {
@@ -49,7 +47,7 @@ public sealed class Bleeders(IPacketSender packetSender, SimulationOwnership sim
         foreach (RemotePlayer remotePlayer in playerManager.GetAll())
         {
             if (!remotePlayer.Body || remotePlayer.Vehicle || !remotePlayer.CanBeAttacked() || !remotePlayer.LiveMixin || !remotePlayer.LiveMixin.IsAlive() ||
-                !TouchesBody(Vector3.Distance(remotePlayer.Body.transform.position, position)))
+                Vector3.Distance(remotePlayer.Body.transform.position, position) > TOUCH_DISTANCE)
             {
                 continue;
             }

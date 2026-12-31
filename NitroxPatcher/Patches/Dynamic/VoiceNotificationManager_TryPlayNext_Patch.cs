@@ -1,5 +1,4 @@
 using System.Reflection;
-using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
@@ -10,7 +9,9 @@ public sealed partial class VoiceNotificationManager_TryPlayNext_Patch : NitroxP
 
     public static void Postfix(VoiceNotificationManager __instance)
     {
-        if (Cyclops.IsVoiceManagerStuck(__instance.ready, __instance.IsInvoking(nameof(VoiceNotificationManager.TryPlayNext))))
+        // TryPlayNext, run 5 s after a voice, returns without making it ready again when the player is not aboard;
+        // every voice that is not forced then stays silent for good
+        if (!__instance.ready && !__instance.IsInvoking(nameof(VoiceNotificationManager.TryPlayNext)))
         {
             __instance.ready = true;
         }
