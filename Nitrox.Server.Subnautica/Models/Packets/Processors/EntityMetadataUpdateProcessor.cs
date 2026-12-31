@@ -335,11 +335,11 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
     ///     A Cyclops' helm controls belong to its pilot, its hull to its simulating player (see <see cref="CyclopsMetadataAuthority" />).
     ///     When the Cyclops is destroyed, the vehicles docked in it go with it, as in the game.
     /// </summary>
-    private async Task ProcessCyclopsMetadataAsync(AuthProcessorContext context, Entity cyclops, CyclopsMetadata requested)
+    private async Task ProcessCyclopsMetadataAsync(AuthProcessorContext context, Entity entity, CyclopsMetadata requested)
     {
-        if (cyclops is not VehicleEntity)
+        if (entity is not VehicleEntity cyclops)
         {
-            logger.ZLogWarningOnce($"Player {context.Sender.Name} tried applying Cyclops metadata to {cyclops.GetType().Name} {cyclops.Id}");
+            logger.ZLogWarningOnce($"Player {context.Sender.Name} tried applying Cyclops metadata to {entity.GetType().Name} {entity.Id}");
             return;
         }
 
@@ -355,6 +355,8 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
 
         if (CyclopsMetadataAuthority.IsNewlyDestroyed(stored, accepted))
         {
+            // A wreck is not saved, and the players who left the game aboard would be lost with it
+            worldEntityManager.MovePlayerChildrenToRoot(cyclops);
             await DestroyDockedVehiclesAsync(context, cyclops);
         }
     }
