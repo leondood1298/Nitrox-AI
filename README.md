@@ -17,31 +17,27 @@
 ## Why Nitrox-AI
 
 - **The whole story, together.** From the Lifepod to the rocket launch: data boxes, Precursor terminals, the cure, the Sunbeam and a launch that waits for everyone aboard.
-- **Tested by playing.** Besides the unit tests, bots played the whole story unattended with up to four players at once, and ran a 2.5-hour session with rejoins and a server restart.
 - **Nothing new to learn.** No new items, modules or content. If it works one way in single player, it works that way here; the few places where several players need a rule are listed [below](#what-works-differently-with-several-players).
 - **A server that checks what it is sent.** It checks every packet's type and size before reading it, decides who may change power, vehicle, Cyclops, plant and creature data, and ties player names to per-world keys.
 - **Windows and Linux downloads.** Every release has zips for Windows x64, Linux x64 and Linux arm64.
-- **Newer than the latest Nitrox release.** Built on the Nitrox 1.9 development code, not the 1.8.1 release.
+- **Newer than the latest Nitrox release.** Built on the development code of Nitrox 1.9, not on the 1.8.1 release.
 
 ## What it syncs that Nitrox doesn't yet
 
-Compared with the code of the latest official release, Nitrox 1.8.1:
+Compared with the development code of Nitrox at the end of December 2026:
 
-| | Nitrox 1.8.1 | Nitrox-AI |
+| | Nitrox | Nitrox-AI |
 |---|---|---|
-| Scanner Rooms: scans, targets and camera drones | not synced | synced |
+| Scanner Rooms: scan targets, found resources and camera drones | not synced | synced |
 | Base power: the charge of solar panels, thermal plants and reactors | not synced | synced |
-| Picture frames | not synced | synced, pictures kept on the server |
-| Creature health and infection | not synced | synced |
+| Picture frames | not synced ([in the works](https://github.com/SubnauticaNitrox/Nitrox/pulls)) | synced, pictures kept on the server |
+| Creature health and infection | not synced (partly in the works) | synced |
 | Water filtration machines and spotlights | not synced | synced |
-| The Precursor gun's terminal and bulkhead doors | not synced | synced |
-| Fires | shown to others, gone after a rejoin | kept, with regrowth |
-| Cyclops damage points | shown to others, not kept | kept, with part-finished repairs |
-| Vehicle damage | only from what the vehicle's own player simulates | from any creature or player, shown to everyone |
-| Blueprints from data boxes and story goals | partly | synced |
 | Packet type and size checks before reading, names tied to keys | no | yes |
 
-Farming, containments, eggs, the radio and the Sunbeam already sync in Nitrox 1.8.1; here they got fixes for cases where two players act at once or a player joins later. The full list of changes is in the [release notes](https://github.com/leondood1298/Nitrox-AI/releases).
+**Already in Nitrox's development code, and coming with its next release:** fires and Cyclops damage (by SpaceMonkeyy86), the Precursor gun (misterbubb), bulkhead doors and supply crates (Bricklou, misterbubb), and the reworked movement and battery sync (tornac1234). This fork uses their code for these. It also carries work from pull requests that are still open there: creature damage and deaths by sear0M and base leaks by SmokerDoker.
+
+Farming, containments, eggs, blueprints, the radio and the Sunbeam sync in Nitrox too; here they got fixes for cases where two players act at once or a player joins later. Fixes that stand on their own are offered to Nitrox, and several are part of it by now. The full list of changes is in the [release notes](https://github.com/leondood1298/Nitrox-AI/releases).
 
 ## What works differently with several players
 
@@ -65,12 +61,13 @@ If you want new co-op mechanics or new content, other forks of Nitrox add those.
 2. Download the zip for your system from the [latest release](https://github.com/leondood1298/Nitrox-AI/releases/latest) and unpack it outside your game folder.
 3. Start `Nitrox.Launcher`. Installing, hosting and joining work as in Nitrox, so the [Nitrox setup guide](https://nitrox.rux.gg/wizard) applies.
 
-Every player and the server need the same Nitrox-AI build. It cannot connect to official Nitrox, and official Nitrox cannot connect to it. Worlds saved with official Nitrox may not load, so back up your saves first.
+Every player and the server need the same Nitrox-AI build. It cannot connect to official Nitrox, and official Nitrox cannot connect to it. **Worlds saved with official Nitrox cannot be opened here**: start a new one.
 
 ## Known limits
 
-- Most testing was done by bots on Windows. Looks, sounds and animations as other players see them were checked less than the sync itself.
+- Testing was done on Windows. Looks, sounds and animations as other players see them were checked less than the sync itself.
 - The Linux downloads are built for every release but were not run in our tests.
+- Joining through a Discord invite is off until the server's owner turns on `AllowDiscordInvites`, because an invite gives the server's address away.
 - Each release's notes list its known issues.
 
 ## Problems, bugs and issues
