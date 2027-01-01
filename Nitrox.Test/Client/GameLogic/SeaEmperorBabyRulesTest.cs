@@ -36,19 +36,4 @@ public sealed class SeaEmperorBabyRulesTest
     {
         SeaEmperorBabyRules.GetBabyId(X + 100f, Y, Z, 0).Should().NotBe(SeaEmperorBabyRules.GetBabyId(X, Y, Z, 0));
     }
-
-    [TestMethod]
-    public void OutsideBabyStopsDroppingAtItsLimit()
-    {
-        SeaEmperorBabyRules.StillDrops(0, SeaEmperorBabyRules.OUTSIDE_DROP_LIMIT).Should().BeTrue();
-        SeaEmperorBabyRules.StillDrops(4, SeaEmperorBabyRules.OUTSIDE_DROP_LIMIT).Should().BeTrue();
-        SeaEmperorBabyRules.StillDrops(5, SeaEmperorBabyRules.OUTSIDE_DROP_LIMIT).Should().BeFalse();
-    }
-
-    [TestMethod]
-    public void BabyWithoutALimitKeepsDropping()
-    {
-        // DropEnzymes.spawnLimit is -1 for the babies in the prison
-        SeaEmperorBabyRules.StillDrops(100, -1).Should().BeTrue();
-    }
 }

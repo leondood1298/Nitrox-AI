@@ -39,37 +39,27 @@ public sealed class BasePowerConsumptionForwarder(IPacketSender packetSender, Si
         }
     }
 
-    // A relay drains its sources in an order that differs per client (PowerSource.Start connects after a random delay)
-    public static SharedConsumerDraw GetSharedConsumerDraw(bool hasId, bool simulatedLocally)
-    {
-        if (!hasId)
-        {
-            return SharedConsumerDraw.LOCAL_ONLY;
-        }
-        return simulatedLocally ? SharedConsumerDraw.DRAW_AND_REPORT : SharedConsumerDraw.NONE;
-    }
-
+    // Only the client simulating the consumer draws: a relay drains its sources in an order that differs per client
+    // (PowerSource.Start connects after a random delay)
     public bool ConsumeEnergy(Component consumer, IPowerInterface powerInterface, float amount, out float amountConsumed)
     {
-        NitroxId consumerId = null;
-        bool hasId = consumer && consumer.TryGetNitroxId(out consumerId);
-        switch (GetSharedConsumerDraw(hasId, hasId && simulationOwnership.HasAnyLockType(consumerId)))
+        if (!consumer || !consumer.TryGetNitroxId(out NitroxId consumerId))
         {
-            case SharedConsumerDraw.DRAW_AND_REPORT:
-                EnterConsumer();
-                try
-                {
-                    return PowerSystem.ConsumeEnergy(powerInterface, amount, out amountConsumed);
-                }
-                finally
-                {
-                    ExitConsumer();
-                }
-            case SharedConsumerDraw.NONE:
-                amountConsumed = 0f;
-                return false;
-            default:
-                return PowerSystem.ConsumeEnergy(powerInterface, amount, out amountConsumed);
+            return PowerSystem.ConsumeEnergy(powerInterface, amount, out amountConsumed);
+        }
+        if (!simulationOwnership.HasAnyLockType(consumerId))
+        {
+            amountConsumed = 0f;
+            return false;
+        }
+        EnterConsumer();
+        try
+        {
+            return PowerSystem.ConsumeEnergy(powerInterface, amount, out amountConsumed);
+        }
+        finally
+        {
+            ExitConsumer();
         }
     }
 

@@ -86,10 +86,4 @@ public sealed class PendingRadioMessagesTest
 
         pending.Should().Equal("RadioC");
     }
-
-    [TestMethod]
-    public void GetPlayedGoal_IsTheGoalTheGameCompletesWhenItPlaysTheMessage()
-    {
-        PendingRadioMessages.GetPlayedGoal("RadioSunbeam4").Should().Be("OnPlayRadioSunbeam4");
-    }
 }

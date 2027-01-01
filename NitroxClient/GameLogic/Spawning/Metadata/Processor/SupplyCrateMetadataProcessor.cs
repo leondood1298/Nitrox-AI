@@ -29,8 +29,8 @@ public class SupplyCrateMetadataProcessor : EntityMetadataProcessor<SupplyCrateM
         }
 
         Animation animation = crate.GetComponentInChildren<Animation>();
-        bool initialSyncCompleted = Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted;
-        if (animation && IsOpenedInSight(initialSyncCompleted, Resolve<Entities>().SpawningEntities))
+        // Only a crate opened in front of a player who already plays shows and plays the opening
+        if (animation && Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted && !Resolve<Entities>().SpawningEntities)
         {
             using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
             {
@@ -49,11 +49,5 @@ public class SupplyCrateMetadataProcessor : EntityMetadataProcessor<SupplyCrateM
         {
             animation.Play(crate.snapOpenOnLoad);
         }
-    }
-
-    // Only a crate opened in front of a player who already plays shows and plays the opening
-    internal static bool IsOpenedInSight(bool initialSyncCompleted, bool spawningEntities)
-    {
-        return initialSyncCompleted && !spawningEntities;
     }
 }

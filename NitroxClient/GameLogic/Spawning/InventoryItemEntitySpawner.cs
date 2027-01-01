@@ -130,7 +130,7 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
                     inventoryItem.isEnabled = false;
 
                     Planter.PlantSlot slot = planter.GetSlotByID(metadata.SlotID);
-                    if (slot == null || Planters.CanTakeSlot(slot.isOccupied, slot.plantable == plantable))
+                    if (slot == null || !slot.isOccupied || slot.plantable == plantable)
                     {
                         Plant(planter, plantable, metadata.SlotID, metadata);
                         return;

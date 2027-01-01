@@ -43,7 +43,8 @@ public class PowerSourceMetadataProcessor : EntityMetadataProcessor<PowerSourceM
             Resolve<BasePowerClientDiagnostics>().RecordSourceApply(sourceId, metadata, objectFound, initialSyncCompleted, waitScreenWaiting, "metadata");
             return;
         }
-        if (sourceId != null && BasePowerSources.IsAnswerToRefusedState(Resolve<SimulationOwnership>().HasAnyLockType(sourceId), !BasePowerSources.IsRebuildingBases()))
+        // The simulating client is only sent its source's state when the server refused its own
+        if (sourceId != null && Resolve<SimulationOwnership>().HasAnyLockType(sourceId) && !BasePowerSources.IsRebuildingBases())
         {
             Resolve<BasePowerClientDiagnostics>().RecordSourceRejected(sourceId, metadata, "server_restored_stored_state");
         }

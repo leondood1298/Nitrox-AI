@@ -46,7 +46,7 @@ public sealed partial class FireExtinguisherHolder_TryStoreTank_Patch : NitroxPa
         bool hasTankId = pickupable.TryGetIdOrWarn(out NitroxId pickupableId);
         if (holder.TryGetIdOrWarn(out NitroxId holderId))
         {
-            // The next taking of this holder is named after this tank (see FireExtinguisherHolders.TankToken)
+            // The next taking of this holder is named after this tank
             Resolve<FireExtinguisherHolders>().SetStoredTank(holderId, hasTankId ? pickupableId : null);
             Resolve<Entities>().EntityMetadataChanged(holder, holderId);
         }

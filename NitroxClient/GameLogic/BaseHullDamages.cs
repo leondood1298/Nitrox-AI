@@ -13,19 +13,6 @@ namespace NitroxClient.GameLogic;
 /// </summary>
 public sealed class BaseHullDamages(SimulationOwnership simulationOwnership, LiveMixinManager liveMixinManager, Entities entities, CreatureHealthManager creatureHealthManager)
 {
-    /// <summary>
-    ///     A hit only we deal counts here; a hit every client deals on its own copy (crush depth, an explosion) counts on the client simulating the base.
-    /// </summary>
-    public static bool CountsHere(bool baseHeldHere, CreatureHealthManager.HitSource source)
-    {
-        return source switch
-        {
-            CreatureHealthManager.HitSource.Local => true,
-            CreatureHealthManager.HitSource.World => baseHeldHere,
-            _ => false
-        };
-    }
-
     public bool TakesDamageHere(LiveMixin cell, GameObject dealer, DamageType type)
     {
         // A remote client's hit being applied
@@ -38,7 +25,10 @@ public sealed class BaseHullDamages(SimulationOwnership simulationOwnership, Liv
         {
             return true;
         }
-        return CountsHere(simulationOwnership.HasAnyLockType(baseId), creatureHealthManager.GetHitSource(dealer, type));
+        // A hit only we deal counts here; a hit every client deals on its own copy (crush depth, an explosion) counts on the client simulating the base
+        CreatureHealthManager.HitSource source = creatureHealthManager.GetHitSource(dealer, type);
+        return source == CreatureHealthManager.HitSource.Local ||
+               (source == CreatureHealthManager.HitSource.World && simulationOwnership.HasAnyLockType(baseId));
     }
 
     public void Report(LiveMixin cell)

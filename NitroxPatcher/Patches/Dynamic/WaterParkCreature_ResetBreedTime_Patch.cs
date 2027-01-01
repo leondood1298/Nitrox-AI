@@ -20,11 +20,8 @@ public sealed partial class WaterParkCreature_ResetBreedTime_Patch : NitroxPatch
             return;
         }
 
-        SimulationOwnership simulationOwnership = Resolve<SimulationOwnership>();
-        bool decidesHere = __instance.currentWaterPark.TryGetNitroxId(out NitroxId waterParkId) ?
-                               ContainmentRules.DecidesHere(true, simulationOwnership.HasAnyLockType(waterParkId)) :
-                               simulationOwnership.HasAnyLockType(creatureId);
-        if (!decidesHere)
+        NitroxId simulatedId = __instance.currentWaterPark.TryGetNitroxId(out NitroxId waterParkId) ? waterParkId : creatureId;
+        if (!Resolve<SimulationOwnership>().HasAnyLockType(simulatedId))
         {
             return;
         }

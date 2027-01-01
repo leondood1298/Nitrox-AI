@@ -18,11 +18,6 @@ public sealed class CreatureBites(IPacketSender packetSender, SimulationOwnershi
     private readonly IPacketSender packetSender = packetSender;
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
 
-    public static bool MayBiteHere(bool localPlayerSimulatesCreature, bool movedByAnotherPlayer)
-    {
-        return localPlayerSimulatesCreature || !movedByAnotherPlayer;
-    }
-
     public bool MayBite(Creature creature)
     {
         if (!creature || !creature.TryGetNitroxId(out NitroxId creatureId))
@@ -30,8 +25,8 @@ public sealed class CreatureBites(IPacketSender packetSender, SimulationOwnershi
             return true;
         }
         // A creature that stays still sends no position, so its copy may have no RemotelyControlled while another player simulates it
-        return MayBiteHere(simulationOwnership.HasAnyLockType(creatureId),
-                           creature.GetComponent<RemotelyControlled>() || simulationOwnership.IsSimulatedByAnotherPlayer(creatureId));
+        return simulationOwnership.HasAnyLockType(creatureId) ||
+               (!creature.GetComponent<RemotelyControlled>() && !simulationOwnership.IsSimulatedByAnotherPlayer(creatureId));
     }
 
     public bool MayBite(MeleeAttack meleeAttack) => MayBite(meleeAttack.creature);

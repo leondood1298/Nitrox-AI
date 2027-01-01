@@ -89,7 +89,7 @@ namespace NitroxClient.MonoBehaviours
                 if (entity.Id != null &&
                     UniqueIdentifier.identifiers.TryGetValue(entity.Id.ToString(),
                         out UniqueIdentifier registeredIdentifier) &&
-                    IsRegistrationOwner(registeredIdentifier, gameObject.GetComponent<UniqueIdentifier>()))
+                    ReferenceEquals(registeredIdentifier, gameObject.GetComponent<UniqueIdentifier>()))
                 {
                     UniqueIdentifier.identifiers.Remove(entity.Id.ToString());
                 }
@@ -108,7 +108,7 @@ namespace NitroxClient.MonoBehaviours
                 if (!string.IsNullOrEmpty(uniqueIdentifier.id) &&
                     UniqueIdentifier.identifiers.TryGetValue(uniqueIdentifier.id,
                         out UniqueIdentifier registeredIdentifier) &&
-                    IsRegistrationOwner(registeredIdentifier, uniqueIdentifier))
+                    ReferenceEquals(registeredIdentifier, uniqueIdentifier))
                 {
                     UniqueIdentifier.identifiers.Remove(uniqueIdentifier.id);
                 }
@@ -172,7 +172,7 @@ namespace NitroxClient.MonoBehaviours
                     if (!string.IsNullOrEmpty(uniqueIdentifier.id) &&
                         UniqueIdentifier.identifiers.TryGetValue(uniqueIdentifier.id,
                             out UniqueIdentifier registeredIdentifier) &&
-                        IsRegistrationOwner(registeredIdentifier, uniqueIdentifier))
+                        ReferenceEquals(registeredIdentifier, uniqueIdentifier))
                     {
                         uniqueIdentifier.Unregister();
                     }
@@ -181,21 +181,13 @@ namespace NitroxClient.MonoBehaviours
             }
         }
 
-        internal static bool IsRegistrationOwner<T>(T registered, T candidate) where T : class =>
-            ReferenceEquals(registered, candidate);
-
-        internal static bool CanClaimRegistration(bool hasLiveRegistration, bool registrationOwnedByCandidate) =>
-            !hasLiveRegistration || registrationOwnedByCandidate;
-
         private void RegisterCurrentIdentityIfAvailable()
         {
             if (Id == null)
             {
                 return;
             }
-            bool hasLiveRegistration = gameObjectsById.TryGetValue(Id, out GameObject registeredObject) &&
-                                       registeredObject;
-            if (CanClaimRegistration(hasLiveRegistration, registeredObject == gameObject))
+            if (!gameObjectsById.TryGetValue(Id, out GameObject registeredObject) || !registeredObject || registeredObject == gameObject)
             {
                 gameObjectsById[Id] = gameObject;
             }

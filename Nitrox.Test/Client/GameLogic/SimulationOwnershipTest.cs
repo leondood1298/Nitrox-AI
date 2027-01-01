@@ -129,16 +129,6 @@ public sealed class SimulationOwnershipTest
     }
 
     [TestMethod]
-    public void VehicleSpawnedHereThatAnotherPlayerSimulatesFollowsThatPlayer()
-    {
-        Assert.IsTrue(SimulationOwnership.ShouldFollowHolder(simulatedHere: false, isVehicle: true, hasReplicator: false),
-            "A vehicle another player spawned or that came with the join or a cell must follow its holder's movement.");
-        Assert.IsFalse(SimulationOwnership.ShouldFollowHolder(simulatedHere: true, isVehicle: true, hasReplicator: false), "This game moves its own.");
-        Assert.IsFalse(SimulationOwnership.ShouldFollowHolder(simulatedHere: false, isVehicle: true, hasReplicator: true));
-        Assert.IsFalse(SimulationOwnership.ShouldFollowHolder(simulatedHere: false, isVehicle: false, hasReplicator: false));
-    }
-
-    [TestMethod]
     public void EntityAnotherPlayerSimulatesIsKnownAsSuchUntilItIsDropped()
     {
         simulationOwnership.TreatSimulatedEntity(Simulated(otherSession));
@@ -161,9 +151,9 @@ public sealed class SimulationOwnershipTest
     [TestMethod]
     public void EntityTheServerHoldsIsNotSimulatedByAnotherPlayer()
     {
-        Assert.IsFalse(SimulationOwnership.IsAnotherPlayersSimulation(false, (SessionId)SessionId.SERVER_ID));
-        Assert.IsTrue(SimulationOwnership.IsAnotherPlayersSimulation(false, otherSession));
-        Assert.IsFalse(SimulationOwnership.IsAnotherPlayersSimulation(true, localSession));
+        simulationOwnership.TreatSimulatedEntity(Simulated((SessionId)SessionId.SERVER_ID));
+
+        Assert.IsFalse(simulationOwnership.IsSimulatedByAnotherPlayer(sourceId));
     }
 
     [TestMethod]

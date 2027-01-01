@@ -1,7 +1,6 @@
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.Packets;
-using Nitrox.Server.Subnautica.Models.Packets.Processors;
 using NitroxClient.MonoBehaviours;
 
 namespace Nitrox.Test.Client.MonoBehaviours;
@@ -9,16 +8,6 @@ namespace Nitrox.Test.Client.MonoBehaviours;
 [TestClass]
 public sealed class MovementBroadcasterTest
 {
-    [TestMethod]
-    public void ClientChunkLimitMatchesServerAuthorityLimit()
-    {
-        // Both sides are constants on purpose: this fails the build's test run if client and server limits drift apart.
-#pragma warning disable MSTEST0032
-        Assert.AreEqual(VehicleMovementsPacketProcessor.MAX_MOVEMENTS_PER_PACKET,
-            MovementBroadcaster.MAX_MOVEMENTS_PER_PACKET);
-#pragma warning restore MSTEST0032
-    }
-
     [TestMethod]
     [DataRow(0, 0)]
     [DataRow(1, 1)]

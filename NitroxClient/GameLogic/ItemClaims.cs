@@ -29,12 +29,7 @@ public class ItemClaims
 
         string itemName = Language.main.Get(claim.TechType.ToUnity().AsString());
         string template = Language.main.Get(claim.Reserved ? "Nitrox_ItemReservedForCrafter" : "Nitrox_ItemTakenFirst");
-        ErrorMessage.AddMessage(FormatMessage(template, claim.WinnerName, itemName));
-    }
-
-    internal static string FormatMessage(string template, string playerName, string itemName)
-    {
-        return template.Replace("{PLAYER}", playerName).Replace("{ITEM}", itemName);
+        ErrorMessage.AddMessage(template.Replace("{PLAYER}", claim.WinnerName).Replace("{ITEM}", itemName));
     }
 
     private void RemoveMadeItem(NitroxId itemId)

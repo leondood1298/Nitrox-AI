@@ -70,10 +70,6 @@ public sealed class FiltrationMachines(IPacketSender packetSender, SimulationOwn
     // The game counts a running timer down to zero and stops it in the same update
     private static bool IsRunning(float timeRemaining) => timeRemaining > 0f;
 
-    public static bool FollowsHere(bool hasId, bool simulatedLocally, bool rebuildingBases, bool finishedLoading) => hasId && !simulatedLocally && !rebuildingBases && finishedLoading;
-
-    public static bool MayFollow(int updatesSinceReport) => updatesSinceReport < FOLLOW_UPDATES_WITHOUT_REPORT;
-
     // As FiltrationMachine.UpdateFiltering moves it, but held at FOLLOW_FLOOR so nothing is made
     public static float FollowTimer(float timeRemaining, float step)
     {
@@ -89,7 +85,7 @@ public sealed class FiltrationMachines(IPacketSender packetSender, SimulationOwn
     internal bool TryCountFollowedUpdate(NitroxId machineId)
     {
         int updates = updatesSinceReportByMachine.TryGetValue(machineId, out int counted) ? counted : 0;
-        if (!MayFollow(updates))
+        if (updates >= FOLLOW_UPDATES_WITHOUT_REPORT)
         {
             return false;
         }
@@ -138,7 +134,7 @@ public sealed class FiltrationMachines(IPacketSender packetSender, SimulationOwn
         // Taking the machine over later then sends its state at once
         lastBroadcastByMachine.Remove(machineId);
         lastUpdateByMachine.Remove(machineId);
-        if (FollowsHere(hasId, simulatedLocally, rebuildingBases, loaded))
+        if (hasId && !simulatedLocally && !rebuildingBases && loaded)
         {
             Follow(machine, machineId);
         }

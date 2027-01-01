@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using Nitrox.Model.DataStructures.GameLogic;
 using NitroxClient.GameLogic;
-using NitroxClient.GameLogic.HUD;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -21,6 +20,8 @@ public class RemotePlayerVitals : MonoBehaviour
     private static readonly Color WATER_BAR_BORDER_COLOR = new(0.227f, 0.949f, 0.969f, 1.0f);
     // The canvas turns about the middle of the bars; about the feet it would swing the bars around
     private const float CANVAS_HEIGHT = 0.29f;
+
+    private const float BARS_VISIBLE_DISTANCE = 30f;
 
     // After the game's transparent effects, so clouds and particles do not hide the bars
     private const int OVERLAY_RENDER_QUEUE = 4000;
@@ -73,8 +74,9 @@ public class RemotePlayerVitals : MonoBehaviour
         EnsureBars();
         Camera camera = Camera.main;
         float distance = camera ? Vector3.Distance(camera.transform.position, transform.position) : 0f;
-        bool healthAndOxygen = RemotePlayerVitalsRules.ShowsHealthAndOxygen(gameMode, distance);
-        bool foodAndWater = RemotePlayerVitalsRules.ShowsFoodAndWater(gameMode, distance);
+        // Only near the player, and only the bars their game mode uses
+        bool healthAndOxygen = gameMode != SubnauticaGameMode.CREATIVE && distance <= BARS_VISIBLE_DISTANCE;
+        bool foodAndWater = gameMode is SubnauticaGameMode.SURVIVAL or SubnauticaGameMode.HARDCORE && distance <= BARS_VISIBLE_DISTANCE;
         if (!force && healthAndOxygen == showsHealthAndOxygen && foodAndWater == showsFoodAndWater)
         {
             return;

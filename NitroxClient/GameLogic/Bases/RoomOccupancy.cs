@@ -25,9 +25,7 @@ public class RoomOccupancy(PlayerManager playerManager)
         }
         foreach (Vector3 position in PlayerPositions())
         {
-            Int3 cell = deconstructable.deconstructedBase.WorldToGrid(position);
-            Int3.Bounds bounds = deconstructable.bounds;
-            if (IsWithin(cell.x, cell.y, cell.z, bounds.mins.x, bounds.mins.y, bounds.mins.z, bounds.maxs.x, bounds.maxs.y, bounds.maxs.z))
+            if (deconstructable.bounds.Contains(deconstructable.deconstructedBase.WorldToGrid(position)))
             {
                 result = false;
                 reason = Language.main.Get("PlayerObstacle");
@@ -50,7 +48,4 @@ public class RoomOccupancy(PlayerManager playerManager)
             }
         }
     }
-
-    internal static bool IsWithin(int x, int y, int z, int minX, int minY, int minZ, int maxX, int maxY, int maxZ) =>
-        x >= minX && x <= maxX && y >= minY && y <= maxY && z >= minZ && z <= maxZ;
 }

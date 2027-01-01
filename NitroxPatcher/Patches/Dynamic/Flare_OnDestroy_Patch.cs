@@ -7,8 +7,9 @@ using Nitrox.Model.Subnautica.Packets;
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Broadcasts the destruction of a flare that burnt out, if the local player simulates it. Any other destruction of
-///     the object (its cell unloading, the game quitting) leaves the flare in the world: see <see cref="FlareBurnout" />.
+///     Broadcasts the destruction of a flare that burnt out, if the local player simulates it. The game destroys a flare
+///     itself only in Flare.Update, once a lit flare's energy is down to 0; any other destruction of the object (its cell
+///     unloading, the game quitting) leaves the flare in the world.
 /// </summary>
 public sealed partial class Flare_OnDestroy_Patch : NitroxPatch, IDynamicPatch
 {
@@ -16,8 +17,7 @@ public sealed partial class Flare_OnDestroy_Patch : NitroxPatch, IDynamicPatch
 
     public static void Prefix(Flare __instance)
     {
-        if (__instance.TryGetNitroxId(out NitroxId flareId) &&
-            FlareBurnout.ReportsDestroyed(__instance.energyLeft, Resolve<SimulationOwnership>().HasAnyLockType(flareId)))
+        if (__instance.energyLeft <= 0f && __instance.TryGetNitroxId(out NitroxId flareId) && Resolve<SimulationOwnership>().HasAnyLockType(flareId))
         {
             Resolve<IPacketSender>().Send(new EntityDestroyed(flareId));
         }

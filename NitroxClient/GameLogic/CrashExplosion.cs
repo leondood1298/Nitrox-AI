@@ -9,9 +9,6 @@ namespace NitroxClient.GameLogic;
 /// </summary>
 public static class CrashExplosion
 {
-    // A fish without an id explodes on every client and keeps its hits local
-    public static bool IsAttackOfThisGame(bool detonatesHere, bool hasId) => detonatesHere && hasId;
-
     public static void ShowOnCopy(Crash crash)
     {
         // The copy lags behind: explode where the simulating client last had the fish

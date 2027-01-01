@@ -24,7 +24,8 @@ public class PlayerMovementBroadcaster : MonoBehaviour
     {
         // TODO: Replace this temporary fix. Mostly prevents server console being spammed with warnings when a client is in the queue.
         // There should be a way to block all packets from being sent when in the join queue or during initial sync.
-        if (!IsInSession(Multiplayer.Main.InitialSyncCompleted, localPlayer.SessionId.HasValue))
+        // A kicked client stays in the world behind its message with no session
+        if (!Multiplayer.Main.InitialSyncCompleted || !localPlayer.SessionId.HasValue)
         {
             return;
         }
@@ -71,9 +72,6 @@ public class PlayerMovementBroadcaster : MonoBehaviour
         }
         localPlayer.BroadcastLocation(currentPosition, playerVelocity, bodyRotation, aimingRotation);
     }
-
-    // A kicked client stays in the world behind its message with no session
-    internal static bool IsInSession(bool initialSyncCompleted, bool hasSessionId) => initialSyncCompleted && hasSessionId;
 
     private bool BroadcastPlayerInCyclopsMovement()
     {

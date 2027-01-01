@@ -9,7 +9,7 @@ namespace NitroxClient.GameLogic;
 /// </summary>
 public static class SlotSwapGuard
 {
-    public const float SWAP_GUARD_SECONDS = 1f;
+    private const float SWAP_GUARD_SECONDS = 1f;
 
     public static void MarkArrived(GameObject item)
     {
@@ -22,17 +22,12 @@ public static class SlotSwapGuard
         {
             return false;
         }
-        if (!RefusesSwap(arrival.ArrivedAt, Time.unscaledTime))
+        if (Time.unscaledTime - arrival.ArrivedAt >= SWAP_GUARD_SECONDS)
         {
             return false;
         }
         string itemName = Language.main.Get(occupant.item.GetTechType().AsString());
         ErrorMessage.AddMessage(Language.main.Get("Nitrox_SlotTakenFirst").Replace("{ITEM}", itemName));
         return true;
-    }
-
-    public static bool RefusesSwap(float? arrivedAt, float now)
-    {
-        return arrivedAt is { } at && now >= at && now - at < SWAP_GUARD_SECONDS;
     }
 }

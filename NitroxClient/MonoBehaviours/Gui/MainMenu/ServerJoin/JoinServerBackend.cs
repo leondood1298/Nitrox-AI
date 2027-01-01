@@ -56,7 +56,8 @@ public static class JoinServerBackend
 
         preferencesManager.SetPreference(serverIp, new PlayerPreference(playerName, playerColor));
 
-        Optional<string> opPassword = JoinPassword.ToSend(multiplayerSession.SessionPolicy.RequiresServerPassword, MainMenuEnterPasswordPanel.LastEnteredPassword);
+        // A password typed for another server must never reach this one
+        Optional<string> opPassword = multiplayerSession.SessionPolicy.RequiresServerPassword ? MainMenuEnterPasswordPanel.LastEnteredPassword : Optional.Empty;
         IMultiplayerSession session = multiplayerSession;
         MultiplayerSessionPolicy policy = session.SessionPolicy;
         int provingAttempt = attempt;

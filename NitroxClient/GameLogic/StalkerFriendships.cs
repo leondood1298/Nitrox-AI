@@ -105,7 +105,13 @@ public sealed class StalkerFriendships
             return;
         }
         bool heroPeeper = fish.TryGetComponent(out Peeper peeper) && peeper.isHero;
-        packetSender.Send(new StalkerFedByPlayer(stalkerId, playerId, GetFoodValue(CreatureData.GetBehaviourType(fish)), heroPeeper));
+        float foodValue = CreatureData.GetBehaviourType(fish) switch
+        {
+            BehaviourType.MediumFish => MEDIUM_FISH_FOOD,
+            BehaviourType.Shark => SHARK_FOOD,
+            _ => 1f
+        };
+        packetSender.Send(new StalkerFedByPlayer(stalkerId, playerId, foodValue, heroPeeper));
     }
 
     /// <summary>
@@ -151,16 +157,6 @@ public sealed class StalkerFriendships
         smell.owner = playerBody;
         smell.strength = strength;
         smell.falloff = falloff;
-    }
-
-    internal static float GetFoodValue(BehaviourType fishType)
-    {
-        return fishType switch
-        {
-            BehaviourType.MediumFish => MEDIUM_FISH_FOOD,
-            BehaviourType.Shark => SHARK_FOOD,
-            _ => 1f
-        };
     }
 
     internal void RememberPendingFriend(NitroxId stalkerId, NitroxId friendId, double friendshipEndTime)

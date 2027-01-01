@@ -12,6 +12,8 @@ public class RemotePlayerSounds : MonoBehaviour
 {
     private const string SEAGLIDE_RPM_SOUND_PATH = "event:/sub/seamoth/seaglide_loop_rpm";
     private const float FALLBACK_RADIUS = 10f;
+    private const float SURFACE_LEVEL = 0f;
+    private const float SPLASH_INTERVAL = 1f;
 
     private RemotePlayer remotePlayer;
     private string splashSoundPath;
@@ -49,7 +51,8 @@ public class RemotePlayerSounds : MonoBehaviour
         }
         float y = transform.position.y;
         bool inside = remotePlayer.SubRoot || remotePlayer.Vehicle || remotePlayer.EscapePod;
-        if (!string.IsNullOrEmpty(splashSoundPath) && RemotePlayerSoundRules.ShouldSplash(previousY, y, inside, Time.time - lastSplashTime))
+        bool crossedSurface = (previousY < SURFACE_LEVEL) != (y < SURFACE_LEVEL);
+        if (!string.IsNullOrEmpty(splashSoundPath) && !inside && crossedSurface && Time.time - lastSplashTime >= SPLASH_INTERVAL)
         {
             lastSplashTime = Time.time;
             FMODEmitterController.PlayEventOneShot(splashSoundPath, splashRadius, transform.position);

@@ -15,7 +15,8 @@ public static class PickablePlants
         {
             return;
         }
-        PickPrefab[] parts = plant.GetComponentsInChildren<PickPrefab>(true).Where(part => IsTrackedPart(part.destroyOnPicked)).ToArray();
+        // A part that destroys itself when picked is removed with its object instead (PickPrefab_SetPickedState_Patch)
+        PickPrefab[] parts = plant.GetComponentsInChildren<PickPrefab>(true).Where(part => !part.destroyOnPicked).ToArray();
         if (parts.Length == 0)
         {
             return;
@@ -26,7 +27,4 @@ public static class PickablePlants
         fruitPlant.timeNextFruit = -1;
         fruitPlant.fruits = parts;
     }
-
-    // A part that destroys itself when picked is removed with its object instead (PickPrefab_SetPickedState_Patch).
-    public static bool IsTrackedPart(bool destroyOnPicked) => !destroyOnPicked;
 }

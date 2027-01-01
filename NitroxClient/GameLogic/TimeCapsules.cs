@@ -198,14 +198,9 @@ public class TimeCapsules
         {
             return false;
         }
-        complete = IsReady(rocketCapsule.HasText, capsule.hasImage, rocketCapsule.HasItems);
+        // As PlayerTimeCapsule.IsValid
+        complete = rocketCapsule.HasText && capsule.hasImage && rocketCapsule.HasItems;
         return true;
-    }
-
-    // As PlayerTimeCapsule.IsValid
-    internal static bool IsReady(bool hasText, bool hasImage, bool hasItems)
-    {
-        return hasText && hasImage && hasItems;
     }
 
     /// <returns>The capsule's object, or null when there is none or it is another rocket's already.</returns>
@@ -219,7 +214,7 @@ public class TimeCapsules
         }
 
         capsule.TryGetNitroxId(out NitroxId? boundId);
-        if (!CanTakeCapsule(boundId, capsuleId))
+        if (boundId != null && !boundId.Equals(capsuleId))
         {
             Log.Warn($"[{nameof(TimeCapsules)}] The time capsule already belongs to the rocket capsule {boundId}; the capsule {capsuleId} of another rocket is not shown");
             return null;
@@ -227,11 +222,6 @@ public class TimeCapsules
 
         NitroxEntity.SetNewId(capsule.gameObject, capsuleId);
         return capsule.gameObject;
-    }
-
-    internal static bool CanTakeCapsule(NitroxId? boundId, NitroxId capsuleId)
-    {
-        return boundId == null || boundId.Equals(capsuleId);
     }
 
     public void BroadcastText(string text)

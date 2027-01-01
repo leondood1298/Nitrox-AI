@@ -14,7 +14,8 @@ public sealed partial class Crash_Detonate_Patch : NitroxPatch, IDynamicPatch
     public static bool Prefix(Crash __instance, out bool __state)
     {
         bool detonates = Resolve<CreatureEffects>().MayDetonate(__instance);
-        __state = CrashExplosion.IsAttackOfThisGame(detonates, __instance.TryGetNitroxId(out _));
+        // A fish without an id explodes on every client and keeps its hits local
+        __state = detonates && __instance.TryGetNitroxId(out _);
         if (__state)
         {
             Resolve<CreatureHealthManager>().LocalAttackCount++;

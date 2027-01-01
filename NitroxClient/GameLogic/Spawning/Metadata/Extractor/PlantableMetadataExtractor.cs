@@ -14,8 +14,9 @@ public class PlantableMetadataExtractor(FruitPlantMetadataExtractor fruitPlantMe
 
     public PlantableMetadata Extract(Plantable plantable, FruitPlant changedFruitPlant)
     {
-        // An entity has one metadata slot: a plantable food that is carried keeps its decay there (EatableMetadata)
-        if (!HasStateToKeep(plantable.currentPlanter))
+        // An entity has one metadata slot: a plantable food that is carried keeps its decay there (EatableMetadata).
+        // Plantable.OnProtoSerialize also stores the age only while planted.
+        if (!plantable.currentPlanter)
         {
             return null;
         }
@@ -42,7 +43,4 @@ public class PlantableMetadataExtractor(FruitPlantMetadataExtractor fruitPlantMe
 
         return metadata;
     }
-
-    // Like Plantable.OnProtoSerialize, which stores the age only while planted
-    public static bool HasStateToKeep(bool isInPlanter) => isInPlanter;
 }

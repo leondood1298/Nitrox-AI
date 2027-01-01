@@ -43,11 +43,8 @@ internal sealed partial class SubRoot_OnTakeDamage_Patch : NitroxPatch, IDynamic
             Resolve<Cyclops>().BroadcastHit(id, __instance, damageInfo);
         }
         // The shield's shock calls LiveMixin.TakeDamage without a dealer: marked as our attack, it reaches the attacker's simulating client
-        __state = Cyclops.IsShieldShockDealtOnlyHere(true, Resolve<Cyclops>().IsReplayingHit);
-        if (__state)
-        {
-            Resolve<CreatureHealthManager>().LocalAttackCount++;
-        }
+        __state = true;
+        Resolve<CreatureHealthManager>().LocalAttackCount++;
         return true;
     }
 

@@ -442,12 +442,8 @@ public partial class BuildingHandler
     // Whether a remote finish of a ghost already gone here is our own finish: same ghost, base and operation
     public bool IsOwnFinishOfTheSameGhost(NitroxId baseId, NitroxId ghostId, int operationId)
     {
-        return lastFinishHereByBase.TryGetValue(baseId, out (NitroxId GhostId, int OperationId) last) && IsSameFinish(last, ghostId, operationId);
-    }
-
-    internal static bool IsSameFinish((NitroxId GhostId, int OperationId) ownFinish, NitroxId ghostId, int operationId)
-    {
-        return ownFinish.GhostId == ghostId && ownFinish.OperationId == operationId;
+        return lastFinishHereByBase.TryGetValue(baseId, out (NitroxId GhostId, int OperationId) last) &&
+               last.GhostId == ghostId && last.OperationId == operationId;
     }
 
     public int GetCurrentOperationIdOrDefault(NitroxId baseId)

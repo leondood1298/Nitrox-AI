@@ -8,20 +8,12 @@ namespace Nitrox.Test.Launcher.ViewModels;
 public sealed class ManageServerViewModelTest
 {
     [TestMethod]
-    public void MaxPlayersCannotExceedWhatTheServerCanStore()
+    [DataRow(nameof(ManageServerViewModel.ServerMaxPlayers), nameof(SubnauticaServerOptions.MaxConnections))]
+    [DataRow(nameof(ManageServerViewModel.ServerPort), nameof(SubnauticaServerOptions.ServerPort))]
+    public void TheRangeOfASettingIsTheServers(string launcherProperty, string serverProperty)
     {
-        RangeAttribute launcher = typeof(ManageServerViewModel).GetProperty(nameof(ManageServerViewModel.ServerMaxPlayers))!.GetCustomAttribute<RangeAttribute>()!;
-        RangeAttribute server = typeof(SubnauticaServerOptions).GetProperty(nameof(SubnauticaServerOptions.MaxConnections))!.GetCustomAttribute<RangeAttribute>()!;
-
-        launcher.Minimum.Should().Be(server.Minimum);
-        launcher.Maximum.Should().Be(server.Maximum);
-    }
-
-    [TestMethod]
-    public void ThePortRangeMatchesTheServers()
-    {
-        RangeAttribute launcher = typeof(ManageServerViewModel).GetProperty(nameof(ManageServerViewModel.ServerPort))!.GetCustomAttribute<RangeAttribute>()!;
-        RangeAttribute server = typeof(SubnauticaServerOptions).GetProperty(nameof(SubnauticaServerOptions.ServerPort))!.GetCustomAttribute<RangeAttribute>()!;
+        RangeAttribute launcher = typeof(ManageServerViewModel).GetProperty(launcherProperty)!.GetCustomAttribute<RangeAttribute>()!;
+        RangeAttribute server = typeof(SubnauticaServerOptions).GetProperty(serverProperty)!.GetCustomAttribute<RangeAttribute>()!;
 
         launcher.Minimum.Should().Be(server.Minimum);
         launcher.Maximum.Should().Be(server.Maximum);

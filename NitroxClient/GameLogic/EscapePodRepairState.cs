@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using Nitrox.Model.DataStructures;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication;
@@ -22,21 +21,10 @@ public class EscapePodRepairState
         latestByPod[podId] = metadata;
     }
 
-    public bool TryGetLatest(NitroxId podId, out EscapePodMetadata metadata)
-    {
-        return latestByPod.TryGetValue(podId, out metadata);
-    }
-
-    // While joining or in the intro a repaired state is the stored one, not a remote player's repair
-    public static bool IsRepairToAnnounce(bool initialSyncCompleted, IntroCinematicMode introCinematicMode)
-    {
-        return initialSyncCompleted && introCinematicMode == IntroCinematicMode.COMPLETED;
-    }
-
     public void ApplyAfterIntro()
     {
         EscapePod pod = EscapePod.main;
-        if (!pod || !pod.TryGetNitroxId(out NitroxId podId) || !TryGetLatest(podId, out EscapePodMetadata metadata))
+        if (!pod || !pod.TryGetNitroxId(out NitroxId podId) || !latestByPod.TryGetValue(podId, out EscapePodMetadata metadata))
         {
             Log.Warn($"[{nameof(EscapePodRepairState)}] No repair state of the Lifepod is known to apply after the intro");
             return;

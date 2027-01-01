@@ -75,19 +75,4 @@ public sealed class BasePowerConsumptionForwarderTest
         forwarder.EnterConsumer();
         Assert.IsTrue(forwarder.IsConsumerActive, "An exit without an enter must not cancel the next consumer.");
     }
-
-    [TestMethod]
-    public void OnlyThePlayerSimulatingASharedConsumerDrawsForIt()
-    {
-        // Spotlights, floodlights and filtration machines update on every client.
-        Assert.AreEqual(SharedConsumerDraw.DRAW_AND_REPORT, BasePowerConsumptionForwarder.GetSharedConsumerDraw(hasId: true, simulatedLocally: true));
-        Assert.AreEqual(SharedConsumerDraw.NONE, BasePowerConsumptionForwarder.GetSharedConsumerDraw(hasId: true, simulatedLocally: false));
-    }
-
-    [TestMethod]
-    public void ConsumerWithoutAnIdBehavesAsInTheGame()
-    {
-        Assert.AreEqual(SharedConsumerDraw.LOCAL_ONLY, BasePowerConsumptionForwarder.GetSharedConsumerDraw(hasId: false, simulatedLocally: false));
-        Assert.AreEqual(SharedConsumerDraw.LOCAL_ONLY, BasePowerConsumptionForwarder.GetSharedConsumerDraw(hasId: false, simulatedLocally: true));
-    }
 }

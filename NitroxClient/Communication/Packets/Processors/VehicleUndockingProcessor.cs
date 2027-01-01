@@ -25,7 +25,8 @@ internal sealed class VehicleUndockingProcessor(Vehicles vehicles, PlayerManager
         }
         GameObject vehicleGo = vehicle.gameObject;
 
-        if (Vehicles.IsRefusedDocking(packet.SessionId, multiplayerSession.Reservation.SessionId, packet.UndockingStart))
+        // An undocking of our own vehicle sent to us is the server's refusal of our docking
+        if (!packet.UndockingStart && packet.SessionId == multiplayerSession.Reservation.SessionId)
         {
             // Another vehicle got the bay first; our docking, finished or not, must end outside the bay
             Log.Info($"[{nameof(VehicleUndockingProcessor)}] The server gave bay {packet.DockId} to another vehicle; {packet.VehicleId} leaves it");

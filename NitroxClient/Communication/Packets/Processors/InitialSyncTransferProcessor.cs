@@ -30,7 +30,8 @@ internal sealed class InitialSyncTransferProcessor(IClient client) : IClientPack
             float fraction = 0;
             while (fraction < 1f && client.IsConnected)
             {
-                fraction = Fraction(start, client.BytesReceived, bytes);
+                // The count includes LiteNetLib's headers, so it reaches the end a little before the last byte
+                fraction = bytes <= 0 ? 1f : Math.Min(1f, Math.Max(0f, (client.BytesReceived - start) / (float)bytes));
                 item.SetProgress(fraction);
                 yield return null;
             }
@@ -40,9 +41,6 @@ internal sealed class InitialSyncTransferProcessor(IClient client) : IClientPack
             WaitScreen.Remove(item);
         }
     }
-
-    // The count includes LiteNetLib's headers, so it reaches the end a little before the last byte
-    internal static float Fraction(long receivedAtStart, long receivedNow, int bytes) => bytes <= 0 ? 1f : Math.Min(1f, Math.Max(0f, (receivedNow - receivedAtStart) / (float)bytes));
 
     private static string Text(int bytes) => Language.main.Get("Nitrox_ReceivingWorld")
                                                      .Replace("{SIZE}", (bytes / (1024f * 1024f)).ToString("0.0", CultureInfo.InvariantCulture));
