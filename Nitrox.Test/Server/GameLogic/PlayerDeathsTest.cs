@@ -108,7 +108,7 @@ public sealed class PlayerDeathsTest
             Registry.AddOrUpdate(body);
             world.TrackEntityInTheWorld(body);
             Player.Entity = body;
-            Deaths = new PlayerDeaths(world, new PlayerHandAndSeatStates(), Options.Create(new SubnauticaServerOptions { MarkDeathPointsWithBeacon = markDeaths }), NullLogger<PlayerDeaths>.Instance);
+            Deaths = new PlayerDeaths(world, Options.Create(new SubnauticaServerOptions { MarkDeathPointsWithBeacon = markDeaths }), NullLogger<PlayerDeaths>.Instance);
         }
 
         public NitroxId GiveItem()

@@ -1,14 +1,13 @@
 using Nitrox.Model.Subnautica.Packets;
-using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class BedExitAnimationProcessor(BedOccupancy bedOccupancy) : IAuthPacketProcessor<BedExitAnimation>
+internal sealed class BedExitAnimationProcessor : IAuthPacketProcessor<BedExitAnimation>
 {
     public async Task Process(AuthProcessorContext context, BedExitAnimation packet)
     {
-        bedOccupancy.SetStoodUp(context.Sender.SessionId);
+        context.Sender.Bed = null;
         await context.SendToOthersAsync(new BedExitAnimation(context.Sender.SessionId, packet.BedId, packet.AnimationKey));
     }
 }

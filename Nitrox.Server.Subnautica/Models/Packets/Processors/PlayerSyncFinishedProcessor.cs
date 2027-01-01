@@ -8,16 +8,14 @@ using Nitrox.Server.Subnautica.Services;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, JoiningManager joiningManager, HibernateService hibernateService, BedOccupancy bedOccupancy, PlayerAnimationStates animationStates,
-    PlayerHandAndSeatStates handAndSeatStates, SoundLoops soundLoops, EntitySimulation entitySimulation)
+internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, JoiningManager joiningManager, HibernateService hibernateService, PlayerManager playerManager,
+    SoundLoops soundLoops, EntitySimulation entitySimulation)
     : IAuthPacketProcessor<PlayerSyncFinished>
 {
     private readonly SessionManager sessionManager = sessionManager;
     private readonly JoiningManager joiningManager = joiningManager;
     private readonly HibernateService hibernateService = hibernateService;
-    private readonly BedOccupancy bedOccupancy = bedOccupancy;
-    private readonly PlayerAnimationStates animationStates = animationStates;
-    private readonly PlayerHandAndSeatStates handAndSeatStates = handAndSeatStates;
+    private readonly PlayerManager playerManager = playerManager;
     private readonly SoundLoops soundLoops = soundLoops;
     private readonly EntitySimulation entitySimulation = entitySimulation;
 
@@ -42,17 +40,16 @@ internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, Joinin
         await entitySimulation.BroadcastSimulationChanges(handOvers);
 
         // The world and the other players exist on the joining client now, so it can show what they are doing
-        foreach (BedEnterAnimation lyingDown in bedOccupancy.GetAnnouncementsFor(context.Sender.SessionId))
+        foreach (Player player in playerManager.GetConnectedPlayersExcept(context.Sender.SessionId))
         {
-            await context.ReplyAsync(lyingDown);
-        }
-        foreach (AnimationChangeEvent switchedOn in animationStates.GetAnnouncementsFor(context.Sender.SessionId))
-        {
-            await context.ReplyAsync(switchedOn);
-        }
-        foreach (Packet holdingOrSeated in handAndSeatStates.GetAnnouncementsFor(context.Sender.SessionId))
-        {
-            await context.ReplyAsync(holdingOrSeated);
+            Packet?[] states = [player.HeldItem, player.Bench, player.Bed, .. player.LastingAnimations.Values];
+            foreach (Packet? state in states)
+            {
+                if (state != null)
+                {
+                    await context.ReplyAsync(state);
+                }
+            }
         }
         FMODActiveLoops activeLoops = soundLoops.GetActiveLoops();
         if (activeLoops.Loops.Count > 0)

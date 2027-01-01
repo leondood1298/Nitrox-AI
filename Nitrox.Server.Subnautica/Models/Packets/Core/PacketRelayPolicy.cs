@@ -20,6 +20,8 @@ internal static class PacketRelayPolicy
         typeof(ExosuitArmActionPacket),
         typeof(FireExtinguisherUsed),
         typeof(GrapplingHookMovement),
+        typeof(PlayerCinematicControllerCall),
+        typeof(PlayerPropulsionGrab),
         typeof(SeamothModulesAction),
         typeof(SeaTreaderChunkPickedUp),
         typeof(SmallStorageLidChanged),
@@ -29,7 +31,8 @@ internal static class PacketRelayPolicy
         typeof(TorpedoHit),
         typeof(TorpedoShot),
         typeof(TorpedoTargetAcquired),
-        typeof(VendingMachineUse)
+        typeof(VendingMachineUse),
+        typeof(WelderUse)
     }.ToFrozenSet();
 
     public static bool IsRelayed(Type packetType) => RELAYED.Contains(packetType);

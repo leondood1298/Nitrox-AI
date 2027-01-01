@@ -1,12 +1,9 @@
-﻿using Nitrox.Server.Subnautica.Models.GameLogic;
-using Nitrox.Server.Subnautica.Models.Packets.Core;
+﻿using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class PlayerHeldItemChangedProcessor(PlayerHandAndSeatStates handAndSeatStates) : IAuthPacketProcessor<PlayerHeldItemChanged>
+internal sealed class PlayerHeldItemChangedProcessor : IAuthPacketProcessor<PlayerHeldItemChanged>
 {
-    private readonly PlayerHandAndSeatStates handAndSeatStates = handAndSeatStates;
-
     public async Task Process(AuthProcessorContext context, PlayerHeldItemChanged packet)
     {
         // The others would change whichever player the packet names
@@ -19,7 +16,9 @@ internal sealed class PlayerHeldItemChangedProcessor(PlayerHandAndSeatStates han
         {
             context.Sender.UsedItems.Add(packet.IsFirstTime);
         }
-        handAndSeatStates.OnHeldItemChanged(context.Sender.SessionId, packet);
+        // Without the first use: its animation is over when a joining player is told
+        bool isDrawn = packet.Type is PlayerHeldItemChanged.ChangeType.DRAW_AS_TOOL or PlayerHeldItemChanged.ChangeType.DRAW_AS_ITEM;
+        context.Sender.HeldItem = isDrawn ? new PlayerHeldItemChanged(packet.SessionId, packet.ItemId, packet.Type, null) : null;
 
         await context.SendToOthersAsync(packet);
     }
