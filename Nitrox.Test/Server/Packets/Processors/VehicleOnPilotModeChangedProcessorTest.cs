@@ -17,8 +17,6 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 public sealed class VehicleOnPilotModeChangedProcessorTest
 {
     private EntityRegistry entityRegistry;
-    private FakeTimeProvider time;
-    private VehicleDockingTimes dockingTimes;
     private VehicleOnPilotModeChangedProcessor processor;
     private Player player;
     private IPacketSender packetSender;
@@ -27,8 +25,6 @@ public sealed class VehicleOnPilotModeChangedProcessorTest
     public void Init()
     {
         entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
-        time = new FakeTimeProvider();
-        dockingTimes = new VehicleDockingTimes(time);
         processor = new VehicleOnPilotModeChangedProcessor();
         player = new ConnectedPlayers().Connect("Pilot");
         packetSender = Substitute.For<IPacketSender>();
@@ -40,7 +36,6 @@ public sealed class VehicleOnPilotModeChangedProcessorTest
         // A player can sit in a vehicle without undocking it; the clients keep it docked, and so must the server
         MoonpoolEntity bay = AddBay();
         VehicleEntity seamoth = AddDockedVehicle(bay);
-        time.Advance(TimeSpan.FromSeconds(30));
 
         await processor.Process(new AuthProcessorContext(player, packetSender), new VehicleOnPilotModeChanged(seamoth.Id, player.SessionId, true));
 
@@ -60,16 +55,6 @@ public sealed class VehicleOnPilotModeChangedProcessorTest
         VehicleEntity vehicle = new(null, 0f, new NitroxTransform(), "", false, new NitroxId(), new NitroxTechType("Seamoth"), null);
         entityRegistry.AddEntity(vehicle);
         entityRegistry.ReparentEntity(vehicle, bay);
-        dockingTimes.Docked(vehicle.Id);
         return vehicle;
-    }
-
-    private sealed class FakeTimeProvider : TimeProvider
-    {
-        private DateTimeOffset now = DateTimeOffset.UnixEpoch;
-
-        public override DateTimeOffset GetUtcNow() => now;
-
-        public void Advance(TimeSpan duration) => now += duration;
     }
 }

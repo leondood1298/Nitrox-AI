@@ -20,7 +20,6 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 [TestClass]
 public sealed class SubRootChangedPacketProcessorTest
 {
-    private ConnectedPlayers players;
     private EntityRegistry entityRegistry;
     private IPacketSender packetSender;
     private SubRootChangedPacketProcessor processor;
@@ -31,14 +30,13 @@ public sealed class SubRootChangedPacketProcessorTest
     [TestInitialize]
     public void Init()
     {
-        players = new ConnectedPlayers();
-        entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
-        packetSender = Substitute.For<IPacketSender>();
-        processor = new SubRootChangedPacketProcessor(entityRegistry, NullLogger<SubRootChangedPacketProcessor>.Instance);
-        sender = players.Connect("Sender");
-        otherPlayer = players.Connect("Other");
-        senderEntity = AddPlayerEntity(sender);
-        AddPlayerEntity(otherPlayer);
+        ItemClaimScenario scenario = new();
+        entityRegistry = scenario.EntityRegistry;
+        packetSender = scenario.PacketSender;
+        processor = new SubRootChangedPacketProcessor(entityRegistry, NullLogger<SubRootChangedPacketProcessor>.Instance, scenario.EntitySimulation);
+        sender = scenario.PlayerA;
+        otherPlayer = scenario.PlayerB;
+        senderEntity = entityRegistry.GetEntityById<PlayerEntity>(sender.GameObjectId).Value;
     }
 
     [TestMethod]
@@ -136,13 +134,6 @@ public sealed class SubRootChangedPacketProcessorTest
     private Task Send(Player player, SubRootChanged packet)
     {
         return processor.Process(new AuthProcessorContext(player, packetSender), packet);
-    }
-
-    private PlayerEntity AddPlayerEntity(Player player)
-    {
-        PlayerEntity entity = new(new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One), 0, null, false, player.GameObjectId, NitroxTechType.None, null, null, []);
-        entityRegistry.AddEntity(entity);
-        return entity;
     }
 
     private BuildEntity AddBase()

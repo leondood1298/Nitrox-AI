@@ -12,9 +12,9 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, BasePowerManager basePowerManager,
-    WorldEntityManager worldEntityManager, EntitySimulation entitySimulation, ItemClaims itemClaims, ILogger<EntityMetadataUpdateProcessor> logger, MetadataWriteCrossings? writeCrossings = null) : IAuthPacketProcessor<EntityMetadataUpdate>
+    WorldEntityManager worldEntityManager, EntitySimulation entitySimulation, ItemClaims itemClaims, ILogger<EntityMetadataUpdateProcessor> logger, MetadataWriteCrossings writeCrossings) : IAuthPacketProcessor<EntityMetadataUpdate>
 {
-    private readonly MetadataWriteCrossings writeCrossings = writeCrossings ?? new MetadataWriteCrossings();
+    private readonly MetadataWriteCrossings writeCrossings = writeCrossings;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly PlayerManager playerManager = playerManager;

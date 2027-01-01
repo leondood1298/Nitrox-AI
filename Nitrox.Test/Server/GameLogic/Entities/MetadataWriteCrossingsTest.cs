@@ -1,5 +1,6 @@
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
+using Nitrox.Test.Server.Helper;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
@@ -60,14 +61,5 @@ public sealed class MetadataWriteCrossingsTest
         crossings.Kept(new NitroxId(), playerB);
 
         Assert.IsFalse(crossings.Kept(new NitroxId(), playerA));
-    }
-
-    private sealed class FakeTimeProvider : TimeProvider
-    {
-        private DateTimeOffset now = DateTimeOffset.UnixEpoch;
-
-        public override DateTimeOffset GetUtcNow() => now;
-
-        public void Advance(TimeSpan duration) => now += duration;
     }
 }

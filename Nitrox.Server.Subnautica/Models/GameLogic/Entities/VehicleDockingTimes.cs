@@ -4,11 +4,11 @@ using Nitrox.Model.DataStructures;
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
 // A vehicle drawn into its bay still has its pilot aboard for a moment after its docking was accepted
-internal sealed class VehicleDockingTimes(TimeProvider? timeProvider = null)
+internal sealed class VehicleDockingTimes(TimeProvider timeProvider)
 {
     private readonly Dictionary<NitroxId, DateTimeOffset> dockedAt = [];
     private readonly Lock dockedAtLock = new();
-    private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly TimeProvider timeProvider = timeProvider;
 
     public void Docked(NitroxId vehicleId)
     {

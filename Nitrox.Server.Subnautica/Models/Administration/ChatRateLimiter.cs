@@ -6,7 +6,7 @@ namespace Nitrox.Server.Subnautica.Models.Administration;
 /// <summary>
 ///     A token bucket per session: a short burst of chat messages, then one every so often.
 /// </summary>
-internal sealed class ChatRateLimiter(TimeProvider? timeProvider = null)
+internal sealed class ChatRateLimiter
 {
     public const int BURST = 5;
 
@@ -14,11 +14,10 @@ internal sealed class ChatRateLimiter(TimeProvider? timeProvider = null)
 
     private readonly Dictionary<SessionId, Bucket> buckets = [];
     private readonly Lock bucketsLock = new();
-    private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
 
     public bool TryTake(SessionId sessionId)
     {
-        DateTimeOffset now = timeProvider.GetUtcNow();
+        DateTimeOffset now = DateTimeOffset.UtcNow;
         lock (bucketsLock)
         {
             if (!buckets.TryGetValue(sessionId, out Bucket? bucket))

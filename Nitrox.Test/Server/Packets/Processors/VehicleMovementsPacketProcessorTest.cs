@@ -1,5 +1,5 @@
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
@@ -284,7 +284,7 @@ public sealed class VehicleMovementsPacketProcessorTest
                 Scenario.EntityRegistry.AddEntity(new GlobalRootEntity(new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One), GlobalRootEntity.GLOBAL_ROOT_LEVEL,
                     "seamoth-class-id", true, vehicleId, new NitroxTechType("Seamoth"), null, null, []));
             }
-            Processor = new(Scenario.EntityRegistry, Scenario.Ownership, Substitute.For<ILogger<VehicleMovementsPacketProcessor>>());
+            Processor = new(Scenario.EntityRegistry, Scenario.Ownership, NullLogger<VehicleMovementsPacketProcessor>.Instance, Scenario.EntitySimulation, new VehicleDockingTimes(TimeProvider.System));
         }
 
         internal WorldEntity Entity(NitroxId id)

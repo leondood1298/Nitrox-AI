@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using Nitrox.Model.Core;
@@ -96,10 +97,9 @@ internal sealed class JoiningManager(
         }
     }
 
-    internal static async Task<SyncOutcome> WaitForSyncAsync(Task finished, Func<bool> isConnected, TimeSpan timeout, TimeSpan pollPeriod, TimeProvider? timeProvider = null)
+    internal static async Task<SyncOutcome> WaitForSyncAsync(Task finished, Func<bool> isConnected, TimeSpan timeout, TimeSpan pollPeriod)
     {
-        timeProvider ??= TimeProvider.System;
-        long start = timeProvider.GetTimestamp();
+        long start = Stopwatch.GetTimestamp();
         while (true)
         {
             if (finished.IsCompleted)
@@ -110,12 +110,12 @@ internal sealed class JoiningManager(
             {
                 return SyncOutcome.DISCONNECTED;
             }
-            if (timeProvider.GetElapsedTime(start) >= timeout)
+            if (Stopwatch.GetElapsedTime(start) >= timeout)
             {
                 return SyncOutcome.TIMED_OUT;
             }
             // Never with a cancelled token: that throws out of the loop, so a player who timed out would never be kicked
-            await Task.WhenAny(finished, Task.Delay(pollPeriod, timeProvider));
+            await Task.WhenAny(finished, Task.Delay(pollPeriod));
         }
     }
 

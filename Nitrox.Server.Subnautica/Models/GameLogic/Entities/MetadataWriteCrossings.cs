@@ -8,14 +8,14 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 ///     Finds two players' metadata changes of one entity that crossed on their way. The server keeps the last one, but the
 ///     client whose change came last applied the other's after its own, so it must be told what the server kept.
 /// </summary>
-internal sealed class MetadataWriteCrossings(TimeProvider? timeProvider = null)
+internal sealed class MetadataWriteCrossings(TimeProvider timeProvider)
 {
     // Longer than a change takes to reach a client, also on a slow link
     public static readonly TimeSpan CROSSING_TIME = TimeSpan.FromSeconds(5);
 
     private readonly Dictionary<NitroxId, (SessionId Writer, DateTimeOffset At)> lastWrites = [];
     private readonly Lock lastWritesLock = new();
-    private readonly TimeProvider timeProvider = timeProvider ?? TimeProvider.System;
+    private readonly TimeProvider timeProvider = timeProvider;
 
     /// <returns>True if the change may have crossed another player's.</returns>
     public bool Kept(NitroxId entityId, SessionId writer)

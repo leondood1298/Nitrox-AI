@@ -1,5 +1,4 @@
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
@@ -32,13 +31,12 @@ public sealed class PlayerMovementProcessorTest
     [TestInitialize]
     public void Init()
     {
-        ConnectedPlayers players = new();
-        entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
-        packetSender = Substitute.For<IPacketSender>();
-        processor = new PlayerMovementProcessor(entityRegistry);
-        sender = players.Connect("Sender");
-        senderEntity = new PlayerEntity(new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One), 0, null, false, sender.GameObjectId, NitroxTechType.None, null, null, []);
-        entityRegistry.AddEntity(senderEntity);
+        ItemClaimScenario scenario = new();
+        entityRegistry = scenario.EntityRegistry;
+        packetSender = scenario.PacketSender;
+        processor = new PlayerMovementProcessor(entityRegistry, scenario.EntitySimulation);
+        sender = scenario.PlayerA;
+        senderEntity = entityRegistry.GetEntityById<PlayerEntity>(sender.GameObjectId).Value;
     }
 
     [TestMethod]

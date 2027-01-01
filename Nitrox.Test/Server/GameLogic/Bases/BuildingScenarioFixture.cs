@@ -14,6 +14,7 @@ using Nitrox.Server.Subnautica.Models.Communication;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Bases;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using NSubstitute;
 using Packet = Nitrox.Model.Packets.Packet;
@@ -32,7 +33,7 @@ internal sealed class BuildingScenarioFixture
     internal IPacketSender PacketSender { get; } = Substitute.For<IPacketSender>();
     internal EntityRegistry EntityRegistry { get; } = new(NullLogger<EntityRegistry>.Instance);
     internal SimulationOwnershipData Ownership { get; } = new();
-    internal PlayerManager PlayerManager { get; } = new(null!, null!, null!, NullLogger<PlayerManager>.Instance);
+    internal PlayerManager PlayerManager { get; } = new(null!, null!, null!, NullLogger<PlayerManager>.Instance, null!);
     internal WorldEntityManager WorldEntityManager { get; }
     internal EntitySimulation EntitySimulation { get; }
     internal BuildingManager BuildingManager { get; }
@@ -42,7 +43,7 @@ internal sealed class BuildingScenarioFixture
 
     internal BuildingScenarioFixture()
     {
-        WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
+        WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, PlayerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, PlayerManager, NullLogger<EntitySimulation>.Instance);
         BuildingManager = new BuildingManager(PacketSender, EntityRegistry, WorldEntityManager, Options.Create(new SubnauticaServerOptions()), NullLogger<BuildingManager>.Instance);
 

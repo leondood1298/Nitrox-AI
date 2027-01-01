@@ -31,7 +31,7 @@ internal sealed partial class EntitySimulation
     ///     A client reported whether the world around a Seamoth or Prawn Suit is built there. Settled while the simulating player's is not:
     ///     the vehicle comes here. Not settled at the simulating player: it goes to the nearest player who is settled, if any.
     /// </summary>
-    public void HandOverByReport(Player reporter, GlobalRootEntity vehicle, bool settled, List<SimulatedEntity> ownershipChanges, IReadOnlyList<Player>? otherPlayers = null)
+    public void HandOverByReport(Player reporter, GlobalRootEntity vehicle, bool settled, List<SimulatedEntity> ownershipChanges)
     {
         if (vehicle.ParentId != null || !SimulationSurroundings.ReportsSurroundings(vehicle) || !SimulationSurroundings.IsHandOverRoot(vehicle, out NitroxVector3 position))
         {
@@ -60,8 +60,7 @@ internal sealed partial class EntitySimulation
             }
             if (holder == reporter)
             {
-                otherPlayers ??= playerManager.GetConnectedPlayersExcept(reporter);
-                Player? candidate = SimulationSurroundings.ChooseCandidate(vehicle, position, otherPlayers);
+                Player? candidate = SimulationSurroundings.ChooseCandidate(vehicle, position, playerManager.GetConnectedPlayersExcept(reporter));
                 if (candidate != null)
                 {
                     MoveGlobalEntity(vehicle, position, holder, candidate, HandOverTrigger.UNSETTLED, ownershipChanges);
@@ -88,7 +87,7 @@ internal sealed partial class EntitySimulation
 
     private readonly ConcurrentDictionary<NitroxId, NitroxVector3> lastRootCheckPositionById = new();
 
-    internal static bool HasMovedSinceCheck(NitroxVector3? lastCheck, NitroxVector3 current) =>
+    private static bool HasMovedSinceCheck(NitroxVector3? lastCheck, NitroxVector3 current) =>
         lastCheck is not { } last ||
         Math.Abs(current.X - last.X) >= MOVED_THRESHOLD || Math.Abs(current.Y - last.Y) >= MOVED_THRESHOLD || Math.Abs(current.Z - last.Z) >= MOVED_THRESHOLD;
 
@@ -126,7 +125,7 @@ internal sealed partial class EntitySimulation
         await BroadcastSimulationChanges(handOvers);
     }
 
-    internal void HandOverRootIfHolderLeft(GlobalRootEntity root, NitroxVector3 position, IReadOnlyList<Player> players, List<SimulatedEntity> ownershipChanges)
+    private void HandOverRootIfHolderLeft(GlobalRootEntity root, NitroxVector3 position, IReadOnlyList<Player> players, List<SimulatedEntity> ownershipChanges)
     {
         lock (surroundingsLock)
         {
@@ -156,11 +155,12 @@ internal sealed partial class EntitySimulation
     ///     An entity the player now has loaded and its simulating player does not comes to this player; one this player
     ///     simulates and no longer has loaded goes to the best other player who has it loaded.
     /// </summary>
-    public void HandOverBySurroundings(Player changedPlayer, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges, IReadOnlyList<Player>? otherPlayers = null)
+    public void HandOverBySurroundings(Player changedPlayer, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges)
     {
         changedPlayer.LastSurroundingsCheckPosition = changedPlayer.Position;
         List<GlobalRootEntity> roots = topLevelRootsBuffer ??= [];
         worldEntityManager.FillTopLevelGlobalRootEntities(roots);
+        List<Player>? otherPlayers = null;
         try
         {
             lock (surroundingsLock)

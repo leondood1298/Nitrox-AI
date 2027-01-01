@@ -1,3 +1,5 @@
+using Nitrox.Model.Networking;
+using Nitrox.Server.Subnautica.Services;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.DataStructures;
@@ -9,6 +11,7 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Test.Server.GameLogic;
 using Nitrox.Test.Server.Helper;
@@ -45,10 +48,12 @@ public sealed class EntityMetadataUpdateProcessorTest
         diagnostics = new BasePowerDiagnostics();
         BasePowerManager basePowerManager = new(entityRegistry, simulationOwnershipData, diagnostics, NullLogger<BasePowerManager>.Instance);
         packetSender = Substitute.For<IPacketSender>();
-        WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance);
+        WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation entitySimulation = new(packetSender, entityRegistry, worldEntityManager, simulationOwnershipData, players.PlayerManager, NullLogger<EntitySimulation>.Instance);
+        TimeService timeService = new(packetSender, new NtpSyncer(), NullLoggerFactory.Instance, NullLogger<TimeService>.Instance);
         processor = new EntityMetadataUpdateProcessor(players.PlayerManager, entityRegistry, simulationOwnershipData, basePowerManager,
-            worldEntityManager, entitySimulation, new ItemClaims(entityRegistry, players.PlayerManager), NullLogger<EntityMetadataUpdateProcessor>.Instance);
+            worldEntityManager, entitySimulation, new ItemClaims(entityRegistry, players.PlayerManager, timeService, TimeProvider.System), NullLogger<EntityMetadataUpdateProcessor>.Instance,
+            new MetadataWriteCrossings(TimeProvider.System));
         simulator = players.Connect("Simulator");
         otherPlayer = players.Connect("Other");
         thirdPlayer = players.Connect("Third");

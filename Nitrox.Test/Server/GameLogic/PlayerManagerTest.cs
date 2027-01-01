@@ -1,6 +1,6 @@
-using System.IO;
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Nitrox.Model.Configuration;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Server.Subnautica.Models.Administration;
@@ -238,55 +238,35 @@ public sealed class PlayerManagerTest
     {
         // A world from before identities existed (or from a build that derived keys from the address) has names tied to
         // keys no game will send again; with a new identity each name keeps the next key it joins with
-        string saveDirectory = Path.Combine(Path.GetTempPath(), $"nitrox-untie-{Guid.NewGuid():N}");
-        try
+        ConnectedPlayers players = new();
+        ServerPlayer saved = new PersistedPlayerData
         {
-            ConnectedPlayers players = new(new WorldIdentity(() => saveDirectory, NullLogger<WorldIdentity>.Instance));
-            Nitrox.Server.Subnautica.Models.Player saved = new PersistedPlayerData
-            {
-                Name = "Bob",
-                IdentityPublicKey = ConnectedPlayers.PublicKeyOf("made-for-the-old-identity"),
-                GrantedPermissions = Perms.ADMIN,
-                NitroxId = new NitroxId(),
-                PlayerPreferences = new SubnauticaPlayerPreferences(new Dictionary<string, PingInstancePreference>(), [])
-            }.ToPlayer();
-            players.PlayerManager.AddSavedPlayer(saved);
+            Name = "Bob",
+            IdentityPublicKey = ConnectedPlayers.PublicKeyOf("made-for-the-old-identity"),
+            GrantedPermissions = Perms.ADMIN,
+            NitroxId = new NitroxId(),
+            PlayerPreferences = new SubnauticaPlayerPreferences(new Dictionary<string, PingInstancePreference>(), [])
+        }.ToPlayer();
+        players.PlayerManager.AddSavedPlayer(saved);
 
-            players.Reserve("Bob", "world-derived", out MultiplayerSessionReservation first);
-            first.ReservationState.Should().Be(MultiplayerSessionReservationState.RESERVED);
-            saved.GrantedPermissions.Should().BeNull("whoever takes the name now must not inherit its rank");
-        }
-        finally
-        {
-            if (Directory.Exists(saveDirectory))
-            {
-                Directory.Delete(saveDirectory, true);
-            }
-        }
+        players.Reserve("Bob", "world-derived", out MultiplayerSessionReservation first);
+
+        first.ReservationState.Should().Be(MultiplayerSessionReservationState.RESERVED);
+        saved.GrantedPermissions.Should().BeNull("whoever takes the name now must not inherit its rank");
     }
 
     [TestMethod]
     public void AWorldWithAKeptIdentityKeepsNamesTied()
     {
-        string saveDirectory = Path.Combine(Path.GetTempPath(), $"nitrox-untie-{Guid.NewGuid():N}");
-        try
-        {
-            _ = new WorldIdentity(() => saveDirectory, NullLogger<WorldIdentity>.Instance).Value;
-            ConnectedPlayers players = new(new WorldIdentity(() => saveDirectory, NullLogger<WorldIdentity>.Instance));
-            ServerPlayer bob = players.Connect("Bob", "bobs-key");
-            players.Disconnect(bob.SessionId);
+        IOptions<ServerStartOptions> world = Options.Create(new ServerStartOptions { SaveName = $"kept-{Guid.NewGuid():N}" });
+        _ = new WorldIdentity(world, NullLogger<WorldIdentity>.Instance).Value;
+        ConnectedPlayers players = new(new WorldIdentity(world, NullLogger<WorldIdentity>.Instance));
+        ServerPlayer bob = players.Connect("Bob", "bobs-key");
+        players.Disconnect(bob.SessionId);
 
-            players.Reserve("Bob", "someone-else", out MultiplayerSessionReservation impostor);
+        players.Reserve("Bob", "someone-else", out MultiplayerSessionReservation impostor);
 
-            impostor.ReservationState.HasStateFlag(MultiplayerSessionReservationState.PLAYER_KEY_MISMATCH).Should().BeTrue();
-        }
-        finally
-        {
-            if (Directory.Exists(saveDirectory))
-            {
-                Directory.Delete(saveDirectory, true);
-            }
-        }
+        impostor.ReservationState.HasStateFlag(MultiplayerSessionReservationState.PLAYER_KEY_MISMATCH).Should().BeTrue();
     }
 
     [TestMethod]

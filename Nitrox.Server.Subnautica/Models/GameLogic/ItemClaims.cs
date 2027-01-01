@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using Nitrox.Model.DataStructures;
@@ -15,7 +14,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 ///     Decides who gets an item when two clients take it at the same moment: the first to tell the server gets it, the others are corrected.
 ///     An item another player holds may not be taken by anyone else; for items made from a source the first claim wins.
 /// </summary>
-internal sealed class ItemClaims
+internal sealed class ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, TimeService timeService, TimeProvider timeProvider)
 {
     public static readonly TimeSpan SOURCE_CLAIM_LIFETIME = TimeSpan.FromSeconds(30);
 
@@ -31,12 +30,10 @@ internal sealed class ItemClaims
 
     private const string SOMEONE = "Someone";
 
-    private readonly EntityRegistry entityRegistry;
-    private readonly PlayerManager playerManager;
-
-    // Real time: claims race packets of one moment, and a time skip must not make them older
-    private readonly Func<TimeSpan> clock;
-    private readonly Func<TimeSpan> gameClock;
+    private readonly EntityRegistry entityRegistry = entityRegistry;
+    private readonly PlayerManager playerManager = playerManager;
+    private readonly TimeService timeService = timeService;
+    private readonly TimeProvider timeProvider = timeProvider;
 
     private readonly Lock locker = new();
     private readonly Dictionary<(NitroxId SourceId, string Token), SourceClaim> sourceClaims = [];
@@ -45,25 +42,8 @@ internal sealed class ItemClaims
     private readonly Dictionary<(NitroxId ParentId, string Slot), string> slotInstallers = [];
     private readonly Dictionary<(NitroxId PlantId, int FruitIndex), TimeSpan> recentPicks = [];
 
-    public ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, TimeService timeService) : this(entityRegistry, playerManager, CreateClock(), () => timeService.GameTime)
-    {
-    }
-
-    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager) : this(entityRegistry, playerManager, CreateClock())
-    {
-    }
-
-    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, Func<TimeSpan> clock) : this(entityRegistry, playerManager, clock, clock)
-    {
-    }
-
-    internal ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, Func<TimeSpan> clock, Func<TimeSpan> gameClock)
-    {
-        this.entityRegistry = entityRegistry;
-        this.playerManager = playerManager;
-        this.clock = clock;
-        this.gameClock = gameClock;
-    }
+    // Real time: claims race packets of one moment, and a time skip must not make them older
+    private TimeSpan RealTime => timeProvider.GetElapsedTime(0);
 
     public bool TryGetOtherHolder(Entity entity, Player sender, [NotNullWhen(true)] out string? holderName)
     {
@@ -102,8 +82,8 @@ internal sealed class ItemClaims
     {
         lock (locker)
         {
-            Forget(clock());
-            TimeSpan gameNow = gameClock();
+            Forget(RealTime);
+            TimeSpan gameNow = timeService.GameTime;
             ForgetPicks(gameNow);
             recentPicks[(plantId, fruitIndex)] = gameNow;
         }
@@ -113,7 +93,7 @@ internal sealed class ItemClaims
     {
         lock (locker)
         {
-            return recentPicks.TryGetValue((plantId, fruitIndex), out TimeSpan pickedAt) && gameClock() - pickedAt < RECENT_PICK;
+            return recentPicks.TryGetValue((plantId, fruitIndex), out TimeSpan pickedAt) && timeService.GameTime - pickedAt < RECENT_PICK;
         }
     }
 
@@ -124,7 +104,7 @@ internal sealed class ItemClaims
     {
         lock (locker)
         {
-            TimeSpan now = clock();
+            TimeSpan now = RealTime;
             Forget(now);
             reserved = false;
 
@@ -158,7 +138,7 @@ internal sealed class ItemClaims
     {
         lock (locker)
         {
-            TimeSpan now = clock();
+            TimeSpan now = RealTime;
             Forget(now);
             return lostClaims.ContainsKey((sourceId, sender.Name));
         }
@@ -178,14 +158,14 @@ internal sealed class ItemClaims
             }
             lock (locker)
             {
-                crafts[crafterId] = new Craft(sender.Name, clock() + TimeSpan.FromSeconds(update.Duration));
+                crafts[crafterId] = new Craft(sender.Name, RealTime + TimeSpan.FromSeconds(update.Duration));
             }
             return true;
         }
 
         lock (locker)
         {
-            TimeSpan now = clock();
+            TimeSpan now = RealTime;
             Forget(now);
             if (lostClaims.ContainsKey((crafterId, sender.Name)))
             {
@@ -260,12 +240,6 @@ internal sealed class ItemClaims
         {
             recentPicks.Remove(key);
         }
-    }
-
-    private static Func<TimeSpan> CreateClock()
-    {
-        Stopwatch stopwatch = Stopwatch.StartNew();
-        return () => stopwatch.Elapsed;
     }
 
     private sealed record SourceClaim(string PlayerName, TimeSpan Time);

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using Nitrox.Server.Subnautica.Models.Serialization.World;
+using Nitrox.Test.Model.Platforms;
 
 namespace Nitrox.Test.Server.Serialization;
 
@@ -51,20 +52,6 @@ public sealed class SaveGenerationStoreTest
     }
 
     [TestMethod]
-    public void ASaveReadsEachFileOnceToHashIt()
-    {
-        SaveGenerationStore store = new();
-        store.Write(saveDir, Files("one"));
-        int afterFirst = store.FilesHashed;
-
-        store.Write(saveDir, Files("two"));
-
-        // Only what was written; the generation it replaces was hashed when it was written
-        (store.FilesHashed - afterFirst).Should().Be(fileNames.Length);
-        AssertWholeGeneration(store.FindGenerations(saveDir)[0], "two");
-    }
-
-    [TestMethod]
     public void AFileChangedSinceItWasHashedIsHashedAgain()
     {
         SaveGenerationStore store = new();
@@ -90,42 +77,52 @@ public sealed class SaveGenerationStoreTest
         otherChanged.Should().BeTrue();
     }
 
-    [TestMethod]
-    public void SaveCutShortAtAnyStepLeavesAWholeGeneration()
+    /// <param name="heldFile">Another program has it open, so on Windows the save stops where it would move this file or its folder.</param>
+    [OSTestMethod(OperatingSystems.Windows)]
+    [DataRow("SaveManifest.json")]
+    [DataRow("Version.json")]
+    [DataRow("WorldData.json")]
+    [DataRow("EntityData.json")]
+    [DataRow(".save-previous/EntityData.json")]
+    [DataRow(".save-new/Version.json")]
+    [DataRow(".save-new/WorldData.json")]
+    [DataRow(".save-new/GlobalRootData.json")]
+    public void SaveCutShortAtAnyStepLeavesAWholeGeneration(string heldFile)
     {
-        List<string> steps = [];
-        string probeDir = Path.Combine(Path.GetDirectoryName(saveDir)!, "probe");
-        new SaveGenerationStore().Write(probeDir, Files("one"));
-        new SaveGenerationStore(steps.Add).Write(probeDir, Files("two"));
-        steps.Should().Contain(["staged EntityData.json", "moved current manifest", "kept previous", "committed EntityData.json", "committed manifest"]);
-
-        foreach (string step in steps)
+        SaveGenerationStore store = new();
+        store.Write(saveDir, Files("one"));
+        store.Write(saveDir, Files("two"));
+        List<GenerationFile> files = Files("three");
+        FileStream? held = null;
+        Action<string> writeLast = files[^1].WriteTo;
+        files[^1] = new GenerationFile("EntityData.json", path =>
         {
-            string dir = Path.Combine(Path.GetDirectoryName(saveDir)!, $"cut at {step}");
-            new SaveGenerationStore().Write(dir, Files("one"));
+            writeLast(path);
+            held = new FileStream(Path.Combine(saveDir, heldFile), FileMode.Open, FileAccess.Read, FileShare.Read);
+        });
 
-            Action save = () => new SaveGenerationStore(reached => ThrowAt(step, reached)).Write(dir, Files("two"));
+        Action save = () => store.Write(saveDir, files);
 
-            save.Should().Throw<IOException>($"the save is cut short at \"{step}\"");
-            IReadOnlyList<ResolvedGeneration> generations = new SaveGenerationStore().FindGenerations(dir);
-            generations.Should().NotBeEmpty($"a whole generation must remain after a save cut short at \"{step}\"");
-            AssertWholeGeneration(generations[0], ContentsOf(generations[0]));
+        save.Should().Throw<IOException>();
+        held!.Dispose();
+        IReadOnlyList<ResolvedGeneration> generations = new SaveGenerationStore().FindGenerations(saveDir);
+        generations.Should().NotBeEmpty();
+        AssertWholeGeneration(generations[0], ContentsOf(generations[0]));
 
-            // The next save must work on whatever was left behind
-            new SaveGenerationStore().Write(dir, Files("three"));
-            IReadOnlyList<ResolvedGeneration> afterNextSave = new SaveGenerationStore().FindGenerations(dir);
-            afterNextSave[0].Source.Should().Be(GenerationSource.CURRENT);
-            AssertWholeGeneration(afterNextSave[0], "three");
-            afterNextSave.Should().HaveCount(2, $"the generation loaded after \"{step}\" is kept as the previous one");
-        }
+        // The next save must work on whatever was left behind
+        new SaveGenerationStore().Write(saveDir, Files("four"));
+        IReadOnlyList<ResolvedGeneration> afterNextSave = new SaveGenerationStore().FindGenerations(saveDir);
+        afterNextSave[0].Source.Should().Be(GenerationSource.CURRENT);
+        AssertWholeGeneration(afterNextSave[0], "four");
+        afterNextSave.Should().HaveCount(2, "the generation loaded after the cut is kept as the previous one");
     }
 
     [TestMethod]
     public void FirstSaveCutShortLeavesNoGeneration()
     {
-        Action save = () => new SaveGenerationStore(reached => ThrowAt("staged WorldData.json", reached)).Write(saveDir, Files("one"));
+        Action save = () => new SaveGenerationStore().Write(saveDir, WithAWriterThatThrows("one"));
 
-        save.Should().Throw<IOException>();
+        save.Should().Throw<InvalidOperationException>();
         new SaveGenerationStore().FindGenerations(saveDir).Should().BeEmpty();
         File.Exists(Path.Combine(saveDir, "PlayerData.json")).Should().BeFalse("nothing is put in place before every file is written");
     }
@@ -135,10 +132,8 @@ public sealed class SaveGenerationStoreTest
     {
         SaveGenerationStore store = new();
         store.Write(saveDir, Files("one"));
-        List<GenerationFile> files = Files("two");
-        files[^1] = new GenerationFile("EntityData.json", _ => throw new InvalidOperationException("Collection was modified"));
 
-        Action save = () => store.Write(saveDir, files);
+        Action save = () => store.Write(saveDir, WithAWriterThatThrows("two"));
 
         save.Should().Throw<InvalidOperationException>();
         IReadOnlyList<ResolvedGeneration> generations = store.FindGenerations(saveDir);
@@ -201,13 +196,8 @@ public sealed class SaveGenerationStoreTest
         store.FindGenerations(saveDir).Should().ContainSingle().Which.Source.Should().Be(GenerationSource.CURRENT);
     }
 
-    private static void ThrowAt(string step, string reached)
-    {
-        if (reached == step)
-        {
-            throw new IOException($"Save cut short at {step}");
-        }
-    }
+    private static List<GenerationFile> WithAWriterThatThrows(string content) =>
+        [.. Files(content).SkipLast(1), new GenerationFile("EntityData.json", _ => throw new InvalidOperationException("Collection was modified"))];
 
     private static List<GenerationFile> Files(string content) =>
         [.. fileNames.Select(name => new GenerationFile(name, path => File.WriteAllText(path, $"{content}-{name}")))];

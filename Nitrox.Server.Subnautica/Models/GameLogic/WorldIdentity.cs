@@ -8,24 +8,14 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 ///     An identifier this world keeps in its save folder; joining clients derive the key their player name is tied to
 ///     from it. It is sent to every connecting client and is no secret.
 /// </summary>
-internal sealed class WorldIdentity
+internal sealed class WorldIdentity(IOptions<ServerStartOptions> startOptions, ILogger<WorldIdentity> logger)
 {
     internal const string FILE_NAME = "WorldIdentity.txt";
 
-    private readonly Func<string> saveDirectoryProvider;
-    private readonly ILogger<WorldIdentity> logger;
+    private readonly IOptions<ServerStartOptions> startOptions = startOptions;
+    private readonly ILogger<WorldIdentity> logger = logger;
     private readonly Lock valueLock = new();
     private string? value;
-
-    public WorldIdentity(IOptions<ServerStartOptions> startOptions, ILogger<WorldIdentity> logger) : this(() => startOptions.Value.GetServerSavePath(), logger)
-    {
-    }
-
-    internal WorldIdentity(Func<string> saveDirectoryProvider, ILogger<WorldIdentity> logger)
-    {
-        this.saveDirectoryProvider = saveDirectoryProvider;
-        this.logger = logger;
-    }
 
     // Keys tied before were derived from another identifier (or none), so they can no longer match
     public bool CreatedThisRun
@@ -52,7 +42,7 @@ internal sealed class WorldIdentity
 
     private string LoadOrCreate()
     {
-        string directory = saveDirectoryProvider();
+        string directory = startOptions.Value.GetServerSavePath();
         string path = Path.Combine(directory, FILE_NAME);
         try
         {

@@ -1,3 +1,5 @@
+using Nitrox.Model.Networking;
+using Nitrox.Server.Subnautica.Services;
 using System.Net;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,6 +14,7 @@ using Nitrox.Server.Subnautica.Models.AppEvents;
 using Nitrox.Server.Subnautica.Models.Communication;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
+using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Models.Packets.Processors;
 using Nitrox.Test.Server.Helper;
@@ -41,13 +44,14 @@ internal sealed class ServerScenarioFixture
     /// <param name="connectedPlayers">For tests of what is passed on to the other players: the fixture's two players are then connected.</param>
     internal ServerScenarioFixture(ConnectedPlayers? connectedPlayers = null)
     {
-        PlayerManager playerManager = connectedPlayers?.PlayerManager ?? new PlayerManager(null!, null!, null!, NullLogger<PlayerManager>.Instance);
+        PlayerManager playerManager = connectedPlayers?.PlayerManager ?? new PlayerManager(null!, null!, null!, NullLogger<PlayerManager>.Instance, null!);
         PlayerA = connectedPlayers?.Connect("PlayerA") ?? CreatePlayer(1, "A");
         PlayerB = connectedPlayers?.Connect("PlayerB") ?? CreatePlayer(2, "B");
         // Batch spawning and progress reporting are not part of these scenarios.
-        WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, playerManager, null!, NullLogger<WorldEntityManager>.Instance);
+        WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, playerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, playerManager, NullLogger<EntitySimulation>.Instance);
-        ItemClaims = new ItemClaims(EntityRegistry, playerManager);
+        TimeService timeService = new(PacketSender, new NtpSyncer(), NullLoggerFactory.Instance, NullLogger<TimeService>.Instance);
+        ItemClaims = new ItemClaims(EntityRegistry, playerManager, timeService, TimeProvider.System);
         ownershipRequestProcessor = new(EntitySimulation, EntityRegistry, Ownership);
         spawnProcessor = new(playerManager, EntityRegistry, WorldEntityManager, EntitySimulation, ItemClaims, new RepairedBaseLeaks(),
             NullLogger<EntitySpawnedByClientProcessor>.Instance);

@@ -22,22 +22,10 @@ internal sealed class SaveGenerationStore
     private const string RECOVERED_FOLDER_NAME = ".save-recovered";
     private const string TRASH_FOLDER_NAME = ".save-trash";
 
-    private readonly Action<string>? stepReached;
-
     /// <summary>
     ///     A file still as it was when hashed is not read again. A move keeps the time of last write.
     /// </summary>
     private readonly ConcurrentDictionary<(string Name, long Length, long LastWriteTicks), string> knownHashes = new();
-
-    internal int FilesHashed => filesHashed;
-
-    private int filesHashed;
-
-    /// <param name="stepReached">Called after each step of a save; tests throw from it to cut a save short.</param>
-    public SaveGenerationStore(Action<string>? stepReached = null)
-    {
-        this.stepReached = stepReached;
-    }
 
     // They never belong in a backup
     public static IReadOnlyList<string> WorkingFolderNames { get; } = [STAGING_FOLDER_NAME, PREVIOUS_FOLDER_NAME, PREVIOUS_STAGING_FOLDER_NAME, RESTORE_FOLDER_NAME, RECOVERED_FOLDER_NAME, TRASH_FOLDER_NAME];
@@ -65,11 +53,9 @@ internal sealed class SaveGenerationStore
             string path = Path.Combine(staging, file.Name);
             file.WriteTo(path);
             entries.Add(Describe(path, file.Name));
-            Step($"staged {file.Name}");
         }
         SaveManifest manifest = new(NextGeneration(saveDir), entries);
         WriteManifest(Path.Combine(staging, MANIFEST_FILE_NAME), manifest);
-        Step("staged manifest");
 
         // Kept only when whole: after loading a fallback, the world folder may hold pieces
         if (TryReadManifest(saveDir) is { } currentManifest && Resolve(currentManifest, [saveDir], GenerationSource.CURRENT) != null)
@@ -78,25 +64,19 @@ internal sealed class SaveGenerationStore
             Directory.CreateDirectory(previousStaging);
             // Manifest first: from here on, the world folder no longer claims a whole generation
             File.Move(Path.Combine(saveDir, MANIFEST_FILE_NAME), Path.Combine(previousStaging, MANIFEST_FILE_NAME));
-            Step("moved current manifest");
             foreach (SaveManifestEntry entry in currentManifest.Files)
             {
                 File.Move(Path.Combine(saveDir, entry.Name), Path.Combine(previousStaging, entry.Name));
-                Step($"moved current {entry.Name}");
             }
             DeleteFolder(saveDir, previous);
-            Step("removed old previous");
             Directory.Move(previousStaging, previous);
-            Step("kept previous");
         }
 
         foreach (SaveManifestEntry entry in entries)
         {
             File.Move(Path.Combine(staging, entry.Name), Path.Combine(saveDir, entry.Name), true);
-            Step($"committed {entry.Name}");
         }
         File.Move(Path.Combine(staging, MANIFEST_FILE_NAME), Path.Combine(saveDir, MANIFEST_FILE_NAME), true);
-        Step("committed manifest");
         DeleteFolder(saveDir, staging);
         return manifest;
     }
@@ -268,7 +248,6 @@ internal sealed class SaveGenerationStore
             {
                 using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 hash = Convert.ToHexString(SHA256.HashData(stream));
-                Interlocked.Increment(ref filesHashed);
                 knownHashes[key] = hash;
             }
             return string.Equals(hash, entry.Sha256, StringComparison.OrdinalIgnoreCase);
@@ -292,7 +271,6 @@ internal sealed class SaveGenerationStore
             hash = Convert.ToHexString(SHA256.HashData(stream));
             length = stream.Length;
         }
-        Interlocked.Increment(ref filesHashed);
         // Taken after the file is closed, so that the time of last write is final
         knownHashes[KeyOf(new FileInfo(path))] = hash;
         return new SaveManifestEntry(name, length, hash);
@@ -339,8 +317,6 @@ internal sealed class SaveGenerationStore
         Directory.Move(folder, trash);
         Directory.Delete(trash, true);
     }
-
-    private void Step(string name) => stepReached?.Invoke(name);
 }
 
 internal sealed record GenerationFile(string Name, Action<string> WriteTo);
