@@ -3,16 +3,13 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Nitrox.Model.Configuration;
 using Nitrox.Model.Core;
-using Nitrox.Model.DataStructures;
-using Nitrox.Model.DataStructures.GameLogic;
-using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Networking;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Services;
 using NSubstitute;
+using Nitrox.Test.Server.Helper;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
@@ -32,18 +29,7 @@ public sealed class ScheduleProcessorTest
         StoryManager storyManager = new(packetSender, pdaManager, timeService, Options.Create(new SubnauticaServerOptions()), NullLogger<StoryManager>.Instance);
         processor = new ScheduleProcessor(new StoryScheduler(packetSender, pdaManager, storyManager, timeService, NullLogger<StoryScheduler>.Instance));
 
-        Player player = new(1, 1, "Player", false, null, NitroxVector3.Zero, NitroxQuaternion.Identity, new NitroxId(), Optional.Empty, Perms.PLAYER,
-                            new PlayerStatsData(100, 100, 100, 100, 100, 0), SubnauticaGameMode.SURVIVAL, [], [], new Dictionary<string, NitroxId>(), new Dictionary<string, float>(),
-                            new Dictionary<string, PingInstancePreference>(), [], false, true);
-        context = new AuthProcessorContext(player, packetSender);
-    }
-
-    [TestMethod]
-    public async Task ScheduledGoalIsPassedOn()
-    {
-        await processor.Process(context, new Schedule(10000f, "Goal_Later", 0));
-
-        await packetSender.Received(1).SendPacketToOthersAsync(Arg.Any<Schedule>(), Arg.Any<SessionId>());
+        context = new AuthProcessorContext(new ConnectedPlayers().Connect("Sender"), packetSender);
     }
 
     [TestMethod]

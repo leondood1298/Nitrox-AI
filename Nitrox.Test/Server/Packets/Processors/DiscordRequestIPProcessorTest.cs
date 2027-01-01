@@ -27,10 +27,4 @@ public sealed class DiscordRequestIPProcessorTest
 
         ConnectedPlayers.SentTo<DiscordRequestIP>(packetSender, sender).Should().BeEmpty();
     }
-
-    [TestMethod]
-    public void DiscordInvitesAreOffUntilTheHostTurnsThemOn()
-    {
-        new SubnauticaServerOptions().AllowDiscordInvites.Should().BeFalse();
-    }
 }

@@ -2,7 +2,6 @@ using System.Collections.Concurrent;
 using System.Net;
 using NitroxClient.GameLogic.PlayerLogic.PlayerPreferences;
 using Microsoft.Extensions.Logging.Abstractions;
-using Microsoft.Extensions.Options;
 using Nitrox.Model.Configuration;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;

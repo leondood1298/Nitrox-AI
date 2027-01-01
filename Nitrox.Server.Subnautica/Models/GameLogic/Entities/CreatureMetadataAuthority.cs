@@ -13,13 +13,6 @@ internal static class CreatureMetadataAuthority
         return simulatingPlayer != null && simulatingPlayer.SessionId == sender.SessionId;
     }
 
-    // A client that missed the decided size rolled its own; the stored size is kept and that client is told it
-    public static bool BringsOtherSize(EntityMetadata? stored, CreatureMetadata requested)
-    {
-        return requested is CreatureInfectionMetadata { HasSize: true } infection && stored is CreatureMetadata { HasSize: true } storedCreature &&
-               storedCreature.Size != infection.Size;
-    }
-
     // A client that spawns the creature later starts from this health, as a single-player save keeps LiveMixin.health and tempDamage
     public static CreatureMetadata? WithReportedHealth(EntityMetadata? stored, float health, float tempDamage)
     {

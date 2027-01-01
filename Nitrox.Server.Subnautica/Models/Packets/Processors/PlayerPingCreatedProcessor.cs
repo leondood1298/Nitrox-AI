@@ -18,12 +18,7 @@ internal sealed class PlayerPingCreatedProcessor(PlayerPingLimiter limiter) : IA
         {
             return;
         }
-        await context.SendToOthersAsync(Sanitize(packet, context.Sender.SessionId));
-    }
-
-    internal static PlayerPingCreated Sanitize(PlayerPingCreated packet, SessionId senderSessionId)
-    {
-        return new PlayerPingCreated(senderSessionId, Cap(packet.TargetTechType), Cap(packet.TargetName), packet.Position, packet.PingId);
+        await context.SendToOthersAsync(new PlayerPingCreated(context.Sender.SessionId, Cap(packet.TargetTechType), Cap(packet.TargetName), packet.Position, packet.PingId));
     }
 
     private static string Cap(string? text)

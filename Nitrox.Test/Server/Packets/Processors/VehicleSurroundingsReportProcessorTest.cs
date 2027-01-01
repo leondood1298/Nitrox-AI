@@ -4,7 +4,6 @@ using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Packets;
-using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Test.Server.GameLogic;
 using Nitrox.Test.Server.Helper;
 using ServerPlayer = Nitrox.Server.Subnautica.Models.Player;
@@ -34,7 +33,7 @@ public sealed class VehicleSurroundingsReportProcessorTest
 
         await processor.Process(scenario.Context(reporter), new VehicleSurroundingsReport([prawn.Id, cyclops.Id, unknown], []));
 
-        Assert.AreEqual(ReportedSurroundingsState.SETTLED, SimulationSurroundings.GetReportedState(reporter, prawn));
+        Assert.AreEqual(true, reporter.ReportedVehicleSurroundings.Get(prawn.Id));
         Assert.IsNull(reporter.ReportedVehicleSurroundings.Get(cyclops.Id), "A Cyclops goes by the distance rule.");
         Assert.IsNull(reporter.ReportedVehicleSurroundings.Get(unknown));
         Assert.AreEqual(reporter, scenario.Ownership.GetPlayerForLock(prawn.Id));

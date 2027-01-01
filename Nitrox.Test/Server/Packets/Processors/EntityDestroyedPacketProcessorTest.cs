@@ -5,8 +5,6 @@ using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.Packets;
-using Nitrox.Server.Subnautica.Models.GameLogic;
-using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Test.Server.Helper;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
@@ -74,7 +72,7 @@ public sealed class EntityDestroyedPacketProcessorTest
         EntityDestroyedPacketProcessor processor = CreateProcessor(scenario);
         WorldEntity biter = new(new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Biter"), 0, "biter", true, new NitroxId(), null);
         scenario.EntityRegistry.AddOrUpdate(biter);
-        RemoveCreatureCorpseProcessor corpseProcessor = new(scenario.PacketSender, scenario.Players.PlayerManager, CreateEntitySimulation(scenario), scenario.WorldEntityManager,
+        RemoveCreatureCorpseProcessor corpseProcessor = new(scenario.PacketSender, scenario.Players.PlayerManager, scenario.EntitySimulation, scenario.WorldEntityManager,
                                                             scenario.EntityRegistry, NullLogger<RemoveCreatureCorpseProcessor>.Instance);
         await corpseProcessor.Process(scenario.Context(scenario.PlayerA), new RemoveCreatureCorpse(biter.Id, new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity));
 
@@ -85,14 +83,9 @@ public sealed class EntityDestroyedPacketProcessorTest
         scenario.SentToOthersOf<EntityDestroyed>(scenario.PlayerA).Should().ContainSingle().Which.Id.Should().Be(biter.Id);
     }
 
-    private static EntitySimulation CreateEntitySimulation(ItemClaimScenario scenario) =>
-        new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager, NullLogger<EntitySimulation>.Instance);
-
     private static EntityDestroyedPacketProcessor CreateProcessor(ItemClaimScenario scenario)
     {
-        EntitySimulation entitySimulation = new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager,
-            NullLogger<EntitySimulation>.Instance);
-        return new EntityDestroyedPacketProcessor(scenario.Players.PlayerManager, entitySimulation, scenario.WorldEntityManager, scenario.EntityRegistry,
+        return new EntityDestroyedPacketProcessor(scenario.Players.PlayerManager, scenario.EntitySimulation, scenario.WorldEntityManager, scenario.EntityRegistry,
             scenario.ItemClaims, scenario.Ownership, NullLogger<EntityDestroyedPacketProcessor>.Instance);
     }
 

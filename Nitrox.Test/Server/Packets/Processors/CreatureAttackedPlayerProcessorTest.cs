@@ -1,53 +1,55 @@
-using System.Collections.Generic;
+using System.Threading.Tasks;
+using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
-using Nitrox.Model.DataStructures.GameLogic;
-using Nitrox.Model.DataStructures.Unity;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.Packets;
+using Nitrox.Test.Server.GameLogic;
+using Nitrox.Test.Server.Helper;
+using NSubstitute;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 [TestClass]
 public class CreatureAttackedPlayerProcessorTest
 {
-    private const ushort SIMULATING_SESSION = 1;
-    private const ushort BITTEN_SESSION = 2;
+    private readonly NitroxId creatureId = new();
+    private ServerScenarioFixture scenario;
+    private CreatureAttackedPlayerProcessor processor;
 
-    [TestMethod]
-    public void IsReportFromSimulatingPlayer_SenderHoldsLock_ReturnsTrue()
+    [TestInitialize]
+    public void Init()
     {
-        Player sender = CreatePlayer(1, SIMULATING_SESSION);
-
-        CreatureAttackedPlayerProcessor.IsReportFromSimulatingPlayer(CreateAttack(30f), sender, sender).Should().BeTrue();
+        ConnectedPlayers players = new();
+        scenario = new ServerScenarioFixture(players);
+        processor = new CreatureAttackedPlayerProcessor(scenario.PacketSender, players.PlayerManager, scenario.Ownership);
+        scenario.Ownership.TryAcquire(creatureId, scenario.PlayerA, SimulationLockType.TRANSIENT);
     }
 
     [TestMethod]
-    public void IsReportFromSimulatingPlayer_OtherPlayerHoldsLock_ReturnsFalse()
+    public async Task Process_SenderSimulatesCreature_TellsTheBittenPlayer()
+    {
+        CreatureAttackedPlayer attack = CreateAttack(scenario.PlayerB.SessionId, 30f);
+
+        await processor.Process(scenario.Context(scenario.PlayerA), attack);
+
+        scenario.SentTo<CreatureAttackedPlayer>(scenario.PlayerB).Should().ContainSingle().Which.Should().BeSameAs(attack);
+    }
+
+    [TestMethod]
+    public async Task Process_SenderDoesNotSimulateCreature_DropsAttack()
     {
         // Otherwise any player could hurt any other by naming a creature
-        CreatureAttackedPlayerProcessor.IsReportFromSimulatingPlayer(CreateAttack(30f), CreatePlayer(3, 3), CreatePlayer(1, SIMULATING_SESSION)).Should().BeFalse();
+        await processor.Process(scenario.Context(scenario.PlayerB), CreateAttack(scenario.PlayerA.SessionId, 30f));
+
+        scenario.PacketSender.ReceivedCalls().Should().BeEmpty();
     }
 
     [TestMethod]
-    public void IsReportFromSimulatingPlayer_NobodyHoldsLock_ReturnsFalse()
-    {
-        CreatureAttackedPlayerProcessor.IsReportFromSimulatingPlayer(CreateAttack(30f), null, CreatePlayer(1, SIMULATING_SESSION)).Should().BeFalse();
-    }
-
-    [TestMethod]
-    public void IsReportFromSimulatingPlayer_SamePeerInAnotherSession_ReturnsFalse()
-    {
-        // Player == compares PeerId: a reconnected player must not pass for its previous session
-        CreatureAttackedPlayerProcessor.IsReportFromSimulatingPlayer(CreateAttack(30f), CreatePlayer(1, SIMULATING_SESSION), CreatePlayer(1, 5)).Should().BeFalse();
-    }
-
-    [TestMethod]
-    public void IsReportFromSimulatingPlayer_TargetIsTheSender_ReturnsFalse()
+    public async Task Process_TargetIsTheSender_DropsAttack()
     {
         // A hit on the simulating player is applied by their own game; passing it back would count it twice
-        Player sender = CreatePlayer(1, BITTEN_SESSION);
+        await processor.Process(scenario.Context(scenario.PlayerA), CreateAttack(scenario.PlayerA.SessionId, 30f));
 
-        CreatureAttackedPlayerProcessor.IsReportFromSimulatingPlayer(CreateAttack(30f), sender, sender).Should().BeFalse();
+        scenario.PacketSender.ReceivedCalls().Should().BeEmpty();
     }
 
     [TestMethod]
@@ -55,22 +57,12 @@ public class CreatureAttackedPlayerProcessorTest
     [DataRow(-30f)]
     [DataRow(float.NaN)]
     [DataRow(float.PositiveInfinity)]
-    public void IsReportFromSimulatingPlayer_DamageIsNotAPositiveNumber_ReturnsFalse(float damage)
+    public async Task Process_DamageIsNotAPositiveNumber_DropsAttack(float damage)
     {
-        Player sender = CreatePlayer(1, SIMULATING_SESSION);
+        await processor.Process(scenario.Context(scenario.PlayerA), CreateAttack(scenario.PlayerB.SessionId, damage));
 
-        CreatureAttackedPlayerProcessor.IsReportFromSimulatingPlayer(CreateAttack(damage), sender, sender).Should().BeFalse();
+        scenario.PacketSender.ReceivedCalls().Should().BeEmpty();
     }
 
-    private static CreatureAttackedPlayer CreateAttack(float damage)
-    {
-        return new CreatureAttackedPlayer(new NitroxId(), BITTEN_SESSION, damage, DamageType.Normal);
-    }
-
-    private static Player CreatePlayer(ushort peerId, ushort sessionId)
-    {
-        return new Player(peerId, sessionId, $"Player{sessionId}", false, null, NitroxVector3.Zero, NitroxQuaternion.Identity, new NitroxId(), Optional.Empty, Perms.PLAYER,
-                          new PlayerStatsData(100, 100, 100, 100, 100, 0), SubnauticaGameMode.SURVIVAL, [], [], new Dictionary<string, NitroxId>(), new Dictionary<string, float>(),
-                          new Dictionary<string, PingInstancePreference>(), [], false, true);
-    }
+    private CreatureAttackedPlayer CreateAttack(SessionId target, float damage) => new(creatureId, target, damage, DamageType.Normal);
 }

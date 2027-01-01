@@ -1,6 +1,9 @@
+using System.Threading.Tasks;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
+using Nitrox.Model.Subnautica.Packets;
+using Nitrox.Test.Server.Helper;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
@@ -8,24 +11,21 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 public sealed class OpenableStateChangedProcessorTest
 {
     [TestMethod]
-    public void ADoorsStateIsKeptForPlayersWhoJoinLater()
+    public async Task ADoorsStateIsKeptForPlayersWhoJoinLaterButNeverReplacesOtherMetadata()
     {
-        PathBasedChildEntity door = new("Doors/Door1", new NitroxId(), null, null, new NitroxId(), []);
-
-        Assert.IsTrue(OpenableStateChangedProcessor.TryStore(door, true));
-        Assert.IsTrue(((OpenableMetadata)door.Metadata).IsOpen);
-
-        Assert.IsTrue(OpenableStateChangedProcessor.TryStore(door, false));
-        Assert.IsFalse(((OpenableMetadata)door.Metadata).IsOpen);
-    }
-
-    [TestMethod]
-    public void ADoorsStateNeverReplacesOtherMetadata()
-    {
+        ItemClaimScenario scenario = new();
+        OpenableStateChangedProcessor processor = new(scenario.EntityRegistry);
         CyclopsLightingMetadata lighting = new(true, true);
-        PathBasedChildEntity panel = new("LightingPanel", new NitroxId(), null, lighting, new NitroxId(), []);
+        PathBasedChildEntity door = new("Doors/Door1", new NitroxId(), null, null, null, []);
+        PathBasedChildEntity panel = new("LightingPanel", new NitroxId(), null, lighting, null, []);
+        scenario.EntityRegistry.AddEntities([door, panel]);
 
-        Assert.IsFalse(OpenableStateChangedProcessor.TryStore(panel, true));
+        await processor.Process(scenario.Context(scenario.PlayerA), new OpenableStateChanged(door.Id, true, 1f));
+        await processor.Process(scenario.Context(scenario.PlayerA), new OpenableStateChanged(panel.Id, true, 1f));
+        Assert.IsTrue(((OpenableMetadata)door.Metadata).IsOpen);
         Assert.AreSame(lighting, panel.Metadata);
+
+        await processor.Process(scenario.Context(scenario.PlayerA), new OpenableStateChanged(door.Id, false, 1f));
+        Assert.IsFalse(((OpenableMetadata)door.Metadata).IsOpen);
     }
 }

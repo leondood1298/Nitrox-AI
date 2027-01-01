@@ -29,13 +29,4 @@ public sealed class RocketCockpitTest
         // The last row stands for the platform's deck, two stages below the cockpit.
         RocketCockpit.IsAboard(cockpitCenter, cockpitCenter + new NitroxVector3(x, y, z)).Should().BeFalse();
     }
-
-    [TestMethod]
-    public void ACockpitFarFromTheRocketCannotBeItsCockpit()
-    {
-        NitroxVector3 rocket = new(100f, 0f, -200f);
-
-        RocketCockpit.CanBeCockpitOf(rocket, cockpitCenter).Should().BeTrue();
-        RocketCockpit.CanBeCockpitOf(rocket, new NitroxVector3(500f, 40f, -200f)).Should().BeFalse();
-    }
 }

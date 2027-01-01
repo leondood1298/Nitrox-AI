@@ -696,23 +696,7 @@ public sealed class EntitySimulationTest
         await scenario.DisconnectAsync(leaving);
 
         Assert.AreEqual(settledFarther, scenario.Ownership.GetPlayerForLock(prawn.Id));
-        Assert.AreEqual(ReportedSurroundingsState.NOT_REPORTED, EntitySimulation.GetReportedSurroundings(leaving, prawn), "Reports end with the session.");
-    }
-
-    [TestMethod]
-    public void ReportedStateIsWhatTheAuditSees()
-    {
-        HandOverScenario scenario = new();
-        Player player = scenario.Player("Diver", 10f);
-        GlobalRootEntity prawn = scenario.AddPrawn();
-        GlobalRootEntity cyclops = scenario.AddVehicle();
-
-        Assert.AreEqual(ReportedSurroundingsState.NOT_REPORTED, EntitySimulation.GetReportedSurroundings(player, prawn));
-        player.ReportedVehicleSurroundings.Set(prawn.Id, false);
-        Assert.AreEqual(ReportedSurroundingsState.UNSETTLED, EntitySimulation.GetReportedSurroundings(player, prawn));
-        player.ReportedVehicleSurroundings.Set(prawn.Id, true);
-        Assert.AreEqual(ReportedSurroundingsState.SETTLED, EntitySimulation.GetReportedSurroundings(player, prawn));
-        Assert.AreEqual(ReportedSurroundingsState.NOT_A_REPORTING_VEHICLE, EntitySimulation.GetReportedSurroundings(player, cyclops));
+        Assert.IsNull(leaving.ReportedVehicleSurroundings.Get(prawn.Id), "Reports end with the session.");
     }
 
     private sealed class HandOverScenario

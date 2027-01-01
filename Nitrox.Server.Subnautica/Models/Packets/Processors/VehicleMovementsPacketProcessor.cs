@@ -17,7 +17,9 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
 {
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly VehicleDockingTimes dockingTimes = dockingTimes;
-    internal const int MAX_MOVEMENTS_PER_PACKET = VehicleMovements.MAX_MOVEMENTS_PER_PACKET;
+
+    // Longer than the game draws a vehicle into a bay plus the movement still on its way
+    private static readonly TimeSpan DOCKING_DRAW_IN_TIME = TimeSpan.FromSeconds(5);
 
     private static readonly NitroxVector3 CyclopsSteeringWheelRelativePosition = new(-0.05f, 0.97f, -23.54f);
 
@@ -27,7 +29,7 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
 
     public async Task Process(AuthProcessorContext context, VehicleMovements packet)
     {
-        if (!IsValidMovementCount(packet.Data?.Count ?? 0) || !IsValidRealTime(packet.RealTime))
+        if (packet.Data is not { Count: > 0 and <= VehicleMovements.MAX_MOVEMENTS_PER_PACKET } || packet.RealTime is not (>= 0d and <= float.MaxValue))
         {
             logger.ZLogWarningOnce($"Rejected malformed movement batch from {context.Sender.Name} #{context.Sender.SessionId}");
             return;
@@ -64,8 +66,9 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
                         continue;
                     }
 
-                    // Driven movement of a docked vehicle: it left its bay without us hearing of it
-                    if (VehicleDockingAuthority.HasLeftBay(worldEntity, movementData is DrivenVehicleMovementData, dockingTimes.SinceDocked(movementData.Id)))
+                    // Driven movement, which a client does not send of a vehicle it keeps docked: it left its bay without us hearing of it
+                    if (movementData is DrivenVehicleMovementData && worldEntity is VehicleEntity { ParentId: not null } &&
+                        (dockingTimes.SinceDocked(movementData.Id) is not { } sinceDocked || sinceDocked >= DOCKING_DRAW_IN_TIME))
                     {
                         logger.ZLogInformation($"Vehicle {movementData.Id} is driven by {context.Sender.Name} while the server had it docked in {worldEntity.ParentId}; it left the bay");
                         entityRegistry.RemoveFromParent(worldEntity);
@@ -114,25 +117,16 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
         }
     }
 
-    internal static bool IsValidMovementCount(int count) => count is > 0 and <= MAX_MOVEMENTS_PER_PACKET;
-
-    internal static bool IsValidRealTime(double realTime) =>
-        double.IsFinite(realTime) && realTime >= 0d && realTime <= float.MaxValue;
-
-    internal static bool IsFiniteMovement(MovementData? movementData)
+    private static bool IsFiniteMovement(MovementData? movementData)
     {
-        if (movementData is null || movementData.Id is null || !IsFinite(movementData.Position) || !IsFinite(movementData.Rotation))
+        if (movementData is null || movementData.Id is null || !movementData.Position.IsFinite() || !IsRotation(movementData.Rotation))
         {
             return false;
         }
 
-        return movementData is not ExosuitMovementData exosuit || IsFinite(exosuit.AimTargetLeft) && IsFinite(exosuit.AimTargetRight);
+        return movementData is not ExosuitMovementData exosuit || exosuit.AimTargetLeft.IsFinite() && exosuit.AimTargetRight.IsFinite();
     }
 
-    private static bool IsFinite(NitroxVector3 value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z);
-
-    private static bool IsFinite(NitroxQuaternion value) =>
-        float.IsFinite(value.X) && float.IsFinite(value.Y) && float.IsFinite(value.Z) && float.IsFinite(value.W) &&
-        value.X * value.X + value.Y * value.Y + value.Z * value.Z + value.W * value.W > 0.0001f;
+    private static bool IsRotation(NitroxQuaternion value) =>
+        value.IsFinite() && value.X * value.X + value.Y * value.Y + value.Z * value.Z + value.W * value.W > 0.0001f;
 }

@@ -45,8 +45,8 @@ internal sealed class ServerScenarioFixture
     internal ServerScenarioFixture(ConnectedPlayers? connectedPlayers = null)
     {
         PlayerManager playerManager = connectedPlayers?.PlayerManager ?? new PlayerManager(null!, null!, null!, NullLogger<PlayerManager>.Instance, null!);
-        PlayerA = connectedPlayers?.Connect("PlayerA") ?? CreatePlayer(1, "A");
-        PlayerB = connectedPlayers?.Connect("PlayerB") ?? CreatePlayer(2, "B");
+        PlayerA = connectedPlayers?.Connect("PlayerA") ?? CreatePlayer(1, 1, "A");
+        PlayerB = connectedPlayers?.Connect("PlayerB") ?? CreatePlayer(2, 2, "B");
         // Batch spawning and progress reporting are not part of these scenarios.
         WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, playerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, playerManager, NullLogger<EntitySimulation>.Instance);
@@ -83,15 +83,15 @@ internal sealed class ServerScenarioFixture
 
     internal AuthProcessorContext Context(ServerPlayer player) => new(player, PacketSender);
 
-    private static ServerPlayer CreatePlayer(ushort sessionId, string name) => new(
-        (PeerId)(uint)sessionId,
-        (SessionId)sessionId,
+    internal static ServerPlayer CreatePlayer(PeerId peerId, SessionId sessionId, string name) => new(
+        peerId,
+        sessionId,
         name,
         false,
         null,
         NitroxVector3.Zero,
         NitroxQuaternion.Identity,
-        new NitroxId($"00000000-0000-0000-0000-{sessionId:D12}"),
+        new NitroxId(),
         Optional.Empty,
         Perms.PLAYER,
         new PlayerStatsData(45f, 45f, 100f, 100f, 100f, 0f),

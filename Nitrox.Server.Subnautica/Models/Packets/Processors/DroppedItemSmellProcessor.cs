@@ -12,16 +12,10 @@ internal sealed class DroppedItemSmellProcessor : IAuthPacketProcessor<DroppedIt
 
     public async Task Process(AuthProcessorContext context, DroppedItemSmell packet)
     {
-        if (IsValid(packet, context.Sender))
+        // A player only leaves their own smell, or they could make Stalkers befriend anybody
+        if (packet.PlayerId == context.Sender.GameObjectId && packet.Strength is > 0f and <= MAX_STRENGTH && packet.Falloff > 0f && !float.IsInfinity(packet.Falloff))
         {
             await context.SendToOthersAsync(packet);
         }
-    }
-
-    internal static bool IsValid(DroppedItemSmell packet, Player sender)
-    {
-        // A player only leaves their own smell, or they could make Stalkers befriend anybody
-        return packet.PlayerId == sender.GameObjectId && packet.Strength > 0f && packet.Strength <= MAX_STRENGTH && packet.Falloff > 0f &&
-               !float.IsInfinity(packet.Falloff);
     }
 }

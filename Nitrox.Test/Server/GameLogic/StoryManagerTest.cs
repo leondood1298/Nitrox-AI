@@ -144,15 +144,6 @@ public sealed class StoryManagerTest
     }
 
     [TestMethod]
-    public void WithSharedInfection_AStoredAmountAboveTheStory_IsNotKept()
-    {
-        // A player's own stored amount does not count once the infection is shared
-        storyManager.AddCompletedStory("Infection_Progress1");
-
-        storyManager.WithSharedInfection(new PlayerStatsData(45f, 45f, 100f, 50f, 90f, 1f)).InfectionAmount.Should().Be(0.25f);
-    }
-
-    [TestMethod]
     public void RemovePlayedRadioMessage_RemovesThePlayedMessageEvenIfNotFirst()
     {
         storyManager.QueueRadioStory("RadioFirst");

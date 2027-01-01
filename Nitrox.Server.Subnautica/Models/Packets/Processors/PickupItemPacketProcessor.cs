@@ -43,17 +43,13 @@ internal sealed class PickupItemPacketProcessor(EntityRegistry entityRegistry, W
 
         entityRegistry.AddOrUpdate(packet.Item);
 
-        // Have other players respawn the item inside the inventory.
-        if (OthersAreTold(packet.Item, context.Sender.GameObjectId, context.Sender.HasFinishedInitialSync))
+        // Have other players respawn the item inside the inventory. They do not know a player who is still loading: what
+        // that player carries reaches them with the player's body.
+        if (context.Sender.HasFinishedInitialSync || !Equals(packet.Item.ParentId, context.Sender.GameObjectId))
         {
             await context.SendToOthersAsync(new SpawnEntities(packet.Item, forceRespawn: true));
         }
     }
-
-    /// <summary>
-    ///     The others do not know a player who is still loading; what that player carries reaches them with the player's body.
-    /// </summary>
-    internal static bool OthersAreTold(Entity item, NitroxId senderBodyId, bool senderHasFinishedLoading) => senderHasFinishedLoading || !Equals(item.ParentId, senderBodyId);
 
     private void StopTrackingExistingWorldEntity(NitroxId id)
     {

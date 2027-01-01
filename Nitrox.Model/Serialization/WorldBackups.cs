@@ -139,12 +139,10 @@ public static class WorldBackups
     }
 
     // So that frequent saves do not zip the whole world every time.
-    public static bool IsBackupDue(string saveDir, DateTime now, TimeSpan interval) => IsBackupDue(NewestTime(saveDir), now, interval);
+    public static bool IsBackupDue(string saveDir, DateTime now, TimeSpan interval) =>
+        NewestTime(saveDir) is not { } newest || interval <= TimeSpan.Zero || now - newest >= interval || newest > now;
 
-    internal static bool IsBackupDue(DateTime? newestBackup, DateTime now, TimeSpan interval) =>
-        newestBackup is not { } newest || interval <= TimeSpan.Zero || now - newest >= interval || newest > now;
-
-    public static DateTime? NewestTime(string saveDir)
+    private static DateTime? NewestTime(string saveDir)
     {
         string backupsDir = Path.Combine(saveDir, FOLDER_NAME);
         if (!Directory.Exists(backupsDir))

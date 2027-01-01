@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Security.Cryptography;
 using Newtonsoft.Json;
+using Nitrox.Model.Serialization;
 
 namespace Nitrox.Server.Subnautica.Models.Serialization.World;
 
@@ -15,20 +16,17 @@ namespace Nitrox.Server.Subnautica.Models.Serialization.World;
 internal sealed class SaveGenerationStore
 {
     public const string MANIFEST_FILE_NAME = "SaveManifest.json";
-    internal const string STAGING_FOLDER_NAME = ".save-new";
-    internal const string PREVIOUS_FOLDER_NAME = ".save-previous";
-    internal const string PREVIOUS_STAGING_FOLDER_NAME = ".save-previous-new";
-    internal const string RESTORE_FOLDER_NAME = ".save-restore";
-    private const string RECOVERED_FOLDER_NAME = ".save-recovered";
-    private const string TRASH_FOLDER_NAME = ".save-trash";
+    internal const string STAGING_FOLDER_NAME = $"{WorldBackups.SAVE_WORKING_FOLDER_PREFIX}new";
+    internal const string PREVIOUS_FOLDER_NAME = $"{WorldBackups.SAVE_WORKING_FOLDER_PREFIX}previous";
+    internal const string PREVIOUS_STAGING_FOLDER_NAME = $"{WorldBackups.SAVE_WORKING_FOLDER_PREFIX}previous-new";
+    internal const string RESTORE_FOLDER_NAME = $"{WorldBackups.SAVE_WORKING_FOLDER_PREFIX}restore";
+    private const string RECOVERED_FOLDER_NAME = $"{WorldBackups.SAVE_WORKING_FOLDER_PREFIX}recovered";
+    private const string TRASH_FOLDER_NAME = $"{WorldBackups.SAVE_WORKING_FOLDER_PREFIX}trash";
 
     /// <summary>
     ///     A file still as it was when hashed is not read again. A move keeps the time of last write.
     /// </summary>
     private readonly ConcurrentDictionary<(string Name, long Length, long LastWriteTicks), string> knownHashes = new();
-
-    // They never belong in a backup
-    public static IReadOnlyList<string> WorkingFolderNames { get; } = [STAGING_FOLDER_NAME, PREVIOUS_FOLDER_NAME, PREVIOUS_STAGING_FOLDER_NAME, RESTORE_FOLDER_NAME, RECOVERED_FOLDER_NAME, TRASH_FOLDER_NAME];
 
     public SaveManifest Write(string saveDir, IReadOnlyList<GenerationFile> files) => Write(saveDir, files, out _);
 
@@ -176,17 +174,6 @@ internal sealed class SaveGenerationStore
     }
 
     public static void RemoveRestoreFolder(string saveDir) => DeleteFolder(saveDir, Path.Combine(saveDir, RESTORE_FOLDER_NAME));
-
-    /// <summary>
-    ///     For when the world folder's files are replaced from outside, so nothing from before is taken for a generation.
-    /// </summary>
-    public static void RemoveWorkingFolders(string saveDir)
-    {
-        foreach (string folder in WorkingFolderNames)
-        {
-            DeleteFolder(saveDir, Path.Combine(saveDir, folder));
-        }
-    }
 
     internal static SaveManifest? TryReadManifest(string folder)
     {

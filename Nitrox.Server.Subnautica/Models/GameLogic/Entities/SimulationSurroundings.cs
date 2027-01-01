@@ -48,20 +48,6 @@ internal static class SimulationSurroundings
     // Known from the tech type, so a vehicle nobody has reported yet is still one
     internal static bool ReportsSurroundings(Entity entity) => entity is VehicleEntity { TechType.Name: "Seamoth" or "Exosuit" };
 
-    internal static ReportedSurroundingsState GetReportedState(Player player, Entity entity)
-    {
-        if (!ReportsSurroundings(entity))
-        {
-            return ReportedSurroundingsState.NOT_A_REPORTING_VEHICLE;
-        }
-        return player.ReportedVehicleSurroundings.Get(entity.Id) switch
-        {
-            true => ReportedSurroundingsState.SETTLED,
-            false => ReportedSurroundingsState.UNSETTLED,
-            null => ReportedSurroundingsState.NOT_REPORTED
-        };
-    }
-
     // The Cyclops' FreezeRigidbodyWhenFar.freezeDist: kinematic while the camera is farther and it is not above half that height
     internal const float CYCLOPS_FREEZE_DISTANCE = 48f;
 

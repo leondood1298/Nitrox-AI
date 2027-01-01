@@ -152,9 +152,7 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
     /// <summary>
     ///     Before it is a player, a session's client would apply a broadcast to a world that is not the multiplayer one.
     /// </summary>
-    internal static bool ReceivesBroadcast(Packet packet, bool isPlayer) => isPlayer || packet is ServerStopped;
-
-    private bool ReceivesBroadcast(Packet packet, SessionId sessionId) => ReceivesBroadcast(packet, playerManager.TryGetPlayerBySessionId(sessionId, out _));
+    private bool ReceivesBroadcast(Packet packet, SessionId sessionId) => packet is ServerStopped || playerManager.TryGetPlayerBySessionId(sessionId, out _);
 
     public ValueTask SendPacketToOthersAsync<T>(T packet, SessionId excludedSessionId) where T : Packet
     {
@@ -341,8 +339,6 @@ internal sealed class LiteNetLibServerService : IHostedService, IPacketSender, I
         }
         return verdict;
     }
-
-    internal static Packet ReadPacket(NetDataReader reader) => ReadPacket(reader, static (_, _) => PacketReadGate.Verdict.READ)!;
 
     /// <returns>The packet, or null if it was left unread.</returns>
     internal static Packet? ReadPacket(NetDataReader reader, Func<Type?, int, PacketReadGate.Verdict> checkBeforeReading)

@@ -7,8 +7,6 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
-using Nitrox.Server.Subnautica.Models.GameLogic;
-using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Test.Server.GameLogic;
 using Nitrox.Test.Server.Helper;
 using NSubstitute;
@@ -216,16 +214,6 @@ public sealed class EntitySpawnedByClientProcessorTest
     }
 
     [TestMethod]
-    [DataRow(true, true, (int)EntitySpawnedByClientProcessor.SpawnView.SEES_IT)]
-    [DataRow(true, false, (int)EntitySpawnedByClientProcessor.SpawnView.SEES_IT)]
-    [DataRow(false, true, (int)EntitySpawnedByClientProcessor.SpawnView.SAW_IT_LEAVE)]
-    [DataRow(false, false, (int)EntitySpawnedByClientProcessor.SpawnView.NONE)]
-    public void APlayerHearsOfASpawnWhenTheySeeItOrSawItLeave(bool seesItNow, bool sawItBefore, int expected)
-    {
-        EntitySpawnedByClientProcessor.GetSpawnView(seesItNow, sawItBefore).Should().Be((EntitySpawnedByClientProcessor.SpawnView)expected);
-    }
-
-    [TestMethod]
     public async Task ALeakReportThatCrossedTheLeaksRepairDoesNotOpenItAgain()
     {
         ItemClaimScenario scenario = new();
@@ -272,8 +260,6 @@ public sealed class EntitySpawnedByClientProcessorTest
 
     private static EntitySpawnedByClientProcessor CreateProcessor(ItemClaimScenario scenario, RepairedBaseLeaks? repairedBaseLeaks = null)
     {
-        EntitySimulation entitySimulation = new(scenario.PacketSender, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.Players.PlayerManager,
-            NullLogger<EntitySimulation>.Instance);
-        return new EntitySpawnedByClientProcessor(scenario.Players.PlayerManager, scenario.EntityRegistry, scenario.WorldEntityManager, entitySimulation, scenario.ItemClaims, repairedBaseLeaks ?? new RepairedBaseLeaks(), NullLogger<EntitySpawnedByClientProcessor>.Instance);
+        return new EntitySpawnedByClientProcessor(scenario.Players.PlayerManager, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.EntitySimulation, scenario.ItemClaims, repairedBaseLeaks ?? new RepairedBaseLeaks(), NullLogger<EntitySpawnedByClientProcessor>.Instance);
     }
 }

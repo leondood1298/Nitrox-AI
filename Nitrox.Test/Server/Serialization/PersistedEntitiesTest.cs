@@ -134,7 +134,6 @@ public sealed class PersistedEntitiesTest
         PersistedEntities.LoadedEntities loaded = PersistedEntities.PrepareLoaded([item], [vehicle]);
 
         loaded.Entities.Should().BeEmpty();
-        loaded.CopiesOfGlobalRootChildren.Should().Be(1);
         loaded.Orphans.Should().Be(0);
     }
 

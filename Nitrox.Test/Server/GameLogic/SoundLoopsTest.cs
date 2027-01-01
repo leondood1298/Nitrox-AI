@@ -1,5 +1,4 @@
-using System.Collections.Generic;
-using System.Threading.Tasks;
+using NSubstitute;
 using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
@@ -19,7 +18,7 @@ public sealed class SoundLoopsTest
     [TestMethod]
     public void AJoinerIsToldTheLoopsThatPlay()
     {
-        SoundLoops loops = new(new RecordingPacketSender());
+        SoundLoops loops = new(Substitute.For<IPacketSender>());
         NitroxId knife = new();
 
         loops.Started(starter, knife, LOOP, 0.7f, Stop(knife));
@@ -34,7 +33,7 @@ public sealed class SoundLoopsTest
     [TestMethod]
     public void AStoppedLoopIsForgotten()
     {
-        SoundLoops loops = new(new RecordingPacketSender());
+        SoundLoops loops = new(Substitute.For<IPacketSender>());
         NitroxId knife = new();
 
         loops.Started(starter, knife, LOOP, 1f, Stop(knife));
@@ -46,7 +45,7 @@ public sealed class SoundLoopsTest
     [TestMethod]
     public void TheLoopsOfAPlayerWhoLeavesAreStoppedForTheOthers()
     {
-        SoundLoops loops = new(new RecordingPacketSender());
+        SoundLoops loops = new(Substitute.For<IPacketSender>());
         NitroxId knife = new();
         NitroxId terminal = new();
         Packet knifeStop = Stop(knife);
@@ -61,13 +60,4 @@ public sealed class SoundLoopsTest
     }
 
     private static Packet Stop(NitroxId id) => new FMODEventInstancePacket(id, false, LOOP, NitroxVector3.Zero, 0f, true);
-
-    private sealed class RecordingPacketSender : IPacketSender
-    {
-        public ValueTask SendPacketAsync<T>(T packet, SessionId sessionId) where T : Packet => ValueTask.CompletedTask;
-
-        public ValueTask SendPacketToAllAsync<T>(T packet) where T : Packet => ValueTask.CompletedTask;
-
-        public ValueTask SendPacketToOthersAsync<T>(T packet, SessionId excludedSessionId) where T : Packet => ValueTask.CompletedTask;
-    }
 }

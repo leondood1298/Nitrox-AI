@@ -71,7 +71,7 @@ internal sealed class GuessLimiter(TimeProvider timeProvider)
         }
     }
 
-    internal static TimeSpan GetWait(int failures)
+    private static TimeSpan GetWait(int failures)
     {
         if (failures < FREE_FAILURES)
         {

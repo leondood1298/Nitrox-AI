@@ -78,16 +78,8 @@ internal sealed class PictureFrameStore(EntityRegistry entityRegistry, PictureFr
         }
     }
 
-    public long UsedBytes()
-    {
-        lock (storeLock)
-        {
-            return ReferencedHashes(null).Sum(files.SizeOf);
-        }
-    }
-
     /// <param name="exceptFrameId">A frame whose picture is about to be replaced, which no longer counts.</param>
-    private HashSet<string> ReferencedHashes(NitroxId? exceptFrameId)
+    private HashSet<string> ReferencedHashes(NitroxId exceptFrameId)
     {
         HashSet<string> hashes = [];
         foreach (Entity entity in entityRegistry.GetAllEntities())

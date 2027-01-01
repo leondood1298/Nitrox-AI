@@ -17,28 +17,12 @@ namespace Nitrox.Test.Server.GameLogic.Entities;
 public sealed class CrashHomeRespawnsTest
 {
     [TestMethod]
-    public void AHomeWhoseCrashfishIsGoneMakesTheNextOneAfterTheGamesDelay()
-    {
-        WorldEntity crash = NewEntity("Crash", null);
-        WorldEntity home = NewEntity("CrashHome", new CrashHomeMetadata(-1, crash.Id));
-        WorldEntity otherHome = NewEntity("CrashHome", new CrashHomeMetadata(-1, new NitroxId()));
-
-        List<Entity> released = CrashHomeRespawns.ReleaseHomesOf([crash, home, otherHome], crash.Id, 5000f);
-
-        released.Should().ContainSingle().Which.Should().BeSameAs(home);
-        CrashHomeMetadata metadata = home.Metadata.Should().BeOfType<CrashHomeMetadata>().Subject;
-        metadata.SpawnTime.Should().Be(5000f + CrashHomeRespawns.RESPAWN_DELAY_SECONDS);
-        metadata.SpawnedCrashId.HasValue.Should().BeFalse();
-        ((CrashHomeMetadata)otherHome.Metadata).SpawnTime.Should().Be(-1);
-    }
-
-    [TestMethod]
     public void AHomeKeepsWaitingForItsCrashfishWhileTheFishIsInTheWorld()
     {
         WorldEntity crash = NewEntity("Crash", null);
         WorldEntity home = NewEntity("CrashHome", new CrashHomeMetadata(-1, crash.Id));
 
-        CrashHomeRespawns.RepairAfterLoad([crash, home]).Should().Be(0);
+        RepairAfterLoad(crash, home).Should().Be(0);
 
         ((CrashHomeMetadata)home.Metadata).SpawnedCrashId.Value.Should().Be(crash.Id);
     }
@@ -50,7 +34,7 @@ public sealed class CrashHomeRespawnsTest
         WorldEntity neverRecorded = NewEntity("CrashHome", new CrashHomeMetadata(-1, Optional.Empty));
         WorldEntity waiting = NewEntity("CrashHome", new CrashHomeMetadata(4000f, Optional.Empty));
 
-        CrashHomeRespawns.RepairAfterLoad([lostFish, neverRecorded, waiting]).Should().Be(2);
+        RepairAfterLoad(lostFish, neverRecorded, waiting).Should().Be(2);
 
         ((CrashHomeMetadata)lostFish.Metadata).SpawnTime.Should().Be(0);
         ((CrashHomeMetadata)neverRecorded.Metadata).SpawnTime.Should().Be(0);
@@ -111,7 +95,7 @@ public sealed class CrashHomeRespawnsTest
         WorldEntity notACrash = NewEntity("Peeper", null);
         WorldEntity home = NewEntity("CrashHome", new CrashHomeMetadata(-1, notACrash.Id));
 
-        CrashHomeRespawns.RepairAfterLoad([notACrash, home]).Should().Be(1);
+        RepairAfterLoad(notACrash, home).Should().Be(1);
 
         ((CrashHomeMetadata)home.Metadata).SpawnTime.Should().Be(0);
     }
@@ -119,7 +103,16 @@ public sealed class CrashHomeRespawnsTest
     /// <summary>
     ///     A registry with the crash homes' server side listening to it, as the server has it from startup.
     /// </summary>
-    private static (EntityRegistry Registry, IPacketSender PacketSender) NewWorld(float gameTimeSeconds)
+    private static (EntityRegistry Registry, IPacketSender PacketSender) NewWorld(float gameTimeSeconds) => NewWorld(gameTimeSeconds, out _);
+
+    private static int RepairAfterLoad(params Entity[] entities)
+    {
+        (EntityRegistry registry, _) = NewWorld(0f, out CrashHomeRespawns respawns);
+        registry.AddEntities(entities);
+        return respawns.RepairAfterLoad();
+    }
+
+    private static (EntityRegistry Registry, IPacketSender PacketSender) NewWorld(float gameTimeSeconds, out CrashHomeRespawns respawns)
     {
         EntityRegistry registry = new(NullLogger<EntityRegistry>.Instance);
         IPacketSender packetSender = Substitute.For<IPacketSender>();
@@ -127,7 +120,7 @@ public sealed class CrashHomeRespawnsTest
         {
             GameTime = TimeSpan.FromSeconds(gameTimeSeconds)
         };
-        _ = new CrashHomeRespawns(registry, timeService, packetSender, NullLogger<CrashHomeRespawns>.Instance);
+        respawns = new CrashHomeRespawns(registry, timeService, packetSender, NullLogger<CrashHomeRespawns>.Instance);
         return (registry, packetSender);
     }
 

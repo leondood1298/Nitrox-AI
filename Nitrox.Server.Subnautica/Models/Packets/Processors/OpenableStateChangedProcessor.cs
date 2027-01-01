@@ -14,21 +14,11 @@ internal sealed class OpenableStateChangedProcessor(EntityRegistry entityRegistr
 
     public async Task Process(AuthProcessorContext context, OpenableStateChanged packet)
     {
-        if (entityRegistry.TryGetEntityById(packet.Id, out Entity? door))
+        // A door's state never takes the place of other metadata
+        if (entityRegistry.TryGetEntityById(packet.Id, out Entity? door) && door.Metadata is null or OpenableMetadata)
         {
-            TryStore(door, packet.IsOpen);
+            door.Metadata = new OpenableMetadata(packet.IsOpen);
         }
         await context.SendToOthersAsync(packet);
-    }
-
-    // A door's state never takes the place of other metadata
-    internal static bool TryStore(Entity door, bool isOpen)
-    {
-        if (door.Metadata is not (null or OpenableMetadata))
-        {
-            return false;
-        }
-        door.Metadata = new OpenableMetadata(isOpen);
-        return true;
     }
 }

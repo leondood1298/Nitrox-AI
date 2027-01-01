@@ -132,20 +132,8 @@ internal sealed class ItemClaims(EntityRegistry entityRegistry, PlayerManager pl
     }
 
     /// <summary>
-    ///     After a lost claim, the change the sender's client makes to the source (a fabricator emptied) must not be kept.
-    /// </summary>
-    public bool LostClaimLately(NitroxId sourceId, Player sender)
-    {
-        lock (locker)
-        {
-            TimeSpan now = RealTime;
-            Forget(now);
-            return lostClaims.ContainsKey((sourceId, sender.Name));
-        }
-    }
-
-    /// <summary>
     ///     A new craft may only start on an empty fabricator; a result may only be taken by whoever it is kept for.
+    ///     After a lost claim, the change the sender's client makes to the source (a fabricator emptied) must not be kept.
     /// </summary>
     public bool AcceptCrafterUpdate(NitroxId crafterId, CrafterMetadata? stored, CrafterMetadata update, Player sender)
     {

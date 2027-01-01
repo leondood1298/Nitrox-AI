@@ -27,7 +27,7 @@ internal sealed class VehicleUndockingProcessor(
 
         bool senderSimulates = simulationOwnershipData.GetPlayerForLock(packet.VehicleId) == context.Sender;
         entityRegistry.TryGetEntityById(packet.DockId, out Entity dockEntity);
-        bool mayUndock = VehicleDockingAuthority.MayUndock(vehicleEntity, dockEntity, senderSimulates);
+        bool mayUndock = senderSimulates && dockEntity != null && dockEntity.Id.Equals(vehicleEntity.ParentId);
         if (packet.UndockingStart)
         {
             if (!mayUndock)

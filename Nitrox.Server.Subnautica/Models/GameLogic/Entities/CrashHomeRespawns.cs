@@ -33,24 +33,12 @@ internal sealed class CrashHomeRespawns
         entityRegistry.EntityRemoved += OnEntityRemoved;
     }
 
-    /// <inheritdoc cref="RepairAfterLoad(IReadOnlyCollection{Entity})" />
-    public int RepairAfterLoad() => RepairAfterLoad(entityRegistry.GetAllEntities());
-
-    internal static List<Entity> ReleaseHomesOf(IEnumerable<Entity> entities, NitroxId crashId, float now)
-    {
-        List<Entity> homes = [.. entities.Where(entity => entity.Metadata is CrashHomeMetadata { SpawnedCrashId.HasValue: true } metadata && metadata.SpawnedCrashId.Value.Equals(crashId))];
-        foreach (Entity home in homes)
-        {
-            home.Metadata = new CrashHomeMetadata(now + RESPAWN_DELAY_SECONDS, Optional.Empty);
-        }
-        return homes;
-    }
-
     /// <summary>
     ///     A home with no crashfish and none on the way makes one at once when next loaded, as CrashHome.Start does.
     /// </summary>
-    internal static int RepairAfterLoad(IReadOnlyCollection<Entity> entities)
+    public int RepairAfterLoad()
     {
+        List<Entity> entities = entityRegistry.GetAllEntities();
         HashSet<NitroxId> crashIds = [.. entities.Where(IsCrash).Select(entity => entity.Id)];
         int repaired = 0;
         foreach (Entity home in entities)
@@ -78,9 +66,11 @@ internal sealed class CrashHomeRespawns
             return;
         }
         float now = (float)timeService.GameTime.TotalSeconds;
-        List<Entity> homes = ReleaseHomesOf(entityRegistry.GetAllEntities(), removed.Id, now);
+        List<Entity> homes = [.. entityRegistry.GetAllEntities().Where(entity => entity.Metadata is CrashHomeMetadata { SpawnedCrashId.HasValue: true } metadata &&
+                                                                                  metadata.SpawnedCrashId.Value.Equals(removed.Id))];
         foreach (Entity home in homes)
         {
+            home.Metadata = new CrashHomeMetadata(now + RESPAWN_DELAY_SECONDS, Optional.Empty);
             logger.ZLogInformation($"Crashfish {removed.Id} is gone: its home {home.Id} makes the next one at {now + RESPAWN_DELAY_SECONDS:F0} s (now {now:F0} s)");
         }
         if (homes.Count > 0)

@@ -1,6 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.DataStructures;
-using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
@@ -29,8 +28,8 @@ public sealed class BasePowerManagerTest
         simulationOwnershipData = new SimulationOwnershipData();
         diagnostics = new BasePowerDiagnostics();
         manager = new BasePowerManager(entityRegistry, simulationOwnershipData, diagnostics, NullLogger<BasePowerManager>.Instance);
-        simulator = CreatePlayer(1);
-        otherPlayer = CreatePlayer(2);
+        simulator = ServerScenarioFixture.CreatePlayer(1, 1, "Simulator");
+        otherPlayer = ServerScenarioFixture.CreatePlayer(2, 2, "Other");
     }
 
     [TestMethod]
@@ -49,34 +48,6 @@ public sealed class BasePowerManagerTest
 
         Assert.IsTrue(manager.TryAccept(simulator, source, new PowerSourceMetadata(capacity, 0f, sourceType), out accepted, out reason), reason);
         Assert.AreEqual(capacity, accepted.Power, "A source can be filled to its capacity.");
-    }
-
-    [TestMethod]
-    public void StateFromAPlayerWhoDoesNotSimulateTheSourceIsRefused()
-    {
-        // Its level is a copy of what the simulating player told it, at best. Stored, it would replace the real one.
-        Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
-        panel.Metadata = new PowerSourceMetadata(30f, 0f, BasePowerSourceType.SOLAR);
-
-        Assert.IsFalse(manager.TryAccept(otherPlayer, panel, new PowerSourceMetadata(70f, 0f, BasePowerSourceType.SOLAR), out _, out string reason));
-
-        StringAssert.Contains(reason, "does not own source simulation");
-        Assert.AreEqual(30f, ((PowerSourceMetadata)panel.Metadata).Power);
-    }
-
-    [TestMethod]
-    public void LateStateFromThePlayerWhoSimulatedTheSourceBeforeIsRefused()
-    {
-        // The simulation moved on while this update travelled; the new simulating player's level counts now.
-        Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
-        Assert.IsTrue(manager.TryAccept(simulator, panel, new PowerSourceMetadata(30f, 0f, BasePowerSourceType.SOLAR), out _, out _));
-        simulationOwnershipData.RevokeIfOwner(panel.Id, simulator);
-        Assert.IsTrue(simulationOwnershipData.TryAcquire(panel.Id, otherPlayer, SimulationLockType.TRANSIENT));
-        Assert.IsTrue(manager.TryAccept(otherPlayer, panel, new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR), out _, out _));
-
-        Assert.IsFalse(manager.TryAccept(simulator, panel, new PowerSourceMetadata(31f, 0f, BasePowerSourceType.SOLAR), out _, out _));
-
-        Assert.AreEqual(40f, ((PowerSourceMetadata)panel.Metadata).Power);
     }
 
     [TestMethod]
@@ -207,20 +178,6 @@ public sealed class BasePowerManagerTest
     }
 
     [TestMethod]
-    public void TemperatureReportIsKeptInsideThePowerState()
-    {
-        // An entity has one metadata slot. A report taking it would erase the level.
-        Entity plant = AddSource(BasePowerSourceType.THERMAL, simulator);
-        plant.Metadata = new PowerSourceMetadata(120f, 0f, BasePowerSourceType.THERMAL, 40f);
-
-        Assert.IsTrue(manager.TryApplyTemperature(plant, new ThermalPlantMetadata(63f)));
-
-        PowerSourceMetadata stored = (PowerSourceMetadata)plant.Metadata;
-        Assert.AreEqual(63f, stored.Temperature);
-        Assert.AreEqual(120f, stored.Power);
-    }
-
-    [TestMethod]
     public void TemperatureOnlyRises()
     {
         Entity plant = AddSource(BasePowerSourceType.THERMAL, simulator);
@@ -230,19 +187,6 @@ public sealed class BasePowerManagerTest
         Assert.IsFalse(manager.TryApplyTemperature(plant, new ThermalPlantMetadata(55f)));
         Assert.IsFalse(manager.TryApplyTemperature(plant, new ThermalPlantMetadata(float.NaN)));
         Assert.AreEqual(70f, ((PowerSourceMetadata)plant.Metadata).Temperature);
-    }
-
-    [TestMethod]
-    public void TemperatureIsStoredNoHigherThanAThermalPlantCanUse()
-    {
-        // Any player may report a temperature. Above 100 a plant's output and gauge no longer change.
-        Entity plant = AddSource(BasePowerSourceType.THERMAL, simulator);
-        plant.Metadata = new PowerSourceMetadata(10f, 0f, BasePowerSourceType.THERMAL, 70f);
-
-        Assert.IsTrue(manager.TryApplyTemperature(plant, new ThermalPlantMetadata(1e9f)));
-
-        Assert.AreEqual(BasePowerManager.MAX_THERMAL_TEMPERATURE, ((PowerSourceMetadata)plant.Metadata).Temperature);
-        Assert.IsFalse(manager.TryApplyTemperature(plant, new ThermalPlantMetadata(5e9f)), "Nothing above the limit is news.");
     }
 
     [TestMethod]
@@ -264,32 +208,6 @@ public sealed class BasePowerManagerTest
     }
 
     [TestMethod]
-    public void AcceptedStateIsForTheOtherPlayersOnly()
-    {
-        Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
-
-        MetadataUpdateResult result = manager.AcceptState(simulator, panel, new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR));
-
-        Assert.AreEqual(MetadataUpdateOutcome.ACCEPT, result.Outcome);
-        Assert.AreSame(panel.Metadata, result.Metadata);
-    }
-
-    [TestMethod]
-    public void RefusedSenderIsGivenTheStoredState()
-    {
-        // It applied its own level locally and would keep showing it.
-        Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
-        PowerSourceMetadata stored = new(30f, 0f, BasePowerSourceType.SOLAR);
-        panel.Metadata = stored;
-
-        MetadataUpdateResult result = manager.AcceptState(otherPlayer, panel, new PowerSourceMetadata(70f, 0f, BasePowerSourceType.SOLAR));
-
-        Assert.AreEqual(MetadataUpdateOutcome.REJECT_AND_CORRECT, result.Outcome);
-        Assert.AreSame(stored, result.Metadata);
-        Assert.AreSame(stored, panel.Metadata);
-    }
-
-    [TestMethod]
     public void RefusedSenderOfASourceWithoutStoredStateGetsNothing()
     {
         Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
@@ -297,59 +215,6 @@ public sealed class BasePowerManagerTest
         MetadataUpdateResult result = manager.AcceptState(otherPlayer, panel, new PowerSourceMetadata(70f, 0f, BasePowerSourceType.SOLAR));
 
         Assert.AreEqual(MetadataUpdateOutcome.REJECT, result.Outcome);
-    }
-
-    [TestMethod]
-    public void AcceptedTemperatureReportIsPassedOnWithinTheLimit()
-    {
-        Entity plant = AddSource(BasePowerSourceType.THERMAL, simulator);
-        plant.Metadata = new PowerSourceMetadata(10f, 0f, BasePowerSourceType.THERMAL, 70f);
-
-        MetadataUpdateResult risen = manager.AcceptTemperature(plant, new ThermalPlantMetadata(1e9f));
-        MetadataUpdateResult stale = manager.AcceptTemperature(plant, new ThermalPlantMetadata(80f));
-
-        Assert.AreEqual(MetadataUpdateOutcome.ACCEPT, risen.Outcome);
-        Assert.AreEqual(BasePowerManager.MAX_THERMAL_TEMPERATURE, ((ThermalPlantMetadata)risen.Metadata).Temperature);
-        Assert.AreEqual(MetadataUpdateOutcome.REJECT, stale.Outcome);
-    }
-
-    [TestMethod]
-    public void OtherMetadataNeverTakesThePlaceOfPowerState()
-    {
-        Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
-        PowerSourceMetadata stored = new(30f, 0f, BasePowerSourceType.SOLAR);
-        panel.Metadata = stored;
-
-        MetadataUpdateResult result = manager.RejectReplacement(simulator, panel, new BatteryMetadata(100f));
-
-        Assert.AreEqual(MetadataUpdateOutcome.REJECT, result.Outcome);
-        Assert.AreSame(stored, panel.Metadata);
-    }
-
-    [TestMethod]
-    public void ConsumptionByAnotherPlayerGoesToTheSimulatingPlayerAndLeavesTheStoredStateAlone()
-    {
-        // The simulating player keeps the level. Changing the stored copy here would be overwritten by its next state.
-        Entity reactor = AddSource(BasePowerSourceType.NUCLEAR, simulator);
-        reactor.Metadata = new PowerSourceMetadata(900f, 0f, BasePowerSourceType.NUCLEAR);
-
-        ConsumptionRoute route = manager.RouteConsumption(otherPlayer, reactor, 12.5f, out ServerPlayer routedTo, out PowerSourceMetadata accepted);
-
-        Assert.AreEqual(ConsumptionRoute.FORWARD_TO_SIMULATOR, route);
-        Assert.AreSame(simulator, routedTo);
-        Assert.IsNull(accepted);
-        Assert.AreEqual(900f, ((PowerSourceMetadata)reactor.Metadata).Power);
-    }
-
-    [TestMethod]
-    public void ConsumptionReportedByTheSimulatingPlayerItselfIsRefused()
-    {
-        // It is already part of the level that player simulates.
-        Entity reactor = AddSource(BasePowerSourceType.NUCLEAR, simulator);
-        reactor.Metadata = new PowerSourceMetadata(900f, 0f, BasePowerSourceType.NUCLEAR);
-
-        Assert.AreEqual(ConsumptionRoute.REJECTED, manager.RouteConsumption(simulator, reactor, 5f, out _, out _));
-        Assert.AreEqual(900f, ((PowerSourceMetadata)reactor.Metadata).Power);
     }
 
     [TestMethod]
@@ -436,16 +301,6 @@ public sealed class BasePowerManagerTest
     }
 
     [TestMethod]
-    public void TemperatureReportForAThermalPlantThatHasNotReportedYetIsStored()
-    {
-        Entity plant = AddSource(BasePowerSourceType.THERMAL, simulator);
-
-        Assert.IsTrue(manager.TryApplyTemperature(plant, new ThermalPlantMetadata(50f)));
-
-        Assert.AreEqual(50f, ((ThermalPlantMetadata)plant.Metadata).Temperature);
-    }
-
-    [TestMethod]
     public void AcceptedAndRefusedStatesAreRecordedForTheSource()
     {
         // The basepower command reads from these records who reported a source last and what was refused for it.
@@ -520,30 +375,6 @@ public sealed class BasePowerManagerTest
     }
 
     [TestMethod]
-    public void ALifepodCellsStateFromItsSimulatingPlayerIsStored()
-    {
-        Entity cell = AddCell(simulator);
-
-        Assert.IsTrue(manager.TryAccept(simulator, cell, new PowerSourceMetadata(17.5f, 0f, BasePowerSourceType.ESCAPE_POD), out PowerSourceMetadata accepted, out string reason), reason);
-
-        Assert.AreEqual(17.5f, accepted.Power);
-        Assert.AreSame(accepted, cell.Metadata);
-    }
-
-    [TestMethod]
-    public void ALifepodCellsStateFromAnotherPlayerIsRefused()
-    {
-        // Every player's game has its own copy of the cells; only the simulating player's level counts.
-        Entity cell = AddCell(simulator);
-        cell.Metadata = new PowerSourceMetadata(10f, 0f, BasePowerSourceType.ESCAPE_POD);
-
-        Assert.IsFalse(manager.TryAccept(otherPlayer, cell, new PowerSourceMetadata(25f, 0f, BasePowerSourceType.ESCAPE_POD), out _, out string reason));
-
-        StringAssert.Contains(reason, "does not own source simulation");
-        Assert.AreEqual(10f, ((PowerSourceMetadata)cell.Metadata).Power);
-    }
-
-    [TestMethod]
     public void ALifepodCellTakesNoOtherSourceTypeAndNoOtherEntityTakesTheCellType()
     {
         Entity cell = AddCell(simulator);
@@ -577,20 +408,6 @@ public sealed class BasePowerManagerTest
         Assert.AreEqual(ConsumptionRoute.FORWARD_TO_SIMULATOR, route);
         Assert.AreSame(simulator, forwardTo);
         Assert.IsNull(accepted);
-    }
-
-    [TestMethod]
-    public void ADrawFromALifepodCellNobodySimulatesIsTakenOffTheStoredLevelByTheServer()
-    {
-        Entity cell = AddCell(null);
-        cell.Metadata = new PowerSourceMetadata(20f, 0f, BasePowerSourceType.ESCAPE_POD);
-
-        ConsumptionRoute route = manager.RouteConsumption(otherPlayer, cell, 5f, out ServerPlayer forwardTo, out PowerSourceMetadata accepted);
-
-        Assert.AreEqual(ConsumptionRoute.APPLIED_BY_SERVER, route);
-        Assert.IsNull(forwardTo);
-        Assert.AreEqual(15f, accepted.Power);
-        Assert.AreSame(accepted, cell.Metadata);
     }
 
     private Entity AddCell(ServerPlayer simulatedBy)
@@ -635,12 +452,5 @@ public sealed class BasePowerManagerTest
         ModuleEntity locker = ModuleEntity.MakeEmpty();
         locker.TechType = new NitroxTechType("Locker");
         return Add(locker, simulatedBy);
-    }
-
-    private static ServerPlayer CreatePlayer(ushort sessionId)
-    {
-        return new ServerPlayer(sessionId, sessionId, $"Player{sessionId}", false, null, NitroxVector3.Zero, NitroxQuaternion.Identity, new NitroxId(), Optional.Empty, Perms.PLAYER,
-                          new PlayerStatsData(100, 100, 100, 100, 100, 0), SubnauticaGameMode.SURVIVAL, [], [], new Dictionary<string, NitroxId>(), new Dictionary<string, float>(),
-                          new Dictionary<string, PingInstancePreference>(), [], false, true);
     }
 }

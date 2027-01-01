@@ -1,4 +1,6 @@
+using System.Linq;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
@@ -31,16 +33,17 @@ internal sealed class VehicleDockingProcessor(
             return;
         }
 
-        bool senderSimulates = simulationOwnershipData.GetPlayerForLock(packet.VehicleId) == context.Sender;
-        switch (VehicleDockingAuthority.MayDock(vehicleEntity, dockEntity, senderSimulates))
+        if (simulationOwnershipData.GetPlayerForLock(packet.VehicleId) != context.Sender)
         {
-            case VehicleDockingAuthority.Decision.IGNORE:
-                logger.ZLogWarningOnce($"Player {context.Sender.Name} docked vehicle {packet.VehicleId} which it does not simulate");
-                return;
-            case VehicleDockingAuthority.Decision.SEND_OUT:
-                logger.ZLogInformation($"Vehicle {packet.VehicleId} of {context.Sender.Name} docked into bay {packet.DockId} which holds another vehicle; sending it out");
-                await context.ReplyAsync(new VehicleUndocking(packet.VehicleId, packet.DockId, context.Sender.SessionId, false));
-                return;
+            logger.ZLogWarningOnce($"Player {context.Sender.Name} docked vehicle {packet.VehicleId} which it does not simulate");
+            return;
+        }
+        // A bay holds one vehicle: of two docking at once, the first stays and the second is sent out again
+        if (dockEntity.ChildEntities.Any(child => child is VehicleEntity && !child.Id.Equals(vehicleEntity.Id)))
+        {
+            logger.ZLogInformation($"Vehicle {packet.VehicleId} of {context.Sender.Name} docked into bay {packet.DockId} which holds another vehicle; sending it out");
+            await context.ReplyAsync(new VehicleUndocking(packet.VehicleId, packet.DockId, context.Sender.SessionId, false));
+            return;
         }
 
         entityRegistry.ReparentEntity(vehicleEntity, dockEntity);

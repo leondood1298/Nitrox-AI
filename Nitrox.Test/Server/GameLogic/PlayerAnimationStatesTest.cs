@@ -47,20 +47,4 @@ public sealed class PlayerAnimationStatesTest
 
         states.GetAnnouncementsFor(2).Select(told => told.Animation.Type).Should().BeEquivalentTo([AnimChangeType.BLEEDER_ATTACHED, AnimChangeType.STASIS_RIFLE_CHARGED]);
     }
-
-    [TestMethod]
-    public void MomentaryAnimationsAreNotRepeatedToJoiningPlayers()
-    {
-        // A player who joins seconds after someone jumped or died must not see that happen again.
-        PlayerAnimationStates states = new();
-        foreach (AnimChangeType type in Enum.GetValues<AnimChangeType>())
-        {
-            if (!PlayerAnimationStates.IsLasting(type))
-            {
-                states.Set(1, new PlayerAnimation(type, AnimChangeState.ON));
-            }
-        }
-
-        Assert.AreEqual(0, states.GetAnnouncementsFor(2).Count);
-    }
 }

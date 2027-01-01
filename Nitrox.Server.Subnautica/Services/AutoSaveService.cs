@@ -2,7 +2,7 @@ namespace Nitrox.Server.Subnautica.Services;
 
 internal sealed class AutoSaveService(SaveService saveService, HibernateService hibernateService, IOptions<SubnauticaServerOptions> options, ILogger<AutoSaveService> logger) : BackgroundService, IHostedLifecycleService
 {
-    internal static readonly TimeSpan DISABLED_CHECK_PERIOD = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan DISABLED_CHECK_PERIOD = TimeSpan.FromSeconds(10);
 
     private readonly HibernateService hibernateService = hibernateService;
     private readonly ILogger<AutoSaveService> logger = logger;
@@ -21,7 +21,7 @@ internal sealed class AutoSaveService(SaveService saveService, HibernateService 
 
     public Task StoppedAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
-    internal static TimeSpan GetTickPeriod(SubnauticaServerOptions options) => options.ShouldAutoSave() ? TimeSpan.FromMilliseconds(options.SaveInterval) : DISABLED_CHECK_PERIOD;
+    private static TimeSpan GetTickPeriod(SubnauticaServerOptions options) => options.ShouldAutoSave() ? TimeSpan.FromMilliseconds(options.SaveInterval) : DISABLED_CHECK_PERIOD;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {

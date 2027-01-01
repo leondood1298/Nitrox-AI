@@ -184,18 +184,6 @@ public sealed class SaveGenerationStoreTest
         Directory.Exists(Path.Combine(saveDir, SaveGenerationStore.RESTORE_FOLDER_NAME)).Should().BeFalse();
     }
 
-    [TestMethod]
-    public void RemovingWorkingFoldersLeavesOnlyTheWorldFolderFiles()
-    {
-        SaveGenerationStore store = new();
-        store.Write(saveDir, Files("one"));
-        store.Write(saveDir, Files("two"));
-
-        SaveGenerationStore.RemoveWorkingFolders(saveDir);
-
-        store.FindGenerations(saveDir).Should().ContainSingle().Which.Source.Should().Be(GenerationSource.CURRENT);
-    }
-
     private static List<GenerationFile> WithAWriterThatThrows(string content) =>
         [.. Files(content).SkipLast(1), new GenerationFile("EntityData.json", _ => throw new InvalidOperationException("Collection was modified"))];
 

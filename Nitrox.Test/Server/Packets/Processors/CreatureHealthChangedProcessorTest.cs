@@ -1,40 +1,52 @@
-using System.Collections.Generic;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.DataStructures;
-using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
+using Nitrox.Test.Server.GameLogic;
+using Nitrox.Test.Server.Helper;
+using NSubstitute;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 [TestClass]
 public class CreatureHealthChangedProcessorTest
 {
-    [TestMethod]
-    public void IsReportFromSimulatingPlayer_SenderHoldsLock_ReturnsTrue()
-    {
-        Player sender = CreatePlayer(1, 1);
+    private ServerScenarioFixture scenario;
+    private CreatureHealthChangedProcessor processor;
+    private WorldEntity reaper;
 
-        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f, 0f), sender, sender).Should().BeTrue();
+    [TestInitialize]
+    public void Init()
+    {
+        ConnectedPlayers players = new();
+        scenario = new ServerScenarioFixture(players);
+        processor = new CreatureHealthChangedProcessor(scenario.Ownership, players.PlayerManager, scenario.EntityRegistry, NullLogger<CreatureHealthChangedProcessor>.Instance);
+        reaper = new WorldEntity(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("ReaperLeviathan"), 0, "reaper", true, new NitroxId(), null);
+        scenario.EntityRegistry.AddEntity(reaper);
+        scenario.PlayerB.AddCells([reaper.AbsoluteEntityCell]);
+        scenario.Ownership.TryAcquire(reaper.Id, scenario.PlayerA, SimulationLockType.TRANSIENT);
     }
 
     [TestMethod]
-    public void IsReportFromSimulatingPlayer_OtherPlayerHoldsLock_ReturnsFalse()
+    public async Task Process_SenderSimulatesCreature_KeepsHealthAndTellsPlayersWhoSeeIt()
     {
-        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f, 0f), CreatePlayer(2, 2), CreatePlayer(1, 1)).Should().BeFalse();
+        await processor.Process(scenario.Context(scenario.PlayerA), new CreatureHealthChanged(reaper.Id, 2500f, 0f));
+
+        reaper.Metadata.Should().BeOfType<CreatureInfectionMetadata>().Which.Health.Should().Be(2500f);
+        scenario.SentTo<CreatureHealthChanged>(scenario.PlayerB).Should().ContainSingle();
     }
 
     [TestMethod]
-    public void IsReportFromSimulatingPlayer_NobodyHoldsLock_ReturnsFalse()
+    public async Task Process_SenderDoesNotSimulateCreature_DropsReport()
     {
-        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f, 0f), null, CreatePlayer(1, 1)).Should().BeFalse();
-    }
+        await processor.Process(scenario.Context(scenario.PlayerB), new CreatureHealthChanged(reaper.Id, 2500f, 0f));
 
-    [TestMethod]
-    public void IsReportFromSimulatingPlayer_SamePeerInAnotherSession_ReturnsFalse()
-    {
-        // Player == compares PeerId: a reconnected player must not pass for its previous session
-        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), 2500f, 0f), CreatePlayer(1, 1), CreatePlayer(1, 2)).Should().BeFalse();
+        reaper.Metadata.Should().BeNull();
+        scenario.PacketSender.ReceivedCalls().Should().BeEmpty();
     }
 
     [TestMethod]
@@ -45,17 +57,11 @@ public class CreatureHealthChangedProcessorTest
     [DataRow(100f, -1f)]
     [DataRow(100f, float.NaN)]
     [DataRow(100f, float.PositiveInfinity)]
-    public void IsReportFromSimulatingPlayer_InvalidHealth_ReturnsFalse(float health, float tempDamage)
+    public async Task Process_InvalidHealth_DropsReport(float health, float tempDamage)
     {
-        Player sender = CreatePlayer(1, 1);
+        await processor.Process(scenario.Context(scenario.PlayerA), new CreatureHealthChanged(reaper.Id, health, tempDamage));
 
-        CreatureHealthChangedProcessor.IsReportFromSimulatingPlayer(new CreatureHealthChanged(new NitroxId(), health, tempDamage), sender, sender).Should().BeFalse();
-    }
-
-    private static Player CreatePlayer(ushort peerId, ushort sessionId)
-    {
-        return new Player(peerId, sessionId, $"Player{sessionId}", false, null, NitroxVector3.Zero, NitroxQuaternion.Identity, new NitroxId(), Optional.Empty, Perms.PLAYER,
-                          new PlayerStatsData(100, 100, 100, 100, 100, 0), SubnauticaGameMode.SURVIVAL, [], [], new Dictionary<string, NitroxId>(), new Dictionary<string, float>(),
-                          new Dictionary<string, PingInstancePreference>(), [], false, true);
+        reaper.Metadata.Should().BeNull();
+        scenario.PacketSender.ReceivedCalls().Should().BeEmpty();
     }
 }

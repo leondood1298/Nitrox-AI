@@ -85,32 +85,40 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
 
     private MetadataUpdateResult? GatePlayerMetadata(Player sender, Entity entity, EntityMetadata metadata)
     {
-        PlayerMetadata? equipment = metadata as PlayerMetadata;
-        switch (PlayerMetadataAuthority.Judge(entity is PlayerEntity, equipment != null, sender.GameObjectId == entity.Id, sender.HasFinishedInitialSync))
+        if (entity is not PlayerEntity)
         {
-            case PlayerMetadataVerdict.NOT_PLAYER_STATE:
+            if (metadata is not PlayerMetadata)
+            {
                 return null;
-            case PlayerMetadataVerdict.ACCEPT:
-                sender.EquippedItems.Clear();
-                foreach (PlayerMetadata.EquippedItem item in equipment!.EquippedItems)
-                {
-                    sender.EquippedItems[item.Slot] = item.Id;
-                }
-                entity.Metadata = equipment;
-                return MetadataUpdateResult.Accept(equipment);
-            case PlayerMetadataVerdict.NOT_JOINED_YET:
-                logger.ZLogInformation($"Ignored the equipment of {sender.Name} sent before their join finished: [{string.Join(", ", equipment!.EquippedItems.Select(item => item.Slot))}]");
-                return MetadataUpdateResult.Reject;
-            case PlayerMetadataVerdict.OTHER_PLAYERS_BODY:
-                logger.ZLogWarningOnce($"Player {sender.Name} tried updating the equipment of another player's body {entity.Id}");
-                return MetadataUpdateResult.Reject;
-            case PlayerMetadataVerdict.NOT_ON_A_PLAYER:
-                logger.ZLogWarningOnce($"Player {sender.Name} sent an equipment list for {entity.GetType().Name} {entity.Id}, which is no player");
-                return MetadataUpdateResult.Reject;
-            default:
-                // A damage or heal report of the body's lungs: harmless once it is not stored
-                return MetadataUpdateResult.Reject;
+            }
+            logger.ZLogWarningOnce($"Player {sender.Name} sent an equipment list for {entity.GetType().Name} {entity.Id}, which is no player");
+            return MetadataUpdateResult.Reject;
         }
+        // The game finds a body's metadata by its first component that has some, so the lungs' oxygen of a damage or heal
+        // report would replace the equipment list
+        if (metadata is not PlayerMetadata equipment)
+        {
+            return MetadataUpdateResult.Reject;
+        }
+        if (sender.GameObjectId != entity.Id)
+        {
+            logger.ZLogWarningOnce($"Player {sender.Name} tried updating the equipment of another player's body {entity.Id}");
+            return MetadataUpdateResult.Reject;
+        }
+        // While joining, a client reports a player still being put together, not something the player did
+        if (!sender.HasFinishedInitialSync)
+        {
+            logger.ZLogInformation($"Ignored the equipment of {sender.Name} sent before their join finished: [{string.Join(", ", equipment.EquippedItems.Select(item => item.Slot))}]");
+            return MetadataUpdateResult.Reject;
+        }
+
+        sender.EquippedItems.Clear();
+        foreach (PlayerMetadata.EquippedItem item in equipment.EquippedItems)
+        {
+            sender.EquippedItems[item.Slot] = item.Id;
+        }
+        entity.Metadata = equipment;
+        return MetadataUpdateResult.Accept(equipment);
     }
 
     private MetadataUpdateResult? GatePowerMetadata(Player sender, Entity entity, EntityMetadata metadata) => metadata switch
@@ -135,7 +143,8 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         {
             return MetadataUpdateResult.Reject;
         }
-        bool bringsOtherSize = CreatureMetadataAuthority.BringsOtherSize(entity.Metadata, requested);
+        // A client that missed the decided size rolled its own; the stored size is kept and that client is told it
+        bool bringsOtherSize = requested is CreatureInfectionMetadata { HasSize: true } && entity.Metadata is CreatureMetadata { HasSize: true } stored && stored.Size != requested.Size;
         if (CreatureMetadataAuthority.Merge(entity.Metadata, requested) is not { } accepted)
         {
             return MetadataUpdateResult.Reject;
@@ -143,7 +152,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         entity.Metadata = accepted;
         if (bringsOtherSize)
         {
-            // The sender too gets the kept size, as it shows its own roll
             requested.WithSize(accepted.Size);
             return MetadataUpdateResult.AcceptAndEcho(requested);
         }
@@ -353,7 +361,7 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         cyclops.Metadata = accepted;
         await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(cyclops.Id, accepted), cyclops, CyclopsMetadataAuthority.HelmWasRefused(requested, accepted));
 
-        if (CyclopsMetadataAuthority.IsNewlyDestroyed(stored, accepted))
+        if (accepted.IsDestroyed && stored is not { IsDestroyed: true })
         {
             // A wreck is not saved, and the players who left the game aboard would be lost with it
             worldEntityManager.MovePlayerChildrenToRoot(cyclops);

@@ -71,7 +71,7 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
         }
         foreach (CommandHandlerEntry candidate in handlers)
         {
-            if (GetRestOfLineArguments(candidate.Parameters.Select(p => p.Type).ToArray(), tokens, commandArgs) is { } restOfLine)
+            if (GetRestOfLineArguments(candidate.Parameters.Select(p => p.Type).ToArray(), commandArgs) is { } restOfLine)
             {
                 candidates.Add((candidate, restOfLine));
             }
@@ -107,7 +107,7 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
             needConversion.Add((candidate, args));
         }
 
-        commandTask = QueueTryRunFirstArgConvertedHandler(context, needConversion, commandName.ToString(), logText);
+        commandTask = QueueTryRunFirstArgConvertedHandler(context, needConversion, logText);
         return true;
     }
 
@@ -135,11 +135,7 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
     /// </summary>
     internal static List<string>? GetRestOfLineArguments(Type[] parameterTypes, string commandArgs)
     {
-        return GetRestOfLineArguments(parameterTypes, Tokenize(commandArgs), commandArgs);
-    }
-
-    private static List<string>? GetRestOfLineArguments(Type[] parameterTypes, List<Token> tokens, string commandArgs)
-    {
+        List<Token> tokens = Tokenize(commandArgs);
         if (parameterTypes.Length == 0 || parameterTypes[^1] != typeof(string) || tokens.Count <= parameterTypes.Length)
         {
             return null;
@@ -185,7 +181,7 @@ internal sealed partial class CommandService(CommandRegistryService registry, IL
         }
     }
 
-    private Task<bool> QueueTryRunFirstArgConvertedHandler(ICommandContext context, List<(CommandHandlerEntry Handler, List<string> Args)> looselyCompatibleHandlers, string commandName, string logText)
+    private Task<bool> QueueTryRunFirstArgConvertedHandler(ICommandContext context, List<(CommandHandlerEntry Handler, List<string> Args)> looselyCompatibleHandlers, string logText)
     {
         Task<bool> tryRunHandlerTask = Task.Run(async () =>
         {

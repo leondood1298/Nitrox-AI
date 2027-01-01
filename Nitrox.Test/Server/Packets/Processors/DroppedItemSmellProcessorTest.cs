@@ -36,9 +36,11 @@ public sealed class DroppedItemSmellProcessorTest
     }
 
     [TestMethod]
-    public void PlayerCannotLeaveSomebodyElsesSmell()
+    public async Task PlayerCannotLeaveSomebodyElsesSmell()
     {
-        Assert.IsFalse(DroppedItemSmellProcessor.IsValid(new DroppedItemSmell(itemId, other.GameObjectId, 1f, 0.05f), dropper));
+        await processor.Process(new AuthProcessorContext(dropper, packetSender), new DroppedItemSmell(itemId, other.GameObjectId, 1f, 0.05f));
+
+        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
     }
 
     [TestMethod]
@@ -46,8 +48,10 @@ public sealed class DroppedItemSmellProcessorTest
     [DataRow(2f, 0.05f)]
     [DataRow(1f, 0f)]
     [DataRow(float.NaN, 0.05f)]
-    public void SmellUnlikeTheOneTheGameLeavesIsRefused(float strength, float falloff)
+    public async Task SmellUnlikeTheOneTheGameLeavesIsRefused(float strength, float falloff)
     {
-        Assert.IsFalse(DroppedItemSmellProcessor.IsValid(new DroppedItemSmell(itemId, dropper.GameObjectId, strength, falloff), dropper));
+        await processor.Process(new AuthProcessorContext(dropper, packetSender), new DroppedItemSmell(itemId, dropper.GameObjectId, strength, falloff));
+
+        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
     }
 }

@@ -125,9 +125,12 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
 
     private async Task OpenPortAsync(ushort port, CancellationToken cancellationToken = default)
     {
-        if (await NatHelper.GetPortMappingAsync(port, Protocol.Udp, cancellationToken) is { } existing && !IsLeftOfNitroxServer(existing.Description))
+        Mapping? existing = await NatHelper.GetPortMappingAsync(port, Protocol.Udp, cancellationToken);
+        bool leftByNitroxServer = existing?.Description?.StartsWith(MAPPING_DESCRIPTION_PREFIX, StringComparison.Ordinal) == true;
+        if (existing != null && !leftByNitroxServer)
         {
-            // Not made by Nitrox (a forward set up by hand, say), so it is neither renewed nor removed
+            // Not made by Nitrox (a forward set up by hand, say), so it is neither renewed nor removed. One an earlier Nitrox
+            // server left behind is taken over and removed on stop
             logger.ZLogInformation($"Port {port:@Port} UDP is already port forwarded");
             return;
         }
@@ -182,9 +185,6 @@ internal class PortForwardService(IOptionsMonitor<SubnauticaServerOptions> optio
             logger.ZLogInformation($"Failed to remove port forward rule {port:@Port} UDP");
         }
     }
-
-    // A mapping an earlier Nitrox server left behind is taken over and removed on stop
-    internal static bool IsLeftOfNitroxServer(string? description) => description?.StartsWith(MAPPING_DESCRIPTION_PREFIX, StringComparison.Ordinal) == true;
 
     private const string MAPPING_DESCRIPTION_PREFIX = "Nitrox server";
 

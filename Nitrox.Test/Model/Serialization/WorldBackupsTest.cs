@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using Nitrox.Model.Serialization;
-using Nitrox.Server.Subnautica.Models.Serialization.World;
 
 namespace Nitrox.Test.Model.Serialization;
 
@@ -25,22 +24,15 @@ public sealed class WorldBackupsTest
     {
         TimeSpan interval = TimeSpan.FromMinutes(15);
 
-        WorldBackups.IsBackupDue((DateTime?)null, now, interval).Should().BeTrue("a world without a backup gets one");
-        WorldBackups.IsBackupDue(now.AddMinutes(-2), now, interval).Should().BeFalse();
-        WorldBackups.IsBackupDue(now.AddMinutes(-15), now, interval).Should().BeTrue();
-        WorldBackups.IsBackupDue(now.AddMinutes(-2), now, TimeSpan.Zero).Should().BeTrue("0 backs up after every save");
-        WorldBackups.IsBackupDue(now.AddHours(3), now, interval).Should().BeTrue("a backup from the future (the clock moved) must not stop backups");
-    }
-
-    [TestMethod]
-    public void TheNewestBackupIsFoundByTheTimeInItsName()
-    {
+        WorldBackups.IsBackupDue(saveDir, now, interval).Should().BeTrue("a world without a backup gets one");
         File.WriteAllText(Path.Combine(saveDir, "EntityData.json"), "world");
+        WorldBackups.Create(saveDir, now);
         WorldBackups.Create(saveDir, now.AddMinutes(-40));
-        WorldBackups.Create(saveDir, now.AddMinutes(-10));
 
-        WorldBackups.NewestTime(saveDir).Should().Be(now.AddMinutes(-10));
-        WorldBackups.IsBackupDue(saveDir, now, TimeSpan.FromMinutes(15)).Should().BeFalse();
+        WorldBackups.IsBackupDue(saveDir, now.AddMinutes(2), interval).Should().BeFalse();
+        WorldBackups.IsBackupDue(saveDir, now.AddMinutes(15), interval).Should().BeTrue();
+        WorldBackups.IsBackupDue(saveDir, now.AddMinutes(2), TimeSpan.Zero).Should().BeTrue("0 backs up after every save");
+        WorldBackups.IsBackupDue(saveDir, now.AddHours(-3), interval).Should().BeTrue("a backup from the future (the clock moved) must not stop backups");
     }
 
     [TestMethod]
@@ -137,11 +129,5 @@ public sealed class WorldBackupsTest
 
         restore.Should().Throw<InvalidDataException>();
         File.ReadAllText(Path.Combine(saveDir, "EntityData.json")).Should().Be("current");
-    }
-
-    [TestMethod]
-    public void ServerWorkingFoldersAreRecognisedByTheirPrefix()
-    {
-        SaveGenerationStore.WorkingFolderNames.Should().OnlyContain(name => name.StartsWith(WorldBackups.SAVE_WORKING_FOLDER_PREFIX));
     }
 }

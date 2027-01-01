@@ -23,8 +23,7 @@ public class GameLaunchArgumentsTest
     [TestMethod]
     public void QuoteKeepsATrailingBackslashFromEscapingTheClosingQuote()
     {
-        GameLaunchArguments.Quote(@"C:\My Data\").Should().Be(@"""C:\My Data\\""");
-        GameLaunchArguments.Quote(@"C:\Data").Should().Be(@"C:\Data");
-        GameLaunchArguments.Quote("").Should().Be(@"""""");
+        GameLaunchArguments.Build(null, @"C:\My Data\", []).Should().Be(@"--data-path ""C:\My Data\\""");
+        GameLaunchArguments.Build(null, @"C:\Data", []).Should().Be(@"--data-path C:\Data");
     }
 }

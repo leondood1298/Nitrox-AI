@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Networking;
@@ -13,15 +12,6 @@ public sealed class EntityTransformUpdatesTest
 {
     [ClassInitialize]
     public static void Init(TestContext context) => Packet.InitSerializer();
-
-    [TestMethod]
-    public void PositionsGoUnreliableOnTheMovementChannel()
-    {
-        EntityTransformUpdates packet = new([]);
-
-        packet.DeliveryMethod.Should().Be(NitroxDeliveryMethod.DeliveryMethod.UNRELIABLE_SEQUENCED);
-        packet.UdpChannel.Should().Be(Packet.UdpChannelId.MOVEMENTS);
-    }
 
     [TestMethod]
     public void AFullPieceOfTheLargerUpdatesFitsOneDatagram()

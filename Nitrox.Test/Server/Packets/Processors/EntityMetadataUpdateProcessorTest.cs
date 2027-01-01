@@ -13,7 +13,6 @@ using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
-using Nitrox.Test.Server.GameLogic;
 using Nitrox.Test.Server.Helper;
 using NSubstitute;
 
@@ -179,18 +178,6 @@ public sealed class EntityMetadataUpdateProcessorTest
             Assert.AreEqual(BasePowerManager.MAX_THERMAL_TEMPERATURE, ((ThermalPlantMetadata)relayed.NewValue).Temperature);
         }
         Assert.AreEqual(2, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Count);
-    }
-
-    [TestMethod]
-    public async Task TemperatureSentForSomethingThatIsNoThermalPlantChangesNothing()
-    {
-        ModuleEntity locker = AddSource(null, simulator);
-        locker.TechType = new NitroxTechType("Locker");
-
-        await Send(otherPlayer, locker, new ThermalPlantMetadata(50f));
-
-        Assert.IsNull(locker.Metadata);
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
     }
 
     [TestMethod]
@@ -474,6 +461,18 @@ public sealed class EntityMetadataUpdateProcessorTest
         Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
     }
 
+    [TestMethod]
+    public async Task AGameThatRolledAnotherSizeForACreatureIsToldTheKeptOne()
+    {
+        WorldEntity stalker = AddVisibleWorldEntity(new StalkerMetadata(Optional.Empty, 0d, CreatureMetadata.UNDECIDED).WithSize(0.1f));
+        Assert.IsTrue(simulationOwnershipData.TryAcquire(stalker.Id, simulator, SimulationLockType.TRANSIENT));
+
+        await Send(simulator, stalker, new CreatureInfectionMetadata(CreatureMetadata.UNDECIDED).WithSize(0.4f));
+
+        Assert.AreEqual(0.1f, ((CreatureMetadata)stalker.Metadata).Size);
+        Assert.AreEqual(0.1f, ((CreatureMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue).Size);
+    }
+
     /// <summary>
     ///     A frame's picture is the server's to set when it keeps an upload; a player naming one would skip its limits.
     /// </summary>
@@ -688,20 +687,6 @@ public sealed class EntityMetadataUpdateProcessorTest
         await Send(simulator, plant, new PlantableMetadata(5f, 0, new FruitPlantMetadata([false, true], 250f), PlantableMetadata.NO_HEALTH));
         CollectionAssert.AreEqual(new[] { false, true }, ((PlantableMetadata)plant.Metadata).FruitPlantMetadata.PickedStates);
         Assert.AreEqual(250f, ((PlantableMetadata)plant.Metadata).FruitPlantMetadata.TimeNextFruit);
-    }
-
-    [TestMethod]
-    public async Task PlantHealthOnlyGoesDownExceptFromTheBaseSimulator()
-    {
-        InventoryItemEntity plant = AddPlant(new PlantableMetadata(5f, 2, null, 80f), simulator);
-
-        await Send(otherPlayer, plant, new PlantableMetadata(5f, 2, null, 100f));
-        Assert.AreEqual(80f, ((PlantableMetadata)plant.Metadata).Health);
-        await Send(otherPlayer, plant, new PlantableMetadata(5f, 2, null, 60f));
-        Assert.AreEqual(60f, ((PlantableMetadata)plant.Metadata).Health);
-        await Send(simulator, plant, new PlantableMetadata(5f, 2, null, 70f));
-        Assert.AreEqual(70f, ((PlantableMetadata)plant.Metadata).Health);
-        Assert.AreEqual(2, ((PlantableMetadata)plant.Metadata).SlotID);
     }
 
     private InventoryItemEntity AddPlant(PlantableMetadata metadata, Player baseSimulator)

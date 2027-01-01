@@ -37,7 +37,11 @@ public sealed class GuessLimiterTest
         first.Should().Be(GuessLimiter.FIRST_WAIT);
         limiter.GetRemainingWait("address:1").Should().Be(GuessLimiter.FIRST_WAIT * 2);
         limiter.GetRemainingWait("session:2").Should().Be(TimeSpan.Zero, "a new connection is counted on its own, and held back by its address");
-        GuessLimiter.GetWait(100).Should().Be(GuessLimiter.LONGEST_WAIT);
+        for (int i = 0; i < 100; i++)
+        {
+            limiter.RecordFailure("address:1");
+        }
+        limiter.GetRemainingWait("address:1").Should().Be(GuessLimiter.LONGEST_WAIT);
     }
 
     [TestMethod]

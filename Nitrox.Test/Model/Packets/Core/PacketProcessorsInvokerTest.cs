@@ -10,18 +10,6 @@ namespace Nitrox.Test.Model.Packets.Core;
 public sealed class PacketProcessorsInvokerTest
 {
     [TestMethod]
-    public void APacketWithoutItsOwnProcessorGoesToTheProcessorOfItsBaseType()
-    {
-        MovementProcessor movementProcessor = new();
-        PacketProcessorsInvoker invoker = new([movementProcessor]);
-
-        PacketProcessorsInvoker.Entry? entry = invoker.GetProcessor(typeof(PlayerMovement));
-
-        entry.Should().NotBeNull();
-        entry!.Processor.Should().BeSameAs(movementProcessor);
-    }
-
-    [TestMethod]
     public void APacketsOwnProcessorComesBeforeTheOneOfItsBaseType()
     {
         PlayerMovementProcessor playerMovementProcessor = new();

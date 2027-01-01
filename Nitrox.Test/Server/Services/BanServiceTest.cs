@@ -29,15 +29,6 @@ public sealed class BanServiceTest
     }
 
     [TestMethod]
-    public void ABanSavedBeforeRanksWereKeptNeedsAModerator()
-    {
-        BanService.BanEntry old = new() { IP = IPAddress.Loopback };
-
-        BanService.MayLift(old, Perms.MODERATOR).Should().BeTrue();
-        BanService.MayLift(old, Perms.PLAYER).Should().BeFalse();
-    }
-
-    [TestMethod]
     public async Task AKeyBanHoldsWithoutAnAddress()
     {
         BanService bans = new ConnectedPlayers().BanService;

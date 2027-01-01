@@ -101,13 +101,11 @@ internal sealed class BanService(ServerJsonSerializer serializer, IOptions<Serve
             {
                 return new UnbanResult(0, []);
             }
-            List<BanEntry> refused = found.Where(entry => !MayLift(entry, rank)).ToList();
+            List<BanEntry> refused = found.Where(entry => rank < (entry.IssuerRank ?? UNKNOWN_ISSUER_RANK)).ToList();
             int removed = bans.RemoveAll(entry => found.Contains(entry) && !refused.Contains(entry));
             return new UnbanResult(removed, refused);
         }
     }
-
-    internal static bool MayLift(BanEntry entry, Perms rank) => rank >= (entry.IssuerRank ?? UNKNOWN_ISSUER_RANK);
 
     public async Task<IReadOnlyList<BanEntry>> GetActiveBansAsync()
     {

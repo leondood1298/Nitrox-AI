@@ -31,11 +31,6 @@ internal static class CyclopsMetadataAuthority
                requested.EngineOn != accepted.EngineOn || requested.EngineMode != accepted.EngineMode;
     }
 
-    public static bool IsNewlyDestroyed(CyclopsMetadata? stored, CyclopsMetadata accepted)
-    {
-        return accepted.IsDestroyed && (stored == null || !stored.IsDestroyed);
-    }
-
     // In the game docked vehicles die with the Cyclops (its OnKill reaches them)
     public static List<VehicleEntity> FindDockedVehicles(Entity cyclops)
     {

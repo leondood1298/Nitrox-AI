@@ -32,7 +32,7 @@ public static class GameLaunchArguments
         return string.Join(" ", parts);
     }
 
-    public static string Quote(string argument)
+    private static string Quote(string argument)
     {
         if (argument.Length > 0 && !argument.Any(c => char.IsWhiteSpace(c) || c == '"'))
         {

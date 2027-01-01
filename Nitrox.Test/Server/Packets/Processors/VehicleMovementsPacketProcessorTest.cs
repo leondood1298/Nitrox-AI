@@ -6,11 +6,13 @@ using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.GameLogic.PlayerAnimation;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.MultiplayerSession;
 using Nitrox.Model.Subnautica.Packets;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Test.Server.GameLogic;
+using Nitrox.Test.Server.Helper;
 using NSubstitute;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
@@ -22,44 +24,6 @@ public sealed class VehicleMovementsPacketProcessorTest
     private static readonly NitroxId vehicleBId = new("00000000-0000-0000-0000-000000000202");
     private static readonly NitroxId vehicleCId = new("00000000-0000-0000-0000-000000000203");
     private static readonly NitroxId[] vehicleIds = [vehicleAId, vehicleBId, vehicleCId];
-
-    [TestMethod]
-    [DataRow(0, false)]
-    [DataRow(1, true)]
-    [DataRow(VehicleMovementsPacketProcessor.MAX_MOVEMENTS_PER_PACKET, true)]
-    [DataRow(VehicleMovementsPacketProcessor.MAX_MOVEMENTS_PER_PACKET + 1, false)]
-    public void MovementBatchCountIsBounded(int count, bool expected)
-    {
-        Assert.AreEqual(expected, VehicleMovementsPacketProcessor.IsValidMovementCount(count));
-    }
-
-    [TestMethod]
-    public void MovementRealTimeMustFitNonnegativeFiniteFloatRange()
-    {
-        Assert.IsTrue(VehicleMovementsPacketProcessor.IsValidRealTime(0d));
-        Assert.IsTrue(VehicleMovementsPacketProcessor.IsValidRealTime(float.MaxValue));
-        Assert.IsFalse(VehicleMovementsPacketProcessor.IsValidRealTime(-double.Epsilon));
-        Assert.IsFalse(VehicleMovementsPacketProcessor.IsValidRealTime(float.MinValue));
-        Assert.IsFalse(VehicleMovementsPacketProcessor.IsValidRealTime(double.MinValue));
-        Assert.IsFalse(VehicleMovementsPacketProcessor.IsValidRealTime(double.MaxValue));
-        Assert.IsFalse(VehicleMovementsPacketProcessor.IsValidRealTime(double.NaN));
-        Assert.IsFalse(VehicleMovementsPacketProcessor.IsValidRealTime(double.PositiveInfinity));
-    }
-
-    [TestMethod]
-    public void MovementValidationRejectsNonFiniteAndDegenerateTransforms()
-    {
-        NitroxId id = vehicleAId;
-        Assert.IsTrue(VehicleMovementsPacketProcessor.IsFiniteMovement(
-            new SimpleMovementData(id, new NitroxVector3(1f, 2f, 3f), NitroxQuaternion.Identity)));
-        Assert.IsFalse(VehicleMovementsPacketProcessor.IsFiniteMovement(
-            new SimpleMovementData(id, new NitroxVector3(float.NaN, 2f, 3f), NitroxQuaternion.Identity)));
-        Assert.IsFalse(VehicleMovementsPacketProcessor.IsFiniteMovement(
-            new SimpleMovementData(id, new NitroxVector3(1f, 2f, 3f), new NitroxQuaternion(0f, 0f, 0f, 0f))));
-        Assert.IsFalse(VehicleMovementsPacketProcessor.IsFiniteMovement(
-            new ExosuitMovementData(id, new NitroxVector3(1f, 2f, 3f), NitroxQuaternion.Identity,
-                new NitroxVector3(float.PositiveInfinity, 0f, 0f), NitroxVector3.Zero, 0, 0, false, true)));
-    }
 
     [TestMethod]
     public async Task UnauthorizedMovementCannotMutateOrRebroadcast()
@@ -138,7 +102,7 @@ public sealed class VehicleMovementsPacketProcessorTest
         Assert.IsTrue(test.Scenario.Ownership.TryAcquire(vehicleAId, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
         AuthProcessorContext context = test.Scenario.Context(test.Scenario.PlayerA);
         SimpleMovementData movement = CreateMovement(vehicleAId, 4f);
-        List<MovementData> oversized = Enumerable.Range(0, VehicleMovementsPacketProcessor.MAX_MOVEMENTS_PER_PACKET + 1)
+        List<MovementData> oversized = Enumerable.Range(0, VehicleMovements.MAX_MOVEMENTS_PER_PACKET + 1)
             .Select(index => (MovementData)CreateMovement(vehicleAId, index + 1f))
             .ToList();
 
@@ -249,6 +213,29 @@ public sealed class VehicleMovementsPacketProcessorTest
         Assert.AreEqual(movement.Rotation, test.Scenario.PlayerA.Rotation);
     }
 
+    [TestMethod]
+    [DataRow(true, 6, true)]
+    // Movement still on its way when the vehicle was drawn in
+    [DataRow(true, 1, false)]
+    // A docked vehicle's resting position proves nothing
+    [DataRow(false, 6, false)]
+    public async Task ADockedVehicleDrivenAfterItsDrawInHasLeftItsBay(bool driven, int secondsSinceDocking, bool expectedToLeave)
+    {
+        MovementScenario test = new();
+        MoonpoolEntity bay = new(new NitroxId(), new NitroxId(), new NitroxInt3(0, 0, 0));
+        VehicleEntity docked = new(null, 0f, new NitroxTransform(), "", false, new NitroxId(), new NitroxTechType("Seamoth"), null);
+        test.Scenario.EntityRegistry.AddEntities([bay, docked]);
+        test.Scenario.EntityRegistry.ReparentEntity(docked, bay);
+        Assert.IsTrue(test.Scenario.Ownership.TryAcquire(docked.Id, test.Scenario.PlayerA, SimulationLockType.EXCLUSIVE));
+        test.DockingTimes.Docked(docked.Id);
+        test.Time.Advance(TimeSpan.FromSeconds(secondsSinceDocking));
+        MovementData movement = driven ? new DrivenVehicleMovementData(docked.Id, NitroxVector3.One, NitroxQuaternion.Identity, 0, 0, true) : CreateMovement(docked.Id, 1f);
+
+        await test.Processor.Process(test.Scenario.Context(test.Scenario.PlayerA), new VehicleMovements([movement], 1d));
+
+        Assert.AreEqual(expectedToLeave ? null : bay.Id, docked.ParentId);
+    }
+
     private static SimpleMovementData CreateMovement(NitroxId id, float offset) => new(
         id,
         new NitroxVector3(offset, offset + 0.25f, offset + 0.5f),
@@ -275,6 +262,8 @@ public sealed class VehicleMovementsPacketProcessorTest
     private sealed class MovementScenario
     {
         internal ServerScenarioFixture Scenario { get; } = new();
+        internal FakeTimeProvider Time { get; } = new();
+        internal VehicleDockingTimes DockingTimes { get; }
         internal VehicleMovementsPacketProcessor Processor { get; }
 
         internal MovementScenario()
@@ -284,7 +273,8 @@ public sealed class VehicleMovementsPacketProcessorTest
                 Scenario.EntityRegistry.AddEntity(new GlobalRootEntity(new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One), GlobalRootEntity.GLOBAL_ROOT_LEVEL,
                     "seamoth-class-id", true, vehicleId, new NitroxTechType("Seamoth"), null, null, []));
             }
-            Processor = new(Scenario.EntityRegistry, Scenario.Ownership, NullLogger<VehicleMovementsPacketProcessor>.Instance, Scenario.EntitySimulation, new VehicleDockingTimes(TimeProvider.System));
+            DockingTimes = new VehicleDockingTimes(Time);
+            Processor = new(Scenario.EntityRegistry, Scenario.Ownership, NullLogger<VehicleMovementsPacketProcessor>.Instance, Scenario.EntitySimulation, DockingTimes);
         }
 
         internal WorldEntity Entity(NitroxId id)
