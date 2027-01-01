@@ -117,7 +117,6 @@ namespace NitroxClient
             containerBuilder.RegisterType<Bleeders>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<CuteFishes>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<StalkerShinyGrabs>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<SandSharkBurrows>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<StalkerFriendships>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<CreatureBites>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Entities>().InstancePerLifetimeScope();
