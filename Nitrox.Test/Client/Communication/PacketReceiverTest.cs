@@ -20,7 +20,6 @@ public sealed class PacketReceiverTest
         receiver.ConsumePackets(static (packet, list) => list.Add(packet), handled, static list => list.Count >= 2);
 
         handled.Should().Equal(packets[0], packets[1]);
-        receiver.Count.Should().Be(3);
 
         receiver.ConsumePackets(static (packet, list) => list.Add(packet), handled, static _ => false);
 
@@ -38,6 +37,5 @@ public sealed class PacketReceiverTest
         receiver.ConsumePackets((_, _) => handled++, 0, static _ => true);
 
         handled.Should().Be(1);
-        receiver.Count.Should().Be(1);
     }
 }

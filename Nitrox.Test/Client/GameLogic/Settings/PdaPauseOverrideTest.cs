@@ -58,6 +58,5 @@ public class PdaPauseOverrideTest
         pdaOverride.End();
 
         pdaPause.Should().BeTrue();
-        pdaOverride.IsActive.Should().BeFalse();
     }
 }

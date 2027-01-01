@@ -112,21 +112,14 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
 
         public bool RevokeIfOwner(NitroxId id, Player player)
         {
-            return RevokeIfOwner(id, player, out _);
-        }
-
-        public bool RevokeIfOwner(NitroxId id, Player player, out PlayerLock revokedLock)
-        {
             lock (playerLocksById)
             {
                 if (playerLocksById.TryGetValue(id, out PlayerLock playerLock) && playerLock.Player == player)
                 {
                     playerLocksById.Remove(id);
-                    revokedLock = playerLock;
                     return true;
                 }
 
-                revokedLock = default;
                 return false;
             }
         }
@@ -169,20 +162,9 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
 
         public bool RevokeOwnerOfId(NitroxId id)
         {
-            return RevokeOwnerOfId(id, out _);
-        }
-
-        public bool RevokeOwnerOfId(NitroxId id, out PlayerLock revokedLock)
-        {
             lock (playerLocksById)
             {
-                if (playerLocksById.Remove(id, out PlayerLock playerLock))
-                {
-                    revokedLock = playerLock;
-                    return true;
-                }
-                revokedLock = default;
-                return false;
+                return playerLocksById.Remove(id);
             }
         }
 

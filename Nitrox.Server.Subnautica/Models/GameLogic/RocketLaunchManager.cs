@@ -31,7 +31,7 @@ internal sealed class RocketLaunchManager(PlayerManager playerManager, EntityReg
         if (playersNotAboard.Count > 0)
         {
             logger.ZLogInformation($"{requester.Name} tried to launch the rocket {request.RocketId}, but these players are not aboard: {string.Join(", ", playersNotAboard)}");
-            await packetSender.SendPacketAsync(new RocketLaunchRefused(request.RocketId, playersNotAboard), requester.SessionId);
+            await packetSender.SendPacketAsync(new RocketLaunchRefused(playersNotAboard), requester.SessionId);
             return;
         }
 

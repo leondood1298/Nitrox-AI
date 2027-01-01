@@ -31,22 +31,21 @@ public class ItemSources
         this.clock = clock;
     }
 
-    // With more than one, each gets its own token: the n-th item is the same item on every client
-    public void Expect(TechType techType, NitroxId sourceId, string token, int count = 1)
+    public void Expect(TechType techType, NitroxId sourceId, string token)
     {
-        Add(new Expectation(techType, ItemSourceUse.PICKUP, sourceId, token, count, clock(), false));
+        Add(new Expectation(techType, ItemSourceUse.PICKUP, sourceId, token, 1, clock()));
     }
 
     // One reward (the titanium of a known blueprint's fragment): the first client to claim the source gets all of it
     public void ExpectReward(TechType techType, NitroxId sourceId, string token, int count)
     {
-        Add(new Expectation(techType, ItemSourceUse.PICKUP, sourceId, token, count, clock(), true));
+        Add(new Expectation(techType, ItemSourceUse.PICKUP, sourceId, token, count, clock()));
     }
 
     // Items of any kind (an outcrop's resources, a time capsule's items): the first client to claim the source gets all of them
     public void ExpectAny(ItemSourceUse use, NitroxId sourceId, string token, int count)
     {
-        Add(new Expectation(TechType.None, use, sourceId, token, count, clock(), false));
+        Add(new Expectation(TechType.None, use, sourceId, token, count, clock()));
     }
 
     public ItemSource? Take(TechType techType, ItemSourceUse use)
@@ -62,11 +61,8 @@ public class ItemSources
             return null;
         }
 
-        // Items of any kind differ between clients (each rolls an outcrop's drops), so they all share the token
-        bool shared = match.WholeReward || match.Count == 1 || match.TechType == TechType.None;
-        string token = shared ? match.Token : $"{match.Token}:{match.Count - match.Remaining}";
         match.Remaining--;
-        return new ItemSource(match.SourceId, token);
+        return new ItemSource(match.SourceId, match.Token);
     }
 
     public void Picking(PickPrefab pickPrefab)
@@ -127,7 +123,7 @@ public class ItemSources
 
     private void Add(Expectation expectation)
     {
-        if (expectation.Count <= 0)
+        if (expectation.Remaining <= 0)
         {
             return;
         }
@@ -136,14 +132,12 @@ public class ItemSources
         expectations.Add(expectation);
     }
 
-    private sealed class Expectation(TechType techType, ItemSourceUse use, NitroxId sourceId, string token, int count, float time, bool wholeReward)
+    private sealed class Expectation(TechType techType, ItemSourceUse use, NitroxId sourceId, string token, int count, float time)
     {
-        public bool WholeReward { get; } = wholeReward;
         public TechType TechType { get; } = techType;
         public ItemSourceUse Use { get; } = use;
         public NitroxId SourceId { get; } = sourceId;
         public string Token { get; } = token;
-        public int Count { get; } = count;
         public float Time { get; } = time;
         public int Remaining { get; set; } = count;
     }

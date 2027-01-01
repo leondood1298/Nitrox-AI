@@ -2,7 +2,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
-using NitroxClient.Helpers;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
@@ -19,7 +18,6 @@ public class CreatureInfections
 
     private readonly SimulationOwnership simulationOwnership;
     private readonly Entities entities;
-    private readonly ThrottledPacketSender throttledPacketSender;
 
     // Never rolled again
     private readonly HashSet<NitroxId> decidedIds = [];
@@ -29,11 +27,10 @@ public class CreatureInfections
     private bool applyingReceivedValue;
     private bool applyingReceivedEnzyme;
 
-    public CreatureInfections(SimulationOwnership simulationOwnership, Entities entities, ThrottledPacketSender throttledPacketSender)
+    public CreatureInfections(SimulationOwnership simulationOwnership, Entities entities)
     {
         this.simulationOwnership = simulationOwnership;
         this.entities = entities;
-        this.throttledPacketSender = throttledPacketSender;
     }
 
     public bool MayWrite(InfectedMixin infectedMixin)

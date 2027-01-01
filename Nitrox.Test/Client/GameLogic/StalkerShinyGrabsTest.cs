@@ -115,7 +115,7 @@ public sealed class StalkerShinyGrabsTest
     {
         grabs.MayPickUp(stalker, itemId);
         simulationOwnership.ReceivedSimulationLockResponse(itemId, true, SimulationLockType.EXCLUSIVE);
-        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameraGrabs, null!, null!, grabs);
+        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameraGrabs, null!, null!, grabs, null!);
 
         await processor.Process(null!, new SimulationOwnershipChange(itemId, (SessionId)(ushort)2, SimulationLockType.EXCLUSIVE));
 
@@ -156,7 +156,7 @@ public sealed class StalkerShinyGrabsTest
     {
         grabs.MayPickUp(stalker, itemId);
         simulationOwnership.ReceivedSimulationLockResponse(itemId, true, SimulationLockType.EXCLUSIVE);
-        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameraGrabs, null!, null!, grabs);
+        SimulationOwnershipChangeProcessor processor = new(simulationOwnership, cameraGrabs, null!, null!, grabs, null!);
 
         // The item is in a cell this player stopped seeing
         await processor.Process(null!, new SimulationOwnershipChange(itemId, SessionId.SERVER_ID, SimulationLockType.TRANSIENT));

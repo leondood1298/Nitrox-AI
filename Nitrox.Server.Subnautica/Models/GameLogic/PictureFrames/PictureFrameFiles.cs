@@ -18,8 +18,6 @@ internal sealed partial class PictureFrameFiles(IOptions<ServerStartOptions> sta
 
     public static bool IsHash(string? hash) => hash != null && HashRegex().IsMatch(hash);
 
-    public bool Exists(string hash) => File.Exists(PathOf(hash));
-
     public long SizeOf(string hash)
     {
         FileInfo file = new(PathOf(hash));

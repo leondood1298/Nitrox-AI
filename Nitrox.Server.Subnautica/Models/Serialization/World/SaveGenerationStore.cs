@@ -28,8 +28,6 @@ internal sealed class SaveGenerationStore
     /// </summary>
     private readonly ConcurrentDictionary<(string Name, long Length, long LastWriteTicks), string> knownHashes = new();
 
-    public SaveManifest Write(string saveDir, IReadOnlyList<GenerationFile> files) => Write(saveDir, files, out _);
-
     /// <param name="changed">False when every file came out the same as in the generation it replaces.</param>
     public SaveManifest Write(string saveDir, IReadOnlyList<GenerationFile> files, out bool changed)
     {

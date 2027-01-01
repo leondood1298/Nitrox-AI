@@ -57,8 +57,6 @@ public class Terrain
         }
     }
 
-    internal IReadOnlyList<AbsoluteEntityCell> PendingAddedCells => addedCells;
-
     internal IReadOnlyList<AbsoluteEntityCell> PendingRemovedCells => removedCells;
 
     public void AddFullySpawnedCell(AbsoluteEntityCell cell)

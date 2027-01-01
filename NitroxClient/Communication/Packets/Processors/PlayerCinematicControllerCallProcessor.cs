@@ -66,7 +66,7 @@ internal sealed class PlayerCinematicControllerCallProcessor(PlayerManager playe
             }
             try
             {
-                bedController.EndBedAnimation(remotePlayer, packet.Key);
+                bedController.EndBedAnimation(remotePlayer);
             }
             finally
             {

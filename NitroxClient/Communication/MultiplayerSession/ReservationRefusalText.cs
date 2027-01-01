@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Text;
 using Nitrox.Model.MultiplayerSession;
 
@@ -20,17 +19,6 @@ public static class ReservationRefusalText
         (MultiplayerSessionReservationState.PLAYER_BANNED, "Nitrox_Refused_Banned"),
         (MultiplayerSessionReservationState.PLAYER_KEY_MISMATCH, "Nitrox_Refused_KeyMismatch")
     ];
-
-    public static IEnumerable<string> Keys
-    {
-        get
-        {
-            foreach ((MultiplayerSessionReservationState _, string key) in keysByReason)
-            {
-                yield return key;
-            }
-        }
-    }
 
     /// <param name="rejectionReason">Extra detail the server gave, such as a ban's reason; shown as it came.</param>
     public static string Describe(MultiplayerSessionReservationState state, string? rejectionReason, Func<string, string> translate)
