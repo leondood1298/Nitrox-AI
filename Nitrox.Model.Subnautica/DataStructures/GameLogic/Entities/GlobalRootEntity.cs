@@ -21,7 +21,6 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 [ProtoInclude(58, typeof(VehicleEntity))]
 [ProtoInclude(59, typeof(RadiationLeakEntity))]
 [ProtoInclude(60, typeof(BulkheadDoorEntity))]
-[ProtoInclude(200, typeof(EscapePodPowerCellEntity))]
 public class GlobalRootEntity : WorldEntity
 {
     [IgnoreDataMember]

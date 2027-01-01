@@ -41,44 +41,12 @@ public sealed class EscapePodManagerTest
     }
 
     [TestMethod]
-    public void ANewPodGetsAnEntityForEachOfItsPowerCells()
-    {
-        // What CreateNewEscapePodAsync, which needs the game's files for the start position, gives every new pod.
-        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(false, false));
-
-        EscapePodManager.AddMissingPowerCells(pod);
-
-        List<EscapePodPowerCellEntity> cells = pod.ChildEntities.OfType<EscapePodPowerCellEntity>().ToList();
-        cells.Select(cell => cell.CellIndex).Should().BeEquivalentTo([0, 1, 2]);
-        cells.Should().OnlyContain(cell => cell.ParentId == pod.Id && cell.Metadata == null, "A cell keeps the prefab's level until its first report.");
-        cells.Select(cell => cell.Id).Should().OnlyHaveUniqueItems();
-    }
-
-    [TestMethod]
     public void APodLoadedWithoutPowerCellsGetsThemRegistered()
     {
-        List<EscapePodPowerCellEntity> cells = knownPod.ChildEntities.OfType<EscapePodPowerCellEntity>().ToList();
+        List<PrefabChildEntity> cells = knownPod.ChildEntities.OfType<PrefabChildEntity>().ToList();
 
-        cells.Should().HaveCount(EscapePodManager.POWER_CELLS_PER_ESCAPEPOD);
-        foreach (EscapePodPowerCellEntity cell in cells)
-        {
-            entityRegistry.TryGetEntityById(cell.Id, out EscapePodPowerCellEntity registered).Should().BeTrue();
-            registered.Should().BeSameAs(cell);
-        }
-    }
-
-    [TestMethod]
-    public void APodThatHasSomeOfItsCellsKeepsThemAndGetsTheRest()
-    {
-        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), null);
-        EscapePodPowerCellEntity stored = new(new NitroxId(), 1, pod.Id) { Metadata = new PowerSourceMetadata(12f) };
-        pod.ChildEntities.Add(stored);
-
-        List<EscapePodPowerCellEntity> added = EscapePodManager.AddMissingPowerCells(pod);
-
-        added.Select(cell => cell.CellIndex).Should().BeEquivalentTo([0, 2]);
-        pod.ChildEntities.Should().Contain(stored);
-        EscapePodManager.AddMissingPowerCells(pod).Should().BeEmpty("Loading the same pod again adds nothing.");
+        cells.Select(cell => cell.ComponentIndex).Should().BeEquivalentTo([0, 1, 2]);
+        cells.Should().OnlyContain(cell => entityRegistry.GetEntityById(cell.Id).Value == cell);
     }
 
     [TestMethod]
