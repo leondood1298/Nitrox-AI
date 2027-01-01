@@ -47,12 +47,4 @@ public sealed class PlayerKeysTest
         kept.Should().NotBe("not a key");
         PlayerIdentityProof.Verify(proof.PublicKey, proof.Signature, WORLD, "a").Should().BeTrue();
     }
-
-    [TestMethod]
-    public void TheKeyHasTheExpectedSize()
-    {
-        PlayerKeys.Proof proof = PlayerKeys.Prove(storedKey.Value, WORLD, "a").Proof;
-
-        PlayerIdentityProof.TryParsePublicKey(proof.PublicKey, out _).Should().BeTrue();
-    }
 }

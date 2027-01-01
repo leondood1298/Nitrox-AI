@@ -23,16 +23,11 @@ public class Beacons
         this.entities = entities;
     }
 
-    // Sent from where the label is set, to cover every way of entering it (the game's text box, a VR keyboard)
-    internal static bool ShouldBroadcastLabel(string oldLabel, string newLabel, bool starting, bool joined, bool fromServer)
-    {
-        return joined && !starting && !fromServer && oldLabel != newLabel;
-    }
-
     public void StartBegins() => naming++;
 
     public void StartEnds() => naming = Math.Max(0, naming - 1);
 
+    // Sent from where the label is set, to cover every way of entering it (the game's text box, a VR keyboard)
     public void LabelSet(BeaconLabel beaconLabel, string oldLabel)
     {
         string newLabel = beaconLabel.GetLabel();
@@ -44,7 +39,7 @@ public class Beacons
             beacon.label = newLabel;
         }
         bool fromServer = PacketSuppressor<EntityMetadataUpdate>.IsSuppressed;
-        bool send = ShouldBroadcastLabel(oldLabel, newLabel, starting, IsJoined(), fromServer);
+        bool send = IsJoined() && !starting && !fromServer && oldLabel != newLabel;
         NitroxId? id = null;
         bool hasId = beacon && beacon.TryGetNitroxId(out id);
         if (oldLabel != newLabel)
@@ -58,11 +53,6 @@ public class Beacons
     }
 
     // Beacon.Throw plays the hum on the thrower's client only, and the game never starts it for a loaded beacon
-    internal static bool ShouldHum(bool alreadyHumming, bool held, bool inAContainer)
-    {
-        return !alreadyHumming && !held && !inAContainer;
-    }
-
     public void Started(Beacon beacon)
     {
         if (!beacon.beaconOnLoop)
@@ -72,7 +62,7 @@ public class Beacons
         Pickupable pickupable = beacon.pickupable;
         bool held = pickupable && pickupable.attached;
         bool inAContainer = pickupable && pickupable.inventoryItem != null;
-        if (ShouldHum(beacon.beaconOnLoop.playing, held, inAContainer))
+        if (!beacon.beaconOnLoop.playing && !held && !inAContainer)
         {
             beacon.beaconOnLoop.Play();
         }

@@ -57,7 +57,7 @@ public class BaseFloodBroadcaster(SimulationOwnership simulationOwnership, Entit
         return System.Math.Abs(water - lastSentWater.Value) >= MIN_WATER_CHANGE || (water == 0f && lastSentWater.Value != 0f);
     }
 
-    internal static float TotalWater(float[]? grid)
+    private static float TotalWater(float[]? grid)
     {
         float total = 0f;
         if (grid == null)

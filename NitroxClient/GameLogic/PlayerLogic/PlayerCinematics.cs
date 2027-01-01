@@ -151,15 +151,10 @@ public class PlayerCinematics
     // The paired partner may have chosen to play alone after we began the intro with them
     public void RemoteIntroModeChanged(SessionId sessionId, IntroCinematicMode mode)
     {
-        if (IsPartnerPlayingAlone(introPartner?.SessionId, sessionId, mode))
+        if (mode == IntroCinematicMode.SINGLEPLAYER && introPartner != null && introPartner.SessionId == sessionId)
         {
             Log.Info($"The intro partner {sessionId} plays the intro alone; this game plays on without it");
             EndIntroWithPartner();
         }
-    }
-
-    internal static bool IsPartnerPlayingAlone(SessionId? partnerId, SessionId sessionId, IntroCinematicMode mode)
-    {
-        return mode == IntroCinematicMode.SINGLEPLAYER && partnerId.HasValue && partnerId.Value.Equals(sessionId);
     }
 }

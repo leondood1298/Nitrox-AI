@@ -86,9 +86,6 @@ public class Planters(Items items)
         }
     }
 
-    // A remote seed waits while our own seed, about to move, still occupies the slot.
-    public static bool CanTakeSlot(bool slotOccupied, bool heldBySameSeed) => !slotOccupied || heldBySameSeed;
-
     // Only a grown plant has fruit or a health to report.
     public static bool HasGrown(PlantableMetadata metadata) => metadata.FruitPlantMetadata != null || metadata.Health > 0f;
 

@@ -160,7 +160,8 @@ public class SeaEmperorBabies
         DropEnzymes dropEnzymes = baby.dropEnzymes;
         dropEnzymes.spawnLimit = metadata.DropLimit;
         dropEnzymes.spawnCount = metadata.DropCount;
-        dropEnzymes.enabled = SeaEmperorBabyRules.StillDrops(metadata.DropCount, metadata.DropLimit);
+        // DropEnzymes.Update disables itself at the limit
+        dropEnzymes.enabled = metadata.DropLimit <= 0 || metadata.DropCount < metadata.DropLimit;
         creatureInfections.ApplyReceived(gameObject, metadata);
     }
 

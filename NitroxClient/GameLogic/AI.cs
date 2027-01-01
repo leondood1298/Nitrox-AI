@@ -73,32 +73,21 @@ public sealed class AI
         }
     }
 
-    public bool MayRunAction(Creature creature, CreatureAction action, bool isPerform)
-    {
-        bool hasId = creature.TryGetNitroxId(out NitroxId creatureId);
-        return MayRunActionHere(hasId, hasId && simulationOwnership.HasAnyLockType(creatureId), IsReplayedAction(action.GetType()), isPerform);
-    }
-
     /// <summary>
     ///     A remote creature only starts and stops replayed actions (its pose); performing one would steer it or make it attack on its own.
     /// </summary>
-    public static bool MayRunActionHere(bool hasId, bool simulatedLocally, bool actionReplayed, bool isPerform)
+    public bool MayRunAction(Creature creature, CreatureAction action, bool isPerform)
     {
-        return !hasId || simulatedLocally || (actionReplayed && !isPerform);
+        return !creature.TryGetNitroxId(out NitroxId creatureId) || simulationOwnership.HasAnyLockType(creatureId) ||
+               (!isPerform && IsReplayedAction(action.GetType()));
     }
 
     public bool MayChooseAction(Creature creature)
     {
-        bool hasId = creature.TryGetNitroxId(out NitroxId creatureId);
-        return MayChooseActionHere(hasId, hasId && simulationOwnership.HasAnyLockType(creatureId));
+        return !creature.TryGetNitroxId(out NitroxId creatureId) || simulationOwnership.HasAnyLockType(creatureId);
     }
 
-    public static bool MayChooseActionHere(bool hasId, bool simulatedLocally)
-    {
-        return !hasId || simulatedLocally;
-    }
-
-    internal bool IsReplayedAction(Type actionType)
+    private bool IsReplayedAction(Type actionType)
     {
         return creatureActionWhitelist.Contains(actionType);
     }

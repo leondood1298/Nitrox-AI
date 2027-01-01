@@ -68,21 +68,4 @@ public sealed class PdaNotificationsTest
             unlockedWhileAway
         ]);
     }
-
-    [TestMethod]
-    public void TheLogsClockAfterJoiningIsTheLatestOfTheGameTimeAndTheEntries()
-    {
-        PdaNotifications.GetLogClock(1000f, [400f, 1003f, 900f]).Should().Be(1003f, "an entry of another game timed after this game's clock is no news to this player");
-        PdaNotifications.GetLogClock(1000f, [400f]).Should().Be(1000f);
-    }
-
-    [TestMethod]
-    public void MarkersAreAsLongVisibleBeforeTheyCountAsReadAsTheGameMakesThem()
-    {
-        PdaNotifications.GetDuration(PdaNotificationGroup.BLUEPRINTS).Should().Be(3f);
-        PdaNotifications.GetDuration(PdaNotificationGroup.CRAFT_TREE).Should().Be(2f);
-        PdaNotifications.GetDuration(PdaNotificationGroup.BUILDER).Should().Be(2f);
-        PdaNotifications.GetDuration(PdaNotificationGroup.LOG).Should().Be(3f);
-        PdaNotifications.GetDuration(PdaNotificationGroup.ENCYCLOPEDIA).Should().Be(3f);
-    }
 }

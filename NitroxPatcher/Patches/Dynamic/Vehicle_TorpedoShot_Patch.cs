@@ -3,7 +3,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using NitroxClient.Communication.Abstract;
-using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
@@ -62,7 +61,7 @@ public sealed partial class Vehicle_TorpedoShot_Patch : NitroxPatch, IDynamicPat
         float lifeTime = seamothTorpedo._consumption > 0 ? 1f / seamothTorpedo._consumption : 0f;
 
         // SeamothTorpedo.Shoot adds the torpedo's own speed to the argument, so the copy must get the launcher's part only
-        float launcherSpeed = BulletManager.GetTorpedoLauncherSpeed(seamothTorpedo._speed, seamothTorpedo.speed);
+        float launcherSpeed = seamothTorpedo._speed - seamothTorpedo.speed;
 
         Resolve<IPacketSender>().Send(new TorpedoShot(bulletId, torpedoType.techType.ToDto(), position, rotation, launcherSpeed, lifeTime));
     }

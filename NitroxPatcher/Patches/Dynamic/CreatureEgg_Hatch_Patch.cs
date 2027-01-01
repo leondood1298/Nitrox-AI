@@ -29,16 +29,15 @@ public sealed partial class CreatureEgg_Hatch_Patch : NitroxPatch, IDynamicPatch
 
         // It is VERY IMPORTANT to check for simulation ownership on the water park and not on the egg
         // since that's the convention we chose
-        bool containmentHasId = waterParkItem.currentWaterPark.TryGetNitroxId(out NitroxId waterParkId);
-        bool simulatesContainment = containmentHasId && Resolve<SimulationOwnership>().HasAnyLockType(waterParkId);
-        if (!ContainmentRules.DecidesHere(containmentHasId, simulatesContainment))
+        if (!waterParkItem.currentWaterPark.TryGetNitroxId(out NitroxId waterParkId))
+        {
+            return true;
+        }
+        if (!Resolve<SimulationOwnership>().HasAnyLockType(waterParkId))
         {
             return false;
         }
-        if (containmentHasId)
-        {
-            Resolve<IPacketSender>().Send(new EntityDestroyed(eggId));
-        }
+        Resolve<IPacketSender>().Send(new EntityDestroyed(eggId));
         return true;
     }
 }

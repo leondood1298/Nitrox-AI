@@ -191,7 +191,8 @@ public class RemotePlayer : INitroxPlayer
         {
             return true;
         }
-        if (!RemoteBodyRules.ShouldRebuild(bodyPrototype, removed))
+        // A body gone while its player is still here was destroyed by something else (a Bleeder on a killed player)
+        if (!bodyPrototype || removed)
         {
             return false;
         }

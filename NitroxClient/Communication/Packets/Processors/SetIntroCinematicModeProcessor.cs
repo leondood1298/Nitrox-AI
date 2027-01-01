@@ -27,7 +27,8 @@ internal sealed class SetIntroCinematicModeProcessor(PlayerManager playerManager
                 return Task.CompletedTask;
             }
 
-            if (!TakesMode(localPlayer.IntroCinematicMode, packet.Mode))
+            // A START only applies while waiting: the player may have chosen to play alone just as the server paired them
+            if (packet.Mode == IntroCinematicMode.START && localPlayer.IntroCinematicMode != IntroCinematicMode.WAITING)
             {
                 Log.Debug($"Ignored intro mode {packet.Mode} from the server, this game's intro is {localPlayer.IntroCinematicMode}");
                 return Task.CompletedTask;
@@ -51,11 +52,5 @@ internal sealed class SetIntroCinematicModeProcessor(PlayerManager playerManager
 
         Log.Debug($"SetIntroCinematicMode couldn't find Player with id {packet.SessionId}. This is normal if player has not yet officially joined.");
         return Task.CompletedTask;
-    }
-
-    // A START only applies while waiting: the player may have chosen to play alone just as the server paired them
-    internal static bool TakesMode(IntroCinematicMode current, IntroCinematicMode given)
-    {
-        return given != IntroCinematicMode.START || current == IntroCinematicMode.WAITING;
     }
 }

@@ -14,6 +14,9 @@ namespace NitroxClient.GameLogic;
 /// </summary>
 public class CreatureInfections
 {
+    // Smaller changes come from InfectedMixin.Heal, which a hero peeper calls every physics frame
+    private const float IMMEDIATE_SEND_STEP = 0.1f;
+
     private readonly SimulationOwnership simulationOwnership;
     private readonly Entities entities;
     private readonly ThrottledPacketSender throttledPacketSender;
@@ -39,7 +42,7 @@ public class CreatureInfections
         {
             return true;
         }
-        return CreatureInfectionRules.MayWrite(simulationOwnership.HasAnyLockType(creatureId), applyingReceivedValue);
+        return applyingReceivedValue || simulationOwnership.HasAnyLockType(creatureId);
     }
 
     public void OnChanged(InfectedMixin infectedMixin, float previousAmount)
@@ -52,7 +55,7 @@ public class CreatureInfections
         decidedIds.Add(creatureId);
         float amount = infectedMixin.GetInfectedAmount();
         CreatureInfectionMetadata metadata = new(amount, GetEnzymeEndTime(creatureId));
-        if (CreatureInfectionRules.IsImmediateChange(previousAmount, amount))
+        if (amount <= 0f || amount >= 1f || Mathf.Abs(amount - previousAmount) >= IMMEDIATE_SEND_STEP)
         {
             // A pending throttled value would come after this one and undo it; a leash or size it carried is kept
             entities.BroadcastMetadataUpdateNow(creatureId, metadata);
@@ -148,8 +151,8 @@ public class CreatureInfections
     /// </summary>
     public CreatureInfectionMetadata? GetDecidedState(InfectedMixin infectedMixin)
     {
-        // Sea Treaders, Stalkers and Sand Sharks have metadata of their own, which carries the infection
-        if (infectedMixin.player || !infectedMixin.TryGetComponent(out Creature creature) || creature is SeaTreader or Stalker or SandShark)
+        // Sea Treaders and Stalkers have metadata of their own, which carries the infection
+        if (infectedMixin.player || !infectedMixin.TryGetComponent(out Creature creature) || creature is SeaTreader or Stalker)
         {
             return null;
         }
@@ -165,7 +168,7 @@ public class CreatureInfections
 
         float infectedAmount = GetDecidedAmount(creature);
         float enzymeEndTime = GetDecidedEnzymeEndTime(creature);
-        if (!CreatureInfectionRules.HasDecidedState(infectedAmount, enzymeEndTime))
+        if (!CreatureMetadata.IsDecided(infectedAmount) && enzymeEndTime <= CreatureMetadata.NO_ENZYME)
         {
             return null;
         }

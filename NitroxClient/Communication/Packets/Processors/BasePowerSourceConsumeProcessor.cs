@@ -2,6 +2,7 @@ using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
 using NitroxClient.MonoBehaviours;
+using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
@@ -15,7 +16,7 @@ internal sealed class BasePowerSourceConsumeProcessor(SimulationOwnership simula
         {
             case ForwardedDraw.APPLY:
                 // Not ModifyPower: the game ignores that in modes without power requirements
-                powerSource.SetPower(BasePowerSources.LevelAfterDraw(powerSource.power, packet.Amount));
+                powerSource.SetPower(Mathf.Max(0f, powerSource.power - packet.Amount));
                 break;
             case ForwardedDraw.HAND_BACK:
                 Log.Warn($"[BasePower] Power source {packet.SourceId} does not exist on this client; handing its simulation back");

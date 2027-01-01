@@ -118,15 +118,11 @@ public class ItemSources
             return;
         }
         int chunk = drillable.FindClosestMesh(position, out Vector3 _);
-        if (HitBreaksChunk(drillable.health[chunk]))
+        // Only the hit that breaks the chunk drops its resources
+        if (drillable.health[chunk] is > 0f and <= DRILL_HIT_DAMAGE)
         {
             ExpectAny(ItemSourceUse.DROP, id, $"chunk{chunk}", drillable.maxResourcesToSpawn);
         }
-    }
-
-    internal static bool HitBreaksChunk(float health)
-    {
-        return health > 0f && health <= DRILL_HIT_DAMAGE;
     }
 
     private void Add(Expectation expectation)

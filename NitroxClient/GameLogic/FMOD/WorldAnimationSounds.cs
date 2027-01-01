@@ -16,31 +16,15 @@ public static class WorldAnimationSounds
         {
             return null;
         }
-        bool localPlayers = Player.main && source.transform.IsChildOf(Player.main.transform);
-        return Decide(localPlayers, FMODSystem.IsOnRemotePlayer(source), asset && whitelist.IsWhitelisted(asset.path)) switch
+        if (Player.main && source.transform.IsChildOf(Player.main.transform))
         {
-            Handling.SILENT => new DelayedSilentReplay.Silence(),
-            Handling.REPLAYED => ReplayedSoundScope.Enter(),
-            _ => null
-        };
-    }
-
-    public enum Handling
-    {
-        AS_USUAL,
-
-        /// <summary>Played here, not sent, a non-positional one faded by distance.</summary>
-        REPLAYED,
-
-        SILENT
-    }
-
-    public static Handling Decide(bool onLocalPlayer, bool onRemotePlayer, bool whitelisted)
-    {
-        if (onLocalPlayer)
-        {
-            return Handling.AS_USUAL;
+            return null;
         }
-        return onRemotePlayer && whitelisted ? Handling.SILENT : Handling.REPLAYED;
+        if (FMODSystem.IsOnRemotePlayer(source) && asset && whitelist.IsWhitelisted(asset.path))
+        {
+            return new DelayedSilentReplay.Silence();
+        }
+        // Played here, not sent, a non-positional one faded by distance
+        return ReplayedSoundScope.Enter();
     }
 }

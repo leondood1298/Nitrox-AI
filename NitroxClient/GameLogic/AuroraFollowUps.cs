@@ -39,10 +39,4 @@ public static class AuroraFollowUps
         }
         return followers;
     }
-
-    // The tracker drops a compound goal once it triggered and would never trigger it again
-    public static bool MustTrackAgain(string key, string[] preconditions, ICollection<string> takenBack)
-    {
-        return takenBack.Contains(key) && preconditions != null && preconditions.Any(takenBack.Contains);
-    }
 }

@@ -131,7 +131,7 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
             }
             Vector3 position = swimBehaviour.transform.position;
             if (lastSplineSentById.TryGetValue(id, out LastSent lastSent) &&
-                !ShouldRefreshSpline(now - lastSent.Time, Vector3.Distance(position, lastSent.Position)))
+                (now - lastSent.Time < SPLINE_REFRESH_SECONDS || Vector3.Distance(position, lastSent.Position) < SPLINE_REFRESH_DISTANCE))
             {
                 continue;
             }
@@ -141,14 +141,9 @@ public sealed class EntityPositionBroadcaster : MonoBehaviour
         }
     }
 
-    public const float SPLINE_REFRESH_SECONDS = 1f;
+    private const float SPLINE_REFRESH_SECONDS = 1f;
 
-    public const float SPLINE_REFRESH_DISTANCE = 1f;
-
-    public static bool ShouldRefreshSpline(float secondsSinceLastSent, float distanceMoved)
-    {
-        return secondsSinceLastSent >= SPLINE_REFRESH_SECONDS && distanceMoved >= SPLINE_REFRESH_DISTANCE;
-    }
+    private const float SPLINE_REFRESH_DISTANCE = 1f;
 
     private readonly record struct LastSent(Vector3 Position, float Time);
 

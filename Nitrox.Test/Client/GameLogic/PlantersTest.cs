@@ -8,14 +8,6 @@ namespace Nitrox.Test.Client.GameLogic;
 public sealed class PlantersTest
 {
     [TestMethod]
-    public void SeedOfAnotherPlayerWaitsWhileThisGamesOwnSeedHoldsTheSlot()
-    {
-        Planters.CanTakeSlot(false, false).Should().BeTrue();
-        Planters.CanTakeSlot(true, true).Should().BeTrue();
-        Planters.CanTakeSlot(true, false).Should().BeFalse();
-    }
-
-    [TestMethod]
     public void SeedThatLostItsSlotGoesWhereTheServerSaysWhenThatSlotIsFreeHere()
     {
         Planters.MoveOf(10, true).Should().Be(Planters.SeedMove.TO_SERVER_SLOT);

@@ -35,13 +35,11 @@ public class Trashcans
         {
             return;
         }
-        if (ShouldReport(putInByThisPlayer.Remove(itemId), SimulatesTrashcan(trashcan)))
+        if (putInByThisPlayer.Remove(itemId) || SimulatesTrashcan(trashcan))
         {
             packetSender.Send(new EntityDestroyed(itemId));
         }
     }
-
-    internal static bool ShouldReport(bool putInByThisPlayer, bool simulatesTrashcan) => putInByThisPlayer || simulatesTrashcan;
 
     // Under a SubRoot the SubRoot's simulation counts
     private bool SimulatesTrashcan(Trashcan trashcan)

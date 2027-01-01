@@ -1,4 +1,5 @@
 using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using NitroxClient.GameLogic.Spawning.Metadata.Processor.Abstract;
 using NitroxClient.Communication;
@@ -33,7 +34,8 @@ public class EscapePodMetadataProcessor : EntityMetadataProcessor<EscapePodMetad
             pod.damageEffectsShowing = true;
             pod.UpdateDamagedEffects();
             // Not EscapePod.OnRepair: the repairing client triggers the repair goal, which reaches every client
-            if (EscapePodRepairState.IsRepairToAnnounce(Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted, Resolve<LocalPlayer>().IntroCinematicMode))
+            // While joining or in the intro a repaired state is the stored one, not a remote player's repair
+            if (Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted && Resolve<LocalPlayer>().IntroCinematicMode == IntroCinematicMode.COMPLETED)
             {
                 pod.fixPanelPowerUp.Play();
             }

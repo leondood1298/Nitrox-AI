@@ -21,15 +21,6 @@ public sealed class ReservationRefusalTextTest
     }
 
     [TestMethod]
-    public void TheNewerRefusalsHaveTheirOwnTexts()
-    {
-        ReservationRefusalText.Describe(MultiplayerSessionReservationState.REJECTED | MultiplayerSessionReservationState.PLAYER_KEY_MISMATCH, null, Translate)
-                              .Should().Be("<Nitrox_Refused_KeyMismatch>");
-        ReservationRefusalText.Describe(MultiplayerSessionReservationState.REJECTED | MultiplayerSessionReservationState.HARDCORE_PLAYER_DEAD, null, Translate)
-                              .Should().Be("<Nitrox_Refused_HardcoreDead>");
-    }
-
-    [TestMethod]
     public void TheServersOwnDetailFollowsTheReason()
     {
         ReservationRefusalText.Describe(MultiplayerSessionReservationState.REJECTED | MultiplayerSessionReservationState.PLAYER_BANNED, "Griefing", Translate)

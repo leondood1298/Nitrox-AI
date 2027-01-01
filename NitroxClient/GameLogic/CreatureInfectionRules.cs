@@ -9,9 +9,6 @@ public static class CreatureInfectionRules
     // Creature.ProcessInfection infects below 0.05
     public const float NEVER_INFECTS = 1f;
 
-    // Smaller changes come from InfectedMixin.Heal, which a hero peeper calls every physics frame
-    public const float IMMEDIATE_SEND_STEP = 0.1f;
-
     /// <summary>
     ///     Stands in for Random.value in Creature.ProcessInfection, fixed per creature so every client gets the same answer.
     /// </summary>
@@ -57,11 +54,6 @@ public static class CreatureInfectionRules
         return Math.Max(0f, Math.Min(enzymeDuration, enzymeEndTime - now));
     }
 
-    public static bool HasDecidedState(float infectedAmount, float enzymeEndTime)
-    {
-        return CreatureMetadata.IsDecided(infectedAmount) || enzymeEndTime > CreatureMetadata.NO_ENZYME;
-    }
-
     // FNV-1a's offset basis, and another one for an independent roll
     private const uint INFECTION_SEED = 2166136261;
     private const uint BORN_HERO_SEED = 0x9e3779b9;
@@ -85,15 +77,5 @@ public static class CreatureInfectionRules
             hash ^= hash >> 16;
             return (hash >> 8) / 16777216f;
         }
-    }
-
-    public static bool MayWrite(bool simulatesCreature, bool applyingReceivedValue)
-    {
-        return simulatesCreature || applyingReceivedValue;
-    }
-
-    public static bool IsImmediateChange(float previous, float current)
-    {
-        return current <= 0f || current >= 1f || Math.Abs(current - previous) >= IMMEDIATE_SEND_STEP;
     }
 }

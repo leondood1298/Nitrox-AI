@@ -157,7 +157,8 @@ public static class StoryManager
         {
             foreach (CompoundGoal goal in compoundGoals)
             {
-                if (AuroraFollowUps.MustTrackAgain(goal.key, goal.preconditions, takenBack) && !compoundGoalTracker.goals.Exists(tracked => tracked.key == goal.key))
+                if (takenBack.Contains(goal.key) && goal.preconditions != null && goal.preconditions.Any(takenBack.Contains) &&
+                    !compoundGoalTracker.goals.Exists(tracked => tracked.key == goal.key))
                 {
                     compoundGoalTracker.goals.Add(goal);
                 }

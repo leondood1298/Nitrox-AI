@@ -43,14 +43,6 @@ namespace NitroxClient.GameLogic
             this.simulationOwnership = simulationOwnership;
         }
 
-        public static bool IsShieldShockDealtOnlyHere(bool simulatedHere, bool replayingHit) => simulatedHere && !replayingHit;
-
-        /// <summary>
-        ///     VoiceNotificationManager.TryPlayNext, run 5 s after a voice, returns without making it ready again when the
-        ///     player is not aboard; every voice that is not forced then stays silent for good.
-        /// </summary>
-        public static bool IsVoiceManagerStuck(bool ready, bool nextVoicePlanned) => !ready && !nextVoicePlanned;
-
         public static HitReplay GetHitReplay(bool simulatedHere, bool destroyedOrExploding, bool localPlayerAboard)
         {
             if (simulatedHere || destroyedOrExploding)

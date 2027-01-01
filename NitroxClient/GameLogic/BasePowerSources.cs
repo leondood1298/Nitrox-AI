@@ -34,12 +34,6 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
 
     public static bool IsRebuildingBases() => BuildingHandler.Main && BuildingHandler.Main.Resyncing;
 
-    // PowerSource.ModifyPower ignores additions in Creative, but other players depend on what a Creative player's source generates
-    public static bool MustGenerateWithoutPowerRequirement(bool localModeRequiresPower, bool simulatedLocally, float amount) =>
-        !localModeRequiresPower && simulatedLocally && amount > 0f;
-
-    public static float LevelAfterGenerating(float power, float maxPower, float amount) => Math.Max(0f, Math.Min(power + amount, maxPower));
-
     // Not while rebuilding bases from a resync: a reactor back before its rods would zero its fuel progress (BaseNuclearReactor.ProducePower)
     public static bool CanSimulate(bool hasId, bool simulatedLocally, bool rebuildingBases)
     {
@@ -49,11 +43,6 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
         }
         return simulatedLocally && !rebuildingBases;
     }
-
-    // The simulating client is only sent its source's state when the server refused its own
-    public static bool IsAnswerToRefusedState(bool simulatedLocally, bool finishedLoading) => simulatedLocally && finishedLoading;
-
-    public static float LevelAfterDraw(float power, float amount) => Math.Max(0f, power - amount);
 
     public static bool ShouldBroadcast(Broadcast? last, float now, float power, float maxPower, float fuelConsumed)
     {
@@ -87,35 +76,26 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
 
     public static BasePowerSourceType GetSourceType(Component component)
     {
-        return ClassifySource(TryGetOwner(component, out SolarPanel _), TryGetOwner(component, out ThermalPlant _), TryGetOwner(component, out BaseBioReactor _),
-                              TryGetOwner(component, out BaseNuclearReactor _), IsEscapePodCell(component));
-    }
-
-    public static BasePowerSourceType ClassifySource(bool solarPanel, bool thermalPlant, bool bioreactor, bool nuclearReactor, bool regenerates)
-    {
-        if (solarPanel)
+        if (TryGetOwner(component, out SolarPanel _))
         {
             return BasePowerSourceType.SOLAR;
         }
-        if (thermalPlant)
+        if (TryGetOwner(component, out ThermalPlant _))
         {
             return BasePowerSourceType.THERMAL;
         }
-        if (bioreactor)
+        if (TryGetOwner(component, out BaseBioReactor _))
         {
             return BasePowerSourceType.BIOREACTOR;
         }
-        if (nuclearReactor)
+        if (TryGetOwner(component, out BaseNuclearReactor _))
         {
             return BasePowerSourceType.NUCLEAR;
         }
-        return regenerates ? BasePowerSourceType.ESCAPE_POD : BasePowerSourceType.UNKNOWN;
+        return IsEscapePodCell(component) ? BasePowerSourceType.ESCAPE_POD : BasePowerSourceType.UNKNOWN;
     }
 
     public static bool IsEscapePodCell(Component component) => component && TryGetOwner(component, out RegeneratePowerSource _);
-
-    // The game calls PowerSource.SetPower only to regenerate a Lifepod cell (RegeneratePowerSource.Start); only the simulating client refills it
-    public static bool SetsPowerHere(bool isEscapePodCell, bool hasId, bool simulatedLocally) => !isEscapePodCell || !hasId || simulatedLocally;
 
     public static float GetFuelConsumed(Component component)
     {
@@ -161,12 +141,11 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
         return CanSimulate(hasId, hasId && simulationOwnership.HasAnyLockType(sourceId), IsRebuildingBases());
     }
 
+    // The game calls PowerSource.SetPower only to regenerate a Lifepod cell (RegeneratePowerSource.Start); only the simulating client refills it
     public bool SetsPowerHere(PowerSource source)
     {
         // The cell check last, as it searches the hierarchy
-        bool hasId = source.TryGetNitroxId(out NitroxId sourceId);
-        bool simulatedLocally = hasId && simulationOwnership.HasAnyLockType(sourceId);
-        return SetsPowerHere(!simulatedLocally && hasId && IsEscapePodCell(source), hasId, simulatedLocally);
+        return !source.TryGetNitroxId(out NitroxId sourceId) || simulationOwnership.HasAnyLockType(sourceId) || !IsEscapePodCell(source);
     }
 
     // A cell has no update of its own: called after its level was set and from its once-a-second relay check
@@ -182,19 +161,15 @@ public sealed class BasePowerSources(IPacketSender packetSender, SimulationOwner
     /// <returns>False if the game's own PowerSource.ModifyPower has to run.</returns>
     public bool TryGenerateWithoutPowerRequirement(PowerSource source, float amount, ref float consumed, ref bool result)
     {
-        if (GameModeUtils.RequiresPower())
-        {
-            return false;
-        }
-        bool simulatedLocally = amount > 0f && source.TryGetNitroxId(out NitroxId sourceId) && simulationOwnership.HasAnyLockType(sourceId);
-        if (!MustGenerateWithoutPowerRequirement(false, simulatedLocally, amount))
+        // PowerSource.ModifyPower ignores additions in Creative, but other players depend on what a Creative player's source generates
+        if (GameModeUtils.RequiresPower() || amount <= 0f || !source.TryGetNitroxId(out NitroxId sourceId) || !simulationOwnership.HasAnyLockType(sourceId))
         {
             return false;
         }
 
         result = amount <= source.maxPower - source.power;
         consumed = amount;
-        source.power = LevelAfterGenerating(source.power, source.maxPower, amount);
+        source.power = Math.Max(0f, Math.Min(source.power + amount, source.maxPower));
         return true;
     }
 
