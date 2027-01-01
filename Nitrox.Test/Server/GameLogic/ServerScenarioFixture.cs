@@ -1,5 +1,3 @@
-using Nitrox.Model.Networking;
-using Nitrox.Server.Subnautica.Services;
 using System.Net;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -50,8 +48,7 @@ internal sealed class ServerScenarioFixture
         // Batch spawning and progress reporting are not part of these scenarios.
         WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, playerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, playerManager, NullLogger<EntitySimulation>.Instance);
-        TimeService timeService = new(PacketSender, new NtpSyncer(), NullLoggerFactory.Instance, NullLogger<TimeService>.Instance);
-        ItemClaims = new ItemClaims(EntityRegistry, playerManager, timeService, TimeProvider.System);
+        ItemClaims = new ItemClaims(EntityRegistry, playerManager, TimeProvider.System);
         ownershipRequestProcessor = new(EntitySimulation, EntityRegistry, Ownership);
         spawnProcessor = new(playerManager, EntityRegistry, WorldEntityManager, EntitySimulation, ItemClaims, new RepairedBaseLeaks(),
             NullLogger<EntitySpawnedByClientProcessor>.Instance);

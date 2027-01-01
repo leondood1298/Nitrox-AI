@@ -17,7 +17,7 @@ public sealed partial class StarshipDoor_UnlockDoor_Patch : NitroxPatch, IDynami
     {
         if (__state && __instance.TryGetIdOrWarn(out NitroxId id))
         {
-            Resolve<Entities>().EntityMetadataChangedImmediately(__instance, id);
+            Resolve<Entities>().EntityMetadataChanged(__instance, id);
         }
     }
 }

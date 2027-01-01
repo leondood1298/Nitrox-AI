@@ -28,7 +28,7 @@ public class SeamothMetadataProcessor : VehicleMetadataProcessor<SeamothMetadata
             SetLights(seamoth, metadata.LightsOn);
             SetHealth(seamoth.gameObject, metadata);
             SetInPrecursor(seamoth, metadata.InPrecursor);
-            SetNameAndColors(subName, metadata);
+            SetNameAndColors(subName, metadata.Name, metadata.Colors);
         }
     }
 

@@ -40,26 +40,29 @@ public class DrillableMetadataProcessor : EntityMetadataProcessor<DrillableMetad
         // by the packet's given amounts in the order they are stored. See Drillable.OnDrill
 
         float totalHealth = drillable.health.Sum();
+        // When two players drill one deposit, a report can be older than our own last hit. Only a whole deposit is ever restored (Drillable.Restore)
+        bool isRestored = totalHealth <= 0 && metadata.ChunkHealth.All(chunkHealth => chunkHealth > 0);
 
         for (int i = 0; i < drillable.health.Length; i++)
         {
+            float chunkHealth = isRestored ? metadata.ChunkHealth[i] : Mathf.Min(drillable.health[i], metadata.ChunkHealth[i]);
             Vector3 chunkPos = UWE.Utils.GetEncapsulatedAABB(drillable.renderers[i].gameObject).center;
 
-            if (drillable.health[i] > 0 && metadata.ChunkHealth[i] <= 0)
+            if (drillable.health[i] > 0 && chunkHealth <= 0)
             {
                 drillable.renderers[i].gameObject.SetActive(false);
                 drillable.SpawnFX(drillable.breakFX, chunkPos);
             }
-            else if (drillable.health[i] <= 0 && metadata.ChunkHealth[i] > 0)
+            else if (drillable.health[i] <= 0 && chunkHealth > 0)
             {
                 drillable.renderers[i].gameObject.SetActive(true);
             }
 
             float oldTotalHealth = totalHealth;
             totalHealth -= drillable.health[i];
-            totalHealth += metadata.ChunkHealth[i];
+            totalHealth += chunkHealth;
 
-            drillable.health[i] = metadata.ChunkHealth[i];
+            drillable.health[i] = chunkHealth;
 
             if (oldTotalHealth > 0 && totalHealth <= 0)
             {

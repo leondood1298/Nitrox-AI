@@ -176,29 +176,4 @@ public sealed class ItemClaimsTest
         scenario.ItemClaims.TryTakeBatterySlot(new InstalledBatteryEntity("BatterySlot2", "BatterySlot2/Slot", new NitroxId(), new NitroxTechType("PowerCell"), null, scenario.Locker.Id, []), out _).Should().BeTrue();
         scenario.ItemClaims.TryTakeBatterySlot(first, out _).Should().BeTrue();
     }
-
-    [TestMethod]
-    public void APickedFruitCountsAsPickedLatelyForAMoment()
-    {
-        NitroxId plant = new();
-
-        scenario.ItemClaims.NotePicked(plant, 2);
-
-        scenario.ItemClaims.PickedLately(plant, 2).Should().BeTrue();
-        scenario.ItemClaims.PickedLately(plant, 1).Should().BeFalse();
-        // Game time, so sleeping through the night right after a pick ends the moment too
-        scenario.TimeService.GameTime += ItemClaims.RECENT_PICK;
-        scenario.ItemClaims.PickedLately(plant, 2).Should().BeFalse();
-    }
-
-    [TestMethod]
-    public void AFruitPickedLatelyStaysSoWhileGameTimeStandsStill()
-    {
-        NitroxId plant = new();
-
-        scenario.ItemClaims.NotePicked(plant, 2);
-        scenario.Wait(TimeSpan.FromMinutes(5));
-
-        scenario.ItemClaims.PickedLately(plant, 2).Should().BeTrue();
-    }
 }

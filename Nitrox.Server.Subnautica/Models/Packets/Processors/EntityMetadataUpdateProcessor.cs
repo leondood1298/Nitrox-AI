@@ -1,10 +1,8 @@
 using System.Collections.Generic;
-using System.Linq;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
@@ -12,9 +10,8 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData,
-    WorldEntityManager worldEntityManager, EntitySimulation entitySimulation, ItemClaims itemClaims, ILogger<EntityMetadataUpdateProcessor> logger, MetadataWriteCrossings writeCrossings) : IAuthPacketProcessor<EntityMetadataUpdate>
+    WorldEntityManager worldEntityManager, EntitySimulation entitySimulation, ItemClaims itemClaims, ILogger<EntityMetadataUpdateProcessor> logger) : IAuthPacketProcessor<EntityMetadataUpdate>
 {
-    private readonly MetadataWriteCrossings writeCrossings = writeCrossings;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly PlayerManager playerManager = playerManager;
@@ -31,85 +28,23 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
             return;
         }
 
-        if (packet.NewValue is CyclopsMetadata requestedCyclops)
-        {
-            await ProcessCyclopsMetadataAsync(context, entity, requestedCyclops);
-            return;
-        }
-
-        if ((GateEscapePodMetadata(context.Sender, entity, packet.NewValue) ??
-             GatePlayerMetadata(context.Sender, entity, packet.NewValue) ??
-             GateCreatureMetadata(context.Sender, entity, packet.NewValue) ??
-             GateTimeCapsuleMetadata(context.Sender, entity, packet.NewValue) ??
-             GatePictureFrameMetadata(context.Sender, entity, packet.NewValue) ??
-             GateDrillableMetadata(context.Sender, entity, packet.NewValue) ??
-             GatePlantMetadata(context.Sender, entity, packet.NewValue) ??
-             GateCrafterMetadata(context.Sender, entity, packet.NewValue)) is { } result)
+        if ((GateCreatureMetadata(context.Sender, entity, packet.NewValue) ?? GateCrafterMetadata(context.Sender, entity, packet.NewValue)) is { } result)
         {
             await SendResultAsync(context, entity, result);
             return;
         }
 
-        // A laser cut only grows and stays open once open (SealedCutAuthority)
-        EntityMetadata acceptedMetadata = SealedCutAuthority.Merge(entity.Metadata, packet.NewValue);
-        if (TryProcessMetadata(context.Sender, entity, ref acceptedMetadata))
+        if (TryProcessMetadata(context.Sender, entity, packet.NewValue))
         {
-            entity.Metadata = acceptedMetadata;
-            // A sender whose change crossed another player's gets the kept one back (see MetadataWriteCrossings)
-            bool crossed = writeCrossings.Kept(packet.Id, context.Sender.SessionId);
-            await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(packet.Id, acceptedMetadata), entity, crossed);
-        }
-    }
-
-    /// <summary>
-    ///     A pod's repair state is its only metadata; another kind would bring the pod back broken after a rejoin or restart.
-    /// </summary>
-    private MetadataUpdateResult? GateEscapePodMetadata(Player sender, Entity entity, EntityMetadata metadata)
-    {
-        if (entity is not EscapePodEntity || metadata is EscapePodMetadata)
-        {
-            return null;
-        }
-        logger.ZLogWarning($"Player {sender.Name} tried replacing the repair state of escape pod {entity.Id} with {metadata.GetType().Name}");
-        return MetadataUpdateResult.Reject;
-    }
-
-    private MetadataUpdateResult? GatePlayerMetadata(Player sender, Entity entity, EntityMetadata metadata)
-    {
-        if (entity is not PlayerEntity)
-        {
-            if (metadata is not PlayerMetadata)
+            entity.Metadata = packet.NewValue;
+            await SendUpdateToVisiblePlayersAsync(context, packet, entity);
+            if (packet.NewValue is CyclopsMetadata { IsDestroyed: true } && entity is VehicleEntity cyclops)
             {
-                return null;
+                // A wreck is not saved, and the players who left the game aboard would be lost with it
+                worldEntityManager.MovePlayerChildrenToRoot(cyclops);
+                await DestroyDockedVehiclesAsync(context, cyclops);
             }
-            logger.ZLogWarningOnce($"Player {sender.Name} sent an equipment list for {entity.GetType().Name} {entity.Id}, which is no player");
-            return MetadataUpdateResult.Reject;
         }
-        // The game finds a body's metadata by its first component that has some, so the lungs' oxygen of a damage or heal
-        // report would replace the equipment list
-        if (metadata is not PlayerMetadata equipment)
-        {
-            return MetadataUpdateResult.Reject;
-        }
-        if (sender.GameObjectId != entity.Id)
-        {
-            logger.ZLogWarningOnce($"Player {sender.Name} tried updating the equipment of another player's body {entity.Id}");
-            return MetadataUpdateResult.Reject;
-        }
-        // While joining, a client reports a player still being put together, not something the player did
-        if (!sender.HasFinishedInitialSync)
-        {
-            logger.ZLogInformation($"Ignored the equipment of {sender.Name} sent before their join finished: [{string.Join(", ", equipment.EquippedItems.Select(item => item.Slot))}]");
-            return MetadataUpdateResult.Reject;
-        }
-
-        sender.EquippedItems.Clear();
-        foreach (PlayerMetadata.EquippedItem item in equipment.EquippedItems)
-        {
-            sender.EquippedItems[item.Slot] = item.Id;
-        }
-        entity.Metadata = equipment;
-        return MetadataUpdateResult.Accept(equipment);
     }
 
     /// <summary>
@@ -141,167 +76,10 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         return MetadataUpdateResult.Accept(requested is CreatureInfectionMetadata ? requested : accepted);
     }
 
-    /// <summary>
-    ///     Every client asks the game's online service with its own account about a time capsule. The first answer is kept for everybody.
-    /// </summary>
-    private MetadataUpdateResult? GateTimeCapsuleMetadata(Player sender, Entity entity, EntityMetadata metadata)
-    {
-        if (metadata is not TimeCapsuleMetadata answer)
-        {
-            return null;
-        }
-        switch (entity.Metadata)
-        {
-            case null:
-                entity.Metadata = answer;
-                return MetadataUpdateResult.Accept(answer);
-            case TimeCapsuleMetadata kept:
-                return MetadataUpdateResult.RejectAndCorrect(kept);
-            default:
-                logger.ZLogWarningOnce($"Player {sender.Name} tried replacing the {entity.Metadata.GetType().Name} of {entity.Id} with a time capsule");
-                return MetadataUpdateResult.Reject;
-        }
-    }
-
-    /// <summary>
-    ///     A frame's picture is set only by <see cref="PictureFrameUploadProcessor" />: an update could name a picture the world does not hold.
-    /// </summary>
-    private MetadataUpdateResult? GatePictureFrameMetadata(Player sender, Entity entity, EntityMetadata metadata)
-    {
-        if (metadata is not PictureFrameMetadata && entity.Metadata is not PictureFrameMetadata)
-        {
-            return null;
-        }
-        logger.ZLogWarningOnce($"Player {sender.Name} tried setting the picture of {entity.Id} with {metadata.GetType().Name}");
-        return MetadataUpdateResult.Reject;
-    }
-
-    private MetadataUpdateResult? GateDrillableMetadata(Player sender, Entity entity, EntityMetadata metadata)
-    {
-        if (metadata is not DrillableMetadata requested)
-        {
-            return null;
-        }
-        // Only the ion cube deposit of the Primary Containment Facility is restored by the game; it is a child of the facility
-        if (DrillableMetadataAuthority.Merge(entity.Metadata as DrillableMetadata, requested, entity is PathBasedChildEntity) is not { } accepted)
-        {
-            logger.ZLogWarningOnce($"Player {sender.Name} sent drilling state with another number of chunks for {entity.Id}");
-            return MetadataUpdateResult.Reject;
-        }
-        entity.Metadata = accepted;
-        return DrillableMetadataAuthority.SenderIsBehind(requested, accepted) ? MetadataUpdateResult.AcceptAndEcho(accepted) : MetadataUpdateResult.Accept(accepted);
-    }
-
-    /// <summary>
-    ///     Merged per fruit (see <see cref="PlantMetadataAuthority" />): anyone may pick, only the player who decides the plant grows fruit back.
-    /// </summary>
-    private MetadataUpdateResult? GatePlantMetadata(Player sender, Entity entity, EntityMetadata metadata)
-    {
-        switch (metadata)
-        {
-            // A wild plant (Creepvine, blood root, ...) holds its fruit itself; nobody grows them back
-            case FruitPlantMetadata requested:
-            {
-                FruitPlantMetadata? stored = entity.Metadata as FruitPlantMetadata;
-                bool senderDecides = simulationOwnershipData.GetPlayerForLock(entity.Id) == sender;
-                FruitPlantMetadata? accepted = PlantMetadataAuthority.MergeFruit(stored, requested, senderDecides, index => itemClaims.PickedLately(entity.Id, index));
-                if (accepted == null)
-                {
-                    logger.ZLogWarningOnce($"Player {sender.Name} sent fruit state with another number of fruits for {entity.Id}");
-                    return MetadataUpdateResult.Reject;
-                }
-                NotePicks(entity.Id, stored, accepted);
-                entity.Metadata = accepted;
-                bool echo = PlantMetadataAuthority.SenderIsBehind(requested, accepted);
-                return echo ? MetadataUpdateResult.AcceptAndEcho(accepted) : MetadataUpdateResult.Accept(accepted);
-            }
-            case PlantableMetadata requested:
-            {
-                PlantableMetadata? stored = entity.Metadata as PlantableMetadata;
-                NitroxId? deciderId = FindPlantDecider(entity);
-                bool senderDecides = deciderId != null && simulationOwnershipData.GetPlayerForLock(deciderId) == sender;
-                PlantableMetadata? accepted = PlantMetadataAuthority.MergePlantable(stored, requested, senderDecides, index => itemClaims.PickedLately(entity.Id, index));
-                if (accepted == null)
-                {
-                    logger.ZLogWarningOnce($"Player {sender.Name} sent fruit state with another number of fruits for {entity.Id}");
-                    return MetadataUpdateResult.Reject;
-                }
-                NotePicks(entity.Id, stored?.FruitPlantMetadata, accepted.FruitPlantMetadata);
-                entity.Metadata = accepted;
-                bool echo = stored != null && PlantMetadataAuthority.SenderIsBehind(requested, accepted);
-                return echo ? MetadataUpdateResult.AcceptAndEcho(accepted) : MetadataUpdateResult.Accept(accepted);
-            }
-            default:
-                return null;
-        }
-    }
-
-    private void NotePicks(NitroxId plantId, FruitPlantMetadata? stored, FruitPlantMetadata? accepted)
-    {
-        foreach (int index in PlantMetadataAuthority.NewlyPicked(stored, accepted))
-        {
-            itemClaims.NotePicked(plantId, index);
-        }
-    }
-
-    /// <summary>
-    ///     The entity whose simulating player decides a planted plant, as the clients decide it (PlanterExtensions): the
-    ///     containment of a containment's planter, else the base or Cyclops the planter is in, else the outdoor planter.
-    /// </summary>
-    private NitroxId? FindPlantDecider(Entity plant)
-    {
-        NitroxId? planterId = plant.ParentId;
-        NitroxId? baseOrCyclopsId = null;
-        HashSet<NitroxId> visited = [plant.Id];
-        NitroxId? parentId = plant.ParentId;
-        while (parentId != null && visited.Add(parentId) && entityRegistry.TryGetEntityById(parentId, out Entity? parent))
-        {
-            switch (parent)
-            {
-                case InteriorPieceEntity { IsWaterPark: true }:
-                    return parent.Id;
-                case BuildEntity or VehicleEntity when baseOrCyclopsId == null:
-                    baseOrCyclopsId = parent.Id;
-                    break;
-            }
-            parentId = parent.ParentId;
-        }
-        return baseOrCyclopsId ?? planterId;
-    }
-
-    /// <summary>
-    ///     A Cyclops' helm controls belong to its pilot, its hull to its simulating player (see <see cref="CyclopsMetadataAuthority" />).
-    ///     When the Cyclops is destroyed, the vehicles docked in it go with it, as in the game.
-    /// </summary>
-    private async Task ProcessCyclopsMetadataAsync(AuthProcessorContext context, Entity entity, CyclopsMetadata requested)
-    {
-        if (entity is not VehicleEntity cyclops)
-        {
-            logger.ZLogWarningOnce($"Player {context.Sender.Name} tried applying Cyclops metadata to {entity.GetType().Name} {entity.Id}");
-            return;
-        }
-
-        CyclopsMetadata? stored = cyclops.Metadata as CyclopsMetadata;
-        Player? simulator = simulationOwnershipData.GetPlayerForLock(cyclops.Id);
-        bool senderSimulates = simulator == null || simulator == context.Sender;
-        Player? pilot = playerManager.GetConnectedPlayers().FirstOrDefault(player => player.PlayerContext?.DrivingVehicle == cyclops.Id);
-        bool senderControlsHelm = pilot == null ? senderSimulates : pilot == context.Sender;
-
-        CyclopsMetadata accepted = CyclopsMetadataAuthority.Merge(stored, requested, senderSimulates, senderControlsHelm);
-        cyclops.Metadata = accepted;
-        await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(cyclops.Id, accepted), cyclops, CyclopsMetadataAuthority.HelmWasRefused(requested, accepted));
-
-        if (accepted.IsDestroyed && stored is not { IsDestroyed: true })
-        {
-            // A wreck is not saved, and the players who left the game aboard would be lost with it
-            worldEntityManager.MovePlayerChildrenToRoot(cyclops);
-            await DestroyDockedVehiclesAsync(context, cyclops);
-        }
-    }
-
+    // In the game docked vehicles die with the Cyclops (its OnKill reaches them)
     private async Task DestroyDockedVehiclesAsync(AuthProcessorContext context, Entity cyclops)
     {
-        foreach (VehicleEntity docked in CyclopsMetadataAuthority.FindDockedVehicles(cyclops))
+        foreach (VehicleEntity docked in FindDockedVehicles(cyclops))
         {
             entitySimulation.EntityDestroyed(docked.Id);
             worldEntityManager.MovePlayerChildrenToRoot(docked);
@@ -316,6 +94,26 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
                 await context.SendAsync(new EntityDestroyed(docked.Id), player.SessionId);
             }
         }
+    }
+
+    private static List<VehicleEntity> FindDockedVehicles(Entity cyclops)
+    {
+        List<VehicleEntity> found = [];
+        Stack<Entity> toVisit = new(cyclops.ChildEntities);
+        while (toVisit.Count > 0)
+        {
+            Entity entity = toVisit.Pop();
+            if (entity is VehicleEntity vehicle)
+            {
+                found.Add(vehicle);
+                continue;
+            }
+            foreach (Entity child in entity.ChildEntities)
+            {
+                toVisit.Push(child);
+            }
+        }
+        return found;
     }
 
     /// <summary>
@@ -342,7 +140,7 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         switch (result.Outcome)
         {
             case MetadataUpdateOutcome.ACCEPT:
-                await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(entity.Id, result.Metadata), entity, false);
+                await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(entity.Id, result.Metadata), entity);
                 break;
             case MetadataUpdateOutcome.ACCEPT_AND_ECHO:
                 await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(entity.Id, result.Metadata), entity, true);
@@ -353,7 +151,7 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         }
     }
 
-    private async Task SendUpdateToVisiblePlayersAsync(AuthProcessorContext context, EntityMetadataUpdate packet, Entity entity, bool includeSender)
+    private async Task SendUpdateToVisiblePlayersAsync(AuthProcessorContext context, EntityMetadataUpdate packet, Entity entity, bool includeSender = false)
     {
         foreach (Player player in playerManager.GetConnectedPlayers())
         {
@@ -365,60 +163,43 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         }
     }
 
-    private bool TryProcessMetadata(Player sendingPlayer, Entity entity, ref EntityMetadata metadata)
+    private bool TryProcessMetadata(Player sendingPlayer, Entity entity, EntityMetadata metadata)
     {
-        if (metadata is EscapePodMetadata requestedEscapePodMetadata)
-        {
-            if (entity is not EscapePodEntity)
-            {
-                logger.ZLogWarning($"Player {sendingPlayer.Name} tried applying Escape Pod metadata to non-Escape Pod entity {entity.Id}");
-                return false;
-            }
-            metadata = EscapePodMetadataAuthority.Merge(entity.Metadata as EscapePodMetadata, requestedEscapePodMetadata);
-            return true;
-        }
-
-        if (metadata is VehicleMetadata requestedVehicle)
-        {
-            Player? simulator = simulationOwnershipData.GetPlayerForLock(entity.Id);
-            metadata = VehicleMetadataAuthority.Merge(entity.Metadata as VehicleMetadata, requestedVehicle, simulator == null || simulator == sendingPlayer);
-            return true;
-        }
-
         return metadata switch
         {
-            MedicalCabinetMetadata => ProcessMedicalCabinetMetadata(sendingPlayer, entity),
-            PlayerTimeCapsuleMetadata => ProcessPlayerTimeCapsuleMetadata(sendingPlayer, entity),
+            PlayerMetadata playerMetadata => ProcessPlayerMetadata(sendingPlayer, entity, playerMetadata),
+
+            // Every client asks the game's online service with its own account about a time capsule: the first answer is kept for everybody
+            TimeCapsuleMetadata => entity.Metadata == null,
 
             // temperature is a ratchet (see ThermalPlant.QueryTemperature's Mathf.Max), so drop stale updates instead of
             // relaying them. An update with the same temperature brings the plant's power
             ThermalPlantMetadata thermalPlantMetadata => entity.Metadata is not ThermalPlantMetadata currentMetadata || thermalPlantMetadata.Temperature >= currentMetadata.Temperature,
+
+            // A laser cut is a ratchet too: an older report of a second player cutting must not close what is open
+            SealedDoorMetadata sealedDoorMetadata => entity.Metadata is not SealedDoorMetadata currentMetadata || sealedDoorMetadata.OpenedAmount >= currentMetadata.OpenedAmount,
+            StarshipDoorMetadata starshipDoorMetadata => entity.Metadata is not StarshipDoorMetadata currentMetadata || starshipDoorMetadata.OpenedAmount >= currentMetadata.OpenedAmount,
+            SupplyCrateMetadata supplyCrateMetadata => entity.Metadata is not SupplyCrateMetadata currentMetadata || supplyCrateMetadata.OpenedAmount >= currentMetadata.OpenedAmount,
 
             // Allow metadata updates from any player by default
             _ => true
         };
     }
 
-    private bool ProcessMedicalCabinetMetadata(Player sendingPlayer, Entity entity)
+    private bool ProcessPlayerMetadata(Player sendingPlayer, Entity entity, PlayerMetadata metadata)
     {
-        if (entity.TechType?.Name == "MedicalCabinet")
+        if (sendingPlayer.GameObjectId == entity.Id)
         {
-            return true;
-        }
-        logger.ZLogWarningOnce($"Player {sendingPlayer.Name} tried applying medical cabinet metadata to {entity.TechType?.Name ?? "None"} entity {entity.Id}");
-        return false;
-    }
+            sendingPlayer.EquippedItems.Clear();
+            foreach (PlayerMetadata.EquippedItem item in metadata.EquippedItems)
+            {
+                sendingPlayer.EquippedItems.Add(item.Slot, item.Id);
+            }
 
-    /// <summary>
-    ///     Only on the capsule's entity: on the rocket it would replace the rocket's stages and preflight checks.
-    /// </summary>
-    private bool ProcessPlayerTimeCapsuleMetadata(Player sendingPlayer, Entity entity)
-    {
-        if (entity is PlayerTimeCapsuleEntity)
-        {
             return true;
         }
-        logger.ZLogWarningOnce($"Player {sendingPlayer.Name} tried applying time capsule metadata to {entity.GetType().Name} {entity.Id}");
+
+        logger.ZLogWarningOnce($"Player {sendingPlayer.Name} tried updating metadata of another player's entity {entity.Id}");
         return false;
     }
 }

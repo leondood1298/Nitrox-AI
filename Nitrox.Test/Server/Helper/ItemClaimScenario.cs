@@ -1,7 +1,6 @@
 using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.Unity;
-using Nitrox.Model.Networking;
 using Nitrox.Model.Packets;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
@@ -10,7 +9,6 @@ using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using NSubstitute;
-using Nitrox.Server.Subnautica.Services;
 using ServerPlayer = Nitrox.Server.Subnautica.Models.Player;
 
 namespace Nitrox.Test.Server.Helper;
@@ -29,7 +27,6 @@ internal sealed class ItemClaimScenario
     public EntityRegistry EntityRegistry { get; } = new(NullLogger<EntityRegistry>.Instance);
     public SimulationOwnershipData Ownership { get; } = new();
     public WorldEntityManager WorldEntityManager { get; }
-    public TimeService TimeService { get; }
     public ItemClaims ItemClaims { get; }
     public EntitySimulation EntitySimulation { get; }
     public ServerPlayer PlayerA { get; }
@@ -48,8 +45,7 @@ internal sealed class ItemClaimScenario
                                                         player.GameObjectId, NitroxTechType.None, null, null, []));
         }
         WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, Players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
-        TimeService = new TimeService(PacketSender, new NtpSyncer(), NullLoggerFactory.Instance, NullLogger<TimeService>.Instance);
-        ItemClaims = new ItemClaims(EntityRegistry, Players.PlayerManager, TimeService, time);
+        ItemClaims = new ItemClaims(EntityRegistry, Players.PlayerManager, time);
         EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, Players.PlayerManager, NullLogger<EntitySimulation>.Instance);
         Locker = new WorldEntity(new NitroxVector3(5, -5, 5), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("SmallLocker"), 0, "locker", false, new NitroxId(), null);
         EntityRegistry.AddOrUpdate(Locker);

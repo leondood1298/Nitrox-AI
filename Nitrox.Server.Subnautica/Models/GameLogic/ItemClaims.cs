@@ -6,7 +6,6 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
-using Nitrox.Server.Subnautica.Services;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic;
 
@@ -14,7 +13,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 ///     Decides who gets an item when two clients take it at the same moment: the first to tell the server gets it, the others are corrected.
 ///     An item another player holds may not be taken by anyone else; for items made from a source the first claim wins.
 /// </summary>
-internal sealed class ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, TimeService timeService, TimeProvider timeProvider)
+internal sealed class ItemClaims(EntityRegistry entityRegistry, PlayerManager playerManager, TimeProvider timeProvider)
 {
     public static readonly TimeSpan SOURCE_CLAIM_LIFETIME = TimeSpan.FromSeconds(30);
 
@@ -23,16 +22,10 @@ internal sealed class ItemClaims(EntityRegistry entityRegistry, PlayerManager pl
     /// </summary>
     public static readonly TimeSpan CRAFT_RESERVATION = TimeSpan.FromSeconds(10);
 
-    /// <summary>
-    ///     How long, in game time, a picked fruit cannot be reported grown back. Game time, so a time skip (bed, time command) ends it.
-    /// </summary>
-    public static readonly TimeSpan RECENT_PICK = TimeSpan.FromSeconds(10);
-
     private const string SOMEONE = "Someone";
 
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly PlayerManager playerManager = playerManager;
-    private readonly TimeService timeService = timeService;
     private readonly TimeProvider timeProvider = timeProvider;
 
     private readonly Lock locker = new();
@@ -40,7 +33,6 @@ internal sealed class ItemClaims(EntityRegistry entityRegistry, PlayerManager pl
     private readonly Dictionary<(NitroxId SourceId, string PlayerName), TimeSpan> lostClaims = [];
     private readonly Dictionary<NitroxId, Craft> crafts = [];
     private readonly Dictionary<(NitroxId ParentId, string Slot), string> slotInstallers = [];
-    private readonly Dictionary<(NitroxId PlantId, int FruitIndex), TimeSpan> recentPicks = [];
 
     // Real time: claims race packets of one moment, and a time skip must not make them older
     private TimeSpan RealTime => timeProvider.GetElapsedTime(0);
@@ -73,28 +65,6 @@ internal sealed class ItemClaims(EntityRegistry entityRegistry, PlayerManager pl
             parentId = parent.ParentId;
         }
         return null;
-    }
-
-    /// <summary>
-    ///     For a moment after a pick, a report that the fruit grew back comes from a client that has not heard of the pick yet.
-    /// </summary>
-    public void NotePicked(NitroxId plantId, int fruitIndex)
-    {
-        lock (locker)
-        {
-            Forget(RealTime);
-            TimeSpan gameNow = timeService.GameTime;
-            ForgetPicks(gameNow);
-            recentPicks[(plantId, fruitIndex)] = gameNow;
-        }
-    }
-
-    public bool PickedLately(NitroxId plantId, int fruitIndex)
-    {
-        lock (locker)
-        {
-            return recentPicks.TryGetValue((plantId, fruitIndex), out TimeSpan pickedAt) && timeService.GameTime - pickedAt < RECENT_PICK;
-        }
     }
 
     /// <summary>
@@ -219,14 +189,6 @@ internal sealed class ItemClaims(EntityRegistry entityRegistry, PlayerManager pl
         foreach (NitroxId key in crafts.Where(pair => now > pair.Value.ReadyAt + CRAFT_RESERVATION).Select(pair => pair.Key).ToList())
         {
             crafts.Remove(key);
-        }
-    }
-
-    private void ForgetPicks(TimeSpan gameNow)
-    {
-        foreach ((NitroxId, int) key in recentPicks.Where(pair => gameNow - pair.Value >= RECENT_PICK).Select(pair => pair.Key).ToList())
-        {
-            recentPicks.Remove(key);
         }
     }
 

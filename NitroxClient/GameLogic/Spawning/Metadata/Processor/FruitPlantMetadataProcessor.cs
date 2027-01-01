@@ -1,3 +1,4 @@
+using System.Linq;
 using NitroxClient.Communication;
 using NitroxClient.GameLogic.Spawning.Metadata.Processor.Abstract;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
@@ -44,14 +45,18 @@ public class FruitPlantMetadataProcessor : EntityMetadataProcessor<FruitPlantMet
 
     private static void ProcessMetadata(FruitPlant fruitPlant, FruitPlantMetadata metadata)
     {
+        // When two players pick from one plant, a report can be older than our own last pick. One without a new pick tells of fruit that grew back
+        bool isPick = fruitPlant.fruits.Where((fruit, i) => metadata.PickedStates[i] && !fruit.pickedState).Any();
+
         // Inspired by FruitPlant.Initialize
         fruitPlant.inactiveFruits.Clear();
         using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
         {
             for (int i = 0; i < fruitPlant.fruits.Length; i++)
             {
-                fruitPlant.fruits[i].SetPickedState(metadata.PickedStates[i]);
-                if (metadata.PickedStates[i])
+                bool isPicked = metadata.PickedStates[i] || (isPick && fruitPlant.fruits[i].pickedState);
+                fruitPlant.fruits[i].SetPickedState(isPicked);
+                if (isPicked)
                 {
                     fruitPlant.inactiveFruits.Add(fruitPlant.fruits[i]);
                 }

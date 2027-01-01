@@ -12,7 +12,7 @@ public sealed partial class StarshipDoor_OnDoorToggle_Patch : NitroxPatch, IDyna
     {
         if (__instance.TryGetIdOrWarn(out NitroxId id))
         {
-            Resolve<Entities>().EntityMetadataChangedImmediately(__instance, id);
+            Resolve<Entities>().EntityMetadataChanged(__instance, id);
         }
     }
 }

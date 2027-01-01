@@ -1,6 +1,5 @@
 using System.Reflection;
 using NitroxClient.GameLogic;
-using NitroxClient.MonoBehaviours.Vehicles;
 using Nitrox.Model.DataStructures;
 
 namespace NitroxPatcher.Patches.Dynamic;
@@ -29,13 +28,7 @@ public sealed partial class SubNameInput_OnNameChange_Patch : NitroxPatch, IDyna
         if (subName.TryGetComponent(out Vehicle vehicle))
         {
             target = vehicle;
-            if (!vehicle.TryGetNitroxId(out targetId))
-            {
-                return false;
-            }
-            // Only called for a local rename or recolour, so it is newer than the name we know
-            VehicleNameVersion.Raise(vehicle.gameObject);
-            return true;
+            return vehicle.TryGetNitroxId(out targetId);
         }
         else if (subName.TryGetComponentInParent(out Rocket rocket, true))
         {

@@ -25,7 +25,7 @@ public class ExosuitMetadataProcessor : VehicleMetadataProcessor<ExosuitMetadata
         {
             SetHealth(gameObject, metadata);
             SetInPrecursor(exosuit, metadata.InPrecursor);
-            SetNameAndColors(subName, metadata);
+            SetNameAndColors(subName, metadata.Name, metadata.Colors);
         }
     }
 }
