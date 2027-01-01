@@ -4,6 +4,7 @@ using Nitrox.Model.Core;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.DataStructures.GameLogic;
 using Nitrox.Model.DataStructures.Unity;
+using Nitrox.Model.GameLogic.PlayerAnimation;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.MultiplayerSession;
@@ -87,6 +88,12 @@ namespace Nitrox.Server.Subnautica.Models
         public ThreadSafeSet<NitroxId> OutOfCellVisibleEntities { get; set; } = [];
         public ThreadSafeSet<PdaNotification> UnreadPdaNotifications { get; set; } = [];
         public bool HasFinishedInitialSync { get; set; }
+
+        // Only announced when they change, so PlayerSyncFinishedProcessor tells them to a player who joins
+        public PlayerHeldItemChanged? HeldItem { get; set; }
+        public BenchChanged? Bench { get; set; }
+        public BedEnterAnimation? Bed { get; set; }
+        public ThreadSafeDictionary<AnimChangeType, AnimationChangeEvent> LastingAnimations { get; } = [];
 
         public NitroxVector3? LastSurroundingsCheckPosition { get; set; }
 

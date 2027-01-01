@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Nitrox.Model.Configuration;
 using Nitrox.Model.DataStructures.GameLogic;
+using Nitrox.Model.GameLogic.PlayerAnimation;
 using Nitrox.Server.Subnautica.Models.Administration;
 using NitroxClient.GameLogic.PlayerLogic.PlayerPreferences;
 using Nitrox.Model.Core;
@@ -292,5 +293,24 @@ public sealed class PlayerManagerTest
         ServerPlayer rejoined = players.Connect("Bob");
 
         rejoined.OutOfCellVisibleEntities.Should().BeEmpty();
+    }
+
+    [TestMethod]
+    public void WhatAPlayerWasDoingInAnEarlierSessionIsForgotten()
+    {
+        ConnectedPlayers players = new();
+        ServerPlayer bob = players.Connect("Bob");
+        bob.HeldItem = new(bob.SessionId, new NitroxId(), PlayerHeldItemChanged.ChangeType.DRAW_AS_TOOL, null);
+        bob.Bench = new(bob.SessionId, new NitroxId(), BenchChanged.BenchChangeState.SITTING_DOWN);
+        bob.Bed = new(bob.SessionId, new NitroxId(), "bed_down_left");
+        bob.LastingAnimations[AnimChangeType.USING_PDA] = new(bob.SessionId, new(AnimChangeType.USING_PDA, AnimChangeState.ON));
+        players.Disconnect(bob.SessionId);
+
+        ServerPlayer rejoined = players.Connect("Bob");
+
+        rejoined.HeldItem.Should().BeNull();
+        rejoined.Bench.Should().BeNull();
+        rejoined.Bed.Should().BeNull();
+        rejoined.LastingAnimations.Should().BeEmpty();
     }
 }

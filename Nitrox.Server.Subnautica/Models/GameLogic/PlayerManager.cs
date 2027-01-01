@@ -240,6 +240,10 @@ internal sealed partial class PlayerManager(SessionManager sessionManager, BanSe
         player.LastSurroundingsCheckPosition = null;
         player.HasReportedPosition = false;
         player.ReportedVehicleSurroundings.Clear();
+        player.HeldItem = null;
+        player.Bench = null;
+        player.Bed = null;
+        player.LastingAnimations.Clear();
         connectedPlayersBySessionId.Add(playerContext.SessionId, player);
 
         // TODO: make a ConnectedPlayer wrapper so this is not stateful

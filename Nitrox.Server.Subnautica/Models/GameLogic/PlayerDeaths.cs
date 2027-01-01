@@ -7,12 +7,11 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 /// <summary>
 ///     A player who dies in hardcore (their own game mode) is out of this world for good and what they carried is gone.
 /// </summary>
-internal sealed class PlayerDeaths(WorldEntityManager worldEntityManager, PlayerHandAndSeatStates handAndSeatStates, IOptions<SubnauticaServerOptions> options, ILogger<PlayerDeaths> logger)
+internal sealed class PlayerDeaths(WorldEntityManager worldEntityManager, IOptions<SubnauticaServerOptions> options, ILogger<PlayerDeaths> logger)
 {
     private const float MARKER_MATCH_DISTANCE = 5f;
 
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
-    private readonly PlayerHandAndSeatStates handAndSeatStates = handAndSeatStates;
     private readonly IOptions<SubnauticaServerOptions> options = options;
     private readonly ILogger<PlayerDeaths> logger = logger;
 
@@ -21,7 +20,6 @@ internal sealed class PlayerDeaths(WorldEntityManager worldEntityManager, Player
     /// <returns>True if the death is permanent: the player is to be removed from the game.</returns>
     public bool Died(Player player, NitroxVector3 deathPosition)
     {
-        handAndSeatStates.PlayerDied(player.SessionId);
         player.LastStoredPosition = deathPosition;
         player.LastStoredSubRootID = player.SubRootId;
 
