@@ -18,6 +18,7 @@ public class Upgrade_V1900(ILogger<Upgrade_V1900> logger) : SaveDataUpgrade(logg
     {
         RefactorFlashlightMetadata(data);
         RefactorInstalledBatteries(data);
+        RefactorEscapePodPowerCells(data);
     }
 
     private static void RefactorFlashlightMetadata(JObject data)
@@ -62,6 +63,25 @@ public class Upgrade_V1900(ILogger<Upgrade_V1900> logger) : SaveDataUpgrade(logg
             battery.Remove("ComponentIndex");
             battery.Add("EnergyMixinPath", energyMixinPath);
             battery.Add("StorageRootPath", storageRootPath);
+        }
+    }
+
+    /// <summary>
+    ///     The power cells of an escape pod used to be entities of their own type, now they are parts of its prefab like its fabricator.
+    /// </summary>
+    private static void RefactorEscapePodPowerCells(JObject data)
+    {
+        const string POWER_CELL_TYPE = "Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.EscapePodPowerCellEntity, Nitrox.Model.Subnautica";
+        const string PREFAB_CHILD_TYPE = "Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.PrefabChildEntity, Nitrox.Model.Subnautica";
+
+        List<JObject> powerCells = [.. data.DescendantsAndSelf().OfType<JObject>().Where(o => (string)o["$type"] == POWER_CELL_TYPE)];
+
+        foreach (JObject powerCell in powerCells)
+        {
+            powerCell["$type"] = PREFAB_CHILD_TYPE;
+            powerCell["ClassId"] = "0cb22d0e-ba5e-4e4b-b7a7-a67931fb5e0c";
+            powerCell["ComponentIndex"] = powerCell["CellIndex"];
+            powerCell.Remove("CellIndex");
         }
     }
 }

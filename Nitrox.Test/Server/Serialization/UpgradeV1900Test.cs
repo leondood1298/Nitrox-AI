@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging.Abstractions;
+using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
@@ -59,11 +60,26 @@ public sealed class UpgradeV1900Test
         flashlight.Metadata.Should().BeOfType<ToggleLightsMetadata>().Which.Active.Should().BeTrue();
     }
 
+    [TestMethod]
+    public void APowerCellOfTheEscapePodKeepsItsIdAndPower()
+    {
+        PrefabChildEntity cell = Upgrade($$"""
+            {
+                "$type": "{{ENTITIES}}.EscapePodPowerCellEntity, Nitrox.Model.Subnautica", "CellIndex": 2, "Id": "ffd43901-24dd-4cbe-a481-e1434597c283", "Level": 0, "TechType": "None", "ClassId": null,
+                "Metadata": { "$type": "{{ENTITIES}}.Metadata.PowerSourceMetadata, Nitrox.Model.Subnautica", "Power": 14.5 }, "SpawnedByServer": true, "ChildEntities": []
+            }
+            """, "GlobalRootData.json").Should().BeOfType<PrefabChildEntity>().Subject;
+
+        cell.Id.Should().Be(new NitroxId("ffd43901-24dd-4cbe-a481-e1434597c283"));
+        cell.ComponentIndex.Should().Be(2);
+        cell.Metadata.Should().BeOfType<PowerSourceMetadata>().Which.Power.Should().Be(14.5f);
+    }
+
     private static string Quote(string? value) => value == null ? "null" : $"\"{value}\"";
 
-    private Entity Upgrade(string entityJson)
+    private Entity Upgrade(string entityJson, string fileName = "EntityData.json")
     {
-        string path = Path.Combine(folder, "EntityData.json");
+        string path = Path.Combine(folder, fileName);
         File.WriteAllText(path, $$"""{"Entities": [{{entityJson}}]}""");
         new Upgrade_V1900(NullLogger<Upgrade_V1900>.Instance).UpgradeSaveFiles(folder, ".json");
         return new ServerJsonSerializer(NullLogger<ServerJsonSerializer>.Instance).Deserialize<EntityData>(path).Entities.Single();

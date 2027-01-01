@@ -7,7 +7,7 @@ public static class NitroxSaveFormat
 {
     // Increment whenever saved data changes so that worlds saved before can no longer be read correctly, and either convert
     // them in a SaveDataUpgrade or raise OLDEST_READABLE.
-    public const int CURRENT = 3;
+    public const int CURRENT = 4;
 
     public const int OLDEST_READABLE = 1;
 

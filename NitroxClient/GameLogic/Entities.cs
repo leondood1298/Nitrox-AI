@@ -69,7 +69,6 @@ namespace NitroxClient.GameLogic
             entitySpawnersByType[typeof(PlaceholderGroupWorldEntity)] = entitySpawnersByType[typeof(WorldEntity)];
             entitySpawnersByType[typeof(PrefabPlaceholderEntity)] = entitySpawnersByType[typeof(WorldEntity)];
             entitySpawnersByType[typeof(EscapePodEntity)] = new EscapePodEntitySpawner(localPlayer);
-            entitySpawnersByType[typeof(EscapePodPowerCellEntity)] = new EscapePodPowerCellEntitySpawner();
             entitySpawnersByType[typeof(PlayerEntity)] = new PlayerEntitySpawner(playerManager, localPlayer, this);
             entitySpawnersByType[typeof(VehicleEntity)] = new VehicleEntitySpawner(mobileVehicleBay, lavaLarvae);
             entitySpawnersByType[typeof(SerializedWorldEntity)] = entitySpawnersByType[typeof(WorldEntity)];

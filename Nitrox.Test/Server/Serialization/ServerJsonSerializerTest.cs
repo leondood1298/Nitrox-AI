@@ -42,15 +42,6 @@ public sealed class ServerJsonSerializerTest
     }
 
     [TestMethod]
-    public void SaveKeepsTheLifepodsPowerCellsInsideThePod()
-    {
-        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(true, false));
-        pod.ChildEntities.Add(new EscapePodPowerCellEntity(new NitroxId(), 2, pod.Id) { Metadata = new PowerSourceMetadata(14.5f) });
-
-        AssertSaved(pod);
-    }
-
-    [TestMethod]
     public void SaveKeepsTheRocketsTimeCapsuleWithItsTextAndItems()
     {
         VehicleEntity rocket = new(null, 0f, new NitroxTransform(), "", false, new NitroxId(), new NitroxTechType("RocketBase"), null);
