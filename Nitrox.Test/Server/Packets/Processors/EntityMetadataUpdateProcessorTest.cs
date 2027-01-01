@@ -19,7 +19,6 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 [TestClass]
 public sealed class EntityMetadataUpdateProcessorTest
 {
-    private static readonly NitroxTechType quartz = new("Quartz");
     private static readonly NitroxTechType titanium = new("Titanium");
 
     private ConnectedPlayers players;
@@ -41,7 +40,7 @@ public sealed class EntityMetadataUpdateProcessorTest
         WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation entitySimulation = new(packetSender, entityRegistry, worldEntityManager, simulationOwnershipData, players.PlayerManager, NullLogger<EntitySimulation>.Instance);
         processor = new EntityMetadataUpdateProcessor(players.PlayerManager, entityRegistry, simulationOwnershipData,
-            worldEntityManager, entitySimulation, new ItemClaims(entityRegistry, players.PlayerManager, TimeProvider.System), NullLogger<EntityMetadataUpdateProcessor>.Instance);
+            worldEntityManager, entitySimulation, NullLogger<EntityMetadataUpdateProcessor>.Instance);
         simulator = players.Connect("Simulator");
         otherPlayer = players.Connect("Other");
         thirdPlayer = players.Connect("Third");
@@ -76,22 +75,6 @@ public sealed class EntityMetadataUpdateProcessorTest
         Assert.AreSame(crafting, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue);
         Assert.AreSame(crafting, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Single().NewValue);
         Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
-    }
-
-    [TestMethod]
-    public async Task ASecondCraftOnABusyFabricatorIsAnsweredWithTheRunningOne()
-    {
-        PathBasedChildEntity fabricator = new("fabricator", new NitroxId(), null, null, null, []);
-        entityRegistry.AddEntity(fabricator);
-        CrafterMetadata first = new(titanium, 12.5f, 4f, 1, -1);
-        await Send(simulator, fabricator, first);
-        packetSender.ClearReceivedCalls();
-
-        await Send(otherPlayer, fabricator, new CrafterMetadata(quartz, 13f, 4f, 1, -1));
-
-        Assert.AreSame(first, fabricator.Metadata);
-        Assert.AreSame(first, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Single().NewValue);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Count);
     }
 
     [TestMethod]

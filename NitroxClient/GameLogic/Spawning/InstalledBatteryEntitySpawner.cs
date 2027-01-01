@@ -100,6 +100,5 @@ public class InstalledBatteryEntitySpawner(EntityMetadataManager entityMetadataM
             }
             energyMixin.batterySlot.AddItem(new InventoryItem(gameObject.GetComponent<Pickupable>()));
         }
-        SlotSwapGuard.MarkArrived(gameObject);
     }
 }

@@ -15,7 +15,7 @@ public class MapRoomCameraUndockedProcessorTest
     [TestMethod]
     public async Task ShouldMakeTheCameraAnEntityOfTheWorld()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         MapRoomCameraUndockedProcessor processor = new(scenario.EntityRegistry, scenario.WorldEntityManager, NullLogger<MapRoomCameraUndockedProcessor>.Instance);
         Entity dock = MapRoomEntity.CreateDefaultChildren(new NitroxId(), 0)[0];
         GlobalRootEntity camera = dock.ChildEntities.OfType<GlobalRootEntity>().Single();
@@ -31,7 +31,7 @@ public class MapRoomCameraUndockedProcessorTest
     [TestMethod]
     public async Task ShouldLeaveACameraInTheInventoryOfThePlayerWhoPickedItUp()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         MapRoomCameraUndockedProcessor processor = new(scenario.EntityRegistry, scenario.WorldEntityManager, NullLogger<MapRoomCameraUndockedProcessor>.Instance);
         InventoryItemEntity camera = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
 

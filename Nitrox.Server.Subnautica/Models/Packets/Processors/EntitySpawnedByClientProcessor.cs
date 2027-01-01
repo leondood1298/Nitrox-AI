@@ -12,7 +12,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, EntitySimulation entitySimulation,
-    ItemClaims itemClaims, RepairedBaseLeaks repairedBaseLeaks, ILogger<EntitySpawnedByClientProcessor> logger)
+    RepairedBaseLeaks repairedBaseLeaks, ILogger<EntitySpawnedByClientProcessor> logger)
     : IAuthPacketProcessor<EntitySpawnedByClient>
 {
     private readonly RepairedBaseLeaks repairedBaseLeaks = repairedBaseLeaks;
@@ -21,7 +21,6 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
-    private readonly ItemClaims itemClaims = itemClaims;
 
     public async Task Process(AuthProcessorContext context, EntitySpawnedByClient packet)
     {
@@ -34,9 +33,16 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
             return;
         }
 
-        if (!await IsClaimWonAsync(context, packet))
+        // The later of two seeds planted in one slot at the same moment moves to a free slot, or is refused when we have none to give
+        if (entity.ParentId != null && entityRegistry.TryGetEntityById(entity.ParentId, out Entity? planter) && PlanterSlots.IsTaken(planter, entity, out int slotToTake))
         {
-            return;
+            PlantableMetadata planted = (PlantableMetadata)entity.Metadata;
+            await context.ReplyAsync(new PlanterSlotTaken(entity.Id, planted.SlotID, slotToTake));
+            if (slotToTake < 0)
+            {
+                return;
+            }
+            planted.SlotID = slotToTake;
         }
 
         List<Player> sawItBefore = entityRegistry.TryGetEntityById(entity.Id, out Entity? previous)
@@ -85,55 +91,5 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
                 await context.SendAsync(goneFromView, player.SessionId);
             }
         }
-    }
-
-    /// <summary>
-    ///     Decides between two clients that did the same thing at the same moment (see <see cref="ItemClaims" />).
-    /// </summary>
-    private async Task<bool> IsClaimWonAsync(AuthProcessorContext context, EntitySpawnedByClient packet)
-    {
-        Entity entity = packet.Entity;
-
-        // An item made from a source (a fruit picked, an outcrop broken) that another client got first
-        if (packet.Source != null && !itemClaims.TryClaimSource(packet.Source, context.Sender, out string? winnerName, out bool reserved))
-        {
-            await ItemClaimCorrections.RemoveMadeItemAsync(context, entity, winnerName, reserved);
-            return false;
-        }
-
-        // An item another player holds, moved by a client that has not heard of it yet
-        entityRegistry.TryGetEntityById(entity.Id, out Entity? current);
-        if (current != null && itemClaims.TryGetOtherHolder(current, context.Sender, out string? holderName))
-        {
-            await ItemClaimCorrections.PutBackAsync(context, current, holderName);
-            return false;
-        }
-
-        // The later of two seeds planted in one slot at the same moment goes to the free slot we give it
-        if (entity.ParentId != null && entityRegistry.TryGetEntityById(entity.ParentId, out Entity? planter) && PlanterSlots.IsTaken(planter, entity, out int slotToTake))
-        {
-            PlantableMetadata planted = (PlantableMetadata)entity.Metadata;
-            await context.ReplyAsync(new PlanterSlotTaken(entity.Id, planted.SlotID, slotToTake));
-            if (slotToTake < 0)
-            {
-                return false;
-            }
-            planted.SlotID = slotToTake;
-        }
-
-        // One slot holds one item: two players who filled the same slot at the same moment
-        if (entity is InstalledModuleEntity module && !itemClaims.TryTakeSlot(module, context.Sender, out string? occupant))
-        {
-            if (current != null)
-            {
-                await ItemClaimCorrections.PutBackAsync(context, current, occupant);
-            }
-            else
-            {
-                await ItemClaimCorrections.RemoveMadeItemAsync(context, entity, occupant, false);
-            }
-            return false;
-        }
-        return true;
     }
 }

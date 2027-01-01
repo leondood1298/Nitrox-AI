@@ -30,7 +30,6 @@ public sealed class PacketRelayPolicyTest
         typeof(GameModeChanged),
         typeof(InitialPlayerSync),
         typeof(InitialSyncTransfer),
-        typeof(ItemClaimLost),
         typeof(ItemPosition),
         typeof(JoinQueueInfo),
         typeof(KeepInventoryChanged),

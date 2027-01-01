@@ -77,62 +77,9 @@ public sealed class EntitySpawnedByClientProcessorTest
     }
 
     [TestMethod]
-    public async Task OfTwoPlayersFillingTheSameSlotTheFirstGetsIt()
-    {
-        ItemClaimScenario scenario = new();
-        EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
-        InventoryItemEntity alicesBattery = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
-        InventoryItemEntity bobsBattery = scenario.AddItemIn(scenario.PlayerB.GameObjectId);
-
-        await processor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(new InstalledModuleEntity("BatteryCharger1", "battery", alicesBattery.Id, alicesBattery.TechType, null,
-            scenario.Locker.Id, []), true));
-        await processor.Process(scenario.Context(scenario.PlayerB), new EntitySpawnedByClient(new InstalledModuleEntity("BatteryCharger1", "battery", bobsBattery.Id, bobsBattery.TechType, null,
-            scenario.Locker.Id, []), true));
-
-        scenario.Locker.ChildEntities.OfType<InstalledModuleEntity>().Should().ContainSingle().Which.Id.Should().Be(alicesBattery.Id);
-        // Bob's battery goes back to his inventory
-        scenario.EntityRegistry.GetEntityById(bobsBattery.Id).Value.Should().BeOfType<InventoryItemEntity>().Which.ParentId.Should().Be(scenario.PlayerB.GameObjectId);
-        scenario.SentTo<SpawnEntities>(scenario.PlayerB).Should().Contain(spawn => spawn.ForceRespawn && spawn.Entities.Single().Id == bobsBattery.Id);
-        scenario.SentTo<ItemClaimLost>(scenario.PlayerB).Single().WinnerName.Should().Be("Alice");
-    }
-
-    [TestMethod]
-    public async Task APlayerCannotDropAnItemAnotherPlayerHolds()
-    {
-        ItemClaimScenario scenario = new();
-        EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
-        InventoryItemEntity item = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
-        WorldEntity dropped = new(new NitroxVector3(1, 2, 3), NitroxQuaternion.Identity, NitroxVector3.One, item.TechType, 0, item.ClassId, false, item.Id, null);
-
-        await processor.Process(scenario.Context(scenario.PlayerB), new EntitySpawnedByClient(dropped, true));
-
-        scenario.EntityRegistry.GetEntityById(item.Id).Value.Should().BeSameAs(item);
-    }
-
-    [TestMethod]
-    public async Task TheResourcesOfAnOutcropTwoPlayersBrokeGoToTheFirst()
-    {
-        ItemClaimScenario scenario = new();
-        EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
-        ItemSource outcrop = new(new NitroxId(), "break");
-        WorldEntity alicesTitanium = NewResource();
-        WorldEntity alicesCopper = NewResource();
-        WorldEntity bobsTitanium = NewResource();
-
-        await processor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(alicesTitanium, true, true, outcrop));
-        await processor.Process(scenario.Context(scenario.PlayerB), new EntitySpawnedByClient(bobsTitanium, true, true, outcrop));
-        await processor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(alicesCopper, true, true, outcrop));
-
-        scenario.EntityRegistry.GetEntityById(alicesTitanium.Id).HasValue.Should().BeTrue();
-        scenario.EntityRegistry.GetEntityById(alicesCopper.Id).HasValue.Should().BeTrue();
-        scenario.EntityRegistry.GetEntityById(bobsTitanium.Id).HasValue.Should().BeFalse();
-        scenario.SentTo<ItemClaimLost>(scenario.PlayerB).Single().RemoveLocalCopy.Should().BeTrue();
-    }
-
-    [TestMethod]
     public async Task OfTwoSeedsPlantedInOneSlotTheFirstKeepsItAndTheLaterIsMovedByItsGame()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
         InventoryItemEntity alicesSeed = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
         InventoryItemEntity bobsSeed = scenario.AddItemIn(scenario.PlayerB.GameObjectId);
@@ -154,7 +101,7 @@ public sealed class EntitySpawnedByClientProcessorTest
     [TestMethod]
     public async Task ASmallSeedPlantedUnderALargeOneAtTheSameMomentGoesToTheSlotTheServerGivesItInEveryGame()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
         WorldEntity bed = new(new NitroxVector3(-140, -23, 107), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("FarmingTray"), 0, "bed", false, new NitroxId(), null);
         scenario.EntityRegistry.AddOrUpdate(bed);
@@ -178,7 +125,7 @@ public sealed class EntitySpawnedByClientProcessorTest
     {
         // An item dropped at a death on the far side of a cell border must not stay in the watcher's copy of the dead
         // player's inventory
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
         InventoryItemEntity carried = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
         WorldEntity dropped = new(new NitroxVector3(-224.3f, -15, 101), NitroxQuaternion.Identity, NitroxVector3.One, carried.TechType, 0, carried.ClassId, false, carried.Id, null);
@@ -191,7 +138,7 @@ public sealed class EntitySpawnedByClientProcessorTest
     [TestMethod]
     public async Task AWatcherWhoSeesWhereAnItemWasDroppedGetsItAsSent()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
         InventoryItemEntity carried = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
         WorldEntity dropped = new(new NitroxVector3(-223.3f, -15, 101), NitroxQuaternion.Identity, NitroxVector3.One, carried.TechType, 0, carried.ClassId, false, carried.Id, null);
@@ -205,7 +152,7 @@ public sealed class EntitySpawnedByClientProcessorTest
     [TestMethod]
     public async Task ANewItemInACellTheWatcherDoesNotSeeIsNotSentToThem()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         EntitySpawnedByClientProcessor processor = CreateProcessor(scenario);
 
         await processor.Process(scenario.Context(scenario.PlayerA), new EntitySpawnedByClient(NewResource(), true, true));
@@ -216,7 +163,7 @@ public sealed class EntitySpawnedByClientProcessorTest
     [TestMethod]
     public async Task ALeakReportThatCrossedTheLeaksRepairDoesNotOpenItAgain()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         RepairedBaseLeaks repairedBaseLeaks = new();
         EntitySpawnedByClientProcessor spawnProcessor = CreateProcessor(scenario, repairedBaseLeaks);
         LeakRepairedProcessor repairProcessor = new(scenario.WorldEntityManager, repairedBaseLeaks, NullLogger<LeakRepairedProcessor>.Instance);
@@ -237,7 +184,7 @@ public sealed class EntitySpawnedByClientProcessorTest
     [TestMethod]
     public async Task ACellHitAgainAfterItsRepairOpensANewLeak()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         RepairedBaseLeaks repairedBaseLeaks = new();
         EntitySpawnedByClientProcessor spawnProcessor = CreateProcessor(scenario, repairedBaseLeaks);
         LeakRepairedProcessor repairProcessor = new(scenario.WorldEntityManager, repairedBaseLeaks, NullLogger<LeakRepairedProcessor>.Instance);
@@ -256,10 +203,10 @@ public sealed class EntitySpawnedByClientProcessorTest
         new(seed.Id, seed.ClassId, seed.TechType, new PlantableMetadata(5f, slot), planterId, [], false);
 
     private static WorldEntity NewResource() => new(new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Titanium"), 0,
-        ItemClaimScenario.TITANIUM_CLASS_ID, false, new NitroxId(), null);
+        TwoPlayerScenario.TITANIUM_CLASS_ID, false, new NitroxId(), null);
 
-    private static EntitySpawnedByClientProcessor CreateProcessor(ItemClaimScenario scenario, RepairedBaseLeaks? repairedBaseLeaks = null)
+    private static EntitySpawnedByClientProcessor CreateProcessor(TwoPlayerScenario scenario, RepairedBaseLeaks? repairedBaseLeaks = null)
     {
-        return new EntitySpawnedByClientProcessor(scenario.Players.PlayerManager, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.EntitySimulation, scenario.ItemClaims, repairedBaseLeaks ?? new RepairedBaseLeaks(), NullLogger<EntitySpawnedByClientProcessor>.Instance);
+        return new EntitySpawnedByClientProcessor(scenario.Players.PlayerManager, scenario.EntityRegistry, scenario.WorldEntityManager, scenario.EntitySimulation, repairedBaseLeaks ?? new RepairedBaseLeaks(), NullLogger<EntitySpawnedByClientProcessor>.Instance);
     }
 }

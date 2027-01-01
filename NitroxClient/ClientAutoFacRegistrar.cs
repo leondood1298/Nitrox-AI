@@ -120,10 +120,7 @@ namespace NitroxClient
             containerBuilder.RegisterType<PdaNotifications>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<EscapePodRepairState>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Items>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<ItemSources>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<ItemClaims>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Planters>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<Fabricators>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<OxygenTanks>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<Trashcans>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<PingPreferences>().InstancePerLifetimeScope();
@@ -151,7 +148,6 @@ namespace NitroxClient
             containerBuilder.RegisterType<Fires>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<FireExtinguishers>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<RemoteHeldItems>().InstancePerLifetimeScope();
-            containerBuilder.RegisterType<FireExtinguisherHolders>().InstancePerLifetimeScope();
             containerBuilder.RegisterType<StalkerCameraGrabs>().InstancePerLifetimeScope();
             containerBuilder.Register(_ => FMODWhitelist.Load(GameInfo.Subnautica)).InstancePerLifetimeScope();
             containerBuilder.RegisterType<FMODSystem>().InstancePerLifetimeScope();

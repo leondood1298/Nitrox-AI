@@ -14,7 +14,7 @@ public sealed class PlayerPingCreatedProcessorTest
     [TestMethod]
     public async Task APingIsRelayedAsComingFromItsSenderWithBoundedTexts()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         PlayerPingCreated sent = new((SessionId)700, null!, new string('x', 10_000), new NitroxVector3(1, 2, 3), new NitroxId());
 
         await new PlayerPingCreatedProcessor(new PlayerPingLimiter(new FakeTimeProvider())).Process(scenario.Context(scenario.PlayerA), sent);

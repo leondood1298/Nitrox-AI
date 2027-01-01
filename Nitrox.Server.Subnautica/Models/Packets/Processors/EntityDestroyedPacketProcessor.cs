@@ -7,25 +7,14 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager, EntitySimulation entitySimulation,
-    WorldEntityManager worldEntityManager, EntityRegistry entityRegistry, ItemClaims itemClaims)
-    : IAuthPacketProcessor<EntityDestroyed>
+internal sealed class EntityDestroyedPacketProcessor(PlayerManager playerManager, EntitySimulation entitySimulation, WorldEntityManager worldEntityManager) : IAuthPacketProcessor<EntityDestroyed>
 {
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
-    private readonly EntityRegistry entityRegistry = entityRegistry;
-    private readonly ItemClaims itemClaims = itemClaims;
 
     public async Task Process(AuthProcessorContext context, EntityDestroyed packet)
     {
-        // An item eaten or used by a client after another player got it first
-        if (entityRegistry.TryGetEntityById(packet.Id, out Entity? held) && itemClaims.TryGetOtherHolder(held, context.Sender, out string? holderName))
-        {
-            await ItemClaimCorrections.PutBackAsync(context, held, holderName);
-            return;
-        }
-
         entitySimulation.EntityDestroyed(packet.Id);
 
         if (worldEntityManager.TryDestroyEntity(packet.Id, out Entity? entity))

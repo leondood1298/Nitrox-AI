@@ -21,7 +21,7 @@ public sealed class PickupItemPacketProcessorTest
     [TestMethod]
     public async Task AnItemTakenFromACrateIsNoLongerInTheCrate()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         PickupItemPacketProcessor processor = CreateProcessor(scenario);
 
         PlaceholderGroupWorldEntity crate = new(new NitroxTransform(new NitroxVector3(10, -20, 30), NitroxQuaternion.Identity, NitroxVector3.One), 0, BATTERY_CRATE_CLASS_ID, true,
@@ -41,67 +41,9 @@ public sealed class PickupItemPacketProcessorTest
     }
 
     [TestMethod]
-    public async Task TheFirstOfTwoPlayersToPickUpAnItemGetsIt()
-    {
-        ItemClaimScenario scenario = new();
-        PickupItemPacketProcessor processor = CreateProcessor(scenario);
-        WorldEntity item = scenario.AddWorldItem();
-
-        await processor.Process(scenario.Context(scenario.PlayerA), new PickupItem(ItemClaimScenario.InInventoryOf(item.Id, scenario.PlayerA)));
-        await processor.Process(scenario.Context(scenario.PlayerB), new PickupItem(ItemClaimScenario.InInventoryOf(item.Id, scenario.PlayerB)));
-
-        scenario.EntityRegistry.GetEntityById(item.Id).Value.ParentId.Should().Be(scenario.PlayerA.GameObjectId);
-        // Bob's client is told where the item is and who got it; nobody hears of Bob's pickup
-        scenario.SentTo<SpawnEntities>(scenario.PlayerB).Single().Entities.Single().ParentId.Should().Be(scenario.PlayerA.GameObjectId);
-        ItemClaimLost lost = scenario.SentTo<ItemClaimLost>(scenario.PlayerB).Single();
-        lost.WinnerName.Should().Be("Alice");
-        lost.RemoveLocalCopy.Should().BeFalse();
-        scenario.SentToOthersOf<SpawnEntities>(scenario.PlayerB).Should().BeEmpty();
-        scenario.SentToOthersOf<SpawnEntities>(scenario.PlayerA).Should().ContainSingle();
-    }
-
-    [TestMethod]
-    public async Task AnItemMadeFromASourceAnotherPlayerGotFirstIsRemoved()
-    {
-        ItemClaimScenario scenario = new();
-        PickupItemPacketProcessor processor = CreateProcessor(scenario);
-        ItemSource cabinet = new(new NitroxId(), "medkit");
-        InventoryItemEntity alicesMedkit = new(new NitroxId(), "medkit", new NitroxTechType("FirstAidKit"), null, scenario.PlayerA.GameObjectId, []);
-        InventoryItemEntity bobsMedkit = new(new NitroxId(), "medkit", new NitroxTechType("FirstAidKit"), null, scenario.PlayerB.GameObjectId, []);
-
-        await processor.Process(scenario.Context(scenario.PlayerA), new PickupItem(alicesMedkit, cabinet));
-        await processor.Process(scenario.Context(scenario.PlayerB), new PickupItem(bobsMedkit, cabinet));
-
-        scenario.EntityRegistry.GetEntityById(alicesMedkit.Id).HasValue.Should().BeTrue();
-        scenario.EntityRegistry.GetEntityById(bobsMedkit.Id).HasValue.Should().BeFalse();
-        ItemClaimLost lost = scenario.SentTo<ItemClaimLost>(scenario.PlayerB).Single();
-        lost.ItemId.Should().Be(bobsMedkit.Id);
-        lost.RemoveLocalCopy.Should().BeTrue();
-        lost.WinnerName.Should().Be("Alice");
-    }
-
-    [TestMethod]
-    public async Task TwoPlayersPickingOneMelonPlantAtTheSameMomentGetOneMelon()
-    {
-        // Each client makes its own Melon from one plant; the clients name the planted seed as the source
-        ItemClaimScenario scenario = new();
-        PickupItemPacketProcessor processor = CreateProcessor(scenario);
-        ItemSource melonPlant = new(new NitroxId(), "pick");
-        InventoryItemEntity alicesMelon = new(new NitroxId(), "melon", new NitroxTechType("Melon"), null, scenario.PlayerA.GameObjectId, []);
-        InventoryItemEntity bobsMelon = new(new NitroxId(), "melon", new NitroxTechType("Melon"), null, scenario.PlayerB.GameObjectId, []);
-
-        await processor.Process(scenario.Context(scenario.PlayerA), new PickupItem(alicesMelon, melonPlant));
-        await processor.Process(scenario.Context(scenario.PlayerB), new PickupItem(bobsMelon, melonPlant));
-
-        scenario.EntityRegistry.GetEntityById(alicesMelon.Id).HasValue.Should().BeTrue();
-        scenario.EntityRegistry.GetEntityById(bobsMelon.Id).HasValue.Should().BeFalse();
-        scenario.SentTo<ItemClaimLost>(scenario.PlayerB).Single().RemoveLocalCopy.Should().BeTrue();
-    }
-
-    [TestMethod]
     public async Task AnItemALoadingPlayerPicksUpReachesTheOthersWithThePlayerNotBefore()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         PickupItemPacketProcessor processor = CreateProcessor(scenario);
         scenario.PlayerB.HasFinishedInitialSync = false;
         InventoryItemEntity startingItem = new(new NitroxId(), "water", new NitroxTechType("FilteredWater"), null, scenario.PlayerB.GameObjectId, []);
@@ -113,6 +55,6 @@ public sealed class PickupItemPacketProcessorTest
         scenario.EntityRegistry.GetEntityById(scenario.PlayerB.GameObjectId).Value.ChildEntities.Should().ContainSingle().Which.Should().BeSameAs(startingItem);
     }
 
-    private static PickupItemPacketProcessor CreateProcessor(ItemClaimScenario scenario) =>
-        new(scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership, scenario.ItemClaims);
+    private static PickupItemPacketProcessor CreateProcessor(TwoPlayerScenario scenario) =>
+        new(scenario.EntityRegistry, scenario.WorldEntityManager, scenario.Ownership);
 }

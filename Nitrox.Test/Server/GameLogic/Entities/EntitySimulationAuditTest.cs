@@ -12,13 +12,13 @@ public class EntitySimulationAuditTest
 {
     private static readonly DateTimeOffset start = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private ItemClaimScenario scenario = null!;
+    private TwoPlayerScenario scenario = null!;
     private WorldEntity fish = null!;
 
     [TestInitialize]
     public void Setup()
     {
-        scenario = new ItemClaimScenario();
+        scenario = new TwoPlayerScenario();
         fish = new WorldEntity(new NitroxVector3(-200, -30, 700), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Hoopfish"), 0, "hoopfish", true, new NitroxId(), null);
         scenario.EntityRegistry.AddOrUpdate(fish);
         scenario.Ownership.TryAcquire(fish.Id, scenario.PlayerA, SimulationLockType.TRANSIENT);

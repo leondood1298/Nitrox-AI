@@ -35,7 +35,6 @@ internal sealed class ServerScenarioFixture
     internal SimulationOwnershipData Ownership { get; } = new();
     internal EntitySimulation EntitySimulation { get; }
     internal WorldEntityManager WorldEntityManager { get; }
-    internal ItemClaims ItemClaims { get; }
     internal ServerPlayer PlayerA { get; }
     internal ServerPlayer PlayerB { get; }
 
@@ -48,9 +47,8 @@ internal sealed class ServerScenarioFixture
         // Batch spawning and progress reporting are not part of these scenarios.
         WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, playerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, playerManager, NullLogger<EntitySimulation>.Instance);
-        ItemClaims = new ItemClaims(EntityRegistry, playerManager, TimeProvider.System);
         ownershipRequestProcessor = new(EntitySimulation, EntityRegistry, Ownership);
-        spawnProcessor = new(playerManager, EntityRegistry, WorldEntityManager, EntitySimulation, ItemClaims, new RepairedBaseLeaks(),
+        spawnProcessor = new(playerManager, EntityRegistry, WorldEntityManager, EntitySimulation, new RepairedBaseLeaks(),
             NullLogger<EntitySpawnedByClientProcessor>.Instance);
     }
 

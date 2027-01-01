@@ -28,17 +28,15 @@ public class TimeCapsules
     private readonly IPacketSender packetSender;
     private readonly Entities entities;
     private readonly EntityMetadataManager entityMetadataManager;
-    private readonly ItemSources itemSources;
 
     // To be submitted once its content has arrived
     private NitroxId? submitWhenShown;
 
-    public TimeCapsules(IPacketSender packetSender, Entities entities, EntityMetadataManager entityMetadataManager, ItemSources itemSources)
+    public TimeCapsules(IPacketSender packetSender, Entities entities, EntityMetadataManager entityMetadataManager)
     {
         this.packetSender = packetSender;
         this.entities = entities;
         this.entityMetadataManager = entityMetadataManager;
-        this.itemSources = itemSources;
     }
 
     // Nobody sends us a spawn of our own rocket's capsule, so the game's capsule takes its id here
@@ -327,13 +325,6 @@ public class TimeCapsules
         if (string.IsNullOrEmpty(contentId))
         {
             return;
-        }
-
-        // Two players who open the capsule at the same moment would both get its items: the server gives them to one
-        List<TimeCapsuleItem> items = TimeCapsuleContentProvider.GetItems(contentId);
-        if (items is { Count: > 0 } && timeCapsule.TryGetNitroxId(out NitroxId capsuleId))
-        {
-            itemSources.ExpectAny(ItemSourceUse.PICKUP, capsuleId, "capsule", items.Count);
         }
 
         // Only this client fetched the content, from the online service

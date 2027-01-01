@@ -15,7 +15,7 @@ public class RemoveCreatureCorpseProcessorTest
     [TestMethod]
     public async Task Process_CreatureInTheWorld_RemovesItForEveryone()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         WorldEntity peeper = AddPeeper(scenario);
 
         await CreateProcessor(scenario).Process(scenario.Context(scenario.PlayerA), Corpse(peeper.Id));
@@ -27,9 +27,9 @@ public class RemoveCreatureCorpseProcessorTest
     [TestMethod]
     public async Task Process_CreaturePickedUpBeforeItsDeathArrived_StaysTheItemOfWhoPickedItUp()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         WorldEntity peeper = AddPeeper(scenario);
-        scenario.EntityRegistry.AddOrUpdate(ItemClaimScenario.InInventoryOf(peeper.Id, scenario.PlayerB));
+        scenario.EntityRegistry.AddOrUpdate(TwoPlayerScenario.InInventoryOf(peeper.Id, scenario.PlayerB));
 
         await CreateProcessor(scenario).Process(scenario.Context(scenario.PlayerA), Corpse(peeper.Id));
 
@@ -40,7 +40,7 @@ public class RemoveCreatureCorpseProcessorTest
     [TestMethod]
     public async Task Process_IdOfAVehicle_LeavesTheVehicle()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         VehicleEntity seamoth = new(null, 0f, new NitroxTransform(NitroxVector3.Zero, NitroxQuaternion.Identity, NitroxVector3.One), "classId", false,
                                     new NitroxId(), new NitroxTechType("Seamoth"), null);
         scenario.EntityRegistry.AddOrUpdate(seamoth);
@@ -53,7 +53,7 @@ public class RemoveCreatureCorpseProcessorTest
     [TestMethod]
     public async Task Process_PlaceNotFinite_LeavesTheCreature()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         WorldEntity peeper = AddPeeper(scenario);
 
         await CreateProcessor(scenario).Process(scenario.Context(scenario.PlayerA), new RemoveCreatureCorpse(peeper.Id, new NitroxVector3(float.NaN, 0, 0), NitroxQuaternion.Identity));
@@ -70,7 +70,7 @@ public class RemoveCreatureCorpseProcessorTest
         RemoveCreatureCorpseProcessor.MayBeCreature(released).Should().BeTrue();
     }
 
-    private static WorldEntity AddPeeper(ItemClaimScenario scenario)
+    private static WorldEntity AddPeeper(TwoPlayerScenario scenario)
     {
         WorldEntity peeper = new(new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Peeper"), 0, "peeper", true, new NitroxId(), null);
         scenario.EntityRegistry.AddOrUpdate(peeper);
@@ -79,7 +79,7 @@ public class RemoveCreatureCorpseProcessorTest
 
     private static RemoveCreatureCorpse Corpse(NitroxId id) => new(id, new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity);
 
-    private static RemoveCreatureCorpseProcessor CreateProcessor(ItemClaimScenario scenario)
+    private static RemoveCreatureCorpseProcessor CreateProcessor(TwoPlayerScenario scenario)
     {
         return new RemoveCreatureCorpseProcessor(scenario.PacketSender, scenario.Players.PlayerManager, scenario.EntitySimulation, scenario.WorldEntityManager, scenario.EntityRegistry, NullLogger<RemoveCreatureCorpseProcessor>.Instance);
     }
