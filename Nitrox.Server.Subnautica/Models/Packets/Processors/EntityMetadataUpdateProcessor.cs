@@ -30,8 +30,7 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         {
             if (packet.NewValue is PowerSourceMetadata)
             {
-                // Sent up to once a second; the base power diagnostics thin out the repeats
-                basePowerManager.RejectUnknownSource(context.Sender, packet.Id);
+                // Sent up to once a second: the source was destroyed while the state travelled, or only exists on that client
                 return;
             }
             logger.ZLogError($"Entity metadata {packet.NewValue.GetType()} updated on an entity unknown to the server {packet.Id}");
@@ -245,64 +244,36 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
             case FruitPlantMetadata requested:
             {
                 FruitPlantMetadata? stored = entity.Metadata as FruitPlantMetadata;
-                Player? decider = simulationOwnershipData.GetPlayerForLock(entity.Id);
-                bool senderDecides = decider == sender;
+                bool senderDecides = simulationOwnershipData.GetPlayerForLock(entity.Id) == sender;
                 FruitPlantMetadata? accepted = PlantMetadataAuthority.MergeFruit(stored, requested, senderDecides, index => itemClaims.PickedLately(entity.Id, index));
                 if (accepted == null)
                 {
-                    LogFruitReport(sender, entity.Id, entity.Id, decider, stored, requested, null, false);
+                    logger.ZLogWarningOnce($"Player {sender.Name} sent fruit state with another number of fruits for {entity.Id}");
                     return MetadataUpdateResult.Reject;
                 }
                 NotePicks(entity.Id, stored, accepted);
                 entity.Metadata = accepted;
                 bool echo = PlantMetadataAuthority.SenderIsBehind(requested, accepted);
-                LogFruitReport(sender, entity.Id, entity.Id, decider, stored, requested, accepted, echo);
                 return echo ? MetadataUpdateResult.AcceptAndEcho(accepted) : MetadataUpdateResult.Accept(accepted);
             }
             case PlantableMetadata requested:
             {
                 PlantableMetadata? stored = entity.Metadata as PlantableMetadata;
                 NitroxId? deciderId = FindPlantDecider(entity);
-                Player? decider = deciderId != null ? simulationOwnershipData.GetPlayerForLock(deciderId) : null;
-                bool senderDecides = decider != null && decider == sender;
+                bool senderDecides = deciderId != null && simulationOwnershipData.GetPlayerForLock(deciderId) == sender;
                 PlantableMetadata? accepted = PlantMetadataAuthority.MergePlantable(stored, requested, senderDecides, index => itemClaims.PickedLately(entity.Id, index));
                 if (accepted == null)
                 {
-                    LogFruitReport(sender, entity.Id, deciderId, decider, stored?.FruitPlantMetadata, requested.FruitPlantMetadata, null, false);
+                    logger.ZLogWarningOnce($"Player {sender.Name} sent fruit state with another number of fruits for {entity.Id}");
                     return MetadataUpdateResult.Reject;
                 }
                 NotePicks(entity.Id, stored?.FruitPlantMetadata, accepted.FruitPlantMetadata);
                 entity.Metadata = accepted;
                 bool echo = stored != null && PlantMetadataAuthority.SenderIsBehind(requested, accepted);
-                LogFruitReport(sender, entity.Id, deciderId, decider, stored?.FruitPlantMetadata, requested.FruitPlantMetadata, accepted.FruitPlantMetadata, echo);
                 return echo ? MetadataUpdateResult.AcceptAndEcho(accepted) : MetadataUpdateResult.Accept(accepted);
             }
             default:
                 return null;
-        }
-    }
-
-    private void LogFruitReport(Player sender, NitroxId plantId, NitroxId? deciderId, Player? decider, FruitPlantMetadata? stored, FruitPlantMetadata? requested, FruitPlantMetadata? accepted, bool echo)
-    {
-        if (requested == null && stored == null)
-        {
-            return;
-        }
-        string deciderText = deciderId == null ? "-" : $"{deciderId.ToString()[..8]}:{decider?.Name ?? "-"}";
-        if (accepted == null)
-        {
-            logger.ZLogWarning($"[PLD1] plant={plantId} from={sender.Name} decider={deciderText} out=reject reason=fruit_count stored={PlantMetadataAuthority.Describe(stored)} sent={PlantMetadataAuthority.Describe(requested)}");
-            return;
-        }
-        string refused = string.Join(",", PlantMetadataAuthority.RefusedGrowths(requested, accepted));
-        string line = $"[PLD1] plant={plantId} from={sender.Name} decides={decider == sender} decider={deciderText} stored={PlantMetadataAuthority.Describe(stored)} sent={PlantMetadataAuthority.Describe(requested)} kept={PlantMetadataAuthority.Describe(accepted)} refused=[{refused}] echo={echo}";
-        if (refused.Length > 0)
-        {
-            logger.ZLogWarning($"{line}");
-        }
-        else
-        {
-            logger.ZLogInformation($"{line}");
         }
     }
 

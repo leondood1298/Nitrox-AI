@@ -16,7 +16,6 @@ public sealed class BasePowerManagerTest
 {
     private EntityRegistry entityRegistry;
     private SimulationOwnershipData simulationOwnershipData;
-    private BasePowerDiagnostics diagnostics;
     private BasePowerManager manager;
     private ServerPlayer simulator;
     private ServerPlayer otherPlayer;
@@ -26,8 +25,7 @@ public sealed class BasePowerManagerTest
     {
         entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
         simulationOwnershipData = new SimulationOwnershipData();
-        diagnostics = new BasePowerDiagnostics();
-        manager = new BasePowerManager(entityRegistry, simulationOwnershipData, diagnostics, NullLogger<BasePowerManager>.Instance);
+        manager = new BasePowerManager(simulationOwnershipData, NullLogger<BasePowerManager>.Instance);
         simulator = ServerScenarioFixture.CreatePlayer(1, 1, "Simulator");
         otherPlayer = ServerScenarioFixture.CreatePlayer(2, 2, "Other");
     }
@@ -41,12 +39,12 @@ public sealed class BasePowerManagerTest
     {
         Entity source = AddSource(sourceType, simulator);
 
-        Assert.IsTrue(manager.TryAccept(simulator, source, new PowerSourceMetadata(capacity / 2, 0f, sourceType), out PowerSourceMetadata accepted, out string reason), reason);
+        Assert.IsTrue(manager.TryAccept(simulator, source, new PowerSourceMetadata(capacity / 2, 0f, sourceType), out PowerSourceMetadata accepted));
 
         Assert.AreEqual(capacity / 2, accepted.Power);
         Assert.AreSame(accepted, source.Metadata);
 
-        Assert.IsTrue(manager.TryAccept(simulator, source, new PowerSourceMetadata(capacity, 0f, sourceType), out accepted, out reason), reason);
+        Assert.IsTrue(manager.TryAccept(simulator, source, new PowerSourceMetadata(capacity, 0f, sourceType), out accepted));
         Assert.AreEqual(capacity, accepted.Power, "A source can be filled to its capacity.");
     }
 
@@ -55,7 +53,7 @@ public sealed class BasePowerManagerTest
     {
         Entity panel = AddSource(BasePowerSourceType.SOLAR, null);
 
-        Assert.IsFalse(manager.TryAccept(simulator, panel, new PowerSourceMetadata(70f, 0f, BasePowerSourceType.SOLAR), out _, out _));
+        Assert.IsFalse(manager.TryAccept(simulator, panel, new PowerSourceMetadata(70f, 0f, BasePowerSourceType.SOLAR), out _));
 
         Assert.IsNull(panel.Metadata);
     }
@@ -65,12 +63,12 @@ public sealed class BasePowerManagerTest
     {
         // Deconstructing a reactor to a ghost and finishing it again keeps its id but sends a new entity.
         Entity reactor = AddSource(BasePowerSourceType.NUCLEAR, simulator);
-        Assert.IsTrue(manager.TryAccept(simulator, reactor, new PowerSourceMetadata(900f, 5000f, BasePowerSourceType.NUCLEAR), out _, out _));
+        Assert.IsTrue(manager.TryAccept(simulator, reactor, new PowerSourceMetadata(900f, 5000f, BasePowerSourceType.NUCLEAR), out _));
 
         InteriorPieceEntity rebuilt = InteriorPieceEntity.MakeEmpty();
         rebuilt.Id = reactor.Id;
         rebuilt.Metadata = new PowerSourceMetadata(900f, 0f, BasePowerSourceType.NUCLEAR);
-        Assert.IsTrue(manager.TryAccept(simulator, rebuilt, new PowerSourceMetadata(905f, 12f, BasePowerSourceType.NUCLEAR), out PowerSourceMetadata accepted, out string reason), reason);
+        Assert.IsTrue(manager.TryAccept(simulator, rebuilt, new PowerSourceMetadata(905f, 12f, BasePowerSourceType.NUCLEAR), out PowerSourceMetadata accepted));
 
         Assert.AreEqual(905f, accepted.Power);
         Assert.AreSame(accepted, rebuilt.Metadata);
@@ -85,9 +83,8 @@ public sealed class BasePowerManagerTest
     {
         Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
 
-        Assert.IsFalse(manager.TryAccept(simulator, panel, new PowerSourceMetadata(power, 0f, BasePowerSourceType.SOLAR), out _, out string reason));
+        Assert.IsFalse(manager.TryAccept(simulator, panel, new PowerSourceMetadata(power, 0f, BasePowerSourceType.SOLAR), out _));
 
-        StringAssert.Contains(reason, "outside");
         Assert.IsNull(panel.Metadata);
     }
 
@@ -96,7 +93,7 @@ public sealed class BasePowerManagerTest
     {
         Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
 
-        Assert.IsTrue(manager.TryAccept(simulator, panel, new PowerSourceMetadata(75.005f, 0f, BasePowerSourceType.SOLAR), out PowerSourceMetadata accepted, out _));
+        Assert.IsTrue(manager.TryAccept(simulator, panel, new PowerSourceMetadata(75.005f, 0f, BasePowerSourceType.SOLAR), out PowerSourceMetadata accepted));
 
         Assert.AreEqual(75f, accepted.Power);
     }
@@ -108,7 +105,7 @@ public sealed class BasePowerManagerTest
     {
         Entity reactor = AddSource(sourceType, simulator);
 
-        Assert.IsTrue(manager.TryAccept(simulator, reactor, new PowerSourceMetadata(100f, fuelConsumed, sourceType), out PowerSourceMetadata accepted, out _));
+        Assert.IsTrue(manager.TryAccept(simulator, reactor, new PowerSourceMetadata(100f, fuelConsumed, sourceType), out PowerSourceMetadata accepted));
 
         Assert.AreEqual(fuelConsumed, accepted.FuelConsumed);
         Assert.AreEqual(fuelConsumed, ((PowerSourceMetadata)reactor.Metadata).FuelConsumed);
@@ -124,9 +121,7 @@ public sealed class BasePowerManagerTest
     {
         Entity source = AddSource(sourceType, simulator);
 
-        Assert.IsFalse(manager.TryAccept(simulator, source, new PowerSourceMetadata(10f, fuelConsumed, sourceType), out _, out string reason));
-
-        StringAssert.Contains(reason, "fuel progress");
+        Assert.IsFalse(manager.TryAccept(simulator, source, new PowerSourceMetadata(10f, fuelConsumed, sourceType), out _));
     }
 
     [TestMethod]
@@ -142,14 +137,11 @@ public sealed class BasePowerManagerTest
         Entity withoutTechType = AddSource(BasePowerSourceType.SOLAR, simulator);
         withoutTechType.TechType = NitroxTechType.None;
 
-        Assert.IsFalse(manager.TryAccept(simulator, exteriorModule, new PowerSourceMetadata(10f, 0f, BasePowerSourceType.NUCLEAR), out _, out string incompatible));
-        Assert.IsFalse(manager.TryAccept(simulator, bioreactor, new PowerSourceMetadata(10f, 0f, BasePowerSourceType.NUCLEAR), out _, out string changed));
-        Assert.IsFalse(manager.TryAccept(simulator, thermalPlant, new PowerSourceMetadata(20f, 0f, BasePowerSourceType.SOLAR), out _, out string wrongTechType));
-        Assert.IsFalse(manager.TryAccept(simulator, exteriorModule, new PowerSourceMetadata(0f, 0f, BasePowerSourceType.UNKNOWN), out _, out _));
-        Assert.IsTrue(manager.TryAccept(simulator, withoutTechType, new PowerSourceMetadata(20f, 0f, BasePowerSourceType.SOLAR), out _, out _));
-        StringAssert.Contains(incompatible, "incompatible");
-        StringAssert.Contains(changed, "changed");
-        StringAssert.Contains(wrongTechType, "tech type");
+        Assert.IsFalse(manager.TryAccept(simulator, exteriorModule, new PowerSourceMetadata(10f, 0f, BasePowerSourceType.NUCLEAR), out _));
+        Assert.IsFalse(manager.TryAccept(simulator, bioreactor, new PowerSourceMetadata(10f, 0f, BasePowerSourceType.NUCLEAR), out _));
+        Assert.IsFalse(manager.TryAccept(simulator, thermalPlant, new PowerSourceMetadata(20f, 0f, BasePowerSourceType.SOLAR), out _));
+        Assert.IsFalse(manager.TryAccept(simulator, exteriorModule, new PowerSourceMetadata(0f, 0f, BasePowerSourceType.UNKNOWN), out _));
+        Assert.IsTrue(manager.TryAccept(simulator, withoutTechType, new PowerSourceMetadata(20f, 0f, BasePowerSourceType.SOLAR), out _));
     }
 
     [TestMethod]
@@ -159,7 +151,7 @@ public sealed class BasePowerManagerTest
         Entity plant = AddSource(BasePowerSourceType.THERMAL, simulator);
         plant.Metadata = new PowerSourceMetadata(120f, 0f, BasePowerSourceType.THERMAL, 63f);
 
-        Assert.IsTrue(manager.TryAccept(simulator, plant, new PowerSourceMetadata(121f, 0f, BasePowerSourceType.THERMAL), out PowerSourceMetadata accepted, out string reason), reason);
+        Assert.IsTrue(manager.TryAccept(simulator, plant, new PowerSourceMetadata(121f, 0f, BasePowerSourceType.THERMAL), out PowerSourceMetadata accepted));
 
         Assert.AreEqual(121f, accepted.Power);
         Assert.AreEqual(63f, accepted.Temperature);
@@ -172,7 +164,7 @@ public sealed class BasePowerManagerTest
         Entity plant = AddSource(BasePowerSourceType.THERMAL, simulator);
         plant.Metadata = new ThermalPlantMetadata(48f);
 
-        Assert.IsTrue(manager.TryAccept(simulator, plant, new PowerSourceMetadata(5f, 0f, BasePowerSourceType.THERMAL), out PowerSourceMetadata accepted, out string reason), reason);
+        Assert.IsTrue(manager.TryAccept(simulator, plant, new PowerSourceMetadata(5f, 0f, BasePowerSourceType.THERMAL), out PowerSourceMetadata accepted));
 
         Assert.AreEqual(48f, accepted.Temperature);
     }
@@ -301,87 +293,13 @@ public sealed class BasePowerManagerTest
     }
 
     [TestMethod]
-    public void AcceptedAndRefusedStatesAreRecordedForTheSource()
-    {
-        // The basepower command reads from these records who reported a source last and what was refused for it.
-        Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
-
-        manager.AcceptState(simulator, panel, new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR));
-        manager.AcceptState(otherPlayer, panel, new PowerSourceMetadata(70f, 0f, BasePowerSourceType.SOLAR));
-
-        BasePowerSourceDiagnostics recorded = diagnostics.GetSources()[panel.Id];
-        Assert.AreEqual(simulator.SessionId, recorded.LastOwner);
-        Assert.AreEqual(1L, recorded.AcceptedUpdates);
-        Assert.AreEqual(1L, recorded.RejectedUpdates);
-        Assert.AreEqual("sender_does_not_own_source_simulation", recorded.LastRejection);
-    }
-
-    [TestMethod]
-    public void RefusedStateForASourceWithoutStoredStateIsRecordedAsThatKindOfSource()
-    {
-        Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
-
-        manager.AcceptState(otherPlayer, panel, new PowerSourceMetadata(70f, 0f, BasePowerSourceType.SOLAR));
-
-        Assert.AreEqual(1L, diagnostics.GetSources()[panel.Id].RejectedUpdates);
-        Assert.IsNull(panel.Metadata);
-    }
-
-    [TestMethod]
-    public void StateForASourceTheServerDoesNotHaveIsCountedButNotKept()
-    {
-        manager.RejectUnknownSource(otherPlayer, new NitroxId());
-
-        Assert.AreEqual(1L, diagnostics.RejectedUpdates);
-        Assert.AreEqual(0, diagnostics.GetSources().Count, "A client can make up as many ids as it likes.");
-    }
-
-    [TestMethod]
-    public void ConsumptionIsRecordedWithWhatBecameOfIt()
-    {
-        Entity reactor = AddSource(BasePowerSourceType.NUCLEAR, simulator);
-        reactor.Metadata = new PowerSourceMetadata(900f, 0f, BasePowerSourceType.NUCLEAR);
-        Entity plant = AddSource(BasePowerSourceType.THERMAL, null);
-        plant.Metadata = new PowerSourceMetadata(30f, 0f, BasePowerSourceType.THERMAL);
-
-        manager.RouteConsumption(otherPlayer, reactor, 12.5f, out _, out _);
-        manager.RouteConsumption(otherPlayer, plant, 10f, out _, out _);
-        manager.RouteConsumption(otherPlayer, plant, float.NaN, out _, out _);
-
-        BasePowerDiagnosticTotals totals = diagnostics.GetTotals();
-        Assert.AreEqual(1L, totals.ConsumptionForwarded);
-        Assert.AreEqual(12.5f, totals.ConsumptionForwardedAmount);
-        Assert.AreEqual(1L, totals.ConsumptionAppliedByServer);
-        Assert.AreEqual(10f, totals.ConsumptionAppliedByServerAmount);
-        Assert.AreEqual(1L, totals.ConsumptionRejected);
-        Assert.AreEqual(1L, diagnostics.RejectedUpdates);
-    }
-
-    [TestMethod]
-    public void SourcesAreListedWithTheirSimulatingPlayer()
-    {
-        Entity simulated = AddSource(BasePowerSourceType.SOLAR, simulator);
-        simulated.Metadata = new PowerSourceMetadata(30f, 0f, BasePowerSourceType.SOLAR);
-        Entity unsimulated = AddSource(BasePowerSourceType.NUCLEAR, null);
-        unsimulated.Metadata = new PowerSourceMetadata(900f, 0f, BasePowerSourceType.NUCLEAR);
-        AddSource(BasePowerSourceType.THERMAL, simulator);
-
-        List<BasePowerManager.SourceSnapshot> sources = manager.GetSources();
-
-        Assert.AreEqual(2, sources.Count, "A piece without power state is not listed.");
-        Assert.AreSame(simulator, sources.Single(source => source.Source == simulated).Simulator);
-        Assert.IsNull(sources.Single(source => source.Source == unsimulated).Simulator);
-        Assert.AreEqual(900f, sources.Single(source => source.Source == unsimulated).State.Power);
-    }
-
-    [TestMethod]
     public void ALifepodCellTakesNoOtherSourceTypeAndNoOtherEntityTakesTheCellType()
     {
         Entity cell = AddCell(simulator);
         Entity panel = AddSource(BasePowerSourceType.SOLAR, simulator);
 
-        Assert.IsFalse(manager.TryAccept(simulator, cell, new PowerSourceMetadata(10f, 0f, BasePowerSourceType.SOLAR), out _, out _));
-        Assert.IsFalse(manager.TryAccept(simulator, panel, new PowerSourceMetadata(10f, 0f, BasePowerSourceType.ESCAPE_POD), out _, out _));
+        Assert.IsFalse(manager.TryAccept(simulator, cell, new PowerSourceMetadata(10f, 0f, BasePowerSourceType.SOLAR), out _));
+        Assert.IsFalse(manager.TryAccept(simulator, panel, new PowerSourceMetadata(10f, 0f, BasePowerSourceType.ESCAPE_POD), out _));
         Assert.IsNull(cell.Metadata);
         Assert.IsNull(panel.Metadata);
     }
@@ -393,8 +311,7 @@ public sealed class BasePowerManagerTest
         Entity cell = AddCell(simulator);
         BasePowerSourceTypes.TryGetMaxPower(BasePowerSourceType.ESCAPE_POD, out float bound);
 
-        Assert.IsFalse(manager.TryAccept(simulator, cell, new PowerSourceMetadata(bound * 2, 0f, BasePowerSourceType.ESCAPE_POD), out _, out _));
-        Assert.IsFalse(BasePowerSourceTypes.TryGetCapacity(BasePowerSourceType.ESCAPE_POD, out _), "No capacity is claimed for a cell.");
+        Assert.IsFalse(manager.TryAccept(simulator, cell, new PowerSourceMetadata(bound * 2, 0f, BasePowerSourceType.ESCAPE_POD), out _));
     }
 
     [TestMethod]

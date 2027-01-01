@@ -15,18 +15,6 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 /// </summary>
 internal sealed partial class EntitySimulation
 {
-    internal enum HandOverTrigger
-    {
-        CELLS,
-        SYNC_FINISHED,
-        ENTERED,
-        DISCONNECT,
-        MOVED,
-        FIRST_POSITION,
-        SETTLED,
-        UNSETTLED
-    }
-
     /// <summary>
     ///     A client reported whether the world around a Seamoth or Prawn Suit is built there. Settled while the simulating player's is not:
     ///     the vehicle comes here. Not settled at the simulating player: it goes to the nearest player who is settled, if any.
@@ -54,7 +42,7 @@ internal sealed partial class EntitySimulation
                 if (holder != reporter && SimulationSurroundings.HasLoaded(reporter, vehicle, position) &&
                     (holder == null || !SimulationSurroundings.HasLoaded(holder, vehicle, position)))
                 {
-                    MoveGlobalEntity(vehicle, position, holder, reporter, HandOverTrigger.SETTLED, ownershipChanges);
+                    MoveGlobalEntity(vehicle, position, holder, reporter, ownershipChanges);
                 }
                 return;
             }
@@ -63,7 +51,7 @@ internal sealed partial class EntitySimulation
                 Player? candidate = SimulationSurroundings.ChooseCandidate(vehicle, position, playerManager.GetConnectedPlayersExcept(reporter));
                 if (candidate != null)
                 {
-                    MoveGlobalEntity(vehicle, position, holder, candidate, HandOverTrigger.UNSETTLED, ownershipChanges);
+                    MoveGlobalEntity(vehicle, position, holder, candidate, ownershipChanges);
                 }
             }
         }
@@ -99,7 +87,7 @@ internal sealed partial class EntitySimulation
             return;
         }
         List<SimulatedEntity> handOvers = [];
-        HandOverBySurroundings(player, firstReport ? HandOverTrigger.FIRST_POSITION : HandOverTrigger.MOVED, handOvers);
+        HandOverBySurroundings(player, true, handOvers);
         await BroadcastSimulationChanges(handOvers);
     }
 
@@ -135,7 +123,7 @@ internal sealed partial class EntitySimulation
             Player? candidate = SimulationSurroundings.ChooseCandidate(root, position, players);
             if (candidate != null && candidate != rootLock.Player)
             {
-                MoveGlobalEntity(root, position, rootLock.Player, candidate, HandOverTrigger.MOVED, ownershipChanges);
+                MoveGlobalEntity(root, position, rootLock.Player, candidate, ownershipChanges);
             }
         }
     }
@@ -153,7 +141,8 @@ internal sealed partial class EntitySimulation
     ///     An entity the player now has loaded and its simulating player does not comes to this player; one this player
     ///     simulates and no longer has loaded goes to the best other player who has it loaded.
     /// </summary>
-    public void HandOverBySurroundings(Player changedPlayer, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges)
+    /// <param name="withPartsToPilot">False on cell changes, which come many times a second.</param>
+    public void HandOverBySurroundings(Player changedPlayer, bool withPartsToPilot, List<SimulatedEntity> ownershipChanges)
     {
         changedPlayer.LastSurroundingsCheckPosition = changedPlayer.Position;
         List<GlobalRootEntity> roots = topLevelRootsBuffer ??= [];
@@ -174,10 +163,9 @@ internal sealed partial class EntitySimulation
                     {
                         if (rootLock.LockType == SimulationLockType.EXCLUSIVE)
                         {
-                            // Not on cell changes, which come many times a second
-                            if (trigger != HandOverTrigger.CELLS)
+                            if (withPartsToPilot)
                             {
-                                MovePartsToPilot(root, position, rootLock.Player, trigger, ownershipChanges);
+                                MovePartsToPilot(root, position, rootLock.Player, ownershipChanges);
                             }
                             continue;
                         }
@@ -190,7 +178,7 @@ internal sealed partial class EntitySimulation
                         {
                             continue;
                         }
-                        MoveGlobalEntity(root, position, holder, changedPlayer, trigger, ownershipChanges);
+                        MoveGlobalEntity(root, position, holder, changedPlayer, ownershipChanges);
                     }
                     else if (holder == changedPlayer)
                     {
@@ -198,7 +186,7 @@ internal sealed partial class EntitySimulation
                         Player? candidate = SimulationSurroundings.ChooseCandidate(root, position, otherPlayers);
                         if (candidate != null)
                         {
-                            MoveGlobalEntity(root, position, holder, candidate, trigger, ownershipChanges);
+                            MoveGlobalEntity(root, position, holder, candidate, ownershipChanges);
                         }
                     }
                 }
@@ -211,34 +199,27 @@ internal sealed partial class EntitySimulation
     }
 
     // A descendant simulated by a player who has the surroundings loaded stays with them
-    private void MoveGlobalEntity(GlobalRootEntity root, NitroxVector3 position, Player? oldHolder, Player newHolder, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges)
+    private void MoveGlobalEntity(GlobalRootEntity root, NitroxVector3 position, Player? oldHolder, Player newHolder, List<SimulatedEntity> ownershipChanges)
     {
         if (!simulationOwnershipData.TryTransferTransient(root.Id, oldHolder, newHolder))
         {
             return;
         }
         ownershipChanges.Add(new SimulatedEntity(root.Id, newHolder.SessionId, SimulationWhitelist.ShouldSimulateEntityMovement(root), SimulationLockType.TRANSIENT));
-        int descendants = MoveDescendants(root, root, position, newHolder, ownershipChanges);
-        LogHandOver(root, oldHolder?.Name, newHolder, trigger, descendants, position);
+        MoveDescendants(root, root, position, newHolder, ownershipChanges);
     }
 
     // Parts simulated in the background by a player without the surroundings loaded go to the pilot
-    private void MovePartsToPilot(GlobalRootEntity root, NitroxVector3 position, Player pilot, HandOverTrigger trigger, List<SimulatedEntity> ownershipChanges)
+    private void MovePartsToPilot(GlobalRootEntity root, NitroxVector3 position, Player pilot, List<SimulatedEntity> ownershipChanges)
     {
-        if (!SimulationSurroundings.HasLoaded(pilot, root, position))
+        if (SimulationSurroundings.HasLoaded(pilot, root, position))
         {
-            return;
-        }
-        int moved = MoveDescendants(root, root, position, pilot, ownershipChanges);
-        if (moved > 0)
-        {
-            LogHandOver(root, "parts", pilot, trigger, moved, position);
+            MoveDescendants(root, root, position, pilot, ownershipChanges);
         }
     }
 
-    private int MoveDescendants(Entity parent, GlobalRootEntity root, NitroxVector3 rootPosition, Player newHolder, List<SimulatedEntity> ownershipChanges)
+    private void MoveDescendants(Entity parent, GlobalRootEntity root, NitroxVector3 rootPosition, Player newHolder, List<SimulatedEntity> ownershipChanges)
     {
-        int moved = 0;
         foreach (Entity child in parent.ChildEntities)
         {
             // A player and what they carry are never simulated by someone else
@@ -251,11 +232,9 @@ internal sealed partial class EntitySimulation
             {
                 bool changesPosition = child is WorldEntity worldChild && SimulationWhitelist.ShouldSimulateEntityMovement(worldChild);
                 ownershipChanges.Add(new SimulatedEntity(child.Id, newHolder.SessionId, changesPosition, SimulationLockType.TRANSIENT));
-                moved++;
             }
-            moved += MoveDescendants(child, root, rootPosition, newHolder, ownershipChanges);
+            MoveDescendants(child, root, rootPosition, newHolder, ownershipChanges);
         }
-        return moved;
     }
 
     /// <summary>
@@ -275,7 +254,7 @@ internal sealed partial class EntitySimulation
     }
 
     /// <returns>The entities that belong to no global entity, for the ordinary reassignment.</returns>
-    private List<Entity> HandOverGlobalEntitiesOfLeaver(SessionId leaverSessionId, Player? leaver, List<Entity> revokedEntities, List<SimulatedEntity> ownershipChanges)
+    private List<Entity> HandOverGlobalEntitiesOfLeaver(SessionId leaverSessionId, List<Entity> revokedEntities, List<SimulatedEntity> ownershipChanges)
     {
         List<Entity> remaining = [];
         Dictionary<NitroxId, (GlobalRootEntity Root, NitroxVector3 Position, List<Entity> Entities)> groups = [];
@@ -312,29 +291,12 @@ internal sealed partial class EntitySimulation
                     }
                     continue;
                 }
-                Player newHolder = candidates[0];
-                int descendants = 0;
                 foreach (Entity entity in entities)
                 {
-                    int before = ownershipChanges.Count;
-                    ownershipChanges.AddRange(TryAcquireEntity(newHolder, entity, false));
-                    if (ownershipChanges.Count > before && entity.Id != root.Id)
-                    {
-                        descendants++;
-                    }
+                    ownershipChanges.AddRange(TryAcquireEntity(candidates[0], entity, false));
                 }
-                LogHandOver(root, leaver?.Name, newHolder, HandOverTrigger.DISCONNECT, descendants, position);
             }
         }
         return remaining;
-    }
-
-    private void LogHandOver(GlobalRootEntity root, string? oldHolderName, Player newHolder, HandOverTrigger trigger, int descendants, NitroxVector3 position)
-    {
-        NitroxVector3 holderPosition = newHolder.CurrentPosition;
-        float distance = SimulationSurroundings.Distance(holderPosition, position);
-        float axis = SimulationSurroundings.AxisDistance(holderPosition, position);
-        string loadedBy = SimulationSurroundings.DescribeLoaded(newHolder, root, position);
-        logger.ZLogInformation($"[OWN1] {root.Id} {root.GetType().Name} {root.TechType?.Name} from={oldHolderName ?? "-"} to={newHolder.Name} trigger={trigger} descendants={descendants} distance={distance:0.0} axis={axis:0.0} by={loadedBy} holderAt=({holderPosition.X:0.0},{holderPosition.Y:0.0},{holderPosition.Z:0.0}) entityAt=({position.X:0.0},{position.Y:0.0},{position.Z:0.0})");
     }
 }

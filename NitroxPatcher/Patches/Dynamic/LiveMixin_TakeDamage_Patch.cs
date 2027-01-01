@@ -55,13 +55,7 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
         }
 
         // Only the simulating client changes a vehicle's or Cyclops' health; a hit only we deal is sent there
-        bool apply = Resolve<CreatureHealthManager>().ShouldApplyVehicleDamage(__instance, vehicleId, originalDamage, position, type, dealer);
-        if (apply)
-        {
-            // Read if this hit destroys the vehicle (Vehicle_OnKill_Patch)
-            liveMixinManager.LastAppliedVehicleHit = $"{originalDamage:0.#} {type} from {(dealer ? dealer.name : "no dealer")}";
-        }
-        return apply;
+        return Resolve<CreatureHealthManager>().ShouldApplyVehicleDamage(__instance, vehicleId, originalDamage, position, type, dealer);
     }
 
     public static void Postfix(float __state, LiveMixin __instance, float originalDamage, DamageType type, GameObject dealer, bool __runOriginal)

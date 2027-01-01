@@ -96,27 +96,6 @@ internal static class SimulationSurroundings
         return distance <= CELL_LOOKUP_RANGE && player.HasCellLoaded(new AbsoluteEntityCell(rootPosition, CELL_LEVEL));
     }
 
-    internal static string DescribeLoaded(Player player, GlobalRootEntity root, NitroxVector3 rootPosition)
-    {
-        if (!HasLoaded(player, root, rootPosition))
-        {
-            return "none";
-        }
-        if (ReportsSurroundings(root))
-        {
-            return "settled";
-        }
-        if (IsInside(player, root.Id))
-        {
-            return "inside";
-        }
-        if (IsCyclops(root))
-        {
-            return "near";
-        }
-        return AxisDistance(player.CurrentPosition, rootPosition) <= LOADED_RANGE ? "box" : "cell";
-    }
-
     internal static bool IsInside(Player player, NitroxId rootId) => player.SubRootId.HasValue && rootId.Equals(player.SubRootId.Value);
 
     // The game's streaming ranges are boxes

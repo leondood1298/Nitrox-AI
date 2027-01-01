@@ -38,17 +38,10 @@ public class Beacons
         {
             beacon.label = newLabel;
         }
-        bool fromServer = PacketSuppressor<EntityMetadataUpdate>.IsSuppressed;
-        bool send = IsJoined() && !starting && !fromServer && oldLabel != newLabel;
-        NitroxId? id = null;
-        bool hasId = beacon && beacon.TryGetNitroxId(out id);
-        if (oldLabel != newLabel)
+        bool send = IsJoined() && !starting && !PacketSuppressor<EntityMetadataUpdate>.IsSuppressed && oldLabel != newLabel;
+        if (send && beacon && beacon.TryGetNitroxId(out NitroxId id))
         {
-            Log.Info($"[BCN1] beacon {(hasId ? id!.ToString() : "-")} label '{oldLabel}' -> '{newLabel}' naming={starting} fromServer={fromServer} sent={send && hasId}");
-        }
-        if (send && hasId)
-        {
-            entities.EntityMetadataChanged(beacon, id!);
+            entities.EntityMetadataChanged(beacon, id);
         }
     }
 

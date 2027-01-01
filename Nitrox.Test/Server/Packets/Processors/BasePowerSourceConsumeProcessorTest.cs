@@ -34,9 +34,8 @@ public sealed class BasePowerSourceConsumeProcessorTest
         players = new ConnectedPlayers();
         entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
         simulationOwnershipData = new SimulationOwnershipData();
-        BasePowerDiagnostics diagnostics = new();
-        BasePowerManager basePowerManager = new(entityRegistry, simulationOwnershipData, diagnostics, NullLogger<BasePowerManager>.Instance);
-        processor = new BasePowerSourceConsumeProcessor(entityRegistry, basePowerManager, diagnostics, NullLogger<BasePowerSourceConsumeProcessor>.Instance);
+        BasePowerManager basePowerManager = new(simulationOwnershipData, NullLogger<BasePowerManager>.Instance);
+        processor = new BasePowerSourceConsumeProcessor(entityRegistry, basePowerManager);
         packetSender = Substitute.For<IPacketSender>();
         simulator = players.Connect("Simulator");
         consumer = players.Connect("Consumer");

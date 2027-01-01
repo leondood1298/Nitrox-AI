@@ -182,7 +182,6 @@ internal static partial class ServiceCollectionExtensions
                     .AddSingleton<StoryScheduler>()
                     .AddSingleton<SimulationOwnershipData>()
                     .AddSingleton<BasePowerManager>()
-                    .AddSingleton<BasePowerDiagnostics>()
                     .AddSingleton<WorldEntityManager>()
                     .AddSingleton<EntitySimulation>()
                     .AddHostedService<SimulationAuditService>()

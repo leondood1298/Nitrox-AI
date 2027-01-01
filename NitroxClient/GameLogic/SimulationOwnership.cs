@@ -175,7 +175,7 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
                        !IsAwaitingSpawn(simulatedEntity.Id);
         if (missing && !spawning)
         {
-            ReportMissing(simulatedEntity.Id, "grant");
+            ReportMissing(simulatedEntity.Id);
             return;
         }
         if (missing)
@@ -188,29 +188,10 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
     /// <summary>
     ///     Tells the server that an entity's object does not exist here; it passes the lock on and sends the entity again.
     /// </summary>
-    public void ReportMissing(NitroxId id, string reason)
+    public void ReportMissing(NitroxId id)
     {
-        missingReports++;
-        // Once per id until its object is found: a spawn that keeps failing is reported again, not logged again
-        if (loggedMissingIds.Count < MAX_LOGGED_MISSING && loggedMissingIds.Add(id))
-        {
-            Log.Info($"[MOB1] ev=reportMissing id={id} held={HasAnyLockType(id)} reason={reason}");
-        }
         StopSimulatingEntity(id);
         packetSender.Send(new SimulationOwnershipRelease(id));
-    }
-
-    private const int MAX_LOGGED_MISSING = 4096;
-    private readonly HashSet<NitroxId> loggedMissingIds = [];
-    private int missingReports;
-
-    public void ForgetLoggedMissing(NitroxId id) => loggedMissingIds.Remove(id);
-
-    public int TakeMissingReportCount()
-    {
-        int count = missingReports;
-        missingReports = 0;
-        return count;
     }
 
     public List<NitroxId> GetHeldWithoutObject(System.Func<NitroxId, bool> needsNoReport)
@@ -473,7 +454,7 @@ public class SimulationOwnership(IMultiplayerSession multiplayerSession, IPacket
             }
             else
             {
-                ReportMissing(pending.Id, "spawn");
+                ReportMissing(pending.Id);
             }
         }
     }

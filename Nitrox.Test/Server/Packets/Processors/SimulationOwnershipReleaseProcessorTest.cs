@@ -5,7 +5,6 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.Packets;
-using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Test.Server.GameLogic;
@@ -32,7 +31,7 @@ public sealed class SimulationOwnershipReleaseProcessorTest
     {
         scenario = new ServerScenarioFixture();
         players = new ConnectedPlayers();
-        processor = new SimulationOwnershipReleaseProcessor(players.PlayerManager, scenario.EntitySimulation, scenario.EntityRegistry, new BasePowerDiagnostics());
+        processor = new SimulationOwnershipReleaseProcessor(players.PlayerManager, scenario.EntitySimulation, scenario.EntityRegistry);
         packetSender = Substitute.For<IPacketSender>();
         releasingPlayer = players.Connect("Releasing");
 

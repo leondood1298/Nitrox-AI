@@ -300,8 +300,6 @@ namespace NitroxClient.GameLogic
             creatureHealthManager.ApplyStoredHealth(gameObject, entity.Metadata);
             simulationOwnership.ApplyNewerSimulation(entity.Id);
             simulationOwnership.FollowHolderIfNotSimulatedHere(entity.Id, gameObject);
-            simulationOwnership.ForgetLoggedMissing(entity.Id);
-            WorldEntitySpawner.ForgetNoPlace(entity.Id);
             MarkAsSpawned(entity);
         }
 

@@ -1,7 +1,4 @@
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
-using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
@@ -13,7 +10,7 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic;
 /// <summary>
 ///     Stored state of base power sources. Only the simulating player may set the level and fuel progress.
 /// </summary>
-internal sealed class BasePowerManager(EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, BasePowerDiagnostics diagnostics, ILogger<BasePowerManager> logger)
+internal sealed class BasePowerManager(SimulationOwnershipData simulationOwnershipData, ILogger<BasePowerManager> logger)
 {
     // Slack for float rounding outside the range; the value is clamped
     private const float POWER_TOLERANCE = 0.01f;
@@ -29,25 +26,11 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
     // A refused sender keeps showing what it sent unless it is given the stored state back
     public MetadataUpdateResult AcceptState(Player sender, Entity source, PowerSourceMetadata requested)
     {
-        if (TryAccept(sender, source, requested, out PowerSourceMetadata? accepted, out string reason))
+        if (TryAccept(sender, source, requested, out PowerSourceMetadata? accepted))
         {
-            diagnostics.RecordAccepted(source.Id, sender.SessionId, accepted);
-            if (diagnostics.TraceEnabled)
-            {
-                logger.ZLogInformation($"[BasePower] accepted {accepted.SourceType} source {source.Id}: {accepted.Power:F2}, fuel progress {accepted.FuelConsumed:F2}, simulated by {sender.Name} #{sender.SessionId}");
-            }
             return MetadataUpdateResult.Accept(accepted);
         }
-
-        PowerSourceMetadata? stored = source.Metadata as PowerSourceMetadata;
-        diagnostics.RecordRejected(source.Id, sender.SessionId, stored ?? WithinLimits(requested), reason);
-        return stored != null ? MetadataUpdateResult.RejectAndCorrect(stored) : MetadataUpdateResult.Reject;
-    }
-
-    // The source was destroyed while the state travelled, or only exists on that client
-    public void RejectUnknownSource(Player sender, NitroxId sourceId)
-    {
-        diagnostics.RecordRejected(sourceId, sender.SessionId, new PowerSourceMetadata(0f, 0f, BasePowerSourceType.UNKNOWN), "unknown source entity");
+        return source.Metadata is PowerSourceMetadata stored ? MetadataUpdateResult.RejectAndCorrect(stored) : MetadataUpdateResult.Reject;
     }
 
     // Every player near the plant reports it. It only rises (ThermalPlant.QueryTemperature uses Mathf.Max), so only a rise is news.
@@ -61,17 +44,16 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
     // An entity has one metadata slot: other metadata would erase the power state and the source would come back full on the next join
     public MetadataUpdateResult RejectReplacement(Player sender, Entity source, EntityMetadata metadata)
     {
-        logger.ZLogWarning($"[BasePower] Player {sender.Name} tried replacing the power state of source {source.Id} with {metadata.GetType().Name}");
+        logger.ZLogWarning($"Player {sender.Name} tried replacing the power state of source {source.Id} with {metadata.GetType().Name}");
         return MetadataUpdateResult.Reject;
     }
 
-    public bool TryAccept(Player sender, Entity source, PowerSourceMetadata requested, [NotNullWhen(true)] out PowerSourceMetadata? accepted, out string reason)
+    public bool TryAccept(Player sender, Entity source, PowerSourceMetadata requested, [NotNullWhen(true)] out PowerSourceMetadata? accepted)
     {
         lock (stateLock)
         {
             accepted = null;
-            reason = Validate(sender, source, requested);
-            if (reason.Length > 0)
+            if (!IsValid(sender, source, requested))
             {
                 return false;
             }
@@ -118,65 +100,32 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
     /// </summary>
     public ConsumptionRoute RouteConsumption(Player consumer, Entity source, float amount, out Player? simulator, out PowerSourceMetadata? accepted)
     {
-        ConsumptionRoute route = ConsumptionRoute.REJECTED;
-        string reason = "";
-        PowerSourceMetadata? stored;
         lock (stateLock)
         {
             simulator = simulationOwnershipData.GetPlayerForLock(source.Id);
             accepted = null;
-            if (!IsPowerSource(source))
+            // Passed on for another entity, the simulating client would find no power source and give the entity's simulation up
+            if (!IsPowerSource(source) || !float.IsFinite(amount) || amount <= 0f || amount > MAX_CONSUMPTION_PER_REQUEST)
             {
-                // Passed on, the simulating client would find no power source and give the entity's simulation up
-                reason = $"{source.GetType().Name} {source.TechType?.Name ?? "None"} is not a base power source";
+                return ConsumptionRoute.REJECTED;
             }
-            else if (!float.IsFinite(amount) || amount <= 0f || amount > MAX_CONSUMPTION_PER_REQUEST)
-            {
-                reason = $"amount {amount} is outside 0-{MAX_CONSUMPTION_PER_REQUEST}";
-            }
-            else if (simulator == consumer)
+            if (simulator == consumer)
             {
                 // Already part of the level it simulates
-                reason = "sender simulates this source itself";
+                return ConsumptionRoute.REJECTED;
             }
-            else if (simulator != null)
+            if (simulator != null)
             {
-                route = ConsumptionRoute.FORWARD_TO_SIMULATOR;
+                return ConsumptionRoute.FORWARD_TO_SIMULATOR;
             }
-            else if (source.Metadata is PowerSourceMetadata current)
+            if (source.Metadata is not PowerSourceMetadata current)
             {
-                accepted = current.WithPower(Math.Max(0f, current.Power - amount));
-                source.Metadata = accepted;
-                route = ConsumptionRoute.APPLIED_BY_SERVER;
+                return ConsumptionRoute.REJECTED;
             }
-            else
-            {
-                reason = "source has no stored power state and no simulation owner";
-            }
-            stored = source.Metadata as PowerSourceMetadata;
+            accepted = current.WithPower(Math.Max(0f, current.Power - amount));
+            source.Metadata = accepted;
+            return ConsumptionRoute.APPLIED_BY_SERVER;
         }
-
-        diagnostics.RecordConsumption(source.Id, consumer.SessionId, simulator?.SessionId, amount, route, stored, reason);
-        return route;
-    }
-
-    public List<SourceSnapshot> GetSources()
-    {
-        lock (stateLock)
-        {
-            return entityRegistry.GetAllEntities()
-                                 .Where(entity => entity.Metadata is PowerSourceMetadata)
-                                 .Select(entity => new SourceSnapshot(entity, (PowerSourceMetadata)entity.Metadata, simulationOwnershipData.GetPlayerForLock(entity.Id)))
-                                 .ToList();
-        }
-    }
-
-    // What a rejection is recorded with when the source has no stored state yet
-    private static PowerSourceMetadata WithinLimits(PowerSourceMetadata requested)
-    {
-        BasePowerSourceTypes.TryGetMaxPower(requested.SourceType, out float maxPower);
-        float power = float.IsFinite(requested.Power) ? Math.Clamp(requested.Power, 0f, maxPower) : 0f;
-        return new PowerSourceMetadata(power, requested.FuelConsumed, requested.SourceType);
     }
 
     internal static float GetStoredTemperature(EntityMetadata? metadata) => metadata switch
@@ -186,39 +135,36 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
         _ => 0f
     };
 
-    private string Validate(Player sender, Entity source, PowerSourceMetadata requested)
+    private bool IsValid(Player sender, Entity source, PowerSourceMetadata requested)
     {
         // A client that lost or never had the simulation would otherwise overwrite the level with a stale one
         if (simulationOwnershipData.GetPlayerForLock(source.Id) != sender)
         {
-            return "sender does not own source simulation";
+            return false;
         }
         if (!BasePowerSourceTypes.TryGetMaxPower(requested.SourceType, out float maxPower))
         {
-            return "unknown source type";
+            return false;
         }
         if (!IsCompatibleEntity(source, requested.SourceType))
         {
-            return $"source type {requested.SourceType} is incompatible with {source.GetType().Name}";
+            return false;
         }
         if (!HasCompatibleTechType(source, requested.SourceType))
         {
-            return $"source type {requested.SourceType} does not match tech type {source.TechType}";
+            return false;
         }
         if (!float.IsFinite(requested.Power) || requested.Power < -POWER_TOLERANCE || requested.Power > maxPower + POWER_TOLERANCE)
         {
-            return $"power {requested.Power} is outside 0-{maxPower}";
+            return false;
         }
         BasePowerSourceTypes.TryGetMaxFuelProgress(requested.SourceType, out float maxFuelProgress);
         if (!float.IsFinite(requested.FuelConsumed) || requested.FuelConsumed < -POWER_TOLERANCE || requested.FuelConsumed > maxFuelProgress + POWER_TOLERANCE)
         {
-            return $"fuel progress {requested.FuelConsumed} is outside 0-{maxFuelProgress}";
+            return false;
         }
-        if (source.Metadata is PowerSourceMetadata current && current.SourceType != BasePowerSourceType.UNKNOWN && current.SourceType != requested.SourceType)
-        {
-            return $"source type changed from {current.SourceType} to {requested.SourceType}";
-        }
-        return "";
+        return source.Metadata is not PowerSourceMetadata current || current.SourceType == BasePowerSourceType.UNKNOWN ||
+               current.SourceType == requested.SourceType;
     }
 
     private static bool IsCompatibleEntity(Entity entity, BasePowerSourceType sourceType) => sourceType switch
@@ -260,6 +206,4 @@ internal sealed class BasePowerManager(EntityRegistry entityRegistry, Simulation
         ThermalPlantMetadata => true,
         _ => GetSourceType(entity) == BasePowerSourceType.THERMAL
     };
-
-    internal readonly record struct SourceSnapshot(Entity Source, PowerSourceMetadata State, Player? Simulator);
 }

@@ -22,23 +22,14 @@ public static class BasePowerSourceTypes
     {
         maxPower = sourceType switch
         {
-            BasePowerSourceType.ESCAPE_POD => ESCAPE_POD_POWER_BOUND,
-            _ => TryGetCapacity(sourceType, out float capacity) ? capacity : 0f
-        };
-        return maxPower > 0f;
-    }
-
-    public static bool TryGetCapacity(BasePowerSourceType sourceType, out float capacity)
-    {
-        capacity = sourceType switch
-        {
             BasePowerSourceType.SOLAR => SOLAR_MAX_POWER,
             BasePowerSourceType.THERMAL => THERMAL_MAX_POWER,
             BasePowerSourceType.BIOREACTOR => BIOREACTOR_MAX_POWER,
             BasePowerSourceType.NUCLEAR => NUCLEAR_MAX_POWER,
+            BasePowerSourceType.ESCAPE_POD => ESCAPE_POD_POWER_BOUND,
             _ => 0f
         };
-        return capacity > 0f;
+        return maxPower > 0f;
     }
 
     public static bool TryGetMaxFuelProgress(BasePowerSourceType sourceType, out float maxFuelProgress)

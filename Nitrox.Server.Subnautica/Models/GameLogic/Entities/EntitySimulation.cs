@@ -318,8 +318,6 @@ internal sealed partial class EntitySimulation : ISessionCleaner
             {
                 ownershipChanges.Add(new SimulatedEntity(held.EntityId, SessionId.SERVER_ID, false, SimulationLockType.TRANSIENT));
             }
-            string place = entity is WorldEntity { Transform: not null } inWorld ? inWorld.Transform.Position.ToString() : "-";
-            logger.ZLogInformation($"[OWN1] {entity.Id} {entity.GetType().Name} {entity.TechType?.Name} from={holder.Name} to={candidate?.Name ?? "-"} trigger=AUDIT entityAt={place} holderAt={holder.Position}");
         }
         unableHolderSinceById = stillUnable;
     }
@@ -367,7 +365,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         List<SimulatedEntity> ownershipChanges = [];
         Player? leaver = revokedLocks.Count > 0 ? revokedLocks[0].Lock.Player : null;
         leaver?.ReportedVehicleSurroundings.Clear();
-        revokedEntities = HandOverGlobalEntitiesOfLeaver(args.Session.Id, leaver, revokedEntities, ownershipChanges);
+        revokedEntities = HandOverGlobalEntitiesOfLeaver(args.Session.Id, revokedEntities, ownershipChanges);
         AssignEntitiesToOtherPlayers(args.Session.Id, revokedEntities, ownershipChanges, false);
         await BroadcastSimulationChanges(ownershipChanges);
 
