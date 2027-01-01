@@ -18,7 +18,7 @@ public sealed partial class StarshipDoor_LockDoor_Patch : NitroxPatch, IDynamicP
         // Sent after the change so that the metadata carries the locked state
         if (__state && __instance.TryGetIdOrWarn(out NitroxId id))
         {
-            Resolve<Entities>().EntityMetadataChangedImmediately(__instance, id);
+            Resolve<Entities>().EntityMetadataChanged(__instance, id);
         }
     }
 }

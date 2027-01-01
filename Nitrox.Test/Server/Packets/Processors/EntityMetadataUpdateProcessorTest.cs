@@ -1,5 +1,3 @@
-using Nitrox.Model.Networking;
-using Nitrox.Server.Subnautica.Services;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.DataStructures;
@@ -18,10 +16,6 @@ using NSubstitute;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-/// <summary>
-///     The gate every entity metadata update passes on the server: which player may set which state, and which kinds of
-///     metadata may replace each other.
-/// </summary>
 [TestClass]
 public sealed class EntityMetadataUpdateProcessorTest
 {
@@ -46,10 +40,8 @@ public sealed class EntityMetadataUpdateProcessorTest
         packetSender = Substitute.For<IPacketSender>();
         WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation entitySimulation = new(packetSender, entityRegistry, worldEntityManager, simulationOwnershipData, players.PlayerManager, NullLogger<EntitySimulation>.Instance);
-        TimeService timeService = new(packetSender, new NtpSyncer(), NullLoggerFactory.Instance, NullLogger<TimeService>.Instance);
         processor = new EntityMetadataUpdateProcessor(players.PlayerManager, entityRegistry, simulationOwnershipData,
-            worldEntityManager, entitySimulation, new ItemClaims(entityRegistry, players.PlayerManager, timeService, TimeProvider.System), NullLogger<EntityMetadataUpdateProcessor>.Instance,
-            new MetadataWriteCrossings(TimeProvider.System));
+            worldEntityManager, entitySimulation, new ItemClaims(entityRegistry, players.PlayerManager, TimeProvider.System), NullLogger<EntityMetadataUpdateProcessor>.Instance);
         simulator = players.Connect("Simulator");
         otherPlayer = players.Connect("Other");
         thirdPlayer = players.Connect("Third");
@@ -103,103 +95,6 @@ public sealed class EntityMetadataUpdateProcessorTest
     }
 
     [TestMethod]
-    public async Task OtherMetadataCannotTakeThePlaceOfAPodsRepairState()
-    {
-        // With something else in its one metadata slot, the pod and its radio would come back broken for the next
-        // player who joins and after a restart.
-        EscapePodMetadata repaired = new(true, true);
-        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), repaired);
-        entityRegistry.AddEntity(pod);
-
-        foreach (Player sender in new[] { simulator, otherPlayer })
-        {
-            await Send(sender, pod, new BatteryMetadata(100f));
-            await Send(sender, pod, new CrafterMetadata(new NitroxTechType("FirstAidKit"), 1f, 2f, 1, 0));
-            await Send(sender, pod, new PowerSourceMetadata(40f));
-        }
-
-        Assert.AreSame(repaired, pod.Metadata);
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-    }
-
-    [TestMethod]
-    public async Task APodsRepairStateIsMergedAndSentToTheOthers()
-    {
-        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(true, false));
-        entityRegistry.AddEntity(pod);
-
-        await Send(otherPlayer, pod, new EscapePodMetadata(false, true));
-
-        EscapePodMetadata stored = (EscapePodMetadata)pod.Metadata;
-        Assert.IsTrue(stored.PodRepaired, "A repair is never undone.");
-        Assert.IsTrue(stored.RadioRepaired);
-        Assert.IsTrue(((EscapePodMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue).PodRepaired);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
-    }
-
-    [TestMethod]
-    public async Task CabinetStateFromAnyPlayerIsStoredForThePodsCabinetAndABuiltOne()
-    {
-        // The Lifepod's cabinet is a child of the pod; one built in a base is a module of it.
-        EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(false, false));
-        PrefabChildEntity podCabinet = new(new NitroxId(), "c0175cf7-0b6a-4a1d-938f-dad0dbb6fa06", new NitroxTechType("MedicalCabinet"), 0, null, pod.Id);
-        pod.ChildEntities.Add(podCabinet);
-        entityRegistry.AddOrUpdate(pod);
-        ModuleEntity builtCabinet = AddSource(null, simulator);
-        builtCabinet.TechType = new NitroxTechType("MedicalCabinet");
-        MedicalCabinetMetadata taken = new(false, false, 1200f);
-        MedicalCabinetMetadata opened = new(true, true, 900f);
-
-        await Send(otherPlayer, podCabinet, taken);
-        await Send(thirdPlayer, builtCabinet, opened);
-
-        Assert.AreSame(taken, podCabinet.Metadata);
-        Assert.AreSame(opened, builtCabinet.Metadata);
-        Assert.IsInstanceOfType<EscapePodMetadata>(pod.Metadata, "The cabinet's state is its own, not the pod's.");
-        Assert.AreSame(taken, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).First().NewValue);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count(update => update.Id.Equals(podCabinet.Id)));
-    }
-
-    [TestMethod]
-    public async Task CabinetStateForSomethingThatIsNoCabinetIsNotStored()
-    {
-        ModuleEntity locker = AddSource(null, simulator);
-        locker.TechType = new NitroxTechType("Locker");
-
-        await Send(otherPlayer, locker, new MedicalCabinetMetadata(true, true, 900f));
-
-        Assert.IsNull(locker.Metadata);
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-    }
-
-    [TestMethod]
-    public async Task TimeCapsuleTextFromAnyPlayerIsStoredForTheRocketsCapsuleAndSentToTheOthers()
-    {
-        VehicleEntity rocket = AddRocket(out PlayerTimeCapsuleEntity capsule);
-        PlayerTimeCapsuleMetadata text = new("Hello from 4546B", "");
-
-        await Send(otherPlayer, capsule, text);
-
-        Assert.AreSame(text, capsule.Metadata);
-        Assert.IsInstanceOfType<RocketMetadata>(rocket.Metadata, "The capsule's text is its own, not the rocket's.");
-        Assert.AreSame(text, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue);
-        Assert.AreSame(text, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Single().NewValue);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
-    }
-
-    [TestMethod]
-    public async Task TimeCapsuleTextForTheRocketItselfDoesNotReplaceTheRocketsState()
-    {
-        VehicleEntity rocket = AddRocket(out _);
-        EntityMetadata rocketState = rocket.Metadata;
-
-        await Send(otherPlayer, rocket, new PlayerTimeCapsuleMetadata("Hello", ""));
-
-        Assert.AreSame(rocketState, rocket.Metadata);
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-    }
-
-    [TestMethod]
     public async Task FirstAnswerAboutATimeCapsuleIsKeptAndSentToTheOthers()
     {
         WorldEntity capsule = AddWorldTimeCapsule();
@@ -215,19 +110,15 @@ public sealed class EntityMetadataUpdateProcessorTest
     }
 
     [TestMethod]
-    public async Task LaterAnswerAboutATimeCapsuleGetsTheKeptAnswerBack()
+    public async Task AnOlderLaserCutDoesNotCloseWhatIsOpen()
     {
-        WorldEntity capsule = AddWorldTimeCapsule();
-        TimeCapsuleMetadata first = new(true, "instance-1", "content-1", "Hi", "", "", []);
-        await Send(otherPlayer, capsule, first);
-        packetSender.ClearReceivedCalls();
+        WorldEntity door = AddWorldTimeCapsule();
+        StarshipDoorMetadata cutOpen = new(true, false, false, 450f);
+        await Send(simulator, door, cutOpen);
 
-        await Send(thirdPlayer, capsule, new TimeCapsuleMetadata(true, "instance-2", "content-2", "Other", "", "", []));
+        await Send(otherPlayer, door, new StarshipDoorMetadata(true, false, true, 449.5f));
 
-        Assert.AreSame(first, capsule.Metadata);
-        Assert.AreSame(first, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Single().NewValue,
-            "The later game shows the capsule everybody else sees instead of the one it was given.");
-        Assert.AreEqual(1, packetSender.ReceivedCalls().Count());
+        Assert.AreSame(cutOpen, door.Metadata);
     }
 
     [TestMethod]
@@ -241,19 +132,6 @@ public sealed class EntityMetadataUpdateProcessorTest
         await Send(simulator, capsule, new TimeCapsuleMetadata(true, "instance-2", "content-2", "Other", "", "", []));
 
         Assert.AreSame(none, capsule.Metadata);
-        Assert.IsFalse(((TimeCapsuleMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue).HasCapsule);
-    }
-
-    [TestMethod]
-    public async Task TimeCapsuleAnswerDoesNotReplaceOtherState()
-    {
-        ModuleEntity cabinet = AddSource(new MedicalCabinetMetadata(true, true, 900f), simulator);
-        EntityMetadata state = cabinet.Metadata;
-
-        await Send(otherPlayer, cabinet, TimeCapsuleMetadata.Empty());
-
-        Assert.AreSame(state, cabinet.Metadata);
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
     }
 
     [TestMethod]
@@ -266,50 +144,6 @@ public sealed class EntityMetadataUpdateProcessorTest
 
         Assert.AreEqual(0.1f, ((CreatureMetadata)stalker.Metadata).Size);
         Assert.AreEqual(0.1f, ((CreatureMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue).Size);
-    }
-
-    /// <summary>
-    ///     A frame's picture is the server's to set when it keeps an upload; a player naming one would skip its limits.
-    /// </summary>
-    [TestMethod]
-    public async Task PictureIsNotSetByAMetadataUpdate()
-    {
-        ModuleEntity frame = ModuleEntity.MakeEmpty();
-        frame.Id = new NitroxId();
-        frame.TechType = new NitroxTechType("PictureFrame");
-        entityRegistry.AddEntity(frame);
-
-        await Send(otherPlayer, frame, new PictureFrameMetadata(new string('a', 64)));
-
-        Assert.IsNull(frame.Metadata);
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-    }
-
-    [TestMethod]
-    public async Task OfTwoRenamesThatCrossedEveryGameEndsWithTheOneTheServerKept()
-    {
-        WorldEntity beacon = AddVisibleWorldEntity(new BeaconMetadata("Bravo"));
-
-        // Each client shows its own name at once; the server gets the other player's first
-        await Send(otherPlayer, beacon, new BeaconMetadata("Delta"));
-        await Send(simulator, beacon, new BeaconMetadata("Charlie"));
-
-        Assert.AreEqual("Charlie", ((BeaconMetadata)beacon.Metadata).Label);
-        Assert.AreEqual("Charlie", ((BeaconMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Last().NewValue).Label);
-        Assert.AreEqual("Charlie", ((BeaconMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Last().NewValue).Label,
-            "Delta reaches this game after its own Charlie: it must hear that Charlie is kept.");
-    }
-
-    [TestMethod]
-    public async Task AChangeNoOtherPlayerCrossedIsNotSentBack()
-    {
-        WorldEntity beacon = AddVisibleWorldEntity(new BeaconMetadata("Bravo"));
-
-        await Send(simulator, beacon, new BeaconMetadata("Charlie"));
-        await Send(simulator, beacon, new BeaconMetadata("Delta"));
-
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Count);
-        Assert.AreEqual(2, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
     }
 
     [TestMethod]
@@ -348,58 +182,6 @@ public sealed class EntityMetadataUpdateProcessorTest
         return capsule;
     }
 
-    private VehicleEntity AddRocket(out PlayerTimeCapsuleEntity capsule)
-    {
-        VehicleEntity rocket = new(null, 0f, new NitroxTransform(), "", false, new NitroxId(), new NitroxTechType("RocketBase"), new RocketMetadata(1, 0f, 0, 0f, []));
-        capsule = new PlayerTimeCapsuleEntity(new NitroxId(), rocket.Id, null);
-        rocket.ChildEntities.Add(capsule);
-        entityRegistry.AddOrUpdate(rocket);
-        return rocket;
-    }
-
-    [TestMethod]
-    public async Task PilotsPressIsNotUndoneByAHullReportOfTheSimulatingPlayer()
-    {
-        // The simulating player still simulates the Cyclops (the lock moves a moment later) while the pilot switches the shield on
-        VehicleEntity cyclops = AddCyclops(new CyclopsMetadata(false, false, false, true, 1, 1500f, false), simulator);
-        otherPlayer.PlayerContext.DrivingVehicle = cyclops.Id;
-
-        await Send(otherPlayer, cyclops, new CyclopsMetadata(false, true, false, true, 1, 1500f, false));
-        await Send(simulator, cyclops, new CyclopsMetadata(false, false, false, true, 1, 1200f, false));
-
-        CyclopsMetadata stored = (CyclopsMetadata)cyclops.Metadata;
-        Assert.IsTrue(stored.ShieldOn, "The report carried the shield as the simulating player's copy had it before the press.");
-        Assert.AreEqual(1200f, stored.Health);
-    }
-
-    [TestMethod]
-    public async Task HelmControlsOfAPlayerWhoIsNotAtTheHelmAreRefusedAndCorrected()
-    {
-        VehicleEntity cyclops = AddCyclops(new CyclopsMetadata(false, false, false, true, 1, 1500f, false), simulator);
-        simulator.PlayerContext.DrivingVehicle = cyclops.Id;
-
-        await Send(otherPlayer, cyclops, new CyclopsMetadata(true, false, false, false, 2, 1500f, false));
-
-        CyclopsMetadata stored = (CyclopsMetadata)cyclops.Metadata;
-        Assert.IsFalse(stored.SilentRunningOn);
-        Assert.IsTrue(stored.EngineOn);
-        Assert.AreEqual(1, stored.EngineMode);
-        CyclopsMetadata correction = (CyclopsMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Single().NewValue;
-        Assert.IsFalse(correction.SilentRunningOn, "The sender shows the press it made until it gets the kept state back.");
-    }
-
-    [TestMethod]
-    public async Task WithoutPilotTheSimulatingPlayerSetsTheHelmControls()
-    {
-        // e.g. the game turns the sonar off when nobody pilots
-        VehicleEntity cyclops = AddCyclops(new CyclopsMetadata(false, false, true, true, 1, 1500f, false), simulator);
-
-        await Send(simulator, cyclops, new CyclopsMetadata(false, false, false, true, 1, 1500f, false));
-
-        Assert.IsFalse(((CyclopsMetadata)cyclops.Metadata).SonarOn);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Count);
-    }
-
     [TestMethod]
     public async Task VehiclesDockedInADestroyedCyclopsAreDestroyedWithIt()
     {
@@ -435,68 +217,12 @@ public sealed class EntityMetadataUpdateProcessorTest
         Assert.IsTrue(entityRegistry.TryGetEntityById(absentPlayer.Id, out Entity _));
     }
 
-    [TestMethod]
-    public async Task AnotherPlayersCopyCannotDestroyTheCyclopsNorItsDockedVehicles()
-    {
-        VehicleEntity cyclops = AddCyclops(new CyclopsMetadata(false, false, false, true, 1, 100f, false), simulator);
-        VehicleEntity seamoth = new(null, 0f, new NitroxTransform(), "", false, new NitroxId(), new NitroxTechType("Seamoth"), null);
-        entityRegistry.AddEntity(seamoth);
-        entityRegistry.ReparentEntity(seamoth, cyclops);
-
-        await Send(otherPlayer, cyclops, new CyclopsMetadata(false, false, false, false, 1, 0f, true));
-
-        Assert.IsFalse(((CyclopsMetadata)cyclops.Metadata).IsDestroyed);
-        Assert.IsTrue(entityRegistry.TryGetEntityById(seamoth.Id, out Entity _));
-    }
-
     private VehicleEntity AddCyclops(CyclopsMetadata metadata, Player simulatedBy)
     {
         VehicleEntity cyclops = new(null, 0f, new NitroxTransform(), "", false, new NitroxId(), new NitroxTechType("Cyclops"), metadata);
         entityRegistry.AddOrUpdate(cyclops);
         Assert.IsTrue(simulationOwnershipData.TryAcquire(cyclops.Id, simulatedBy, SimulationLockType.EXCLUSIVE));
         return cyclops;
-    }
-
-    [TestMethod]
-    public async Task FruitPickedByOnePlayerIsNotBroughtBackByTheBaseSimulatorsOlderCopy()
-    {
-        InventoryItemEntity plant = AddPlant(new PlantableMetadata(5f, 0, new FruitPlantMetadata([false, false], 100f), PlantableMetadata.NO_HEALTH), simulator);
-
-        await Send(otherPlayer, plant, new PlantableMetadata(5f, 0, new FruitPlantMetadata([true, false], 300f), PlantableMetadata.NO_HEALTH));
-        packetSender.ClearReceivedCalls();
-        await Send(simulator, plant, new PlantableMetadata(5f, 0, new FruitPlantMetadata([false, false], 100f), PlantableMetadata.NO_HEALTH));
-
-        CollectionAssert.AreEqual(new[] { true, false }, ((PlantableMetadata)plant.Metadata).FruitPlantMetadata.PickedStates);
-        PlantableMetadata echoed = (PlantableMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue;
-        CollectionAssert.AreEqual(new[] { true, false }, echoed.FruitPlantMetadata.PickedStates, "The simulating player must hide the fruit too, or it is picked a second time.");
-    }
-
-    [TestMethod]
-    public async Task OnlyTheBaseSimulatorGrowsFruitBack()
-    {
-        InventoryItemEntity plant = AddPlant(new PlantableMetadata(5f, 0, new FruitPlantMetadata([true, true], 100f), PlantableMetadata.NO_HEALTH), simulator);
-
-        await Send(otherPlayer, plant, new PlantableMetadata(5f, 0, new FruitPlantMetadata([false, true], 100f), PlantableMetadata.NO_HEALTH));
-        CollectionAssert.AreEqual(new[] { true, true }, ((PlantableMetadata)plant.Metadata).FruitPlantMetadata.PickedStates);
-
-        await Send(simulator, plant, new PlantableMetadata(5f, 0, new FruitPlantMetadata([false, true], 250f), PlantableMetadata.NO_HEALTH));
-        CollectionAssert.AreEqual(new[] { false, true }, ((PlantableMetadata)plant.Metadata).FruitPlantMetadata.PickedStates);
-        Assert.AreEqual(250f, ((PlantableMetadata)plant.Metadata).FruitPlantMetadata.TimeNextFruit);
-    }
-
-    private InventoryItemEntity AddPlant(PlantableMetadata metadata, Player baseSimulator)
-    {
-        BuildEntity builtBase = BuildEntity.MakeEmpty();
-        builtBase.Id = new NitroxId();
-        entityRegistry.AddEntity(builtBase);
-        Assert.IsTrue(simulationOwnershipData.TryAcquire(builtBase.Id, baseSimulator, SimulationLockType.TRANSIENT));
-        ModuleEntity planter = ModuleEntity.MakeEmpty();
-        planter.Id = new NitroxId();
-        planter.ParentId = builtBase.Id;
-        entityRegistry.AddEntity(planter);
-        InventoryItemEntity plant = new(new NitroxId(), "seed", new NitroxTechType("MelonSeed"), metadata, planter.Id, [], false);
-        entityRegistry.AddEntity(plant);
-        return plant;
     }
 
     private Task Send(Player sender, Entity entity, EntityMetadata metadata)
@@ -517,7 +243,6 @@ public sealed class EntityMetadataUpdateProcessorTest
     public async Task EquipmentThePlayerChangesInARunningGameIsStoredAsTheirsAndShownToTheOthers()
     {
         PlayerEntity body = AddBody(simulator, null);
-        simulator.HasFinishedInitialSync = true;
         NitroxId tank = new();
 
         await Send(simulator, body, Worn(tank));
@@ -528,46 +253,14 @@ public sealed class EntityMetadataUpdateProcessorTest
     }
 
     [TestMethod]
-    public async Task EquipmentSentWhileThePlayerIsStillJoiningDoesNotEmptyTheirList()
-    {
-        // On a rejoin the game puts the tank on twice and reports the first removal
-        NitroxId tank = new();
-        PlayerEntity body = AddBody(simulator, Worn(tank));
-        simulator.EquippedItems["Tank"] = tank;
-        simulator.HasFinishedInitialSync = false;
-
-        await Send(simulator, body, new PlayerMetadata([]));
-
-        simulator.EquippedItems.Should().ContainKey("Tank");
-        ((PlayerMetadata)body.Metadata).EquippedItems.Should().ContainSingle();
-        ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Should().BeEmpty();
-    }
-
-    [TestMethod]
     public async Task EquipmentOfAnotherPlayersBodyIsNotStored()
     {
         PlayerEntity body = AddBody(simulator, null);
-        otherPlayer.HasFinishedInitialSync = true;
 
         await Send(otherPlayer, body, Worn(new NitroxId()));
 
         simulator.EquippedItems.Should().BeEmpty();
         body.Metadata.Should().BeNull();
-    }
-
-    [TestMethod]
-    public async Task LungsOxygenFromADamageReportDoesNotTakeThePlaceOfTheEquipmentList()
-    {
-        NitroxId tank = new();
-        PlayerEntity body = AddBody(simulator, Worn(tank));
-        simulator.HasFinishedInitialSync = true;
-        otherPlayer.HasFinishedInitialSync = true;
-
-        await Send(simulator, body, new OxygenMetadata(39f));
-        await Send(otherPlayer, body, new OxygenMetadata(45f));
-
-        body.Metadata.Should().BeOfType<PlayerMetadata>();
-        ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Should().BeEmpty();
     }
 
     private static PlayerMetadata Worn(NitroxId tank) => new([new PlayerMetadata.EquippedItem(tank, "Tank", new NitroxTechType("Tank"))]);

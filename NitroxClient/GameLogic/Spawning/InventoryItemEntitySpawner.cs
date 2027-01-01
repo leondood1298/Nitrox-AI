@@ -210,7 +210,11 @@ public class InventoryItemEntitySpawner(EntityMetadataManager entityMetadataMana
         }
         else if (callbackIfAlreadySubscribed)
         {
-            callback();
+            using (PacketSuppressor<EntityReparented>.Suppress())
+            using (PacketSuppressor<EntityMetadataUpdate>.Suppress())
+            {
+                callback();
+            }
         }
     }
 }

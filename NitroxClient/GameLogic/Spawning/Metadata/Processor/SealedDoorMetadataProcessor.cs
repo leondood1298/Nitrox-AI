@@ -15,6 +15,12 @@ public class SealedDoorMetadataProcessor : EntityMetadataProcessor<SealedDoorMet
 
     public static void ApplySealedState(Sealed sealedObject, bool isSealed, float openedAmount)
     {
+        // When two players cut one door, a report can be older than our own last cut
+        if (openedAmount < sealedObject.openedAmount)
+        {
+            return;
+        }
+
         sealedObject._sealed = isSealed;
         sealedObject.openedAmount = openedAmount;
 

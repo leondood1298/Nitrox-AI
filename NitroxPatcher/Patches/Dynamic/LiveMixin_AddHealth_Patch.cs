@@ -117,8 +117,8 @@ public sealed partial class LiveMixin_AddHealth_Patch : NitroxPatch, IDynamicPat
         // Heals of a simulated creature are shared like its damage
         Resolve<CreatureHealthManager>().OnHealthChanged(victim);
 
-        // Let others know if we have a lock on this entity
-        if (!CanBroadcast || !victim.TryGetIdOrWarn(out NitroxId id) || !Resolve<SimulationOwnership>().HasAnyLockType(id))
+        // Let others know if we have a lock on this entity (not our own body, see LiveMixin_TakeDamage_Patch)
+        if (!CanBroadcast || victim.gameObject == Player.mainObject || !victim.TryGetIdOrWarn(out NitroxId id) || !Resolve<SimulationOwnership>().HasAnyLockType(id))
         {
             return;
         }

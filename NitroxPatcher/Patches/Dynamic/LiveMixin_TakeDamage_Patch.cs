@@ -151,7 +151,8 @@ public sealed partial class LiveMixin_TakeDamage_Patch : NitroxPatch, IDynamicPa
     private static void BroadcastDefaultTookDamage(LiveMixin liveMixin)
     {
         // A plant grown in a planter has no id of its own: its health goes with its seed (BroadcastPlantHealth)
-        if (liveMixin.GetComponent<GrownPlant>())
+        // The player's own metadata is their equipment: a report of a hit would replace it with the oxygen of the lungs
+        if (liveMixin.GetComponent<GrownPlant>() || liveMixin.gameObject == Player.mainObject)
         {
             return;
         }

@@ -1,6 +1,5 @@
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using NitroxClient.GameLogic.Spawning.Metadata.Extractor.Abstract;
-using NitroxClient.MonoBehaviours.Vehicles;
 
 namespace NitroxClient.GameLogic.Spawning.Metadata.Extractor;
 
@@ -13,6 +12,6 @@ public class SeamothMetadataExtractor : EntityMetadataExtractor<SeaMoth, Seamoth
         SubName subName = seamoth.subName;
 
         return new(lightsOn, liveMixin.health, seamoth.precursorOutOfWater, SubNameInputMetadataExtractor.GetName(subName), SubNameInputMetadataExtractor.GetColors(subName),
-                   VehicleNameVersion.Of(seamoth.gameObject), (int)liveMixin.damageInfo.type);
+                   (int)liveMixin.damageInfo.type);
     }
 }
