@@ -4,7 +4,6 @@ using System.Reflection;
 using System.Reflection.Emit;
 using HarmonyLib;
 using NitroxClient.Communication.Abstract;
-using NitroxClient.GameLogic;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxPatcher.Helper;
@@ -27,18 +26,10 @@ public sealed partial class PDAScanner_Scan_Patch : NitroxPatch, IDynamicPatch
     internal static readonly OpCode INJECTION_OPCODE = OpCodes.Callvirt;
     internal static readonly object INJECTION_OPERAND = Reflect.Method((GameObject t) => t.SendMessage(default, default, default));
 
-    internal static readonly MethodInfo REWARD_METHOD = Reflect.Method(() => CraftData.AddToInventory(default, default, default, default));
-
     public static IEnumerable<CodeInstruction> Transpiler(MethodBase original, IEnumerable<CodeInstruction> instructions)
     {
         foreach (CodeInstruction instruction in instructions)
         {
-            // The reward for a fragment of a known blueprint is given once (see ItemSources.ExpectReward)
-            if (instruction.opcode == OpCodes.Call && Equals(instruction.operand, REWARD_METHOD))
-            {
-                instruction.operand = ((Action<TechType, int, bool, bool>)AddRedundantScanReward).Method;
-            }
-
             yield return instruction;
 
             if (instruction.opcode.Equals(INJECTION_OPCODE) && instruction.operand.Equals(INJECTION_OPERAND))
@@ -48,15 +39,6 @@ public sealed partial class PDAScanner_Scan_Patch : NitroxPatch, IDynamicPatch
                 yield return new(OpCodes.Call, ((Action<PDAScanner.Result, bool>)Callback).Method);
             }
         }
-    }
-
-    public static void AddRedundantScanReward(TechType techType, int num, bool noMessage, bool spawnIfCantAdd)
-    {
-        if (PDAScanner.scanTarget.hasUID)
-        {
-            Resolve<ItemSources>().ExpectReward(techType, new NitroxId(PDAScanner.scanTarget.uid), "reward", num);
-        }
-        CraftData.AddToInventory(techType, num, noMessage, spawnIfCantAdd);
     }
 
     // To determine which exact path the code took, we just need those two parameters

@@ -188,7 +188,6 @@ internal static partial class ServiceCollectionExtensions
                     .AddSingleton<ActiveTeleporters>()
                     .AddSingleton<RocketLaunchManager>()
                     .AddSingleton<CollectedTimeCapsules>()
-                    .AddSingleton<ItemClaims>()
                     .AddSingleton<RepairedBaseLeaks>()
                     .AddSingleton<ResourceTrackerManager>()
                     .AddSingleton<BatchEntitySpawner>()

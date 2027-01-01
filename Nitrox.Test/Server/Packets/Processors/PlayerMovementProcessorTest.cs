@@ -30,7 +30,7 @@ public sealed class PlayerMovementProcessorTest
     [TestInitialize]
     public void Init()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         entityRegistry = scenario.EntityRegistry;
         packetSender = scenario.PacketSender;
         processor = new PlayerMovementProcessor(entityRegistry, scenario.EntitySimulation);

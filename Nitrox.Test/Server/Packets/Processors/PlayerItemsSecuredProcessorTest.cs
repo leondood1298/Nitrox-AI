@@ -11,7 +11,7 @@ public sealed class PlayerItemsSecuredProcessorTest
     [TestMethod]
     public async Task EnteringABaseSecuresWhatThePlayerCarriesOnly()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         InventoryItemEntity carried = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
         carried.DestroyOnDeath = true;
         InventoryItemEntity othersItem = scenario.AddItemIn(scenario.PlayerB.GameObjectId);

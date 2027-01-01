@@ -13,23 +13,9 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 public sealed class EntityDestroyedPacketProcessorTest
 {
     [TestMethod]
-    public async Task APlayerCannotDestroyAnItemAnotherPlayerHolds()
-    {
-        ItemClaimScenario scenario = new();
-        EntityDestroyedPacketProcessor processor = CreateProcessor(scenario);
-        InventoryItemEntity item = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
-
-        // Bob's game ate the item before it heard that Alice got it first
-        await processor.Process(scenario.Context(scenario.PlayerB), new EntityDestroyed(item.Id));
-
-        scenario.EntityRegistry.GetEntityById(item.Id).HasValue.Should().BeTrue();
-        scenario.SentTo<SpawnEntities>(scenario.PlayerB).Single().Entities.Single().Id.Should().Be(item.Id);
-    }
-
-    [TestMethod]
     public async Task APlayerDestroysTheirOwnItem()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         EntityDestroyedPacketProcessor processor = CreateProcessor(scenario);
         InventoryItemEntity item = scenario.AddItemIn(scenario.PlayerA.GameObjectId);
 
@@ -41,7 +27,7 @@ public sealed class EntityDestroyedPacketProcessorTest
     [TestMethod]
     public async Task ACreatureDestroyedByItsDeathIsRemovedForPlayersTheServerDoesNotSeeNearIt()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         EntityDestroyedPacketProcessor processor = CreateProcessor(scenario);
         WorldEntity floater = new(new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Floater"), 0, "floater", true, new NitroxId(), null);
         scenario.EntityRegistry.AddOrUpdate(floater);
@@ -54,7 +40,7 @@ public sealed class EntityDestroyedPacketProcessorTest
     [TestMethod]
     public async Task AnItemThatDoesNotMoveIsOnlyRemovedForPlayersWhoSeeIt()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         EntityDestroyedPacketProcessor processor = CreateProcessor(scenario);
         WorldEntity outcrop = new(new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("LimestoneChunk"), 0, "outcrop", true, new NitroxId(),
                                   null);
@@ -68,7 +54,7 @@ public sealed class EntityDestroyedPacketProcessorTest
     [TestMethod]
     public async Task ACorpseEatenRightAfterItsDeathIsRemovedForTheOtherPlayersOnce()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         EntityDestroyedPacketProcessor processor = CreateProcessor(scenario);
         WorldEntity biter = new(new NitroxVector3(1, -2, 3), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Biter"), 0, "biter", true, new NitroxId(), null);
         scenario.EntityRegistry.AddOrUpdate(biter);
@@ -83,9 +69,8 @@ public sealed class EntityDestroyedPacketProcessorTest
         scenario.SentToOthersOf<EntityDestroyed>(scenario.PlayerA).Should().ContainSingle().Which.Id.Should().Be(biter.Id);
     }
 
-    private static EntityDestroyedPacketProcessor CreateProcessor(ItemClaimScenario scenario)
+    private static EntityDestroyedPacketProcessor CreateProcessor(TwoPlayerScenario scenario)
     {
-        return new EntityDestroyedPacketProcessor(scenario.Players.PlayerManager, scenario.EntitySimulation, scenario.WorldEntityManager, scenario.EntityRegistry,
-            scenario.ItemClaims);
+        return new EntityDestroyedPacketProcessor(scenario.Players.PlayerManager, scenario.EntitySimulation, scenario.WorldEntityManager);
     }
 }

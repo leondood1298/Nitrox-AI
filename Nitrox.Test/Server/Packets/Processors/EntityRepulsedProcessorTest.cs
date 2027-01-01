@@ -14,7 +14,7 @@ public sealed class EntityRepulsedProcessorTest
     [TestMethod]
     public async Task TheShotGoesToThePlayerWhoSimulatesTheObject()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         WorldEntity item = scenario.AddWorldItem();
         scenario.Ownership.TryAcquire(item.Id, scenario.PlayerB, SimulationLockType.TRANSIENT).Should().BeTrue();
 
@@ -26,7 +26,7 @@ public sealed class EntityRepulsedProcessorTest
     [TestMethod]
     public async Task AnObjectNobodySimulatesBecomesTheShootersToSimulate()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         WorldEntity item = scenario.AddWorldItem();
 
         await new EntityRepulsedProcessor(scenario.Ownership, scenario.EntityRegistry).Process(scenario.Context(scenario.PlayerA), new EntityRepulsed(item.Id, new NitroxVector3(0, 0, 10)));

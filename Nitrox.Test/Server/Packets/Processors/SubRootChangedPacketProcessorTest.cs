@@ -30,7 +30,7 @@ public sealed class SubRootChangedPacketProcessorTest
     [TestInitialize]
     public void Init()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         entityRegistry = scenario.EntityRegistry;
         packetSender = scenario.PacketSender;
         processor = new SubRootChangedPacketProcessor(entityRegistry, NullLogger<SubRootChangedPacketProcessor>.Instance, scenario.EntitySimulation);

@@ -10,14 +10,13 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData,
-    WorldEntityManager worldEntityManager, EntitySimulation entitySimulation, ItemClaims itemClaims, ILogger<EntityMetadataUpdateProcessor> logger) : IAuthPacketProcessor<EntityMetadataUpdate>
+    WorldEntityManager worldEntityManager, EntitySimulation entitySimulation, ILogger<EntityMetadataUpdateProcessor> logger) : IAuthPacketProcessor<EntityMetadataUpdate>
 {
     private readonly WorldEntityManager worldEntityManager = worldEntityManager;
     private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
-    private readonly ItemClaims itemClaims = itemClaims;
     private readonly ILogger<EntityMetadataUpdateProcessor> logger = logger;
 
     public async Task Process(AuthProcessorContext context, EntityMetadataUpdate packet)
@@ -28,9 +27,9 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
             return;
         }
 
-        if ((GateCreatureMetadata(context.Sender, entity, packet.NewValue) ?? GateCrafterMetadata(context.Sender, entity, packet.NewValue)) is { } result)
+        if (packet.NewValue is CreatureMetadata creatureMetadata)
         {
-            await SendResultAsync(context, entity, result);
+            await ProcessCreatureMetadataAsync(context, entity, creatureMetadata);
             return;
         }
 
@@ -50,30 +49,27 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
     /// <summary>
     ///     An infection is merged into the creature's metadata (see <see cref="CreatureMetadataAuthority" />) but relayed as it was sent.
     /// </summary>
-    private MetadataUpdateResult? GateCreatureMetadata(Player sender, Entity entity, EntityMetadata metadata)
+    private async Task ProcessCreatureMetadataAsync(AuthProcessorContext context, Entity entity, CreatureMetadata requested)
     {
-        if (metadata is not CreatureMetadata requested)
+        if (requested is CreatureInfectionMetadata && !CreatureMetadataAuthority.IsFromSimulatingPlayer(simulationOwnershipData.GetPlayerForLock(entity.Id), context.Sender))
         {
-            return null;
+            return;
         }
-        if (requested is CreatureInfectionMetadata && !CreatureMetadataAuthority.IsFromSimulatingPlayer(simulationOwnershipData.GetPlayerForLock(entity.Id), sender))
-        {
-            return MetadataUpdateResult.Reject;
-        }
-        // A client that missed the decided size rolled its own; the stored size is kept and that client is told it
+        // A client that missed the decided size rolled its own; the stored size is kept and that client is told it.
+        // Otherwise sending it back to the sender would undo what its simulation did during the round trip
         bool bringsOtherSize = requested is CreatureInfectionMetadata { HasSize: true } && entity.Metadata is CreatureMetadata { HasSize: true } stored && stored.Size != requested.Size;
         if (CreatureMetadataAuthority.Merge(entity.Metadata, requested) is not { } accepted)
         {
-            return MetadataUpdateResult.Reject;
+            return;
         }
         entity.Metadata = accepted;
         if (bringsOtherSize)
         {
             requested.WithSize(accepted.Size);
-            return MetadataUpdateResult.AcceptAndEcho(requested);
         }
         // Other creature metadata is sent as merged (a Sea Emperor baby's drops only add up)
-        return MetadataUpdateResult.Accept(requested is CreatureInfectionMetadata ? requested : accepted);
+        CreatureMetadata shared = requested is CreatureInfectionMetadata ? requested : accepted;
+        await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(entity.Id, shared), entity, bringsOtherSize);
     }
 
     // In the game docked vehicles die with the Cyclops (its OnKill reaches them)
@@ -114,41 +110,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
             }
         }
         return found;
-    }
-
-    /// <summary>
-    ///     A client that started a second craft, or took a result that was not its player's, gets the fabricator's state back (see <see cref="ItemClaims" />).
-    /// </summary>
-    private MetadataUpdateResult? GateCrafterMetadata(Player sender, Entity entity, EntityMetadata metadata)
-    {
-        if (metadata is not CrafterMetadata update)
-        {
-            return null;
-        }
-        CrafterMetadata? stored = entity.Metadata as CrafterMetadata;
-        if (itemClaims.AcceptCrafterUpdate(entity.Id, stored, update, sender))
-        {
-            entity.Metadata = update;
-            return MetadataUpdateResult.Accept(update);
-        }
-        logger.ZLogInformation($"Player {sender.Name} changed fabricator {entity.Id} while it was not theirs to change: {update}");
-        return stored != null ? MetadataUpdateResult.RejectAndCorrect(stored) : MetadataUpdateResult.Reject;
-    }
-
-    private async Task SendResultAsync(AuthProcessorContext context, Entity entity, MetadataUpdateResult result)
-    {
-        switch (result.Outcome)
-        {
-            case MetadataUpdateOutcome.ACCEPT:
-                await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(entity.Id, result.Metadata), entity);
-                break;
-            case MetadataUpdateOutcome.ACCEPT_AND_ECHO:
-                await SendUpdateToVisiblePlayersAsync(context, new EntityMetadataUpdate(entity.Id, result.Metadata), entity, true);
-                break;
-            case MetadataUpdateOutcome.REJECT_AND_CORRECT:
-                await context.ReplyAsync(new EntityMetadataUpdate(entity.Id, result.Metadata));
-                break;
-        }
     }
 
     private async Task SendUpdateToVisiblePlayersAsync(AuthProcessorContext context, EntityMetadataUpdate packet, Entity entity, bool includeSender = false)

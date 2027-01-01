@@ -13,7 +13,7 @@ public sealed class OpenableStateChangedProcessorTest
     [TestMethod]
     public async Task ADoorsStateIsKeptForPlayersWhoJoinLaterButNeverReplacesOtherMetadata()
     {
-        ItemClaimScenario scenario = new();
+        TwoPlayerScenario scenario = new();
         OpenableStateChangedProcessor processor = new(scenario.EntityRegistry);
         CyclopsLightingMetadata lighting = new(true, true);
         PathBasedChildEntity door = new("Doors/Door1", new NitroxId(), null, null, null, []);

@@ -14,26 +14,23 @@ using ServerPlayer = Nitrox.Server.Subnautica.Models.Player;
 namespace Nitrox.Test.Server.Helper;
 
 /// <summary>
-///     Two connected players, each with a player entity, a locker and the server parts that decide who gets an item.
+///     Two connected players, each with a player entity, and a locker.
 /// </summary>
-internal sealed class ItemClaimScenario
+internal sealed class TwoPlayerScenario
 {
     public const string TITANIUM_CLASS_ID = "41406e76-4b4c-4072-86f8-f5b8e6523b73";
-
-    private readonly FakeTimeProvider time = new();
 
     public ConnectedPlayers Players { get; } = new();
     public IPacketSender PacketSender { get; } = Substitute.For<IPacketSender>();
     public EntityRegistry EntityRegistry { get; } = new(NullLogger<EntityRegistry>.Instance);
     public SimulationOwnershipData Ownership { get; } = new();
     public WorldEntityManager WorldEntityManager { get; }
-    public ItemClaims ItemClaims { get; }
     public EntitySimulation EntitySimulation { get; }
     public ServerPlayer PlayerA { get; }
     public ServerPlayer PlayerB { get; }
     public WorldEntity Locker { get; }
 
-    public ItemClaimScenario()
+    public TwoPlayerScenario()
     {
         PlayerA = Players.Connect("Alice");
         PlayerB = Players.Connect("Bob");
@@ -45,15 +42,9 @@ internal sealed class ItemClaimScenario
                                                         player.GameObjectId, NitroxTechType.None, null, null, []));
         }
         WorldEntityManager = new WorldEntityManager(PacketSender, EntityRegistry, null!, Players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
-        ItemClaims = new ItemClaims(EntityRegistry, Players.PlayerManager, time);
         EntitySimulation = new EntitySimulation(PacketSender, EntityRegistry, WorldEntityManager, Ownership, Players.PlayerManager, NullLogger<EntitySimulation>.Instance);
         Locker = new WorldEntity(new NitroxVector3(5, -5, 5), NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("SmallLocker"), 0, "locker", false, new NitroxId(), null);
         EntityRegistry.AddOrUpdate(Locker);
-    }
-
-    public void Wait(TimeSpan time)
-    {
-        this.time.Advance(time);
     }
 
     public AuthProcessorContext Context(ServerPlayer player) => new(player, PacketSender);

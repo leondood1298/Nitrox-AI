@@ -22,19 +22,12 @@ public sealed partial class EnergyMixin_Select_Patch : NitroxPatch, IDynamicPatc
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((EnergyMixin t) => t.Select(default));
     public static bool Running { get; private set; }
 
-    public static bool Prefix(EnergyMixin __instance, InventoryItem item, out State __state)
+    public static void Prefix(EnergyMixin __instance, out State __state)
     {
-        // Taking a battery out without putting one in is no swap: the player chose that battery
-        if (item != null && SlotSwapGuard.RefusesSwap(__instance.batterySlot?.storedItem, item))
-        {
-            __state = default;
-            return false;
-        }
-
         if (!Multiplayer.Main || !Multiplayer.Main.InitialSyncCompleted)
         {
             __state = default;
-            return true;
+            return;
         }
 
         InventoryItem? previousItem = __instance.batterySlot?.storedItem;
@@ -47,7 +40,6 @@ public sealed partial class EnergyMixin_Select_Patch : NitroxPatch, IDynamicPatc
         // Prevent Pickupable_Pickup_Patch from broadcasting creation of the item
         Running = true;
         __state = new State(previousItem, previousBatteryId, PacketSuppressor<EntityReparented>.Suppress());
-        return true;
     }
 
     public static void Postfix(EnergyMixin __instance, State __state)

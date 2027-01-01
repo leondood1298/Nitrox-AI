@@ -11,14 +11,10 @@ public class EntitySpawnedByClient : Packet
     public bool RequireRespawn { get; }
     public bool RequireSimulation { get; }
 
-    // Set for an item made from a source; the server then decides whether this player got it
-    public ItemSource? Source { get; }
-
-    public EntitySpawnedByClient(Entity entity, bool requireRespawn = false, bool requireSimulation = true, ItemSource? source = null)
+    public EntitySpawnedByClient(Entity entity, bool requireRespawn = false, bool requireSimulation = true)
     {
         Entity = entity;
         RequireRespawn = requireRespawn;
         RequireSimulation = requireSimulation;
-        Source = source;
     }
 }

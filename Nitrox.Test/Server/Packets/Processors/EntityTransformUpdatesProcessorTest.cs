@@ -13,7 +13,7 @@ public sealed class EntityTransformUpdatesProcessorTest
 {
     private static readonly NitroxVector3 inFirstCell = new(-500f, -100f, -500f);
 
-    private ItemClaimScenario scenario = null!;
+    private TwoPlayerScenario scenario = null!;
     private EntityTransformUpdatesProcessor processor = null!;
     private WorldEntity fish = null!;
     private AbsoluteEntityCell firstCell = null!;
@@ -23,7 +23,7 @@ public sealed class EntityTransformUpdatesProcessorTest
     [TestInitialize]
     public void Setup()
     {
-        scenario = new ItemClaimScenario();
+        scenario = new TwoPlayerScenario();
         processor = new EntityTransformUpdatesProcessor(scenario.Players.PlayerManager, scenario.WorldEntityManager, scenario.Ownership, scenario.EntitySimulation);
         fish = new WorldEntity(inFirstCell, NitroxQuaternion.Identity, NitroxVector3.One, new NitroxTechType("Peeper"), 0, "peeper", true, new NitroxId(), null);
         scenario.EntityRegistry.AddOrUpdate(fish);
