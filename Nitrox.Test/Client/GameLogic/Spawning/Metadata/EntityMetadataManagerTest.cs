@@ -71,7 +71,7 @@ public sealed class EntityMetadataManagerTest
     [TestMethod]
     public void OnlyAnUpdateOfTheSameKindStandsIn()
     {
-        manager.RegisterNewerMetadata(entityId, new ThermalPlantMetadata(60f));
+        manager.RegisterNewerMetadata(entityId, new ThermalPlantMetadata(60f, 120f));
         manager.RegisterNewerMetadata(new NitroxId(), update);
 
         Assert.AreSame(fromSpawnPacket, manager.TakeNewest(entityId, fromSpawnPacket, consumeNewer: true));

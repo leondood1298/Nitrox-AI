@@ -43,12 +43,11 @@ public sealed class EntityMetadataUpdateProcessorTest
         players = new ConnectedPlayers();
         entityRegistry = new EntityRegistry(NullLogger<EntityRegistry>.Instance);
         simulationOwnershipData = new SimulationOwnershipData();
-        BasePowerManager basePowerManager = new(simulationOwnershipData, NullLogger<BasePowerManager>.Instance);
         packetSender = Substitute.For<IPacketSender>();
         WorldEntityManager worldEntityManager = new(packetSender, entityRegistry, null!, players.PlayerManager, null!, NullLogger<WorldEntityManager>.Instance, new SpawnedBatches());
         EntitySimulation entitySimulation = new(packetSender, entityRegistry, worldEntityManager, simulationOwnershipData, players.PlayerManager, NullLogger<EntitySimulation>.Instance);
         TimeService timeService = new(packetSender, new NtpSyncer(), NullLoggerFactory.Instance, NullLogger<TimeService>.Instance);
-        processor = new EntityMetadataUpdateProcessor(players.PlayerManager, entityRegistry, simulationOwnershipData, basePowerManager,
+        processor = new EntityMetadataUpdateProcessor(players.PlayerManager, entityRegistry, simulationOwnershipData,
             worldEntityManager, entitySimulation, new ItemClaims(entityRegistry, players.PlayerManager, timeService, TimeProvider.System), NullLogger<EntityMetadataUpdateProcessor>.Instance,
             new MetadataWriteCrossings(TimeProvider.System));
         simulator = players.Connect("Simulator");
@@ -57,147 +56,19 @@ public sealed class EntityMetadataUpdateProcessorTest
     }
 
     [TestMethod]
-    public async Task StateFromTheSimulatingPlayerIsStoredAndSentToTheOthers()
+    public async Task AThermalPlantsPowerIsStoredUnlessItComesWithALowerTemperature()
     {
-        ModuleEntity panel = AddSource(new PowerSourceMetadata(30f, 0f, BasePowerSourceType.SOLAR), simulator);
+        ModuleEntity plant = AddSource(new ThermalPlantMetadata(40f, 120f), simulator);
 
-        await Send(simulator, panel, new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR));
+        await Send(otherPlayer, plant, new ThermalPlantMetadata(39f, 10f));
 
-        Assert.AreEqual(40f, ((PowerSourceMetadata)panel.Metadata).Power);
-        foreach (Player receiver in new[] { otherPlayer, thirdPlayer })
-        {
-            EntityMetadataUpdate relayed = ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, receiver).Single();
-            Assert.AreEqual(panel.Id, relayed.Id);
-            Assert.AreEqual(40f, ((PowerSourceMetadata)relayed.NewValue).Power);
-        }
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Count,
-            "The simulating player already holds this state; getting it back would undo what it simulated meanwhile.");
-    }
-
-    [TestMethod]
-    public async Task StateFromAPlayerWhoDoesNotSimulateTheSourceIsAnsweredWithTheStoredState()
-    {
-        ModuleEntity panel = AddSource(new PowerSourceMetadata(30f, 0f, BasePowerSourceType.SOLAR), simulator);
-
-        await Send(otherPlayer, panel, new PowerSourceMetadata(70f, 0f, BasePowerSourceType.SOLAR));
-
-        Assert.AreEqual(30f, ((PowerSourceMetadata)panel.Metadata).Power);
-        EntityMetadataUpdate correction = ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Single();
-        Assert.AreEqual(30f, ((PowerSourceMetadata)correction.NewValue).Power);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Count);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Count);
-    }
-
-    [TestMethod]
-    public async Task LateStateFromThePreviousSimulatingPlayerCannotReplaceTheNewOnes()
-    {
-        ModuleEntity panel = AddSource(new PowerSourceMetadata(30f, 0f, BasePowerSourceType.SOLAR), simulator);
-        simulationOwnershipData.RevokeIfOwner(panel.Id, simulator);
-        Assert.IsTrue(simulationOwnershipData.TryAcquire(panel.Id, otherPlayer, SimulationLockType.TRANSIENT));
-        await Send(otherPlayer, panel, new PowerSourceMetadata(45f, 0f, BasePowerSourceType.SOLAR));
-        packetSender.ClearReceivedCalls();
-
-        await Send(simulator, panel, new PowerSourceMetadata(31f, 0f, BasePowerSourceType.SOLAR));
-
-        Assert.AreEqual(45f, ((PowerSourceMetadata)panel.Metadata).Power);
-        Assert.AreEqual(45f, ((PowerSourceMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue).Power,
-            "It is told the level that counts now.");
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Count);
-    }
-
-    [TestMethod]
-    public async Task StateASourceCannotHaveIsNotStoredAndTheSenderIsCorrected()
-    {
-        ModuleEntity panel = AddSource(new PowerSourceMetadata(30f, 0f, BasePowerSourceType.SOLAR), simulator);
-
-        await Send(simulator, panel, new PowerSourceMetadata(9000f, 0f, BasePowerSourceType.SOLAR));
-
-        Assert.AreEqual(30f, ((PowerSourceMetadata)panel.Metadata).Power);
-        Assert.AreEqual(30f, ((PowerSourceMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue).Power);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
-    }
-
-    [TestMethod]
-    public async Task OtherMetadataCannotTakeThePlaceOfASourcesPowerState()
-    {
-        // It would erase level and fuel progress; the source would then come back full for the next player who joins.
-        ModuleEntity panel = AddSource(new PowerSourceMetadata(30f, 0f, BasePowerSourceType.SOLAR), simulator);
-
-        await Send(otherPlayer, panel, new BatteryMetadata(100f));
-        await Send(simulator, panel, new BatteryMetadata(100f));
-
-        Assert.AreEqual(30f, ((PowerSourceMetadata)panel.Metadata).Power);
+        Assert.AreEqual(120f, ((ThermalPlantMetadata)plant.Metadata).Power);
         Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-    }
 
-    [TestMethod]
-    public async Task TemperatureFromAnyPlayerIsMergedIntoThePowerStateAndPassedOn()
-    {
-        // Every player near a thermal plant measures the water; none of them needs to simulate the plant for that.
-        ModuleEntity plant = AddSource(new PowerSourceMetadata(120f, 0f, BasePowerSourceType.THERMAL, 40f), simulator);
+        await Send(simulator, plant, new ThermalPlantMetadata(40f, 121f));
 
-        await Send(otherPlayer, plant, new ThermalPlantMetadata(63f));
-
-        PowerSourceMetadata stored = (PowerSourceMetadata)plant.Metadata;
-        Assert.AreEqual(63f, stored.Temperature);
-        Assert.AreEqual(120f, stored.Power);
-        Assert.AreEqual(63f, ((ThermalPlantMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue).Temperature);
-        Assert.AreEqual(63f, ((ThermalPlantMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Single().NewValue).Temperature);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
-    }
-
-    [TestMethod]
-    public async Task TemperatureThatIsNoNewsIsNotPassedOn()
-    {
-        ModuleEntity plant = AddSource(new PowerSourceMetadata(120f, 0f, BasePowerSourceType.THERMAL, 40f), simulator);
-
-        await Send(otherPlayer, plant, new ThermalPlantMetadata(40f));
-        await Send(otherPlayer, plant, new ThermalPlantMetadata(float.NaN));
-
-        Assert.AreEqual(40f, ((PowerSourceMetadata)plant.Metadata).Temperature);
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-    }
-
-    [TestMethod]
-    public async Task ImpossibleTemperatureIsNotStoredOrPassedOnAsReported()
-    {
-        ModuleEntity plant = AddSource(new PowerSourceMetadata(120f, 0f, BasePowerSourceType.THERMAL, 40f), simulator);
-        ModuleEntity newPlant = AddSource(null, simulator);
-        newPlant.TechType = new NitroxTechType("ThermalPlant");
-
-        await Send(otherPlayer, plant, new ThermalPlantMetadata(1e9f));
-        await Send(otherPlayer, newPlant, new ThermalPlantMetadata(1e9f));
-
-        Assert.AreEqual(BasePowerManager.MAX_THERMAL_TEMPERATURE, ((PowerSourceMetadata)plant.Metadata).Temperature);
-        Assert.AreEqual(BasePowerManager.MAX_THERMAL_TEMPERATURE, ((ThermalPlantMetadata)newPlant.Metadata).Temperature,
-            "A plant that has no power state yet stores the report itself.");
-        foreach (EntityMetadataUpdate relayed in ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer))
-        {
-            Assert.AreEqual(BasePowerManager.MAX_THERMAL_TEMPERATURE, ((ThermalPlantMetadata)relayed.NewValue).Temperature);
-        }
-        Assert.AreEqual(2, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Count);
-    }
-
-    [TestMethod]
-    public async Task NobodyIsToldOfTheStateForASourceTheServerDoesNotHave()
-    {
-        // The source was destroyed while the state travelled, or it only exists on that client.
-        await processor.Process(new AuthProcessorContext(simulator, packetSender),
-            new EntityMetadataUpdate(new NitroxId(), new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR)));
-
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-    }
-
-    [TestMethod]
-    public async Task MetadataThatHasNothingToDoWithPowerStillPassesFromAnyPlayer()
-    {
-        ModuleEntity locker = AddSource(null, simulator);
-
-        await Send(otherPlayer, locker, new BatteryMetadata(55f));
-
-        Assert.AreEqual(55f, ((BatteryMetadata)locker.Metadata).Charge);
-        Assert.AreEqual(1, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Count);
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
+        Assert.AreEqual(121f, ((ThermalPlantMetadata)plant.Metadata).Power);
+        Assert.AreEqual(1, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
     }
 
     [TestMethod]
@@ -244,7 +115,7 @@ public sealed class EntityMetadataUpdateProcessorTest
         {
             await Send(sender, pod, new BatteryMetadata(100f));
             await Send(sender, pod, new CrafterMetadata(new NitroxTechType("FirstAidKit"), 1f, 2f, 1, 0));
-            await Send(sender, pod, new PowerSourceMetadata(40f, 0f, BasePowerSourceType.SOLAR));
+            await Send(sender, pod, new PowerSourceMetadata(40f));
         }
 
         Assert.AreSame(repaired, pod.Metadata);
@@ -264,26 +135,6 @@ public sealed class EntityMetadataUpdateProcessorTest
         Assert.IsTrue(stored.RadioRepaired);
         Assert.IsTrue(((EscapePodMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Single().NewValue).PodRepaired);
         Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Count);
-    }
-
-    [TestMethod]
-    public async Task ALifepodCellsLevelFromItsSimulatingPlayerIsStoredAndNothingElseTakesItsPlace()
-    {
-        EscapePodPowerCellEntity cell = new(new NitroxId(), 0, new NitroxId());
-        entityRegistry.AddEntity(cell);
-        Assert.IsTrue(simulationOwnershipData.TryAcquire(cell.Id, simulator, SimulationLockType.TRANSIENT));
-
-        // Before its first report the cell holds no metadata; it must not take another kind then either
-        await Send(otherPlayer, cell, new BatteryMetadata(100f));
-        Assert.IsNull(cell.Metadata);
-
-        await Send(simulator, cell, new PowerSourceMetadata(18f, 0f, BasePowerSourceType.ESCAPE_POD));
-        await Send(otherPlayer, cell, new PowerSourceMetadata(25f, 0f, BasePowerSourceType.ESCAPE_POD));
-
-        Assert.AreEqual(18f, ((PowerSourceMetadata)cell.Metadata).Power);
-        Assert.AreEqual(18f, ((PowerSourceMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, thirdPlayer).Single().NewValue).Power);
-        Assert.AreEqual(18f, ((PowerSourceMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, otherPlayer).Last().NewValue).Power,
-            "The other player is given the stored level back.");
     }
 
     [TestMethod]
@@ -349,7 +200,7 @@ public sealed class EntityMetadataUpdateProcessorTest
     }
 
     [TestMethod]
-    public async Task FiltrationMachineTimersFromItsSimulatingPlayerAreStoredAndSentToTheOthers()
+    public async Task FiltrationMachineTimersFromThePlayerSimulatingTheBaseAreStoredAndSentToTheOthers()
     {
         InteriorPieceEntity machine = AddFiltrationMachine(simulator);
         FiltrationMachineMetadata timers = new(600f, FiltrationMachineMetadata.IDLE);
@@ -365,9 +216,9 @@ public sealed class EntityMetadataUpdateProcessorTest
     }
 
     [TestMethod]
-    public async Task FiltrationMachineTimersFromAPlayerWhoDoesNotSimulateItAreNotStored()
+    public async Task FiltrationMachineTimersFromAPlayerWhoDoesNotSimulateTheBaseAreNotStored()
     {
-        // For example the previous simulating player's last update, which arrives after the machine was handed on
+        // For example the previous simulating player's last update, which arrives after the base was handed on
         InteriorPieceEntity machine = AddFiltrationMachine(simulator);
         await Send(simulator, machine, new FiltrationMachineMetadata(300f, 100f));
         packetSender.ClearReceivedCalls();
@@ -395,9 +246,10 @@ public sealed class EntityMetadataUpdateProcessorTest
     {
         InteriorPieceEntity machine = InteriorPieceEntity.MakeEmpty();
         machine.Id = new NitroxId();
+        machine.ParentId = new NitroxId();
         machine.TechType = new NitroxTechType("BaseFiltrationMachine");
         entityRegistry.AddEntity(machine);
-        Assert.IsTrue(simulationOwnershipData.TryAcquire(machine.Id, simulatedBy, SimulationLockType.TRANSIENT));
+        Assert.IsTrue(simulationOwnershipData.TryAcquire(machine.ParentId, simulatedBy, SimulationLockType.TRANSIENT));
         return machine;
     }
 

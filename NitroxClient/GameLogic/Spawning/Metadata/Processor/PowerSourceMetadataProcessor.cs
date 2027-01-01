@@ -8,20 +8,12 @@ public class PowerSourceMetadataProcessor : EntityMetadataProcessor<PowerSourceM
 {
     public override void ProcessMetadata(GameObject gameObject, PowerSourceMetadata metadata)
     {
-        if (gameObject.TryGetComponent(out PowerSource powerSource))
+        if (!gameObject.TryGetComponent(out PowerSource powerSource))
         {
-            // Not PowerSource.SetPower, which only the simulating client may run (PowerSource_SetPower_Patch)
-            powerSource.power = Mathf.Clamp(metadata.Power, 0f, powerSource.maxPower);
-            BasePowerSources.SetFuelConsumed(powerSource, metadata.SourceType, metadata.FuelConsumed);
-            // The game only ever raises the temperature, so a restored thermal plant would forget its peak
-            if (metadata.Temperature > 0f && gameObject.TryGetComponent(out ThermalPlant thermalPlant))
-            {
-                thermalPlant.temperature = Mathf.Max(thermalPlant.temperature, metadata.Temperature);
-            }
+            Log.Error($"[{nameof(PowerSourceMetadataProcessor)}] Could not find {nameof(PowerSource)} on {gameObject.name}");
+            return;
         }
-        else
-        {
-            Log.Error($"Could not find PowerSource on {gameObject.name}");
-        }
+
+        powerSource.power = metadata.Power;
     }
 }

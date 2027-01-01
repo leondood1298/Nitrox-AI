@@ -11,7 +11,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
-internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData, BasePowerManager basePowerManager,
+internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager, EntityRegistry entityRegistry, SimulationOwnershipData simulationOwnershipData,
     WorldEntityManager worldEntityManager, EntitySimulation entitySimulation, ItemClaims itemClaims, ILogger<EntityMetadataUpdateProcessor> logger, MetadataWriteCrossings writeCrossings) : IAuthPacketProcessor<EntityMetadataUpdate>
 {
     private readonly MetadataWriteCrossings writeCrossings = writeCrossings;
@@ -20,7 +20,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
     private readonly PlayerManager playerManager = playerManager;
     private readonly EntityRegistry entityRegistry = entityRegistry;
     private readonly SimulationOwnershipData simulationOwnershipData = simulationOwnershipData;
-    private readonly BasePowerManager basePowerManager = basePowerManager;
     private readonly ItemClaims itemClaims = itemClaims;
     private readonly ILogger<EntityMetadataUpdateProcessor> logger = logger;
 
@@ -28,11 +27,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
     {
         if (!entityRegistry.TryGetEntityById(packet.Id, out Entity entity))
         {
-            if (packet.NewValue is PowerSourceMetadata)
-            {
-                // Sent up to once a second: the source was destroyed while the state travelled, or only exists on that client
-                return;
-            }
             logger.ZLogError($"Entity metadata {packet.NewValue.GetType()} updated on an entity unknown to the server {packet.Id}");
             return;
         }
@@ -45,7 +39,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
 
         if ((GateEscapePodMetadata(context.Sender, entity, packet.NewValue) ??
              GatePlayerMetadata(context.Sender, entity, packet.NewValue) ??
-             GatePowerMetadata(context.Sender, entity, packet.NewValue) ??
              GateCreatureMetadata(context.Sender, entity, packet.NewValue) ??
              GateFiltrationMachineMetadata(context.Sender, entity, packet.NewValue) ??
              GateTimeCapsuleMetadata(context.Sender, entity, packet.NewValue) ??
@@ -120,15 +113,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         return MetadataUpdateResult.Accept(equipment);
     }
 
-    private MetadataUpdateResult? GatePowerMetadata(Player sender, Entity entity, EntityMetadata metadata) => metadata switch
-    {
-        PowerSourceMetadata powerState => basePowerManager.AcceptState(sender, entity, powerState),
-        ThermalPlantMetadata temperatureReport => basePowerManager.AcceptTemperature(entity, temperatureReport),
-        // A Lifepod cell holds nothing but its power state, also before its first report
-        _ when entity.Metadata is PowerSourceMetadata || entity is EscapePodPowerCellEntity => basePowerManager.RejectReplacement(sender, entity, metadata),
-        _ => null
-    };
-
     /// <summary>
     ///     An infection is merged into the creature's metadata (see <see cref="CreatureMetadataAuthority" />) but relayed as it was sent.
     /// </summary>
@@ -159,14 +143,14 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
     }
 
     /// <summary>
-    ///     The timers come from the simulating player (see <see cref="FiltrationMachineMetadataAuthority" />) and are the
+    ///     The timers come from the player simulating the base (see <see cref="FiltrationMachineMetadataAuthority" />) and are the
     ///     machine's only metadata: another kind would reset the machine after a rejoin or restart.
     /// </summary>
     private MetadataUpdateResult? GateFiltrationMachineMetadata(Player sender, Entity entity, EntityMetadata metadata)
     {
         if (metadata is FiltrationMachineMetadata requested)
         {
-            bool fromSimulatingPlayer = simulationOwnershipData.GetPlayerForLock(entity.Id) == sender;
+            bool fromSimulatingPlayer = entity.ParentId != null && simulationOwnershipData.GetPlayerForLock(entity.ParentId) == sender;
             if (!FiltrationMachineMetadataAuthority.TryAccept(entity, requested, fromSimulatingPlayer, out FiltrationMachineMetadata? accepted))
             {
                 return MetadataUpdateResult.Reject;
@@ -430,6 +414,10 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         {
             MedicalCabinetMetadata => ProcessMedicalCabinetMetadata(sendingPlayer, entity),
             PlayerTimeCapsuleMetadata => ProcessPlayerTimeCapsuleMetadata(sendingPlayer, entity),
+
+            // temperature is a ratchet (see ThermalPlant.QueryTemperature's Mathf.Max), so drop stale updates instead of
+            // relaying them. An update with the same temperature brings the plant's power
+            ThermalPlantMetadata thermalPlantMetadata => entity.Metadata is not ThermalPlantMetadata currentMetadata || thermalPlantMetadata.Temperature >= currentMetadata.Temperature,
 
             // Allow metadata updates from any player by default
             _ => true

@@ -7,21 +7,19 @@ using UnityEngine;
 
 namespace NitroxClient.Communication.Packets.Processors;
 
-public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwnership simulationOwnership, BasePowerSources basePowerSources, LiveMixinManager liveMixinManager)
+public sealed class EntityDestroyedProcessor(Entities entities, SimulationOwnership simulationOwnership, LiveMixinManager liveMixinManager)
     : IClientPacketProcessor<EntityDestroyed>
 {
     public const DamageType DAMAGE_TYPE_RUN_ORIGINAL = (DamageType)100;
 
     private readonly Entities entities = entities;
     private readonly SimulationOwnership simulationOwnership = simulationOwnership;
-    private readonly BasePowerSources basePowerSources = basePowerSources;
     private readonly LiveMixinManager liveMixinManager = liveMixinManager;
 
     public Task Process(ClientProcessorContext context, EntityDestroyed packet)
     {
         entities.RemoveEntity(packet.Id);
         simulationOwnership.DropSimulationFrom(packet.Id);
-        basePowerSources.Forget(packet.Id);
 
         if (entities.SpawningEntities)
         {

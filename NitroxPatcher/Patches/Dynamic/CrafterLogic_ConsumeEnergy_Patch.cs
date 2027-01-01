@@ -1,23 +1,30 @@
 using System.Reflection;
-using NitroxClient.GameLogic;
+using Nitrox.Model.DataStructures;
+using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication.Abstract;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     The power cost of starting a craft is paid on the crafting client only (GhostCrafter.Craft is the only caller),
-///     so it is reported to whoever simulates the power source.
+/// A craft only happens on the client of the player who clicked, so the one simulating the base, the Cyclops or the Lifepod is asked to pay for it.
 /// </summary>
 public sealed partial class CrafterLogic_ConsumeEnergy_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method(() => CrafterLogic.ConsumeEnergy(default, default));
 
-    public static void Prefix()
+    public static bool Prefix(PowerRelay powerRelay, float amount, ref bool __result)
     {
-        Resolve<BasePowerConsumptionForwarder>().EnterConsumer();
-    }
+        if (!GameModeUtils.RequiresPower() || !powerRelay || !powerRelay.IsPowerSimulatedElsewhere() ||
+            !powerRelay.TryGetPowerOwnerNitroxId(out NitroxId ownerId))
+        {
+            return true;
+        }
 
-    public static void Finalizer()
-    {
-        Resolve<BasePowerConsumptionForwarder>().ExitConsumer();
+        __result = powerRelay.GetPower() >= amount;
+        if (__result)
+        {
+            Resolve<IPacketSender>().Send(new PowerConsumed(ownerId, amount));
+        }
+        return false;
     }
 }

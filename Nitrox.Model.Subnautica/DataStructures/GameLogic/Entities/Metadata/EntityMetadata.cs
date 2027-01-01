@@ -64,6 +64,7 @@ namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 [ProtoInclude(224, typeof(AirBladderMetadata))]
 [ProtoInclude(230, typeof(OpenableMetadata))]
 [ProtoInclude(231, typeof(FireExtinguisherMetadata))]
+[ProtoInclude(232, typeof(BaseReactorMetadata))]
 public abstract class EntityMetadata
 {
 }

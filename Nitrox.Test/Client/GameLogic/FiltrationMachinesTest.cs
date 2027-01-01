@@ -21,7 +21,7 @@ public sealed class FiltrationMachinesTest
     public FiltrationMachinesTest()
     {
         IPacketSender packetSender = Substitute.For<IPacketSender>();
-        machines = new FiltrationMachines(packetSender, new SimulationOwnership(Substitute.For<IMultiplayerSession>(), packetSender), null!);
+        machines = new FiltrationMachines(packetSender, null!);
     }
 
     [TestMethod]

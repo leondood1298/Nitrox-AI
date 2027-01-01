@@ -276,7 +276,7 @@ public static class BuildUtils
                     entities.Add(GhostEntitySpawner.From(constructableBase));
                     continue;
                 }
-                entities.Add(ModuleEntitySpawner.From(constructable, entityMetadataManager));
+                entities.Add(ModuleEntitySpawner.From(constructable));
             }
         }
         return entities;
@@ -318,7 +318,7 @@ public static class BuildUtils
                     AddChild(GhostEntitySpawner.From(constructableBase));
                     continue;
                 }
-                AddChild(ModuleEntitySpawner.From(constructable, entityMetadataManager));
+                AddChild(ModuleEntitySpawner.From(constructable));
             }
         }
 

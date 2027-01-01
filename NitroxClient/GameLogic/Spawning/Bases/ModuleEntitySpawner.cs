@@ -4,11 +4,9 @@ using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
-using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using NitroxClient.GameLogic.Bases;
 using NitroxClient.GameLogic.Helper;
 using NitroxClient.GameLogic.Spawning.Abstract;
-using NitroxClient.GameLogic.Spawning.Metadata;
 using NitroxClient.GameLogic.Spawning.WorldEntities;
 using NitroxClient.MonoBehaviours;
 using NitroxClient.MonoBehaviours.Cyclops;
@@ -19,12 +17,10 @@ namespace NitroxClient.GameLogic.Spawning.Bases;
 public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
 {
     private readonly Entities entities;
-    private readonly EntityMetadataManager entityMetadataManager;
 
-    public ModuleEntitySpawner(Entities entities, EntityMetadataManager entityMetadataManager)
+    public ModuleEntitySpawner(Entities entities)
     {
         this.entities = entities;
-        this.entityMetadataManager = entityMetadataManager;
     }
 
     protected override IEnumerator SpawnAsync(ModuleEntity entity, TaskResult<Optional<GameObject>> result)
@@ -44,7 +40,6 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
             yield break;
         }
         GameObject moduleObject = result.Get().Value;
-        entityMetadataManager.ApplyMetadata(moduleObject, entity.Metadata, consumeNewer: false);
 
         Optional<ItemsContainer> opContainer = InventoryContainerHelper.TryGetContainerByOwner(moduleObject);
         if (opContainer.HasValue)
@@ -56,14 +51,6 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
         if (opEquipment.HasValue)
         {
             yield return entities.SpawnBatchAsync(entity.ChildEntities.OfType<InstalledModuleEntity>().ToList<Entity>(), true);
-        }
-
-        // A solar panel or thermal plant without stored state was just built and starts empty; filled here, that level would become real if we simulate it.
-        if (entity.Metadata is not PowerSourceMetadata && moduleObject.TryGetComponent(out PowerSource powerSource) &&
-            BasePowerSources.GetSourceType(powerSource) == BasePowerSourceType.UNKNOWN)
-        {
-            // TODO: Have synced/restored power
-            powerSource.SetPower(powerSource.maxPower);
         }
     }
 
@@ -166,16 +153,11 @@ public class ModuleEntitySpawner : EntitySpawner<ModuleEntity>
         largeWorldEntity.Start();
     }
 
-    public static ModuleEntity From(Constructable constructable, EntityMetadataManager entityMetadataManager)
+    public static ModuleEntity From(Constructable constructable)
     {
         ModuleEntity module = ModuleEntity.MakeEmpty();
         module.Level = (int)LargeWorldEntity.CellLevel.Global;
         FillObject(module, constructable);
-        Optional<EntityMetadata> metadata = entityMetadataManager.Extract(constructable.gameObject);
-        if (metadata.HasValue)
-        {
-            module.Metadata = metadata.Value;
-        }
         return module;
     }
 }
