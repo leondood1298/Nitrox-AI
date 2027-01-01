@@ -66,7 +66,7 @@ public sealed class ServerJsonSerializerTest
     {
         InteriorPieceEntity machine = InteriorPieceEntity.MakeEmpty();
         machine.Id = new NitroxId();
-        machine.Metadata = new FiltrationMachineMetadata(512.5f, FiltrationMachineMetadata.IDLE);
+        machine.Metadata = new FiltrationMachineMetadata(512.5f, -1f);
         machine.ChildEntities.Add(new InventoryItemEntity(new NitroxId(), "water-class-id", new NitroxTechType("BigFilteredWater"), null, machine.Id, []));
 
         AssertSaved(machine);
