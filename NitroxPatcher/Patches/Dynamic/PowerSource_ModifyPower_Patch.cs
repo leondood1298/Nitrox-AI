@@ -1,21 +1,38 @@
 using System.Reflection;
-using NitroxClient.GameLogic;
+using Mathf = UnityEngine.Mathf;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-///     Reports energy drawn from a base power source another client simulates. The game leaves a source's level alone in
-///     modes without power requirement, so the prefix applies what a source simulated by a Creative player generates.
+/// Most devices of a power network run on every client, but only the one simulating its owner (see <see cref="PowerExtensions.TryGetPowerOwnerNitroxId"/>)
+/// changes the power of its sources, which <see cref="PowerSource_UpdateConnectionCallback_Patch"/> broadcasts.
 /// </summary>
 public sealed partial class PowerSource_ModifyPower_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((PowerSource t) => t.ModifyPower(default, out Reflect.Ref<float>.Field));
 
-    public static bool Prefix(PowerSource __instance, float amount, ref float consumed, ref bool __result, out float __state)
+    public static void Prefix(PowerSource __instance, out float __state)
     {
         __state = __instance.power;
-        return !Resolve<BasePowerSources>().TryGenerateWithoutPowerRequirement(__instance, amount, ref consumed, ref __result);
     }
 
-    public static void Postfix(PowerSource __instance, float __state) => Resolve<BasePowerConsumptionForwarder>().SourceLevelChanged(__instance, __state);
+    public static void Postfix(PowerSource __instance, float amount, float __state)
+    {
+        // In Creative the game adds nothing, but players in Survival depend on this source too
+        bool isMissingPower = amount > 0f && !GameModeUtils.RequiresPower();
+        if (__instance.power == __state && !isMissingPower)
+        {
+            return;
+        }
+
+        if (__instance.IsPowerSimulatedElsewhere())
+        {
+            // The device already has its answer
+            __instance.power = __state;
+        }
+        else if (isMissingPower)
+        {
+            __instance.power = Mathf.Min(__instance.maxPower, __state + amount);
+        }
+    }
 }

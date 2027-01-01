@@ -2,7 +2,6 @@ using System.Collections;
 using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities;
 using NitroxClient.GameLogic.Spawning.Abstract;
-using NitroxClient.GameLogic.Spawning.Metadata;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
@@ -11,9 +10,8 @@ namespace NitroxClient.GameLogic.Spawning;
 /// <summary>
 ///     Gives a Lifepod power cell's PowerSource its entity's id, finding it by index among the pod's RegeneratePowerSource components.
 /// </summary>
-public class EscapePodPowerCellEntitySpawner(EntityMetadataManager entityMetadataManager) : SyncEntitySpawner<EscapePodPowerCellEntity>
+public class EscapePodPowerCellEntitySpawner : SyncEntitySpawner<EscapePodPowerCellEntity>
 {
-    private readonly EntityMetadataManager entityMetadataManager = entityMetadataManager;
     private bool missingCellReported;
 
     protected override IEnumerator SpawnAsync(EscapePodPowerCellEntity entity, TaskResult<Optional<GameObject>> result)
@@ -45,8 +43,6 @@ public class EscapePodPowerCellEntitySpawner(EntityMetadataManager entityMetadat
         }
 
         NitroxEntity.SetNewId(powerSource.gameObject, entity.Id);
-        // At once: with an id the simulating client reports its level within a second (PowerSource_UpdateConnectionCallback_Patch)
-        entityMetadataManager.ApplyMetadata(powerSource.gameObject, entity.Metadata, consumeNewer: false);
         result.Set(Optional.Of(powerSource.gameObject));
         return true;
     }

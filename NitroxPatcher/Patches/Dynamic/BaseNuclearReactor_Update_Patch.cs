@@ -1,14 +1,16 @@
 using System.Reflection;
-using NitroxClient.GameLogic;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
+/// <summary>
+/// Lets only the player simulating the base run the reactor, as it also uses up its fuel.
+/// </summary>
 public sealed partial class BaseNuclearReactor_Update_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((BaseNuclearReactor t) => t.Update());
 
-    public static void Postfix(BaseNuclearReactor __instance)
+    public static bool Prefix(BaseNuclearReactor __instance)
     {
-        Resolve<BasePowerSources>().BroadcastIfSimulated(__instance, __instance._powerSource);
+        return !__instance.IsPowerSimulatedElsewhere();
     }
 }

@@ -2,6 +2,7 @@ using Nitrox.Model.DataStructures;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication.Packets.Processors.Core;
 using NitroxClient.GameLogic;
+using NitroxClient.GameLogic.Bases;
 using NitroxClient.MonoBehaviours;
 
 namespace NitroxClient.Communication.Packets.Processors;
@@ -24,7 +25,7 @@ internal sealed class SimulationOwnershipChangeProcessor(
 
     public Task Process(ClientProcessorContext context, SimulationOwnershipChange simulationOwnershipChange)
     {
-        bool mayBeMissing = Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted && !BasePowerSources.IsRebuildingBases();
+        bool mayBeMissing = Multiplayer.Main && Multiplayer.Main.InitialSyncCompleted && !BuildingHandler.IsResyncing;
         foreach (SimulatedEntity simulatedEntity in simulationOwnershipChange.Entities)
         {
             bool hadLock = simulationOwnershipManager.HasAnyLockType(simulatedEntity.Id);

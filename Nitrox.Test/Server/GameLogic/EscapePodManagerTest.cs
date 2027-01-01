@@ -71,7 +71,7 @@ public sealed class EscapePodManagerTest
     public void APodThatHasSomeOfItsCellsKeepsThemAndGetsTheRest()
     {
         EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), null);
-        EscapePodPowerCellEntity stored = new(new NitroxId(), 1, pod.Id) { Metadata = new PowerSourceMetadata(12f, 0f, BasePowerSourceType.ESCAPE_POD) };
+        EscapePodPowerCellEntity stored = new(new NitroxId(), 1, pod.Id) { Metadata = new PowerSourceMetadata(12f) };
         pod.ChildEntities.Add(stored);
 
         List<EscapePodPowerCellEntity> added = EscapePodManager.AddMissingPowerCells(pod);

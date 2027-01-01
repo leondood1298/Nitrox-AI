@@ -4,16 +4,18 @@ using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 using Nitrox.Model.Subnautica.Packets;
 using NitroxClient.Communication;
 using NitroxClient.Communication.Abstract;
+using NitroxClient.GameLogic.Bases;
 using NitroxClient.MonoBehaviours;
 using UnityEngine;
 
 namespace NitroxClient.GameLogic;
 
 /// <summary>
-///     Only the client simulating a water filtration machine runs its timers and makes its items, and sends the timers as
-///     metadata. The other clients count the timers down between reports, so a client taking the machine over goes on from there.
+///     Only the client simulating the base, which pays for the power, runs a water filtration machine's timers and makes its items,
+///     and sends the timers as metadata. The other clients count the timers down between reports, so a client taking the base over
+///     goes on from there.
 /// </summary>
-public sealed class FiltrationMachines(IPacketSender packetSender, SimulationOwnership simulationOwnership, Items items)
+public sealed class FiltrationMachines(IPacketSender packetSender, Items items)
 {
     private const float PROGRESS_SEND_INTERVAL_SECONDS = 5f;
 
@@ -120,8 +122,8 @@ public sealed class FiltrationMachines(IPacketSender packetSender, SimulationOwn
     public bool FiltersHere(FiltrationMachine machine)
     {
         bool hasId = machine.TryGetNitroxId(out NitroxId machineId);
-        bool simulatedLocally = hasId && simulationOwnership.HasAnyLockType(machineId);
-        bool rebuildingBases = BasePowerSources.IsRebuildingBases();
+        bool simulatedLocally = !machine.IsPowerSimulatedElsewhere();
+        bool rebuildingBases = BuildingHandler.IsResyncing;
         bool loaded = IsLoaded();
         if (FiltersHere(hasId, simulatedLocally, rebuildingBases, loaded))
         {
@@ -150,7 +152,7 @@ public sealed class FiltrationMachines(IPacketSender packetSender, SimulationOwn
     public void BroadcastIfSimulated(FiltrationMachine machine)
     {
         if (!machine.TryGetNitroxId(out NitroxId machineId) ||
-            !FiltersHere(true, simulationOwnership.HasAnyLockType(machineId), BasePowerSources.IsRebuildingBases(), IsLoaded()))
+            !FiltersHere(true, !machine.IsPowerSimulatedElsewhere(), BuildingHandler.IsResyncing, IsLoaded()))
         {
             return;
         }
@@ -186,8 +188,8 @@ public sealed class FiltrationMachines(IPacketSender packetSender, SimulationOwn
             return true;
         }
         spawned = false;
-        // Also refuses the filterwater and filtersalt commands on a client that does not simulate the machine
-        if (!FiltersHere(true, simulationOwnership.HasAnyLockType(machineId), BasePowerSources.IsRebuildingBases(), IsLoaded()))
+        // Also refuses the filterwater and filtersalt commands on a client that does not simulate the base
+        if (!FiltersHere(true, !machine.IsPowerSimulatedElsewhere(), BuildingHandler.IsResyncing, IsLoaded()))
         {
             return false;
         }

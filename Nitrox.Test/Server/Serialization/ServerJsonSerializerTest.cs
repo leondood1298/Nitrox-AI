@@ -20,8 +20,9 @@ public sealed class ServerJsonSerializerTest
 
     public static IEnumerable<object[]> SavedMetadata =>
     [
-        [new PowerSourceMetadata(216.5f, 1234.5f, BasePowerSourceType.NUCLEAR, 61.25f)],
-        [new ThermalPlantMetadata(48.5f)],
+        [new PowerSourceMetadata(61.25f)],
+        [new BaseReactorMetadata(216.5f, 1234.5f)],
+        [new ThermalPlantMetadata(48.5f, 120.25f)],
         // A laser-cut door or crate that somebody then opened: one metadata carries both
         [new StarshipDoorMetadata(false, true, false, 100f)],
         [new SupplyCrateMetadata(true, false, 100f)],
@@ -44,7 +45,7 @@ public sealed class ServerJsonSerializerTest
     public void SaveKeepsTheLifepodsPowerCellsInsideThePod()
     {
         EscapePodEntity pod = new(NitroxVector3.Zero, new NitroxId(), new EscapePodMetadata(true, false));
-        pod.ChildEntities.Add(new EscapePodPowerCellEntity(new NitroxId(), 2, pod.Id) { Metadata = new PowerSourceMetadata(14.5f, 0f, BasePowerSourceType.ESCAPE_POD) });
+        pod.ChildEntities.Add(new EscapePodPowerCellEntity(new NitroxId(), 2, pod.Id) { Metadata = new PowerSourceMetadata(14.5f) });
 
         AssertSaved(pod);
     }

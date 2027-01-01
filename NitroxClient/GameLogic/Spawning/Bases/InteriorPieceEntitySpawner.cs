@@ -77,14 +77,6 @@ public class InteriorPieceEntitySpawner : EntitySpawner<InteriorPieceEntity>
         }
 
         yield return entities.SpawnBatchAsync(batch, true);
-
-        // A reactor without stored state was just built and starts empty; filled here, that level would become real if we simulate it.
-        if (entity.Metadata is not PowerSourceMetadata && result.Get().Value.TryGetComponent(out PowerSource powerSource) &&
-            BasePowerSources.GetSourceType(powerSource) == BasePowerSourceType.UNKNOWN)
-        {
-            // TODO: Have synced/restored power
-            powerSource.SetPower(powerSource.maxPower);
-        }
     }
 
     protected override bool SpawnsOwnChildren(InteriorPieceEntity entity) => true;

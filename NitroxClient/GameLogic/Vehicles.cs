@@ -157,7 +157,7 @@ public class Vehicles
         }
     }
 
-    // The energy of a vehicle another client simulates (its lights' drain, its charge reports) is that client's
+    // The energy of a vehicle another client simulates (its lights' drain) is that client's
     public bool IsSimulatedElsewhere(Component part)
     {
         Vehicle vehicle = part.GetComponentInParent<Vehicle>();

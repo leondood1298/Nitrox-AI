@@ -36,7 +36,6 @@ namespace NitroxClient.MonoBehaviours
         private PacketReceiver packetReceiver;
         private IPacketSender packetSender;
         private ThrottledPacketSender throttledPacketSender;
-        private BasePowerConsumptionForwarder basePowerConsumptionForwarder;
         private CreatureHealthManager creatureHealthManager;
         private GameLogic.Terrain terrain;
         private Entities entities;
@@ -62,7 +61,6 @@ namespace NitroxClient.MonoBehaviours
             packetReceiver = NitroxServiceLocator.LocateService<PacketReceiver>();
             packetSender = NitroxServiceLocator.LocateService<IPacketSender>();
             throttledPacketSender = NitroxServiceLocator.LocateService<ThrottledPacketSender>();
-            basePowerConsumptionForwarder = NitroxServiceLocator.LocateService<BasePowerConsumptionForwarder>();
             creatureHealthManager = NitroxServiceLocator.LocateService<CreatureHealthManager>();
             terrain = NitroxServiceLocator.LocateService<GameLogic.Terrain>();
             entities = NitroxServiceLocator.LocateService<Entities>();
@@ -85,7 +83,6 @@ namespace NitroxClient.MonoBehaviours
             {
                 ProcessPackets();
                 throttledPacketSender.Update();
-                basePowerConsumptionForwarder.Flush(Time.realtimeSinceStartup);
                 creatureHealthManager.Update();
 
                 // Loading up shouldn't be bothered by entities spawning in the surroundings
@@ -98,7 +95,7 @@ namespace NitroxClient.MonoBehaviours
                         throttledPacketSender.FlushPending();
                     }
                     terrain.UpdateVisibility();
-                    missingEntities.CheckHeldLocks(Time.time, !entities.SpawningEntities && !BasePowerSources.IsRebuildingBases(),
+                    missingEntities.CheckHeldLocks(Time.time, !entities.SpawningEntities && !BuildingHandler.IsResyncing,
                                                    id => NitroxEntity.TryGetObjectFrom(id, out _) || entities.NeedsNoMissingReport(id));
                 }
             }

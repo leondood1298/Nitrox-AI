@@ -425,6 +425,8 @@ public partial class BuildingHandler
 
     public bool Resyncing;
 
+    public static bool IsResyncing => Main && Main.Resyncing;
+
     public OperationTracker EnsureTracker(NitroxId baseId)
     {
         if (!Operations.TryGetValue(baseId, out OperationTracker tracker))

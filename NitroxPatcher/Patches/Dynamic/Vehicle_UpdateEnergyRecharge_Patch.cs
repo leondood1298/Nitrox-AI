@@ -1,27 +1,23 @@
 using System.Reflection;
-using NitroxClient.GameLogic;
+using Nitrox.Model.Subnautica.Packets;
+using NitroxClient.Communication;
 
 namespace NitroxPatcher.Patches.Dynamic;
 
 /// <summary>
-/// Ensures vehicle charging from moonpool only occurs on the simulating player, and reports the base power it draws to
-/// whoever simulates the power sources (see <see cref="BasePowerConsumptionForwarder" />).
+/// Every client charges a docked vehicle, so that everybody hears it, but only the one simulating the base or the Cyclops broadcasts its power cells.
 /// </summary>
 public sealed partial class Vehicle_UpdateEnergyRecharge_Patch : NitroxPatch, IDynamicPatch
 {
     private static readonly MethodInfo TARGET_METHOD = Reflect.Method((Vehicle t) => t.UpdateEnergyRecharge());
 
-    public static bool Prefix(Vehicle __instance, out bool __state)
+    public static void Prefix(Vehicle __instance, out PacketSuppressor<EntityMetadataUpdate>? __state)
     {
-        __state = Resolve<BasePowerConsumptionForwarder>().EnterConsumerIfSimulated(__instance);
-        return __state;
+        __state = __instance.IsPowerSimulatedElsewhere() ? PacketSuppressor<EntityMetadataUpdate>.Suppress() : null;
     }
 
-    public static void Finalizer(bool __state)
+    public static void Finalizer(PacketSuppressor<EntityMetadataUpdate>? __state)
     {
-        if (__state)
-        {
-            Resolve<BasePowerConsumptionForwarder>().ExitConsumer();
-        }
+        __state?.Dispose();
     }
 }
