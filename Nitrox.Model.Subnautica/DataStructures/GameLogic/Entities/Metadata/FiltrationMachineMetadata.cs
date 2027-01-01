@@ -4,19 +4,10 @@ using BinaryPack.Attributes;
 
 namespace Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Metadata;
 
-// FiltrationMachine.timeRemainingWater and timeRemainingSalt
 [Serializable]
 [DataContract]
 public class FiltrationMachineMetadata : EntityMetadata
 {
-    // A stopped timer (FiltrationMachine's constructor and UpdateFiltering)
-    public const float IDLE = -1f;
-
-    // Start values in FiltrationMachine.TryFilterWater and TryFilterSalt
-    public const float WATER_SECONDS = 840f;
-
-    public const float SALT_SECONDS = 420f;
-
     [DataMember(Order = 1)]
     public float TimeRemainingWater { get; }
 
@@ -26,7 +17,7 @@ public class FiltrationMachineMetadata : EntityMetadata
     [IgnoreConstructor]
     protected FiltrationMachineMetadata()
     {
-        //Constructor for serialization. Has to be "protected" for json serialization.
+        // Constructor for serialization. Has to be "protected" for json serialization.
     }
 
     public FiltrationMachineMetadata(float timeRemainingWater, float timeRemainingSalt)
@@ -37,6 +28,6 @@ public class FiltrationMachineMetadata : EntityMetadata
 
     public override string ToString()
     {
-        return $"[{nameof(FiltrationMachineMetadata)} TimeRemainingWater: {TimeRemainingWater}, TimeRemainingSalt: {TimeRemainingSalt}]";
+        return $"[{nameof(FiltrationMachineMetadata)} {nameof(TimeRemainingWater)}: {TimeRemainingWater}, {nameof(TimeRemainingSalt)}: {TimeRemainingSalt}]";
     }
 }

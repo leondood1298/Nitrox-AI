@@ -200,60 +200,6 @@ public sealed class EntityMetadataUpdateProcessorTest
     }
 
     [TestMethod]
-    public async Task FiltrationMachineTimersFromThePlayerSimulatingTheBaseAreStoredAndSentToTheOthers()
-    {
-        InteriorPieceEntity machine = AddFiltrationMachine(simulator);
-        FiltrationMachineMetadata timers = new(600f, FiltrationMachineMetadata.IDLE);
-
-        await Send(simulator, machine, timers);
-
-        Assert.AreEqual(600f, ((FiltrationMachineMetadata)machine.Metadata).TimeRemainingWater);
-        foreach (Player receiver in new[] { otherPlayer, thirdPlayer })
-        {
-            Assert.AreEqual(600f, ((FiltrationMachineMetadata)ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, receiver).Single().NewValue).TimeRemainingWater);
-        }
-        Assert.AreEqual(0, ConnectedPlayers.SentTo<EntityMetadataUpdate>(packetSender, simulator).Count);
-    }
-
-    [TestMethod]
-    public async Task FiltrationMachineTimersFromAPlayerWhoDoesNotSimulateTheBaseAreNotStored()
-    {
-        // For example the previous simulating player's last update, which arrives after the base was handed on
-        InteriorPieceEntity machine = AddFiltrationMachine(simulator);
-        await Send(simulator, machine, new FiltrationMachineMetadata(300f, 100f));
-        packetSender.ClearReceivedCalls();
-
-        await Send(otherPlayer, machine, new FiltrationMachineMetadata(800f, 400f));
-
-        Assert.AreEqual(300f, ((FiltrationMachineMetadata)machine.Metadata).TimeRemainingWater);
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-    }
-
-    [TestMethod]
-    public async Task FiltrationMachineTimersAreNotReplacedByAnotherKindOfMetadata()
-    {
-        InteriorPieceEntity machine = AddFiltrationMachine(simulator);
-        await Send(simulator, machine, new FiltrationMachineMetadata(300f, 100f));
-        packetSender.ClearReceivedCalls();
-
-        await Send(simulator, machine, new BatteryMetadata(100f));
-
-        Assert.IsInstanceOfType<FiltrationMachineMetadata>(machine.Metadata);
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-    }
-
-    private InteriorPieceEntity AddFiltrationMachine(Player simulatedBy)
-    {
-        InteriorPieceEntity machine = InteriorPieceEntity.MakeEmpty();
-        machine.Id = new NitroxId();
-        machine.ParentId = new NitroxId();
-        machine.TechType = new NitroxTechType("BaseFiltrationMachine");
-        entityRegistry.AddEntity(machine);
-        Assert.IsTrue(simulationOwnershipData.TryAcquire(machine.ParentId, simulatedBy, SimulationLockType.TRANSIENT));
-        return machine;
-    }
-
-    [TestMethod]
     public async Task FirstAnswerAboutATimeCapsuleIsKeptAndSentToTheOthers()
     {
         WorldEntity capsule = AddWorldTimeCapsule();

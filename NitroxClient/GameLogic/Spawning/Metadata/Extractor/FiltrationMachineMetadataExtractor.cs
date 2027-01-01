@@ -5,8 +5,8 @@ namespace NitroxClient.GameLogic.Spawning.Metadata.Extractor;
 
 public class FiltrationMachineMetadataExtractor : EntityMetadataExtractor<FiltrationMachine, FiltrationMachineMetadata>
 {
-    public override FiltrationMachineMetadata Extract(FiltrationMachine entity)
+    public override FiltrationMachineMetadata Extract(FiltrationMachine filtrationMachine)
     {
-        return FiltrationMachines.GetState(entity);
+        return new(filtrationMachine.timeRemainingWater, filtrationMachine.timeRemainingSalt);
     }
 }

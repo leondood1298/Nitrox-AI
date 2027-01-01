@@ -40,7 +40,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         if ((GateEscapePodMetadata(context.Sender, entity, packet.NewValue) ??
              GatePlayerMetadata(context.Sender, entity, packet.NewValue) ??
              GateCreatureMetadata(context.Sender, entity, packet.NewValue) ??
-             GateFiltrationMachineMetadata(context.Sender, entity, packet.NewValue) ??
              GateTimeCapsuleMetadata(context.Sender, entity, packet.NewValue) ??
              GatePictureFrameMetadata(context.Sender, entity, packet.NewValue) ??
              GateDrillableMetadata(context.Sender, entity, packet.NewValue) ??
@@ -140,30 +139,6 @@ internal sealed class EntityMetadataUpdateProcessor(PlayerManager playerManager,
         }
         // Other creature metadata is sent as merged (a Sea Emperor baby's drops only add up)
         return MetadataUpdateResult.Accept(requested is CreatureInfectionMetadata ? requested : accepted);
-    }
-
-    /// <summary>
-    ///     The timers come from the player simulating the base (see <see cref="FiltrationMachineMetadataAuthority" />) and are the
-    ///     machine's only metadata: another kind would reset the machine after a rejoin or restart.
-    /// </summary>
-    private MetadataUpdateResult? GateFiltrationMachineMetadata(Player sender, Entity entity, EntityMetadata metadata)
-    {
-        if (metadata is FiltrationMachineMetadata requested)
-        {
-            bool fromSimulatingPlayer = entity.ParentId != null && simulationOwnershipData.GetPlayerForLock(entity.ParentId) == sender;
-            if (!FiltrationMachineMetadataAuthority.TryAccept(entity, requested, fromSimulatingPlayer, out FiltrationMachineMetadata? accepted))
-            {
-                return MetadataUpdateResult.Reject;
-            }
-            entity.Metadata = accepted;
-            return MetadataUpdateResult.Accept(accepted);
-        }
-        if (entity.Metadata is FiltrationMachineMetadata)
-        {
-            logger.ZLogWarning($"Player {sender.Name} tried replacing the timers of filtration machine {entity.Id} with {metadata.GetType().Name}");
-            return MetadataUpdateResult.Reject;
-        }
-        return null;
     }
 
     /// <summary>
