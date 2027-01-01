@@ -68,12 +68,15 @@ public sealed class CreatureActionBroadcastFilterTest
     [TestMethod]
     public void TrackingStaysBoundedAndOnlyCostsARepeat()
     {
-        CreatureActionBroadcastFilter filter = new(RESEND_AFTER_SECONDS, maxTrackedCreatures: 2);
+        CreatureActionBroadcastFilter filter = new(RESEND_AFTER_SECONDS);
         NitroxId first = new();
         filter.ShouldSend(first, "SwimRandom", 10f);
-        filter.ShouldSend(new NitroxId(), "SwimRandom", 10f);
+        for (int i = 1; i < CreatureActionBroadcastFilter.MAX_TRACKED_CREATURES; i++)
+        {
+            filter.ShouldSend(new NitroxId(), "SwimRandom", 10f);
+        }
 
-        Assert.IsTrue(filter.ShouldSend(new NitroxId(), "SwimRandom", 10f), "A third creature is still handled.");
+        Assert.IsTrue(filter.ShouldSend(new NitroxId(), "SwimRandom", 10f), "One creature more is still handled.");
         Assert.IsTrue(filter.ShouldSend(first, "SwimRandom", 10.1f), "After starting over, known creatures are sent again once.");
         Assert.IsFalse(filter.ShouldSend(first, "SwimRandom", 10.2f));
     }

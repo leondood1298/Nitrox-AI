@@ -58,21 +58,6 @@ public sealed class ThrottledPacketSenderTest
     }
 
     [TestMethod]
-    public void AKeyIsForgottenOnceItsTimeIsUpWithNothingWaiting()
-    {
-        for (int i = 0; i < 100; i++)
-        {
-            throttled.SendThrottled(Chat($"creature {i}"), packet => packet.Text, THROTTLE);
-        }
-        throttled.Count.Should().Be(100);
-
-        Advance(0.25f);
-        throttled.Update();
-
-        throttled.Count.Should().Be(0);
-    }
-
-    [TestMethod]
     public void AKeyWithAPacketWaitingIsKeptUntilItIsSent()
     {
         throttled.SendThrottled(Chat("a"), _ => "key", THROTTLE);
@@ -80,13 +65,7 @@ public sealed class ThrottledPacketSenderTest
         Advance(0.25f);
         throttled.Update();
 
-        throttled.Count.Should().Be(1);
         sender.Texts.Should().Equal("a", "b");
-
-        Advance(0.25f);
-        throttled.Update();
-
-        throttled.Count.Should().Be(0);
     }
 
     [TestMethod]

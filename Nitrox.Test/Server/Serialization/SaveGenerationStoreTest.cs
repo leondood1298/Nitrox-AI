@@ -26,7 +26,7 @@ public sealed class SaveGenerationStoreTest
     [TestMethod]
     public void SavedGenerationIsFoundWhole()
     {
-        new SaveGenerationStore().Write(saveDir, Files("one"));
+        new SaveGenerationStore().Write(saveDir, Files("one"), out _);
 
         IReadOnlyList<ResolvedGeneration> generations = new SaveGenerationStore().FindGenerations(saveDir);
 
@@ -40,8 +40,8 @@ public sealed class SaveGenerationStoreTest
     public void NextSaveKeepsThePreviousGeneration()
     {
         SaveGenerationStore store = new();
-        store.Write(saveDir, Files("one"));
-        store.Write(saveDir, Files("two"));
+        store.Write(saveDir, Files("one"), out _);
+        store.Write(saveDir, Files("two"), out _);
 
         IReadOnlyList<ResolvedGeneration> generations = store.FindGenerations(saveDir);
 
@@ -55,7 +55,7 @@ public sealed class SaveGenerationStoreTest
     public void AFileChangedSinceItWasHashedIsHashedAgain()
     {
         SaveGenerationStore store = new();
-        store.Write(saveDir, Files("one"));
+        store.Write(saveDir, Files("one"), out _);
         string entityData = Path.Combine(saveDir, "EntityData.json");
         // Same length, other content, as a damaged or replaced file could be
         File.WriteAllText(entityData, new string('x', File.ReadAllText(entityData).Length));
@@ -90,8 +90,8 @@ public sealed class SaveGenerationStoreTest
     public void SaveCutShortAtAnyStepLeavesAWholeGeneration(string heldFile)
     {
         SaveGenerationStore store = new();
-        store.Write(saveDir, Files("one"));
-        store.Write(saveDir, Files("two"));
+        store.Write(saveDir, Files("one"), out _);
+        store.Write(saveDir, Files("two"), out _);
         List<GenerationFile> files = Files("three");
         FileStream? held = null;
         Action<string> writeLast = files[^1].WriteTo;
@@ -101,7 +101,7 @@ public sealed class SaveGenerationStoreTest
             held = new FileStream(Path.Combine(saveDir, heldFile), FileMode.Open, FileAccess.Read, FileShare.Read);
         });
 
-        Action save = () => store.Write(saveDir, files);
+        Action save = () => store.Write(saveDir, files, out _);
 
         save.Should().Throw<IOException>();
         held!.Dispose();
@@ -110,7 +110,7 @@ public sealed class SaveGenerationStoreTest
         AssertWholeGeneration(generations[0], ContentsOf(generations[0]));
 
         // The next save must work on whatever was left behind
-        new SaveGenerationStore().Write(saveDir, Files("four"));
+        new SaveGenerationStore().Write(saveDir, Files("four"), out _);
         IReadOnlyList<ResolvedGeneration> afterNextSave = new SaveGenerationStore().FindGenerations(saveDir);
         afterNextSave[0].Source.Should().Be(GenerationSource.CURRENT);
         AssertWholeGeneration(afterNextSave[0], "four");
@@ -120,7 +120,7 @@ public sealed class SaveGenerationStoreTest
     [TestMethod]
     public void FirstSaveCutShortLeavesNoGeneration()
     {
-        Action save = () => new SaveGenerationStore().Write(saveDir, WithAWriterThatThrows("one"));
+        Action save = () => new SaveGenerationStore().Write(saveDir, WithAWriterThatThrows("one"), out _);
 
         save.Should().Throw<InvalidOperationException>();
         new SaveGenerationStore().FindGenerations(saveDir).Should().BeEmpty();
@@ -131,9 +131,9 @@ public sealed class SaveGenerationStoreTest
     public void WriterThatThrowsLeavesTheCurrentGenerationAlone()
     {
         SaveGenerationStore store = new();
-        store.Write(saveDir, Files("one"));
+        store.Write(saveDir, Files("one"), out _);
 
-        Action save = () => store.Write(saveDir, WithAWriterThatThrows("two"));
+        Action save = () => store.Write(saveDir, WithAWriterThatThrows("two"), out _);
 
         save.Should().Throw<InvalidOperationException>();
         IReadOnlyList<ResolvedGeneration> generations = store.FindGenerations(saveDir);
@@ -145,8 +145,8 @@ public sealed class SaveGenerationStoreTest
     public void DamagedCurrentFileFallsBackToThePreviousGeneration()
     {
         SaveGenerationStore store = new();
-        store.Write(saveDir, Files("one"));
-        store.Write(saveDir, Files("two"));
+        store.Write(saveDir, Files("one"), out _);
+        store.Write(saveDir, Files("two"), out _);
         File.WriteAllText(Path.Combine(saveDir, "EntityData.json"), "two-EntityData.json but cut");
 
         IReadOnlyList<ResolvedGeneration> generations = store.FindGenerations(saveDir);
@@ -162,7 +162,7 @@ public sealed class SaveGenerationStoreTest
         string backupsDir = Path.Combine(saveDir, "backups");
         Directory.CreateDirectory(backupsDir);
         string sourceDir = Path.Combine(Path.GetDirectoryName(saveDir)!, "source");
-        new SaveGenerationStore().Write(sourceDir, Files("backed up"));
+        new SaveGenerationStore().Write(sourceDir, Files("backed up"), out _);
         string backup = Path.Combine(backupsDir, "Backup - 2026-01-01 10.00.00.zip");
         using (ZipArchive zip = ZipFile.Open(backup, ZipArchiveMode.Create))
         {

@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
 using Nitrox.Model;
 using Nitrox.Model.Helper;
@@ -46,20 +45,20 @@ internal static class GameStartCheck
         };
 
     /// <param name="launchedUtc">When the launcher started the game: older reports belong to earlier runs.</param>
-    public static async Task WatchAsync(DateTime launchedUtc, CancellationToken cancellationToken = default)
+    public static async Task WatchAsync(DateTime launchedUtc)
     {
         // Steam may take a while to hand the start to the game, so a little slack before the launch time is allowed.
         DateTime sinceUtc = launchedUtc - TimeSpan.FromSeconds(2);
         GameStartReport? report = null;
         DateTime deadline = DateTime.UtcNow + TIMEOUT;
-        while (DateTime.UtcNow < deadline && !cancellationToken.IsCancellationRequested)
+        while (DateTime.UtcNow < deadline)
         {
             report = GameStartReport.TryReadSince(GameStartReport.DefaultFilePath, sinceUtc);
             if (report != null)
             {
                 break;
             }
-            await Task.Delay(pollInterval, cancellationToken);
+            await Task.Delay(pollInterval);
         }
 
         bool gameRunning = ProcessEx.ProcessExists(GameInfo.Subnautica.ExeName);

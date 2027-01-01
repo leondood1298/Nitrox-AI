@@ -34,7 +34,6 @@ public sealed class LanServerTrackerTest
         tracker.Answered(server, start);
 
         tracker.TakeSilent(start + LanServerTracker.EXPIRY + TimeSpan.FromSeconds(1)).Should().Equal(server);
-        tracker.Known.Should().BeEmpty();
         tracker.Answered(server, start.AddMinutes(1)).Should().BeTrue("a server that comes back is found again");
     }
 

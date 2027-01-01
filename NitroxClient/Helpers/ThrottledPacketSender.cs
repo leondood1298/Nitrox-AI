@@ -22,8 +22,6 @@ namespace NitroxClient.Helpers
 
         internal Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
 
-        internal int Count => throttledPackets.Count;
-
         public void Update()
         {
             DateTime now = Clock();

@@ -11,16 +11,16 @@ internal sealed class SimulationOwnershipChangeProcessor(
     StalkerCameraGrabs stalkerCameraGrabs,
     CreatureInfections creatureInfections,
     Entities entities,
-    StalkerShinyGrabs? stalkerShinyGrabs = null,
-    CreatureLeashes? creatureLeashes = null)
+    StalkerShinyGrabs stalkerShinyGrabs,
+    CreatureLeashes creatureLeashes)
     : IClientPacketProcessor<SimulationOwnershipChange>
 {
     private readonly SimulationOwnership simulationOwnershipManager = simulationOwnershipManager;
     private readonly StalkerCameraGrabs stalkerCameraGrabs = stalkerCameraGrabs;
     private readonly CreatureInfections creatureInfections = creatureInfections;
     private readonly Entities entities = entities;
-    private readonly StalkerShinyGrabs? stalkerShinyGrabs = stalkerShinyGrabs;
-    private readonly CreatureLeashes? creatureLeashes = creatureLeashes;
+    private readonly StalkerShinyGrabs stalkerShinyGrabs = stalkerShinyGrabs;
+    private readonly CreatureLeashes creatureLeashes = creatureLeashes;
 
     public Task Process(ClientProcessorContext context, SimulationOwnershipChange simulationOwnershipChange)
     {
@@ -43,7 +43,7 @@ internal sealed class SimulationOwnershipChangeProcessor(
                 // The creature appeared long ago: its infection roll ran without the lock
                 creatureInfections.RollIfUndecided(simulatedEntity.Id);
                 // Its leash and size may never have been sent
-                if (creatureLeashes != null && NitroxEntity.TryGetComponentFrom(simulatedEntity.Id, out Creature creature) && creature.isInitialized)
+                if (NitroxEntity.TryGetComponentFrom(simulatedEntity.Id, out Creature creature) && creature.isInitialized)
                 {
                     creatureLeashes.OnStarted(creature);
                 }
@@ -52,7 +52,7 @@ internal sealed class SimulationOwnershipChangeProcessor(
             {
                 // Without the lock a Stalker lets go of what it carries
                 stalkerCameraGrabs.LockLost(simulatedEntity.Id);
-                stalkerShinyGrabs?.LockLost(simulatedEntity.Id);
+                stalkerShinyGrabs.LockLost(simulatedEntity.Id);
             }
         }
         return Task.CompletedTask;

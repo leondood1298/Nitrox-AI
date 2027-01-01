@@ -32,6 +32,4 @@ public sealed class RemoteSoundLoops
         volume = 0f;
         return volumesByEntity.TryGetValue(id, out Dictionary<string, float> volumes) && volumes.TryGetValue(assetPath, out volume);
     }
-
-    public void Clear() => volumesByEntity.Clear();
 }

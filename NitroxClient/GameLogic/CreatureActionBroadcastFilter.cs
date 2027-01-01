@@ -6,8 +6,10 @@ namespace NitroxClient.GameLogic;
 /// <summary>
 ///     The game chooses an action on every behaviour update, usually the same one, so only changes and periodic resends are sent.
 /// </summary>
-public sealed class CreatureActionBroadcastFilter(float resendAfterSeconds, int maxTrackedCreatures = 512)
+public sealed class CreatureActionBroadcastFilter(float resendAfterSeconds)
 {
+    internal const int MAX_TRACKED_CREATURES = 512;
+
     private readonly Dictionary<NitroxId, LastSent> lastSentByCreature = [];
 
     // Only sent when a creature stops a replayed action: the other clients assume it of a creature they hear nothing about
@@ -25,7 +27,7 @@ public sealed class CreatureActionBroadcastFilter(float resendAfterSeconds, int 
             return false;
         }
 
-        if (lastSentByCreature.Count >= maxTrackedCreatures && !lastSentByCreature.ContainsKey(creatureId))
+        if (lastSentByCreature.Count >= MAX_TRACKED_CREATURES && !lastSentByCreature.ContainsKey(creatureId))
         {
             // Creatures that died or went out of range are never removed one by one
             lastSentByCreature.Clear();

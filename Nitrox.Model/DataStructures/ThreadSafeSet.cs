@@ -48,17 +48,6 @@ namespace Nitrox.Model.DataStructures
             set = new HashSet<T>(values ?? Array.Empty<T>(), comparer);
         }
 
-        public IEqualityComparer<T> Comparer
-        {
-            get
-            {
-                lock (locker)
-                {
-                    return set.Comparer;
-                }
-            }
-        }
-
         public int Count
         {
             get

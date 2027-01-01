@@ -11,8 +11,6 @@ public sealed class PdaPauseOverride(Func<bool> getPdaPause, Action<bool> setPda
 
     private bool? playerValue;
 
-    public bool IsActive => playerValue.HasValue;
-
     public void Begin()
     {
         if (playerValue.HasValue)

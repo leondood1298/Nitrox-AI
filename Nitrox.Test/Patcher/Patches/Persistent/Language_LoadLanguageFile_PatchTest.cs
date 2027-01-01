@@ -2,6 +2,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Nitrox.Model.Helper;
+using Nitrox.Model.MultiplayerSession;
 using NitroxClient.Communication.MultiplayerSession;
 
 namespace Nitrox.Test.Patcher.Patches.Persistent;
@@ -34,7 +35,15 @@ public class Language_LoadLanguageFile_PatchTest
     public void EveryJoinRefusalAndNewMenuTextHasAnEnglishText()
     {
         Dictionary<string, string> english = ReadLanguage("en");
-        IEnumerable<string> keys = ReservationRefusalText.Keys.Concat(["Nitrox_Refused_Unknown", "Nitrox_Settings_Keybind_Ping", "Nitrox_Yes", "Nitrox_No", "Nitrox_OK", "Nitrox_Confirm", "Nitrox_Cancel", "Nitrox_LanServer", "Nitrox_ChatServerName", "Nitrox_JoinTimedOut", "Nitrox_JoinUnexpectedError", "Nitrox_LostConnection", "Nitrox_ServerStopped"]);
+        List<string> keys = ["Nitrox_Refused_Unknown", "Nitrox_Settings_Keybind_Ping", "Nitrox_Yes", "Nitrox_No", "Nitrox_OK", "Nitrox_Confirm", "Nitrox_Cancel", "Nitrox_LanServer", "Nitrox_ChatServerName", "Nitrox_JoinTimedOut", "Nitrox_JoinUnexpectedError", "Nitrox_LostConnection", "Nitrox_ServerStopped"];
+        foreach (MultiplayerSessionReservationState reason in Enum.GetValues<MultiplayerSessionReservationState>())
+        {
+            ReservationRefusalText.Describe(reason, null, key =>
+            {
+                keys.Add(key);
+                return key;
+            });
+        }
 
         keys.Where(key => !english.ContainsKey(key)).Should().BeEmpty();
     }

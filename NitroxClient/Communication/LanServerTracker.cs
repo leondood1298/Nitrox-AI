@@ -15,8 +15,6 @@ public sealed class LanServerTracker
 
     private readonly Dictionary<IPEndPoint, DateTime> lastAnswerByServer = [];
 
-    public IEnumerable<IPEndPoint> Known => lastAnswerByServer.Keys;
-
     /// <returns>True when this server was not known yet.</returns>
     public bool Answered(IPEndPoint server, DateTime now)
     {
@@ -43,8 +41,6 @@ public sealed class LanServerTracker
             lastAnswerByServer[server] = now;
         }
     }
-
-    public void Forget(IPEndPoint server) => lastAnswerByServer.Remove(server);
 
     public void Clear() => lastAnswerByServer.Clear();
 }

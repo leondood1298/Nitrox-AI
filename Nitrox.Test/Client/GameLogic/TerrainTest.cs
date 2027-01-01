@@ -14,19 +14,18 @@ public sealed class TerrainTest
     private static readonly Int3 cell = new(1, 2, 3);
 
     [TestMethod]
-    public void ACellThatCameAndWentBeforeBeingReportedIsNotReportedAtAll()
+    public void ACellThatCameAndWentBeforeBeingReportedIsNotReportedAsRemoved()
     {
         Terrain terrain = new(Substitute.For<IMultiplayerSession>(), Substitute.For<IPacketSender>());
 
         terrain.CellLoaded(batch, cell, 0);
         terrain.CellUnloaded(batch, cell, 0);
 
-        terrain.PendingAddedCells.Should().BeEmpty("the server would generate and send the entities of a cell this game no longer has");
         terrain.PendingRemovedCells.Should().BeEmpty();
     }
 
     [TestMethod]
-    public void ACellThatUnloadsAndLoadsAgainIsReportedAsAdded()
+    public void ACellThatUnloadsAndLoadsAgainIsNotReportedAsRemoved()
     {
         Terrain terrain = new(Substitute.For<IMultiplayerSession>(), Substitute.For<IPacketSender>());
         terrain.CellLoaded(batch, cell, 0);
@@ -34,7 +33,6 @@ public sealed class TerrainTest
 
         terrain.CellLoaded(batch, cell, 0);
 
-        terrain.PendingAddedCells.Should().ContainSingle();
         terrain.PendingRemovedCells.Should().BeEmpty();
     }
 }

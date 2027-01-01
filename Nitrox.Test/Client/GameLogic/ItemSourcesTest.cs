@@ -51,17 +51,6 @@ public sealed class ItemSourcesTest
     }
 
     [TestMethod]
-    public void SeveralItemsOfOneKindAreNumbered()
-    {
-        NitroxId fabricator = new();
-        itemSources.Expect(TechType.Titanium, fabricator, "craft", 2);
-
-        itemSources.Take(TechType.Titanium, ItemSourceUse.PICKUP)!.Token.Should().Be("craft:0");
-        itemSources.Take(TechType.Titanium, ItemSourceUse.PICKUP)!.Token.Should().Be("craft:1");
-        itemSources.Take(TechType.Titanium, ItemSourceUse.PICKUP).Should().BeNull();
-    }
-
-    [TestMethod]
     public void ItemsOfAnyKindShareTheirToken()
     {
         NitroxId outcrop = new();

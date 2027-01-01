@@ -44,15 +44,4 @@ public class PacketReceiver
             packet = GetNextPacket();
         }
     }
-
-    public int Count
-    {
-        get
-        {
-            lock (receivedPacketsLock)
-            {
-                return receivedPackets.Count;
-            }
-        }
-    }
 }

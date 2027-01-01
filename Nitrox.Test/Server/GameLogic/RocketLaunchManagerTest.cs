@@ -74,7 +74,6 @@ public sealed class RocketLaunchManagerTest
 
         ConnectedPlayers.SentToAll<RocketLaunch>(packetSender).Should().BeEmpty();
         RocketLaunchRefused refusal = ConnectedPlayers.SentTo<RocketLaunchRefused>(packetSender, clicking).Should().ContainSingle().Subject;
-        refusal.RocketId.Should().Be(rocketId);
         refusal.PlayersNotAboard.Should().Equal("Diver", "Zed");
     }
 

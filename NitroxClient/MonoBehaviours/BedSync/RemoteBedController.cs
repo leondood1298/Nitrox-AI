@@ -16,8 +16,6 @@ public class RemoteBedController : MonoBehaviour
         public AnimationClip AnimationClip;
         public float AnimationStartTime;
         public float AnimationDuration;
-        public Vector3 StartPosition;
-        public Quaternion StartRotation;
         public int FrameCount;
     }
 
@@ -44,7 +42,7 @@ public class RemoteBedController : MonoBehaviour
         {
             CleanupPlayerAnimation(player);
         }
-        PlayerCinematicController cinematicController = GetCinematicController(animationKey, out Vector3 animPosition);
+        PlayerCinematicController cinematicController = GetCinematicController(animationKey);
         if (!cinematicController)
         {
             return;
@@ -60,8 +58,6 @@ public class RemoteBedController : MonoBehaviour
                 AnimationClip = animationClip,
                 AnimationStartTime = Time.time,
                 AnimationDuration = animationClip.length,
-                StartPosition = bed.animator.transform.TransformPoint(animPosition),
-                StartRotation = bed.animator.transform.rotation,
                 FrameCount = 0
             };
             playerStates[player] = value;
@@ -76,7 +72,7 @@ public class RemoteBedController : MonoBehaviour
         }
     }
 
-    public void EndBedAnimation(RemotePlayer player, string animationKey)
+    public void EndBedAnimation(RemotePlayer player)
     {
         if (playerStates.ContainsKey(player))
         {
@@ -146,22 +142,17 @@ public class RemoteBedController : MonoBehaviour
         return null;
     }
 
-    private PlayerCinematicController GetCinematicController(string animationKey, out Vector3 animPosition)
+    private PlayerCinematicController GetCinematicController(string animationKey)
     {
-        animPosition = Vector3.zero;
         switch (animationKey)
         {
             case "bed_down_left":
-                animPosition = bed.leftAnimPosition;
                 return bed.leftLieDownCinematicController;
             case "bed_down_right":
-                animPosition = bed.rightAnimPosition;
                 return bed.rightLieDownCinematicController;
             case "bed_up_left":
-                animPosition = bed.leftAnimPosition;
                 return bed.leftStandUpCinematicController;
             case "bed_up_right":
-                animPosition = bed.rightAnimPosition;
                 return bed.rightStandUpCinematicController;
             default:
                 return null;
