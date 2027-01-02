@@ -25,7 +25,6 @@ internal static class PacketRelayPolicy
         typeof(SeamothModulesAction),
         typeof(SeaTreaderChunkPickedUp),
         typeof(SmallStorageLidChanged),
-        typeof(SpotLightTargetChanged),
         typeof(StasisSphereHit),
         typeof(StasisSphereShot),
         typeof(TorpedoHit),
