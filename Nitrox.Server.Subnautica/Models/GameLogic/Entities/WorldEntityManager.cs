@@ -85,21 +85,6 @@ internal sealed class WorldEntityManager
         }
     }
 
-    public void FillTopLevelGlobalRootEntities(List<GlobalRootEntity> result)
-    {
-        result.Clear();
-        lock (globalRootEntitiesLock)
-        {
-            foreach (GlobalRootEntity entity in globalRootEntitiesById.Values)
-            {
-                if (entity.ParentId == null)
-                {
-                    result.Add(entity);
-                }
-            }
-        }
-    }
-
     public List<GlobalRootEntity> GetPersistentGlobalRootEntities()
     {
         // TODO: refactor if there are more entities that should not be persisted

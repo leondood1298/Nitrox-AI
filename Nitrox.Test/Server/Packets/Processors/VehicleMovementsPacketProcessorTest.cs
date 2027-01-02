@@ -274,7 +274,7 @@ public sealed class VehicleMovementsPacketProcessorTest
                     "seamoth-class-id", true, vehicleId, new NitroxTechType("Seamoth"), null, null, []));
             }
             DockingTimes = new VehicleDockingTimes(Time);
-            Processor = new(Scenario.EntityRegistry, Scenario.Ownership, NullLogger<VehicleMovementsPacketProcessor>.Instance, Scenario.EntitySimulation, DockingTimes);
+            Processor = new(Scenario.EntityRegistry, Scenario.Ownership, NullLogger<VehicleMovementsPacketProcessor>.Instance, DockingTimes);
         }
 
         internal WorldEntity Entity(NitroxId id)

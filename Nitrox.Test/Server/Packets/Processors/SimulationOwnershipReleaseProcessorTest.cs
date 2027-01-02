@@ -114,23 +114,6 @@ public sealed class SimulationOwnershipReleaseProcessorTest
     }
 
     [TestMethod]
-    public async Task MissingVehicleIsLeftToItsSurroundings()
-    {
-        Player otherPlayer = players.Connect("Other");
-        VehicleEntity seamoth = new(new NitroxId(), 0f, new NitroxTransform(new NitroxVector3(-225, -15, 100), NitroxQuaternion.Identity, NitroxVector3.One), "seamoth",
-                                    false, new NitroxId(), new NitroxTechType("Seamoth"), null);
-        scenario.EntityRegistry.AddEntity(seamoth);
-        Assert.IsTrue(scenario.Ownership.TryAcquire(seamoth.Id, releasingPlayer, SimulationLockType.TRANSIENT));
-
-        await processor.Process(new AuthProcessorContext(releasingPlayer, packetSender), new SimulationOwnershipRelease(seamoth.Id));
-
-        // Passing it on would only have the surroundings rule hand it back
-        Assert.AreEqual(releasingPlayer, scenario.Ownership.GetPlayerForLock(seamoth.Id));
-        Assert.AreEqual(0, packetSender.ReceivedCalls().Count());
-        Assert.IsFalse(otherPlayer.ReportedMissingRecently(seamoth.Id, DateTimeOffset.UtcNow));
-    }
-
-    [TestMethod]
     public void MissingReportsAreForgottenWhenThePlayersCellsChange()
     {
         WorldEntity creature = AddCreatureSeenBy(releasingPlayer);

@@ -60,11 +60,6 @@ internal sealed class EntitySpawnedByClientProcessor(PlayerManager playerManager
 
             if (packet.RequireSimulation)
             {
-                // Until the maker's first report the vehicle would count as loaded by nobody
-                if (SimulationSurroundings.ReportsSurroundings(worldEntity) && context.Sender.ReportedVehicleSurroundings.Get(worldEntity.Id) == null)
-                {
-                    context.Sender.ReportedVehicleSurroundings.Set(worldEntity.Id, true);
-                }
                 simulatedEntities = [.. entitySimulation.AssignEntityToPlayer(worldEntity, context.Sender, true)];
                 SimulationOwnershipChange ownershipChangePacket = new(simulatedEntities);
                 await context.SendToAllAsync(ownershipChangePacket);

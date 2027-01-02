@@ -19,8 +19,6 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
             }
         }
 
-        public readonly record struct RevokedLock(NitroxId EntityId, PlayerLock Lock);
-
         Dictionary<NitroxId, PlayerLock> playerLocksById = new Dictionary<NitroxId, PlayerLock>();
 
         public void ForceAcquire(NitroxId entityId, Player player, SimulationLockType requestedLock)
@@ -86,30 +84,6 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
             }
         }
 
-        /// <summary>
-        ///     Only if the lock is still as it was seen (transient, or none when <paramref name="expectedHolder" /> is null):
-        ///     meanwhile a player may have started to pilot or control the entity.
-        /// </summary>
-        public bool TryTransferTransient(NitroxId id, Player? expectedHolder, Player newHolder)
-        {
-            lock (playerLocksById)
-            {
-                if (playerLocksById.TryGetValue(id, out PlayerLock playerLock))
-                {
-                    if (playerLock.LockType != SimulationLockType.TRANSIENT || playerLock.Player != expectedHolder)
-                    {
-                        return false;
-                    }
-                }
-                else if (expectedHolder != null)
-                {
-                    return false;
-                }
-                playerLocksById[id] = new PlayerLock(newHolder, SimulationLockType.TRANSIENT);
-                return true;
-            }
-        }
-
         public bool RevokeIfOwner(NitroxId id, Player player)
         {
             lock (playerLocksById)
@@ -126,37 +100,24 @@ namespace Nitrox.Server.Subnautica.Models.GameLogic
 
         public List<NitroxId> RevokeAllForOwner(SessionId sessionId)
         {
-            return RevokeAllLocksForOwner(sessionId).Select(revoked => revoked.EntityId).ToList();
-        }
-
-        public List<RevokedLock> GetLocks()
-        {
             lock (playerLocksById)
             {
-                return playerLocksById.Select(entry => new RevokedLock(entry.Key, entry.Value)).ToList();
-            }
-        }
-
-        public List<RevokedLock> RevokeAllLocksForOwner(SessionId sessionId)
-        {
-            lock (playerLocksById)
-            {
-                List<RevokedLock> revokedLocks = [];
+                List<NitroxId> revokedIds = [];
 
                 foreach (KeyValuePair<NitroxId, PlayerLock> idWithPlayerLock in playerLocksById)
                 {
                     if (idWithPlayerLock.Value.Player.SessionId == sessionId)
                     {
-                        revokedLocks.Add(new RevokedLock(idWithPlayerLock.Key, idWithPlayerLock.Value));
+                        revokedIds.Add(idWithPlayerLock.Key);
                     }
                 }
 
-                foreach (RevokedLock revokedLock in revokedLocks)
+                foreach (NitroxId id in revokedIds)
                 {
-                    playerLocksById.Remove(revokedLock.EntityId);
+                    playerLocksById.Remove(id);
                 }
 
-                return revokedLocks;
+                return revokedIds;
             }
         }
 

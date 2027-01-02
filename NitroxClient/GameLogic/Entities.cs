@@ -382,10 +382,10 @@ namespace NitroxClient.GameLogic
             return false;
         }
 
-        // A respawner is gone once it has fired; a vehicle's lock is handled elsewhere
+        // A respawner is gone once it has fired
         public bool NeedsNoMissingReport(NitroxId id)
         {
-            return spawnedAsType.TryGetValue(id, out Type type) && (type == typeof(CreatureRespawnEntity) || typeof(VehicleEntity).IsAssignableFrom(type));
+            return spawnedAsType.TryGetValue(id, out Type type) && type == typeof(CreatureRespawnEntity);
         }
 
         public bool IsKnownEntity(NitroxId id)
