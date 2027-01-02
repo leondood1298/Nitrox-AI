@@ -34,9 +34,9 @@ public class LocalPlayer : ILocalNitroxPlayer
 
     public string PlayerName => multiplayerSession.AuthenticationContext.Username;
     /// <summary>
-    ///     Gets the player id. The session is lost on disconnect so this can return null.
+    ///     Gets the player id. The session is lost on disconnect, then this is <see cref="SessionId.SERVER_ID" />.
     /// </summary>
-    public SessionId SessionId => (SessionId)multiplayerSession.Reservation?.SessionId;
+    public SessionId SessionId => multiplayerSession.Reservation?.SessionId ?? SessionId.SERVER_ID;
     public PlayerSettings PlayerSettings => multiplayerSession.PlayerSettings;
     public Perms Permissions { get; set; }
     public IntroCinematicMode IntroCinematicMode { get; set; }
