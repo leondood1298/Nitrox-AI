@@ -34,12 +34,12 @@ public sealed partial class PlayerCinematicController_EndCinematicMode_Patch : N
             return;
         }
         LocalPlayer localPlayer = Resolve<LocalPlayer>();
-        if (!localPlayer.SessionId.HasValue)
+        if (!localPlayer.SessionId.IsPlayer)
         {
             return;
         }
 
         int controllerNameHash = MultiplayerCinematicReference.GetIdentifier(__instance.gameObject, entity.gameObject);
-        Resolve<PlayerCinematics>().EndCinematicMode(localPlayer.SessionId.Value, entity.Id, controllerNameHash, __instance.playerViewAnimationName);
+        Resolve<PlayerCinematics>().EndCinematicMode(localPlayer.SessionId, entity.Id, controllerNameHash, __instance.playerViewAnimationName);
     }
 }

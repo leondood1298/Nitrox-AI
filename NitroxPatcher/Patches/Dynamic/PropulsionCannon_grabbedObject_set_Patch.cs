@@ -27,12 +27,12 @@ public sealed partial class PropulsionCannon_grabbedObject_set_Patch : NitroxPat
             return;
         }
         LocalPlayer localPlayer = Resolve<LocalPlayer>();
-        if (!localPlayer.SessionId.HasValue)
+        if (!localPlayer.SessionId.IsPlayer)
         {
             return;
         }
         NitroxId? grabbedId = grabbed && grabbed.TryGetNitroxId(out NitroxId id) ? id : null;
-        Resolve<IPacketSender>().Send(new PlayerPropulsionGrab(localPlayer.SessionId.Value, grabbedId));
+        Resolve<IPacketSender>().Send(new PlayerPropulsionGrab(localPlayer.SessionId, grabbedId));
     }
 
     private static bool IsInLocalPlayersHand(PropulsionCannon cannon)

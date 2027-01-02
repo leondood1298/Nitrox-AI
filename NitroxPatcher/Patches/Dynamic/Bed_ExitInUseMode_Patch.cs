@@ -18,7 +18,7 @@ public sealed partial class Bed_ExitInUseMode_Patch : NitroxPatch, IDynamicPatch
             string animationKey = ((__instance.currentStandUpCinematicController == __instance.leftStandUpCinematicController) ? "bed_up_left" : "bed_up_right");
             if (__instance.TryGetNitroxId(out NitroxId nitroxId))
             {
-                Resolve<IPacketSender>().Send(new BedExitAnimation(Resolve<LocalPlayer>().SessionId.Value, nitroxId, animationKey));
+                Resolve<IPacketSender>().Send(new BedExitAnimation(Resolve<LocalPlayer>().SessionId, nitroxId, animationKey));
                 Resolve<SimulationOwnership>().RequestSimulationLock(nitroxId, SimulationLockType.TRANSIENT);
             }
         }

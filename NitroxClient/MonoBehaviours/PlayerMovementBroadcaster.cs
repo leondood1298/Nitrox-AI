@@ -25,7 +25,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
         // TODO: Replace this temporary fix. Mostly prevents server console being spammed with warnings when a client is in the queue.
         // There should be a way to block all packets from being sent when in the join queue or during initial sync.
         // A kicked client stays in the world behind its message with no session
-        if (!Multiplayer.Main.InitialSyncCompleted || !localPlayer.SessionId.HasValue)
+        if (!Multiplayer.Main.InitialSyncCompleted || !localPlayer.SessionId.IsPlayer)
         {
             return;
         }
@@ -83,7 +83,7 @@ public class PlayerMovementBroadcaster : MonoBehaviour
             // The packet has no speed: a still player is one that stopped moving, turning and looking around
             if (inCyclopsThrottle.ShouldSend(pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation, 0f, Time.unscaledTime))
             {
-                PlayerInCyclopsMovement packet = new(localPlayer.SessionId.Value, pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation);
+                PlayerInCyclopsMovement packet = new(localPlayer.SessionId, pawnTransform.localPosition.ToDto(), pawnTransform.localRotation.ToDto(), localAimingRotation);
                 this.Resolve<IPacketSender>().Send(packet);
             }
             return true;
