@@ -63,7 +63,7 @@ public class PlayerCinematics
 
     public void SetLocalIntroCinematicMode(IntroCinematicMode introCinematicMode)
     {
-        if (!localPlayer.SessionId.HasValue)
+        if (localPlayer.SessionId is not { IsPlayer: true })
         {
             // A kicked client, or one that lost the server, plays on alone: its intro (skipped or played) still reads the mode
             if (multiplayerSession.CurrentState.CurrentStage == MultiplayerSessionConnectionStage.DISCONNECTED)
@@ -72,7 +72,7 @@ public class PlayerCinematics
                 localPlayer.IntroCinematicMode = introCinematicMode;
                 return;
             }
-            Log.Error($"{nameof(SessionId)} was null while setting IntroCinematicMode to {introCinematicMode}");
+            Log.Error($"{nameof(SessionId)} was invalid while setting IntroCinematicMode to {introCinematicMode}");
             return;
         }
 
@@ -86,7 +86,7 @@ public class PlayerCinematics
         // This method can be called before client is joined. To prevent sending as an unauthenticated packet we delay it.
         if (Multiplayer.Joined)
         {
-            packetSender.Send(new SetIntroCinematicMode(localPlayer.SessionId.Value, introCinematicMode));
+            packetSender.Send(new SetIntroCinematicMode(localPlayer.SessionId, introCinematicMode));
             return;
         }
 
@@ -104,11 +104,11 @@ public class PlayerCinematics
         Multiplayer.OnLoadingComplete -= SendModeSetBeforeJoining;
         IntroCinematicMode mode = lastModeToSend;
         lastModeToSend = IntroCinematicMode.NONE;
-        if (mode == IntroCinematicMode.NONE || !localPlayer.SessionId.HasValue)
+        if (mode == IntroCinematicMode.NONE || !localPlayer.SessionId.IsPlayer)
         {
             return;
         }
-        packetSender.Send(new SetIntroCinematicMode(localPlayer.SessionId.Value, mode));
+        packetSender.Send(new SetIntroCinematicMode(localPlayer.SessionId, mode));
     }
 
     // The remote player's character is animated and placed by the intro (IntroCinematicUpdater), mirrored

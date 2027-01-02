@@ -19,7 +19,7 @@ public sealed partial class PlayerCinematicController_StartCinematicMode_Patch :
 
     public static void Prefix(PlayerCinematicController __instance, out bool __state)
     {
-        __state = !__instance.cinematicModeActive && Player.main && Player.main.gameObject.activeInHierarchy && !__instance.GetComponentInParent<Bed>() && !MultiplayerBench.IsBenchCinematic(__instance) && __instance.TryGetComponentInParent<NitroxEntity>(out _, includeInactive: true) && Resolve<LocalPlayer>().SessionId.HasValue;
+        __state = !__instance.cinematicModeActive && Player.main && Player.main.gameObject.activeInHierarchy && !__instance.GetComponentInParent<Bed>() && !MultiplayerBench.IsBenchCinematic(__instance) && __instance.TryGetComponentInParent<NitroxEntity>(out _, includeInactive: true) && Resolve<LocalPlayer>().SessionId.IsPlayer;
         if (__state)
         {
             MultiplayerCinematicController.EnsureFor(__instance).CallAllCinematicModeEnd();
@@ -32,13 +32,13 @@ public sealed partial class PlayerCinematicController_StartCinematicMode_Patch :
     /// </summary>
     public static void Postfix(PlayerCinematicController __instance, bool __state)
     {
-        if (!__state || !__instance.cinematicModeActive || !__instance.TryGetComponentInParent(out NitroxEntity component2, includeInactive: true) || !Resolve<LocalPlayer>().SessionId.HasValue)
+        if (!__state || !__instance.cinematicModeActive || !__instance.TryGetComponentInParent(out NitroxEntity component2, includeInactive: true) || !Resolve<LocalPlayer>().SessionId.IsPlayer)
         {
             return;
         }
         int hashCode = MultiplayerCinematicReference.GetIdentifier(__instance.gameObject, component2.gameObject);
         Dictionary<string, bool> animationParameters = CaptureAnimationParameters(__instance, component2.gameObject);
-        Resolve<PlayerCinematics>().StartCinematicMode(Resolve<LocalPlayer>().SessionId.Value, component2.Id, hashCode, __instance.playerViewAnimationName, animationParameters);
+        Resolve<PlayerCinematics>().StartCinematicMode(Resolve<LocalPlayer>().SessionId, component2.Id, hashCode, __instance.playerViewAnimationName, animationParameters);
     }
 
     private static Dictionary<string, bool> CaptureAnimationParameters(PlayerCinematicController cinematicController, GameObject entityRoot)

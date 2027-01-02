@@ -59,7 +59,7 @@ public sealed partial class Bed_OnHandClick_Patch : NitroxPatch, IDynamicPatch
                 return;
             }
             string animationKey = target.cinematicController == target.leftLieDownCinematicController ? "bed_down_left" : "bed_down_right";
-            Resolve<IPacketSender>().Send(new BedEnterAnimation(Resolve<LocalPlayer>().SessionId.Value, bedId, animationKey));
+            Resolve<IPacketSender>().Send(new BedEnterAnimation(Resolve<LocalPlayer>().SessionId, bedId, animationKey));
         }
         else
         {
