@@ -11,7 +11,7 @@ using Nitrox.Server.Subnautica.Models.Packets.Core;
 
 namespace Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 
-internal sealed partial class EntitySimulation : ISessionCleaner
+internal sealed class EntitySimulation : ISessionCleaner
 {
     private const SimulationLockType DEFAULT_ENTITY_SIMULATION_LOCKTYPE = SimulationLockType.TRANSIENT;
     private readonly EntityRegistry entityRegistry;
@@ -22,8 +22,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     private readonly SimulationOwnershipData simulationOwnershipData;
     private readonly WorldEntityManager worldEntityManager;
 
-    public EntitySimulation(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager,
-        SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager, ILogger<EntitySimulation> logger)
+    public EntitySimulation(IPacketSender packetSender, EntityRegistry entityRegistry, WorldEntityManager worldEntityManager, SimulationOwnershipData simulationOwnershipData, PlayerManager playerManager, ILogger<EntitySimulation> logger)
     {
         this.packetSender = packetSender;
         this.entityRegistry = entityRegistry;
@@ -163,7 +162,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         List<SimulatedEntity> simulatedEntities = [];
         foreach (GlobalRootEntity entity in worldEntityManager.GetGlobalRootEntities())
         {
-            simulationOwnershipData.TryAcquirePreservingExistingExclusive(entity.Id, player, SimulationLockType.TRANSIENT, out _);
+            simulationOwnershipData.TryAcquire(entity.Id, player, SimulationLockType.TRANSIENT);
             if (!simulationOwnershipData.TryGetLock(entity.Id, out SimulationOwnershipData.PlayerLock playerLock))
             {
                 continue;
@@ -220,14 +219,10 @@ internal sealed partial class EntitySimulation : ISessionCleaner
 
     /// <summary>
     ///     A client has no object for an entity: its lock goes to another player who did not just report it missing too, and
-    ///     it is sent again, but not within <see cref="Player.MISSING_REPORT_SPAN" />. Vehicles are left to the surroundings rule.
+    ///     it is sent again, but not within <see cref="Player.MISSING_REPORT_SPAN" />.
     /// </summary>
     public MissingReportAnswer AnswerMissingReport(Player reporter, Entity entity, List<Player> otherPlayers, DateTimeOffset now)
     {
-        if (entity is VehicleEntity)
-        {
-            return default;
-        }
         bool resend = entity is WorldEntity { ParentId: null } inWorld && inWorld is not GlobalRootEntity and not CreatureRespawnEntity &&
                       CanHold(reporter, entity) && !reporter.WasSentAgainRecently(entity.Id, now);
         reporter.RememberMissing(entity.Id, now);
@@ -257,7 +252,7 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     /// <summary>
     ///     Whether the player can have the entity's object, which it needs to simulate it: its cell loaded, or the entity seen out of its cell.
     /// </summary>
-    public bool CanHold(Player player, Entity entity)
+    private bool CanHold(Player player, Entity entity)
     {
         Entity root = entity;
         // Bounded, in case parents ever form a loop
@@ -268,81 +263,6 @@ internal sealed partial class EntitySimulation : ISessionCleaner
         return root is not WorldEntity rootInWorld || player.CanSee(rootInWorld) || player.CanSee(entity);
     }
 
-    // With nobody else, the simulating player keeps it: its client may simulate it out of its cells (OutOfCellEntity)
-    public void HandOverIfHolderCannotHold(Player holder, WorldEntity entity, List<SimulatedEntity> ownershipChanges)
-    {
-        if (CanHold(holder, entity))
-        {
-            return;
-        }
-        Player? candidate = PreferPlayersInTheWorld(playerManager.GetConnectedPlayersExcept(holder)).FirstOrDefault(other => CanHold(other, entity));
-        if (candidate != null)
-        {
-            TransferWithChildren(entity, holder, candidate, ownershipChanges);
-        }
-    }
-
-    // A cell report or an out-of-cell report can be on its way
-    internal static readonly TimeSpan AUDIT_GRACE = TimeSpan.FromSeconds(2);
-
-    private Dictionary<NitroxId, (Player Holder, DateTimeOffset Since)> unableHolderSinceById = [];
-
-    /// <summary>
-    ///     Safety net: a transient lock whose simulating player cannot have the entity (<see cref="CanHold" />) for <see cref="AUDIT_GRACE" />
-    ///     goes to a player who can, else to nobody.
-    /// </summary>
-    public void AuditLocks(DateTimeOffset now, List<SimulatedEntity> ownershipChanges)
-    {
-        Dictionary<NitroxId, (Player Holder, DateTimeOffset Since)> stillUnable = [];
-        List<Player>? players = null;
-        foreach (SimulationOwnershipData.RevokedLock held in simulationOwnershipData.GetLocks())
-        {
-            Player holder = held.Lock.Player;
-            if (held.Lock.LockType != SimulationLockType.TRANSIENT || !entityRegistry.TryGetEntityById(held.EntityId, out Entity entity) || CanHold(holder, entity))
-            {
-                continue;
-            }
-            DateTimeOffset since = unableHolderSinceById.TryGetValue(held.EntityId, out (Player Holder, DateTimeOffset Since) seen) && seen.Holder == holder ? seen.Since : now;
-            if (now - since < AUDIT_GRACE)
-            {
-                stillUnable[held.EntityId] = (holder, since);
-                continue;
-            }
-            players ??= PreferPlayersInTheWorld(playerManager.GetConnectedPlayers());
-            Player? candidate = players.FirstOrDefault(other => other != holder && CanHold(other, entity));
-            if (candidate != null)
-            {
-                TransferWithChildren(entity, holder, candidate, ownershipChanges);
-            }
-            else if (simulationOwnershipData.RevokeIfOwner(held.EntityId, holder))
-            {
-                ownershipChanges.Add(new SimulatedEntity(held.EntityId, SessionId.SERVER_ID, false, SimulationLockType.TRANSIENT));
-            }
-        }
-        unableHolderSinceById = stillUnable;
-    }
-
-    private void TransferWithChildren(Entity entity, Player from, Player to, List<SimulatedEntity> ownershipChanges)
-    {
-        if (!simulationOwnershipData.TryTransferTransient(entity.Id, from, to))
-        {
-            return;
-        }
-        ownershipChanges.Add(new SimulatedEntity(entity.Id, to.SessionId, entity is WorldEntity inWorld && SimulationWhitelist.ShouldSimulateEntityMovement(inWorld),
-                                                 SimulationLockType.TRANSIENT));
-        if (!SimulationWhitelist.ShouldPropagateSimulation(entity))
-        {
-            return;
-        }
-        foreach (Entity child in entity.ChildEntities)
-        {
-            if (simulationOwnershipData.GetPlayerForLock(child.Id) == from)
-            {
-                TransferWithChildren(child, from, to, ownershipChanges);
-            }
-        }
-    }
-
     public bool ShouldSimulateEntityMovement(NitroxId entityId)
     {
         return entityRegistry.TryGetEntityById(entityId, out WorldEntity worldEntity) && SimulationWhitelist.ShouldSimulateEntityMovement(worldEntity);
@@ -351,30 +271,28 @@ internal sealed partial class EntitySimulation : ISessionCleaner
     public void EntityDestroyed(NitroxId id)
     {
         simulationOwnershipData.RevokeOwnerOfId(id);
-        ForgetRootCheck(id);
-        ForgetReportedSurroundings(id);
     }
 
     public async Task OnEventAsync(ISessionCleaner.Args args)
     {
-        List<SimulationOwnershipData.RevokedLock> revokedLocks = simulationOwnershipData.RevokeAllLocksForOwner(args.Session.Id);
-        List<NitroxId> revokedEntityIds = revokedLocks.Select(revoked => revoked.EntityId).ToList();
-        List<Entity> revokedEntities = entityRegistry.GetEntities(revokedEntityIds);
-        List<NitroxId> unregisteredRevokedIds = revokedEntityIds.Except(revokedEntities.Select(entity => entity.Id)).ToList();
-
-        List<SimulatedEntity> ownershipChanges = [];
-        Player? leaver = revokedLocks.Count > 0 ? revokedLocks[0].Lock.Player : null;
-        leaver?.ReportedVehicleSurroundings.Clear();
-        revokedEntities = HandOverGlobalEntitiesOfLeaver(args.Session.Id, revokedEntities, ownershipChanges);
-        AssignEntitiesToOtherPlayers(args.Session.Id, revokedEntities, ownershipChanges, false);
-        await BroadcastSimulationChanges(ownershipChanges);
-
-        // Locks on ids that are not registered entities cannot be reassigned; players are told to forget them.
-        if (unregisteredRevokedIds.Count > 0)
+        List<SimulatedEntity> ownershipChanges = CalculateSimulationChangesFromPlayerDisconnect(args.Session.Id);
+        if (ownershipChanges.Count > 0)
         {
-            logger.ZLogInformation($"Dropping {unregisteredRevokedIds.Count} unregistered simulation lock(s) after session {args.Session.Id} disconnected");
-            await packetSender.SendPacketToAllAsync(new DropSimulationOwnership(unregisteredRevokedIds));
+            SimulationOwnershipChange ownershipChange = new(ownershipChanges);
+            await packetSender.SendPacketToAllAsync(ownershipChange);
         }
+    }
+
+    private List<SimulatedEntity> CalculateSimulationChangesFromPlayerDisconnect(SessionId sessionId)
+    {
+        List<SimulatedEntity> ownershipChanges = [];
+
+        List<NitroxId> revokedEntityIds = simulationOwnershipData.RevokeAllForOwner(sessionId);
+        List<Entity> revokedEntities = entityRegistry.GetEntities(revokedEntityIds);
+
+        AssignEntitiesToOtherPlayers(sessionId, revokedEntities, ownershipChanges, false);
+
+        return ownershipChanges;
     }
 
     public void AssignEntitiesToOtherPlayers(SessionId oldSessionId, IEnumerable<Entity> entities, List<SimulatedEntity> ownershipChanges, bool propagate)

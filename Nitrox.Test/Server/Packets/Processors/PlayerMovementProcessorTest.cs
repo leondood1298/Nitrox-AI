@@ -33,7 +33,7 @@ public sealed class PlayerMovementProcessorTest
         TwoPlayerScenario scenario = new();
         entityRegistry = scenario.EntityRegistry;
         packetSender = scenario.PacketSender;
-        processor = new PlayerMovementProcessor(entityRegistry, scenario.EntitySimulation);
+        processor = new PlayerMovementProcessor(entityRegistry);
         sender = scenario.PlayerA;
         senderEntity = entityRegistry.GetEntityById<PlayerEntity>(sender.GameObjectId).Value;
     }

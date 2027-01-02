@@ -12,10 +12,9 @@ namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegistry,
     SimulationOwnershipData simulationOwnershipData,
-    ILogger<VehicleMovementsPacketProcessor> logger, EntitySimulation entitySimulation, VehicleDockingTimes dockingTimes)
+    ILogger<VehicleMovementsPacketProcessor> logger, VehicleDockingTimes dockingTimes)
     : IAuthPacketProcessor<VehicleMovements>
 {
-    private readonly EntitySimulation entitySimulation = entitySimulation;
     private readonly VehicleDockingTimes dockingTimes = dockingTimes;
 
     // Longer than the game draws a vehicle into a bay plus the movement still on its way
@@ -105,12 +104,6 @@ internal sealed class VehicleMovementsPacketProcessor(EntityRegistry entityRegis
                     : Task.CompletedTask;
             });
         await sendTask;
-        // After the ownership lock is released: the hand-over takes its own lock and then the ownership lock
-        await entitySimulation.HandOverIfPlayerMovedAsync(context.Sender);
-        foreach ((MovementData _, WorldEntity entity) in candidates)
-        {
-            await entitySimulation.HandOverIfRootMovedAsync(entity);
-        }
         if (unauthorizedCount > 0)
         {
             logger.ZLogWarningOnce($"Player {context.Sender.Name} sent {unauthorizedCount} movement entr{(unauthorizedCount == 1 ? "y" : "ies")} without owning the simulation lock");

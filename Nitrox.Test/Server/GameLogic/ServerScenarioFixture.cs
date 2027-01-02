@@ -1,4 +1,3 @@
-using System.Net;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging.Abstractions;
 using Nitrox.Model.Core;
@@ -8,8 +7,6 @@ using Nitrox.Model.DataStructures.Unity;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic;
 using Nitrox.Model.Subnautica.DataStructures.GameLogic.Entities.Bases;
 using Nitrox.Model.Subnautica.Packets;
-using Nitrox.Server.Subnautica.Models.AppEvents;
-using Nitrox.Server.Subnautica.Models.Communication;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic.Entities.Spawning;
@@ -65,9 +62,6 @@ internal sealed class ServerScenarioFixture
 
     internal Task SpawnByClientAsync(ServerPlayer player, Entity entity, bool requireSimulation = true) =>
         spawnProcessor.Process(Context(player), new EntitySpawnedByClient(entity, false, requireSimulation));
-
-    internal Task DisconnectAsync(ServerPlayer player) =>
-        EntitySimulation.OnEventAsync(new ISessionCleaner.Args(new SessionManager.Session(player.SessionId, new IPEndPoint(IPAddress.Loopback, 11000)), 1));
 
     internal async Task<SimulationOwnershipResponse> RequestOwnershipAsync(ServerPlayer player, NitroxId entityId, SimulationLockType lockType)
     {

@@ -237,9 +237,6 @@ internal sealed partial class PlayerManager(SessionManager sessionManager, BanSe
         }
 
         player.HasFinishedInitialSync = false;
-        player.LastSurroundingsCheckPosition = null;
-        player.HasReportedPosition = false;
-        player.ReportedVehicleSurroundings.Clear();
         player.HeldItem = null;
         player.Bench = null;
         player.Bed = null;

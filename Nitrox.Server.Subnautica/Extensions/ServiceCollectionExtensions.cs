@@ -180,7 +180,6 @@ internal static partial class ServiceCollectionExtensions
                     .AddSingleton<SimulationOwnershipData>()
                     .AddSingleton<WorldEntityManager>()
                     .AddSingleton<EntitySimulation>()
-                    .AddHostedService<SimulationAuditService>()
                     .AddSingleton<EscapePodManager>()
                     .AddSingleton<IntroCinematicPairing>()
                     .AddSingleton<PdaManager>()

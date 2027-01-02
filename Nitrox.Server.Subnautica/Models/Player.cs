@@ -95,15 +95,6 @@ namespace Nitrox.Server.Subnautica.Models
         public BedEnterAnimation? Bed { get; set; }
         public ThreadSafeDictionary<AnimChangeType, AnimationChangeEvent> LastingAnimations { get; } = [];
 
-        public NitroxVector3? LastSurroundingsCheckPosition { get; set; }
-
-        /// <summary>
-        ///     Until then <see cref="Position" /> is the world's origin, which is a real place others can be near.
-        /// </summary>
-        public bool HasReportedPosition { get; set; }
-
-        public GameLogic.Entities.ReportedVehicleSurroundings ReportedVehicleSurroundings { get; } = new();
-
         public ThreadSafeList<NitroxVector3> DeathMarkers { get; } = new();
         public bool InPrecursor { get; set; }
         public bool DisplaySurfaceWater { get; set; }

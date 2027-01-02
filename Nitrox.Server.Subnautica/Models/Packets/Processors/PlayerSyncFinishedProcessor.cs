@@ -1,7 +1,4 @@
-using System.Collections.Generic;
-using Nitrox.Model.DataStructures;
 using Nitrox.Server.Subnautica.Models.Communication;
-using Nitrox.Server.Subnautica.Models.GameLogic.Entities;
 using Nitrox.Server.Subnautica.Models.GameLogic;
 using Nitrox.Server.Subnautica.Models.Packets.Core;
 using Nitrox.Server.Subnautica.Services;
@@ -9,7 +6,7 @@ using Nitrox.Server.Subnautica.Services;
 namespace Nitrox.Server.Subnautica.Models.Packets.Processors;
 
 internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, JoiningManager joiningManager, HibernateService hibernateService, PlayerManager playerManager,
-    SoundLoops soundLoops, EntitySimulation entitySimulation)
+    SoundLoops soundLoops)
     : IAuthPacketProcessor<PlayerSyncFinished>
 {
     private readonly SessionManager sessionManager = sessionManager;
@@ -17,7 +14,6 @@ internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, Joinin
     private readonly HibernateService hibernateService = hibernateService;
     private readonly PlayerManager playerManager = playerManager;
     private readonly SoundLoops soundLoops = soundLoops;
-    private readonly EntitySimulation entitySimulation = entitySimulation;
 
     public async Task Process(AuthProcessorContext context, PlayerSyncFinished packet)
     {
@@ -33,11 +29,6 @@ internal class PlayerSyncFinishedProcessor(SessionManager sessionManager, Joinin
         }
         context.Sender.HasFinishedInitialSync = true;
         await joiningManager.SyncFinishedAsync(context.Sender);
-
-        // The cells this player reported while loading did not count yet
-        List<SimulatedEntity> handOvers = [];
-        entitySimulation.HandOverBySurroundings(context.Sender, true, handOvers);
-        await entitySimulation.BroadcastSimulationChanges(handOvers);
 
         // The world and the other players exist on the joining client now, so it can show what they are doing
         foreach (Player player in playerManager.GetConnectedPlayersExcept(context.Sender.SessionId))

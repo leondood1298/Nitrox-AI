@@ -33,7 +33,7 @@ public sealed class SubRootChangedPacketProcessorTest
         TwoPlayerScenario scenario = new();
         entityRegistry = scenario.EntityRegistry;
         packetSender = scenario.PacketSender;
-        processor = new SubRootChangedPacketProcessor(entityRegistry, NullLogger<SubRootChangedPacketProcessor>.Instance, scenario.EntitySimulation);
+        processor = new SubRootChangedPacketProcessor(entityRegistry, NullLogger<SubRootChangedPacketProcessor>.Instance);
         sender = scenario.PlayerA;
         otherPlayer = scenario.PlayerB;
         senderEntity = entityRegistry.GetEntityById<PlayerEntity>(sender.GameObjectId).Value;
